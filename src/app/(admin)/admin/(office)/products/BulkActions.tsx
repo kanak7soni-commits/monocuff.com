@@ -22,10 +22,10 @@ export interface PickableProduct {
 export type BulkChoice = 'publish' | 'draft' | 'archive' | 'category' | 'new-in' | 'not-new-in' | 'sale'
 
 const CHOICES: Record<BulkChoice, { label: string; title: (what: string) => string; confirm: string; pending: string; says?: string }> = {
-  publish: { label: 'Publish', title: (what) => `Publish ${what}?`, confirm: 'Publish', pending: 'Publishing', says: 'Customers will be able to view and buy them immediately. A product that is not ready stays as it is, and you will see what it needs.' },
-  draft: { label: 'Make draft', title: (what) => `Move ${what} to draft?`, confirm: 'Make draft', pending: 'Moving to draft', says: 'Customers will no longer see them. You can publish them again at any time.' },
-  archive: { label: 'Archive', title: (what) => `Archive ${what}?`, confirm: 'Archive', pending: 'Archiving', says: 'Customers will no longer see them. Their orders and history are kept.' },
-  category: { label: 'Change category', title: (what) => `Change the category of ${what}?`, confirm: 'Change category', pending: 'Changing the category', says: 'Their GST rate, HSN code and size chart stay as they are. Check them on each product when the item is of a different kind.' },
+  publish: { label: 'Publish', title: (what) => `Publish ${what}?`, confirm: 'Publish', pending: 'Publishing', says: 'Published products can be viewed and bought immediately. A product that is not ready stays as it is, and you will see what it needs.' },
+  draft: { label: 'Move to draft', title: (what) => `Move ${what} to draft?`, confirm: 'Move to draft', pending: 'Moving to draft', says: 'Customers do not see products in draft. You can publish again at any time.' },
+  archive: { label: 'Archive', title: (what) => `Archive ${what}?`, confirm: 'Archive', pending: 'Archiving', says: 'Customers do not see archived products. Orders and history are kept.' },
+  category: { label: 'Change category', title: (what) => `Change the category of ${what}?`, confirm: 'Change category', pending: 'Changing the category', says: 'The GST rate, HSN code and size chart do not change. Please check them if the new category is for a different type of item.' },
   'new-in': { label: 'Add to New in', title: (what) => `Add ${what} to New in?`, confirm: 'Add to New in', pending: 'Adding to New in' },
   'not-new-in': { label: 'Remove from New in', title: (what) => `Remove ${what} from New in?`, confirm: 'Remove from New in', pending: 'Removing from New in' },
   sale: { label: 'Set a sale', title: () => '', confirm: '', pending: '' },

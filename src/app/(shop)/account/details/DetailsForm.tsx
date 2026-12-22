@@ -209,7 +209,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
 
       <section aria-labelledby="h-prefs" className={styles.section}>
         <h2 id="h-prefs" className={styles.h2}>
-          Communication preferences
+          Message preferences
         </h2>
         <p className={styles.intro}>
           We will always send your order confirmations and delivery updates.{words.whatsapp || newsletterShown ? ' You can change your other preferences at any time.' : null}

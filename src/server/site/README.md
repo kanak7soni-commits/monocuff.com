@@ -932,7 +932,7 @@ with the page. **Renaming** a category or a collection renames every link that r
 the shop and in waiting drafts (`renameLinks`, src/server/admin/site/renamed-links.ts, through
 `rewriteContent`, so each changed page, story and document keeps the version before), and the message
 names the places. **History** of a category, fabric or collection shows each name and
-text from … to …, with Put back (src/lib/site/word-history.ts, src/server/admin/site/word-history.ts).
+text from … to …, with Restore (src/lib/site/word-history.ts, src/server/admin/site/word-history.ts).
 
 **A fabric** may be hidden (`fabrics.hidden`: its page answers 404, its links and swatches go, its
 products stay), knitted ("Made in" in place of "Woven in") and have search words of its own. The

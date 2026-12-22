@@ -84,7 +84,7 @@ export function UploadSection() {
       <Field
         id={`${id}files`}
         label="Photographs to upload"
-        hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. You can choose several at once. Large photographs are reduced before they are sent.`}
+        hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. You can choose several at once. Large photographs are resized automatically.`}
       >
         {(p) => (
           <input

@@ -178,7 +178,7 @@ describe('receiving a return', () => {
     const number = await returned(order)
     await markPickedUp(neha, { number })
     const [line] = await linesOf(number)
-    expect(await markReceived(neha, { number, lines: [{ id: line!.id, restock: '0', accepted: false, refusal: 'The tags have been removed' }] })).toMatchObject({ ok: true, message: expect.stringContaining('send the refused items back') })
+    expect(await markReceived(neha, { number, lines: [{ id: line!.id, restock: '0', accepted: false, refusal: 'The tags have been removed' }] })).toMatchObject({ ok: true, message: expect.stringContaining('send back the items not accepted') })
     expect(await refundReturn(arjun, { number, amount: '1199', method: 'original' })).toMatchObject({ ok: false })
     expect(await sendBackRefused(neha, { number, carrier: 'Own delivery' })).toMatchObject({ ok: true })
     expect((await retOf(number)).status).toBe('closed')

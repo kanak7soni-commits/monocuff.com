@@ -39,7 +39,7 @@ export async function noticeRefundDue(refund: { amount: Paise; orderNumber: stri
   await notify(
     'refund',
     {
-      subject: `Refund to pay on order ${refund.orderNumber}`,
+      subject: `Refund due on order ${refund.orderNumber}`,
       text: `${formatINR(refund.amount)} is to be refunded on order ${refund.orderNumber}. ${refund.why}`,
       href: refund.returnNumber ? `/admin/returns/${refund.returnNumber}` : `/admin/orders/${refund.orderNumber}`,
     },

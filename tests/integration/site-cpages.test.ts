@@ -361,7 +361,7 @@ describe('versions and what was removed', () => {
     expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id: row.id })))).toMatchObject({ ok: true, id: row.id, message: 'Wash guide 55 is a draft again. Publish it to show it in the shop.' })
     const back = await pageRow('/help/wash-guide')
     expect(back).toMatchObject({ id: row.id, status: 'draft', published: null, version: row.version + 1, draft: { title: 'Wash guide 55' } })
-    expect((await pageHistory(row.id))[0]).toMatchObject({ note: 'Brought back after it was removed', holds: 'draft', current: true })
+    expect((await pageHistory(row.id))[0]).toMatchObject({ note: 'Restored after it was removed', holds: 'draft', current: true })
     expect((await removedItems('page')).some((item) => item.id === row.id)).toBe(false)
     expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id: row.id })))).toMatchObject({ ok: false })
     await as('manager', () => removePageAction(null, form({ id: row.id, version: back.version })))

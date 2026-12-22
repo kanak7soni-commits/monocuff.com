@@ -234,7 +234,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Exchanges', id: 'exchanges', offered: 'exchanges' },
       {
         type: 'p',
-        text: `Exchanges for another size are free. When you request the return, choose an exchange and the size you would like. ${f.exchangeDelivery} If the new size does not fit, please call or message customer care within ${f.returnDays} days of the first delivery, and we will arrange its return.`,
+        text: `Exchanges for another size are free. When you request the return, choose an exchange and the size you would like. ${f.exchangeDelivery} If the new size does not fit, please call or message customer care within ${f.returnDays} days of the original delivery, and we will arrange its return.`,
         offered: 'exchanges',
       },
       {
@@ -437,7 +437,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Can I change or cancel my order?',
-            answer: `You can cancel your order free of charge until it is dispatched, usually ${f.dispatchTime}, and we will refund the full amount you paid. ${f.howToCancel} To change a size or colour, cancel the order and place a new one. If an item does not fit, you can ${f.fitPromise} within ${f.returnDays} days of delivery.`,
+            answer: `You can cancel your order free of charge until it is dispatched, usually ${f.dispatchTime}, and we will refund the full amount you paid. ${f.howToCancel} To change a size, please contact customer care before your order is dispatched. To change a colour, cancel the order and place a new one. If an item does not fit, you can ${f.fitPromise} within ${f.returnDays} days of delivery.`,
           },
           {
             question: 'Will I receive a GST invoice?',

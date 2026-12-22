@@ -76,7 +76,7 @@ describe('the notices', () => {
     const [line] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
     expect(await markReceived(priya, { number, lines: [{ id: line!.id, restock: true }] })).toMatchObject({ ok: true })
     const due = (await notices('all@stitchford.com')).at(-1)!
-    expect(due).toMatchObject({ template: 'office-refund', subject: `Refund to pay on order ${order.number}` })
+    expect(due).toMatchObject({ template: 'office-refund', subject: `Refund due on order ${order.number}` })
     expect(due.body).toContain(`Return ${number} has been received.`)
   })
 

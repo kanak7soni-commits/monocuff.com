@@ -64,7 +64,7 @@ export async function changeProductsAction(_previous: unknown, form: FormData): 
 export async function setSaleAction(_previous: unknown, form: FormData): Promise<BulkResult> {
   const read = readSale(saleFormSchema.parse(Object.fromEntries(form)), new Date())
   if (!read.ok) return { ok: false, message: 'Please check the details.', fieldErrors: read.errors }
-  return run('products.price', form, read.sale.startsAt ? 'ready for the sale' : 'now on sale', (staff, slugs) => setSale(staff, slugs, read.sale))
+  return run('products.price', form, read.sale.startsAt ? 'set to go on sale' : 'now on sale', (staff, slugs) => setSale(staff, slugs, read.sale))
 }
 
 /** Ends the sale the products are in. */

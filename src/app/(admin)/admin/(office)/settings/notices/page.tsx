@@ -83,7 +83,7 @@ async function Addresses() {
         empty="No addresses yet. Add an address to be notified by email when something needs attention."
       />
       <p className={styles.note}>
-        Notices give the order, return or size and a link to it, without the customer’s details. They are listed in <Link href="/admin/messages">Messages</Link>, where they wait until an email service is connected.
+        Notices give the order, return or size and a link to it, without the customer’s details. They are listed in <Link href="/admin/messages">Messages</Link>. While no email provider is connected, they are saved there and are not sent.
       </p>
     </>
   )

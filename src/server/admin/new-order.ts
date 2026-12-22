@@ -141,7 +141,7 @@ const newOrderSchema = z
     expectedTotal: z.number().int(),
   })
   .superRefine((v, ctx) => {
-    if (v.source === 'replacement' && !v.replaces) ctx.addIssue({ code: 'custom', path: ['replaces'], message: `Enter the number of the first order, for example ${EXAMPLE_ORDER_NUMBER}.` })
+    if (v.source === 'replacement' && !v.replaces) ctx.addIssue({ code: 'custom', path: ['replaces'], message: `Enter the number of the original order, for example ${EXAMPLE_ORDER_NUMBER}.` })
     if (new Set(v.lines.map((l) => l.variantId)).size !== v.lines.length) ctx.addIssue({ code: 'custom', path: ['lines'], message: 'An item is listed twice. Please change its quantity instead.' })
     if (v.source === 'replacement') return
     if (v.amountOff && (parseRupees(v.amountOff) ?? 0) <= 0) ctx.addIssue({ code: 'custom', path: ['amountOff'], message: 'Enter the discount in rupees, for example 200.' })
@@ -176,8 +176,8 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
   const seller = sellerSnapshot(settings.contact)
   const account = await accountOf({ mobile, email: input.email })
   if (cod && handedOver) return fieldProblem('payment', 'Choose how the customer paid at the stall.')
-  if (cod && !rules.payMethods.includes('cod')) return fieldProblem('payment', 'Cash on delivery is switched off (Settings, Policies).')
-  if (cod && (await codBlocked([mobile, input.email, account?.mobile, account?.email]))) return fieldProblem('payment', 'Cash on delivery has been stopped for this customer (Customers). Choose another payment.')
+  if (cod && !rules.payMethods.includes('cod')) return fieldProblem('payment', 'Cash on delivery is not offered (Settings, Policies).')
+  if (cod && (await codBlocked([mobile, input.email, account?.mobile, account?.email]))) return fieldProblem('payment', 'Cash on delivery has been stopped for this customer (Customers). Choose another payment method.')
 
   // Where it goes, by checkout's rules; at a stall it is handed over in the shop's own state.
   let shipping: AddressSnapshot
@@ -216,7 +216,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
       const item = items.get(l.variantId)
       return item && (item.sellable || bought.has(item.variantId)) ? [{ item, quantity: l.quantity }] : []
     })
-    if (chosen.length !== input.lines.length) return { ...fieldProblem('lines', 'An item is no longer on sale. Remove it, then place the order again.'), items: chosen.map((c) => c.item) }
+    if (chosen.length !== input.lines.length) return { ...fieldProblem('lines', 'An item is no longer in the shop. Remove it, then place the order again.'), items: chosen.map((c) => c.item) }
 
     // An amount off is never more than the goods: the order never comes to less than ₹0.
     const amountOff = input.amountOff && !free ? parseRupees(input.amountOff) : null

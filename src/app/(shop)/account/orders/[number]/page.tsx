@@ -247,7 +247,7 @@ async function OrderContent({ params }: { params: Params }) {
                 ) : late ? (
                   <>
                     Your payment of <Price amount={late} className={styles.inline} /> was received after the order was cancelled, so it will be
-                    refunded in full
+                    refunded in full.
                   </>
                 ) : (
                   // An order cancelled because the time to pay ran out: nothing was taken.

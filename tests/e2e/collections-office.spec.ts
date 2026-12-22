@@ -204,7 +204,7 @@ test('a category renamed with its links, and put back from its History', async (
 
   await page.reload()
   await expect(page.getByText('from “Linen shirts” to “Summer linen”').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Put back name “Linen shirts”' }).first().click()
+  await page.getByRole('button', { name: 'Restore name “Linen shirts”' }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Linen shirts' })).toBeVisible()
   await shop.goto('/men/linen-shirts')
   await expect(main(shop).getByRole('heading', { level: 1, name: 'Linen shirts' })).toBeVisible()

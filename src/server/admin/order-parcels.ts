@@ -129,7 +129,7 @@ export async function recordAttempt(actor: Actor, raw: unknown, now = new Date()
     )
     return {
       ok: true,
-      message: `Delivery attempt recorded for order ${order.number}.${comingBack ? ' Its parcel is returning to us.' : ''} A message to the customer has been queued.`,
+      message: `Delivery attempt recorded for order ${order.number}.${comingBack ? ' Its parcel is being returned to us.' : ''} A message to the customer has been queued.`,
     }
   })
 }

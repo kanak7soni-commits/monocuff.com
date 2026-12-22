@@ -71,16 +71,16 @@ export function itemReturns(
 }
 
 /** On the product page, and the refusal of any other reason on the return page. */
-export const NO_RETURNS_SENTENCE = 'This item cannot be returned or exchanged, unless it is faulty or not what you ordered.'
-export const EXCHANGE_ONLY_SENTENCE = 'This item can be exchanged for another size, but not returned for a refund, unless it is faulty or not what you ordered.'
+export const NO_RETURNS_SENTENCE = 'This item cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered.'
+export const EXCHANGE_ONLY_SENTENCE = 'This item can be exchanged for another size, but not returned for a refund, unless it is faulty, delivered late or not what you ordered.'
 
 export function itemReturnsSentence(item: ItemReturns): string | null {
   return item.noReturns ? NO_RETURNS_SENTENCE : item.exchangeOnly ? EXCHANGE_ONLY_SENTENCE : null
 }
 
 /** Under the item in the bag, at checkout and on the order. */
-export const NO_RETURNS_NOTE = 'Not returnable unless faulty or not what you ordered.'
-export const EXCHANGE_ONLY_NOTE = 'Exchange only, unless faulty or not what you ordered.'
+export const NO_RETURNS_NOTE = 'Not returnable unless faulty, delivered late or not what you ordered.'
+export const EXCHANGE_ONLY_NOTE = 'Exchange only, unless faulty, delivered late or not what you ordered.'
 
 export function itemReturnsNote(item: ItemReturns): string | null {
   return item.noReturns ? NO_RETURNS_NOTE : item.exchangeOnly ? EXCHANGE_ONLY_NOTE : null
@@ -103,8 +103,8 @@ export function limitedReturnsIn(lines: readonly ItemReturns[]): LimitedReturns 
 export function limitedOrderSentence(limited: LimitedReturns): string {
   if (limited.none && limited.exchange) return 'The items in this order can be returned or exchanged only as stated with each item.'
   return limited.none
-    ? 'The items in this order can be returned only if they are faulty or not what you ordered.'
-    : 'The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty or not what you ordered.'
+    ? 'The items in this order can be returned only if they are faulty, delivered late or not what you ordered.'
+    : 'The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered.'
 }
 
 /** After the promise, for an order that also holds other items: ", except on items marked as not returnable". */
@@ -116,8 +116,8 @@ export function exceptClause(limited: LimitedReturns | undefined): string {
 /** The same as sentences, for the messages and the order confirmation. */
 export function limitedItemsSentence(limited: LimitedReturns): string {
   return [
-    ...(limited.none ? ['Items marked as not returnable can be returned only if they are faulty or not what you ordered.'] : []),
-    ...(limited.exchange ? ['Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered.'] : []),
+    ...(limited.none ? ['Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered.'] : []),
+    ...(limited.exchange ? ['Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered.'] : []),
   ].join(' ')
 }
 
@@ -126,7 +126,7 @@ export function returnsLine(terms: ReturnTerms, lines: readonly ItemReturns[]): 
   const limited = limitedReturnsIn(lines)
   if (limited?.all) {
     if (limited.none && limited.exchange) return 'Returns and exchanges as stated with each item'
-    return limited.none ? 'Returns are accepted if an item is faulty or not what you ordered' : `Free exchanges within ${terms.days} days, with doorstep pickup`
+    return limited.none ? 'Returns are accepted if an item is faulty, delivered late or not what you ordered' : `Free exchanges within ${terms.days} days, with doorstep pickup`
   }
   return `${sentenceCase(returnsPhrase(terms))}, with doorstep pickup${limited ? ', except where stated' : ''}`
 }

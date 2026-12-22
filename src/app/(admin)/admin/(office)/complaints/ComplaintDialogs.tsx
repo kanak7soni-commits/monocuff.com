@@ -68,7 +68,7 @@ export function ComplaintForm({ complaint, now }: { complaint?: ComplaintValues;
           <Field id={`${id}-order`} label="Order number" optional error={errors.order}>
             {(p) => <TextInput {...p} name="order" maxLength={20} autoComplete="off" defaultValue={complaint?.order} disabled={pending} />}
           </Field>
-          {complaint ? null : <Checkbox name="acknowledge" label="Acknowledge now" hint="Sends the customer the reference number and the date of the answer." defaultChecked disabled={pending} />}
+          {complaint ? null : <Checkbox name="acknowledge" label="Acknowledge now" hint="Sends the customer the reference number and the date by which we will answer." defaultChecked disabled={pending} />}
         </>
       )}
     </FormDialog>

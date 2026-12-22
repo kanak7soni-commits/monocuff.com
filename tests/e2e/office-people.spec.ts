@@ -195,7 +195,7 @@ test('office notices: an address told of a return, and only of what it asked for
   await look(page, 'Office notices')
   const add = await dialog(page, 'Add an address', 'Add an address')
   await add.getByLabel('Email address').fill(email)
-  for (const notice of ['New order', 'Return booked', 'Refund to pay', 'Size sold out']) await add.getByText(notice, { exact: true }).click()
+  for (const notice of ['New order', 'Return booked', 'Refund due', 'Size sold out']) await add.getByText(notice, { exact: true }).click()
   await add.getByRole('button', { name: 'Add address', exact: true }).click()
   await expect(add.getByText('Choose at least one notice.')).toBeVisible()
   await add.getByText('Return booked', { exact: true }).click()

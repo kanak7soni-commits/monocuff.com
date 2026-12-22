@@ -48,9 +48,9 @@ test('a return booked by staff: an item changed to a refund, the pickup changed,
   expect((await latestMessage(customer.email, 'return-scheduled')).body).toContain(number)
   await expect(main(page).getByText('Exchange for size M').filter({ visible: true }).first()).toBeVisible()
 
-  const item = await dialog(page, /^Change the outcome/, 'Change item')
+  const item = await dialog(page, /^Change the outcome/, 'Change outcome')
   await item.getByLabel('Outcome').selectOption({ label: 'Refund' })
-  await confirm(item, 'Change item')
+  await confirm(item, 'Change outcome')
   expect((await latestMessage(customer.email, 'return-changed')).body).toContain(number)
 
   const pickup = await dialog(page, 'Change pickup', 'Change pickup')
@@ -72,9 +72,9 @@ test('an item refused with a reason is sent back, and the return ends with nothi
   const customer = await newCustomer({ guest: true })
   const order = await deliveredOrder(customer, [OXFORD])
   const number = await book(page, order.number, 'M')
-  const item = await dialog(page, /^Change the outcome/, 'Change item')
+  const item = await dialog(page, /^Change the outcome/, 'Change outcome')
   await item.getByLabel('Outcome').selectOption({ label: 'Refund' })
-  await confirm(item, 'Change item')
+  await confirm(item, 'Change outcome')
   await confirm(await dialog(page, 'Mark as picked up', /picked up\?$/), `Mark return ${number} as picked up`)
 
   const receive = await dialog(page, 'Mark as received', 'Receive return')

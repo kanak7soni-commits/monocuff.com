@@ -265,7 +265,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
           Other garments
         </h2>
         <p className={styles.note}>
-          Add a size chart for another garment, such as a kurta or trousers, then choose it as the size system of the category. It appears on the size guide page while a product on the shop uses it.
+          Add a size chart for another garment, such as a kurta or trousers, then choose it as the size system of the category. It appears on the size guide page while a product in the shop uses it.
         </p>
         {readOnly ? null : (
           <button type="button" className={styles.add} onClick={add} disabled={charts.length >= ADDED_CHART_LIMITS.charts}>

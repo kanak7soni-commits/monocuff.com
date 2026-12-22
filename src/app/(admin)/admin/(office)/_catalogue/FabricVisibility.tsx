@@ -27,7 +27,7 @@ export function FabricVisibility({ fabric, compact = false }: FabricVisibilityPr
         <p>Customers will see the page at /fabrics/{slug}, and the fabric on the Fabrics page, in the menu and in search.</p>
       ) : (
         <>
-          <p>Customers will no longer see the page at /fabrics/{slug}, or the fabric on the Fabrics page, the home page, in the menu and in search.</p>
+          <p>Customers will no longer see the page at /fabrics/{slug}, or the fabric on the Fabrics page or the home page, in the menu or in search.</p>
           <p>
             {onSale ? `Its ${countLabel(onSale, 'product')} ${onSale === 1 ? 'stays' : 'stay'} in the shop, and the Fabric filter still lists it. ` : ''}You can show {name} again at any time.
           </p>

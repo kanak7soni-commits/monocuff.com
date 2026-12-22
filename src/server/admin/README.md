@@ -85,9 +85,9 @@ needs content.view.
 | Permission | owner | manager | assistant | Covers |
 |---|---|---|---|---|
 | `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`, `products.view`, `messages.view` | yes | yes | yes | Open and read the section |
-| `orders.fulfil` | yes | yes | yes | Mark as packed, Mark as dispatched, Add tracking update, Mark as delivered; Delivery attempt failed, Returned to us, Hold and Release from hold; Move back to To pack, Change courier or AWB, Remove latest update |
+| `orders.fulfil` | yes | yes | yes | Mark as packed, Mark as dispatched, Add tracking update, Mark as delivered; Record failed delivery, Mark as returned to us, Put on hold and Release from hold; Move back to To pack, Change courier or AWB, Remove latest update |
 | `orders.note` | yes | yes | yes | Internal notes: add one, remove one's own |
-| `orders.edit` | yes | yes | no | New order and replacements, Edit details, Change size, Paid another way, Undo Delivered, the couriers' cash on delivery payments, removing anyone's note |
+| `orders.edit` | yes | yes | no | New order and replacements, Edit details, Change size, Mark as paid, Undo Delivered, the couriers' cash on delivery payments, removing anyone's note |
 | `returns.process` | yes | yes | yes | Book a return for a customer, change an item or the pickup, Mark as picked up, Mark as received (accepted or refused, back into stock or not), Send the new size, Send back, Mark as exchanged, the refund account |
 | `messages.send` | yes | yes | yes | Write to a customer from an order, a return, a complaint or their page; send a message again, a test email, or the waiting messages now |
 | `complaints.view`, `complaints.record` | yes | yes | yes | Read complaints; record, acknowledge and correct one, add notes |
@@ -339,12 +339,12 @@ Track an order read the order at request time and show the new state on their ne
 | Edit details | `correctOrder` (order-changes.ts: name, address, mobile, email, billing name, GSTIN) | `orders.edit` | GST worked out again when the state changes | | `order-updated`, when ticked |
 | Change size | `changeItemSize` | `orders.edit` | packed → confirmed | the new size out, the old back when ticked | `order-items-changed` |
 | Cancel item | `cancelItem` (all of it, or a quantity) | `orders.cancel` | packed → confirmed; a paid order leaves a pending refund | back when ticked, Notify me | `order-items-changed` |
-| Hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released | | |
-| Paid another way | `markPaidAnotherWay` (UPI, bank transfer or cash, reference) | `orders.edit` | pending_payment → confirmed | | `order-confirmed` |
-| Delivery attempt failed | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | | | `delivery-attempted` |
-| Returned to us | `markReturnedToUs` | `orders.fulfil` | shipped → packed, parcel `back` | | |
+| Put on hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released | | |
+| Mark as paid | `markPaidAnotherWay` (UPI, bank transfer or cash, reference) | `orders.edit` | pending_payment → confirmed | | `order-confirmed` |
+| Record failed delivery | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | | | `delivery-attempted` |
+| Mark as returned to us | `markReturnedToUs` | `orders.fulfil` | shipped → packed, parcel `back` | | |
 | Send again | `shipOrder` with a new AWB | `orders.fulfil` | packed → shipped | | `order-dispatched` |
-| Lost by the courier | `reportLost` (send the same items again, or cancel) | `orders.cancel` | → confirmed, or cancelled | the items again; never back | `order-sent-again` or `order-cancelled` |
+| Record parcel as lost | `reportLost` (send the same items again, or cancel) | `orders.cancel` | → confirmed, or cancelled | the items again; never back | `order-sent-again` or `order-cancelled` |
 | Move back to To pack | `undoPacked` | `orders.fulfil` | packed → confirmed | | |
 | Change courier or AWB | `changeParcel` | `orders.fulfil` | | | `parcel-changed`, when ticked |
 | Remove latest update | `removeTrackingUpdate` | `orders.fulfil` | follows the updates left | | |

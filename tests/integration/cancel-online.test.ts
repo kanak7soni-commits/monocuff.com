@@ -119,7 +119,7 @@ describe('Cancelling an order online', () => {
     expect(await asBrowser(newBrowser(), () => cancelOwnOrder(order.number))).toMatchObject({ ok: false, message: expect.stringContaining('could not find') })
     expect(await markPacked(owner, { number: order.number })).toMatchObject({ ok: true })
     expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: null } })
-    expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toMatchObject({ ok: false, message: expect.stringContaining('already being prepared') })
+    expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toMatchObject({ ok: false, message: expect.stringContaining('can no longer be cancelled online') })
     expect(await status(order.number)).toBe('packed')
   })
 

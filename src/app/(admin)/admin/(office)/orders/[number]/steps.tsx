@@ -104,7 +104,7 @@ const reason = (hint?: string): ConfirmField => ({ name: 'reason', label: 'Reaso
 
 /** What the customer receives when the order is marked as dispatched, and how. */
 function dispatchMessage({ email, toMobile, invoice, code }: { email: boolean; toMobile: ByMobile; invoice: boolean; code: boolean }): string {
-  if (!email && !toMobile) return 'This order has no email address, so no message is sent. Please give the customer the tracking number by telephone.'
+  if (!email && !toMobile) return 'This order has no email address, so no message is sent. Please give the customer the tracking number by phone.'
   const written = ['the tracking number', invoice && email ? 'the GST invoice' : null, code && !(email && toMobile) ? 'the delivery code' : null].filter((part) => part !== null)
   return `The customer receives ${listed(written, 'and')} ${email ? 'by email' : toMobile}${code && email && toMobile ? `, and the delivery code ${toMobile}` : ''}.`
 }
@@ -138,8 +138,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
         <>
           {can(role, 'orders.edit') ? (
             <ConfirmDialog
-              trigger={{ label: 'Paid another way', variant: 'primary' }}
-              title="Paid another way"
+              trigger={{ label: 'Mark as paid', variant: 'primary' }}
+              title="Mark as paid"
               confirmLabel={`Mark order ${n} as paid`}
               pendingLabel="Saving"
               hidden={{ number: n }}
@@ -235,7 +235,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
 
       {!held && canCancelOrder(order.status) && can(role, 'orders.fulfil') ? (
         <ConfirmDialog
-          trigger={{ label: 'Hold', variant: 'secondary' }}
+          trigger={{ label: 'Put on hold', variant: 'secondary' }}
           title={`Put order ${n} on hold?`}
           confirmLabel="Put on hold"
           pendingLabel="Saving"
@@ -300,8 +300,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
 function ReturnedToUs({ number, primary = false }: { number: string; primary?: boolean }) {
   return (
     <ConfirmDialog
-      trigger={{ label: 'Returned to us', variant: primary ? 'primary' : 'secondary' }}
-      title="Returned to us"
+      trigger={{ label: 'Mark as returned to us', variant: primary ? 'primary' : 'secondary' }}
+      title="Mark as returned to us"
       confirmLabel={`Mark order ${number} as returned to us`}
       pendingLabel="Saving"
       hidden={{ number }}
@@ -334,8 +334,8 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
     onItsWay && can(role, 'orders.fulfil') ? (
       <ConfirmDialog
         key="attempt"
-        trigger={{ label: 'Delivery attempt failed', variant: 'secondary' }}
-        title="Delivery attempt failed"
+        trigger={{ label: 'Record failed delivery', variant: 'secondary' }}
+        title="Record a failed delivery attempt"
         confirmLabel="Record the attempt"
         pendingLabel="Saving"
         hidden={{ number: n }}
@@ -348,7 +348,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
             kind: 'select',
             options: [
               { value: 'again', label: 'The courier will try again' },
-              { value: 'back', label: 'The parcel is returning to us' },
+              { value: 'back', label: 'The parcel is being returned to us' },
             ],
           },
           { name: 'at', label: 'Attempted at', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
@@ -362,8 +362,8 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
     onItsWay && can(role, 'orders.cancel') ? (
       <ConfirmDialog
         key="lost"
-        trigger={{ label: 'Lost by the courier', variant: 'secondary' }}
-        title="Lost by the courier"
+        trigger={{ label: 'Record parcel as lost', variant: 'secondary' }}
+        title="Record the parcel as lost"
         confirmLabel="Record the parcel as lost"
         pendingLabel="Saving"
         hidden={{ number: n }}

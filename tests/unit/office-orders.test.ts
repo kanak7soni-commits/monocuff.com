@@ -101,7 +101,7 @@ describe('a parcel that does not arrive the first time', () => {
   it('tells the customer it was not delivered, with no step still to come', () => {
     const order = { status: 'packed' as const, estimatedDelivery: '2026-10-30', parcel: 'back' as const }
     expect(deliveryHeadline(order, now)).toBe('Delivery not completed')
-    expect(statusSentence(order, now)).toBe('Delivery not completed. Your parcel has returned to us, and we will contact you about the next step.')
+    expect(statusSentence(order, now)).toBe('Delivery not completed. Your parcel has been returned to us, and we will contact you about the next step.')
     const timeline = timelineFor({ ...order, placedAt: now, createdAt: now, shipmentEvents: first })
     expect(timeline?.upcoming).toEqual([])
     expect(timeline?.events.at(-1)?.label).toBe(BACK_LABEL)

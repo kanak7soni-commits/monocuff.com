@@ -482,7 +482,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
                 onChange={(e) => update(e.target.value === 'newest' ? { ...block, from: 'newest', count: block.count ?? 4 } : { ...block, from: 'picked' })}
               >
                 <option value="picked">Products you choose</option>
-                <option value="newest">The newest of a collection</option>
+                <option value="newest">Newest products in a collection</option>
               </Select>
             )}
           </Field>

@@ -32,7 +32,7 @@ const LOOK_ROW_LABELS: Record<string, string> = {
 export const FILTER_NAMES: Record<FilterKey, string> = { ...FACET_TITLE, sale: 'Sale' }
 
 /** The parts of the collection words kept by collection, as "search.men/oxford-shirts.title". */
-const PART_LABELS: Record<string, string> = { introductions: 'Introduction', search: 'Search results', pictures: 'Picture', sorts: 'Opening order' }
+const PART_LABELS: Record<string, string> = { introductions: 'Introduction', search: 'Search results', pictures: 'Picture', sorts: 'Default sort order' }
 
 /** The part and the collection's key a path belongs to, or null for a look row or the shared words. */
 export function partAt(path: string): { part: string; key: string } | null {

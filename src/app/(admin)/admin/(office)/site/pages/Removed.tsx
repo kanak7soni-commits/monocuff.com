@@ -10,7 +10,7 @@ export function Removed({ kind, items, canEdit, now }: { kind: 'page' | 'story';
   if (!items.length) return null
   const what = kind === 'page' ? 'pages' : 'stories'
   return (
-    <AdminSection id="removed" title="Removed" description={`These ${what} are kept with all their versions. Bring one back to edit and publish it again.`}>
+    <AdminSection id="removed" title="Removed" description={`These ${what} are kept with all their versions. Restore one to edit and publish it again.`}>
       <DataTable<RemovedItem>
         caption={`Removed ${what}`}
         rows={items}
@@ -19,7 +19,7 @@ export function Removed({ kind, items, canEdit, now }: { kind: 'page' | 'story';
           { key: 'title', header: kind === 'page' ? 'Page' : 'Story', width: '34%', phone: 'title', cell: (row) => row.title },
           { key: 'href', header: 'Web address', width: '26%', cell: (row) => <span className={styles.address}>{row.href}</span> },
           { key: 'removed', header: 'Removed', cell: (row) => `${formatStamp(row.at, now)}, ${row.by}` },
-          ...(canEdit ? [{ key: 'back', header: 'Bring back', cell: (row: RemovedItem) => <BringBack kind={kind} id={row.id} title={row.title} /> }] : []),
+          ...(canEdit ? [{ key: 'back', header: 'Restore', cell: (row: RemovedItem) => <BringBack kind={kind} id={row.id} title={row.title} /> }] : []),
         ]}
       />
     </AdminSection>

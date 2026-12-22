@@ -88,7 +88,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
 
   return (
     <div ref={box} className={styles.upload}>
-      <Field id={`${id}-file`} label="Photograph" hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. A large photograph is reduced before it is sent.`} error={errors.file}>
+      <Field id={`${id}-file`} label="Photograph" hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. A large photograph is resized automatically.`} error={errors.file}>
         {(p) => <input {...p} ref={fileRef} data-upload="file" type="file" accept={PHOTO_ACCEPT} className={styles.file} />}
       </Field>
       <Field id={`${id}-name`} label="Name" hint="Used to find it in the library, for example Oxford shirt cuff, October." error={errors.name}>

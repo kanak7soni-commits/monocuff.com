@@ -251,7 +251,7 @@ export function newsletterSource(source: string): string {
     case 'footer':
       return 'from the newsletter form'
     case 'phone':
-      return 'by telephone, added by the office'
+      return 'by phone, added by the office'
     case 'email':
       return 'by email, added by the office'
     case 'whatsapp':

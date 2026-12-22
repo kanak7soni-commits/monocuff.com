@@ -596,7 +596,7 @@ editorial photographs, sample reviews, sample offer and code, carrier.
 - **The next invoice number.** Trial orders take invoice numbers too. Clear the sample data (Settings,
   Store details) and check the next number (Settings, Contact and legal) before the first real sale.
 - **A promise kept by hand** (no office screen does it yet): the return of an item received in an
-  exchange, within the window from the first delivery. The help page asks the customer to call or message
+  exchange, within the window from the original delivery. The help page asks the customer to call or message
   customer care; staff refund it on the order and correct the stock.
 - **Words written as plain words, not facts:** the catalogue's facts the journal's fabric guide
   repeats (the weights and the 55 to 45 blend); change them with the range. The room a shirt gives
@@ -854,7 +854,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **The order of products** is one order for the whole shop: every category, All products and search
   follow it, and a new product starts first. New in opens with the newest and Sale with the largest
   reduction until the owner orders them by hand.
-- **Filters.** Any filter can be turned off, and each collection has an opening order. Price ranges are
+- **Filters.** Any filter can be turned off, and each collection has a default sort order. Price ranges are
   two to four round bands worked out from the collection's prices, colours are grouped by the family
   the owner gives them, and a filter with one choice is not shown.
 - **Sales with dates** may be set on several products at once, as a percentage (to the whole rupee) or

@@ -15,11 +15,11 @@ import { garmentWord } from './product-page'
 import type { BodyCharts } from './size-chart'
 import { isSizeSystem, LONGEST_SIZE, SIZE_PATTERN, type SizeSystem } from './sizes'
 
-/** How an item can be sent back, as staff choose it. A faulty or incorrect item always can be. */
+/** How an item can be sent back, as staff choose it. A faulty, late or incorrect one always can be. */
 export const PRODUCT_RETURNS = [
-  { value: 'policy', label: 'As the returns policy', summary: 'As the returns policy' },
-  { value: 'exchange', label: 'Exchange only', summary: 'Exchange only, unless faulty or incorrect' },
-  { value: 'none', label: 'Not returnable', summary: 'Cannot be returned or exchanged, unless faulty or incorrect' },
+  { value: 'policy', label: 'Standard returns policy', summary: 'Standard returns policy' },
+  { value: 'exchange', label: 'Exchange only', summary: 'Exchange only, unless faulty, delivered late or incorrect' },
+  { value: 'none', label: 'Not returnable', summary: 'Cannot be returned or exchanged, unless faulty, delivered late or incorrect' },
 ] as const
 export type ProductReturns = (typeof PRODUCT_RETURNS)[number]['value']
 

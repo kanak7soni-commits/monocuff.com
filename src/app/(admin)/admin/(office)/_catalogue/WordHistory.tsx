@@ -40,7 +40,7 @@ export async function WordHistory({ entity, entityId, current, canEdit }: WordHi
                       </span>
                       {/* A name is never blank, so there is nothing to put back before the first one. */}
                       {canEdit && (word.from ?? '') !== (current[word.field] ?? '') && (word.from || word.field !== 'name') ? (
-                        <ActionButton label="Put back" hiddenText={` ${word.label.toLowerCase()} ${quoted(word.from)}`} pendingLabel="Putting it back" action={putWordBackAction} hidden={{ entity, entityId, entry: String(entry.id), field: word.field }} variant="text" />
+                        <ActionButton label="Restore" hiddenText={` ${word.label.toLowerCase()} ${quoted(word.from)}`} pendingLabel="Restoring" action={putWordBackAction} hidden={{ entity, entityId, entry: String(entry.id), field: word.field }} variant="text" />
                       ) : null}
                     </li>
                   ))}

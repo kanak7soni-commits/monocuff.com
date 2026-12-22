@@ -207,7 +207,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
               <WordsField id={`${uid}intro-text`} name={`introductions.${key}`} label="Introduction" hint={introHint} value={intro} onChange={setIntro} error={errors[`introductions.${key}`]} multiline rows={4} max={400} links optional />
             </Part>
 
-            <Part id={`${uid}sort`} title="Opening order" hint="The order customers see first. They can choose another in Sort.">
+            <Part id={`${uid}sort`} title="Default sort order" hint="The order customers see first. They can choose another in Sort.">
               <Field id={`${uid}sort-choice`} label="Opens with">
                 {(p) => (
                   <Select {...p} value={value.sorts?.[key] ?? ''} onChange={(e) => setPart('sorts', (e.target.value || undefined) as OpeningSort | undefined)}>

@@ -476,7 +476,7 @@ test.describe('more that staff do with orders', () => {
     const neha = await office(browser, 'assistant', viewport)
     await open(neha, `/admin/orders/${order.number}`)
     await dispatch(neha, order.number, newAwb())
-    await step(neha, 'Delivery attempt failed', 'Delivery attempt failed', 'Record the attempt', (dialog) => dialog.getByLabel('What happens next').selectOption('back'))
+    await step(neha, 'Record failed delivery', 'Record a failed delivery attempt', 'Record the attempt', (dialog) => dialog.getByLabel('What happens next').selectOption('back'))
     await expect(chips(neha)).toContainText('Returning to us')
     await tracked(page, order.number)
     await expect(main(page).getByRole('heading', { name: 'Delivery not completed' })).toBeVisible()
@@ -484,7 +484,7 @@ test.describe('more that staff do with orders', () => {
     await open(neha, '/admin/orders')
     await neha.getByRole('navigation', { name: 'Orders by status' }).getByRole('link', { name: /^Returning to us/ }).click()
     await main(neha).getByRole('link', { name: order.number, exact: true }).click()
-    await step(neha, 'Returned to us', 'Returned to us', `Mark order ${order.number} as returned to us`)
+    await step(neha, 'Mark as returned to us', 'Mark as returned to us', `Mark order ${order.number} as returned to us`)
     await expect(chips(neha)).toContainText('Returned to us')
     const second = `8842${String(Date.now()).slice(-7)}`
     await dispatch(neha, order.number, second, 'Send again')
@@ -499,7 +499,7 @@ test.describe('more that staff do with orders', () => {
     const order = await makeOrder({ cod: true })
     const arjun = await office(browser, 'manager', viewport)
     await open(arjun, `/admin/orders/${order.number}`)
-    await step(arjun, 'Hold', `Put order ${order.number} on hold?`, 'Put on hold', (dialog) => dialog.getByLabel('Reason').fill('Customer is confirming the address'))
+    await step(arjun, 'Put on hold', `Put order ${order.number} on hold?`, 'Put on hold', (dialog) => dialog.getByLabel('Reason').fill('Customer is confirming the address'))
     await expect(chips(arjun)).toContainText('On hold')
     await expect(main(arjun).getByRole('button', { name: 'Mark as packed' })).toHaveCount(0)
     await main(arjun).getByRole('button', { name: 'Release from hold' }).click()
@@ -531,7 +531,7 @@ test.describe('more that staff do with orders', () => {
     const [paid, dropped] = [await makeUnpaid(), await makeUnpaid()]
     const arjun = await office(browser, 'manager', viewport)
     await open(arjun, `/admin/orders/${paid.number}`)
-    await step(arjun, 'Paid another way', 'Paid another way', `Mark order ${paid.number} as paid`, (dialog) => dialog.getByLabel('Payment reference (UTR)').fill('612233445566'))
+    await step(arjun, 'Mark as paid', 'Mark as paid', `Mark order ${paid.number} as paid`, (dialog) => dialog.getByLabel('Payment reference (UTR)').fill('612233445566'))
     await expect(chips(arjun)).toContainText('To pack')
     await expect(chips(arjun)).toContainText('Paid')
 

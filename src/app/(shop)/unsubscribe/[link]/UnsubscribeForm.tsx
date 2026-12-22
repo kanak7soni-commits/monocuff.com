@@ -25,7 +25,7 @@ export function UnsubscribeForm({ link, email }: { link: string; email: string }
   return (
     <form action={action} className={styles.form}>
       <input type="hidden" name="link" value={link} />
-      <p className={styles.text}>{email} will no longer receive our newsletter about new arrivals, collections and offers. We will still write to you about your orders.</p>
+      <p className={styles.text}>If you unsubscribe, {email} will no longer receive our newsletter about new arrivals, collections and offers. We will still write to you about your orders.</p>
       {result ? <Notice tone="error">{result.message}</Notice> : null}
       <Button type="submit" loading={pending} loadingLabel="Unsubscribing">
         Unsubscribe

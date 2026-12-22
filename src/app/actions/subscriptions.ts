@@ -44,7 +44,7 @@ export async function subscribeAction(email: unknown): Promise<{ ok: boolean; me
 export async function unsubscribeAction(_previous: unknown, form: FormData): Promise<{ ok: boolean; message: string }> {
   const link = form.get('link')
   const email = typeof link === 'string' ? unsubscribeEmail(link) : null
-  if (!email) return { ok: false, message: 'This link is not valid. Please open the link in your latest email again.' }
+  if (!email) return { ok: false, message: 'This link is not valid. Please open the link in our most recent email to you.' }
   await db.transaction((tx) => leaveNewsletter(tx, email))
   return { ok: true, message: 'You have been unsubscribed.' }
 }

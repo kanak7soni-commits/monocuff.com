@@ -32,7 +32,7 @@ async function Unsubscribe({ params }: { params: Promise<{ link: string }> }) {
   const care = (await getSettings()).contact.clientServices
   return (
     <p className={styles.text}>
-      This link is not valid. Please open the link in your latest email again, or write to <a href={`mailto:${care.email}`}>{care.email}</a> and we will unsubscribe you.
+      This link is not valid. Please open the link in our most recent email to you, or write to <a href={`mailto:${care.email}`}>{care.email}</a> and we will unsubscribe you.
     </p>
   )
 }

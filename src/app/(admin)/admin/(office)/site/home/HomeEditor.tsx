@@ -397,7 +397,7 @@ export function HomeEditor(props: HomeEditorProps) {
                   optional
                 />
               </OneSideDisclosure>
-              <LinkField legend="Button" optional value={value.primary ?? NO_LINK} onChange={(primary) => set({ primary })} linkChoices={linkChoices} facts={facts} errors={linkErrors('primary')} labelHint="For example Shop Oxford shirts. If the linked page is not on the shop, the button leads to New in, or to another collection while New in is hidden." />
+              <LinkField legend="Button" optional value={value.primary ?? NO_LINK} onChange={(primary) => set({ primary })} linkChoices={linkChoices} facts={facts} errors={linkErrors('primary')} labelHint="For example Shop Oxford shirts. If the linked page is not in the shop, the button leads to New in, or to another collection while New in is hidden." />
               <LinkField legend="Second link" optional value={value.secondary ?? NO_LINK} onChange={(secondary) => set({ secondary })} linkChoices={linkChoices} facts={facts} errors={linkErrors('secondary')} labelHint="Shown beside the button, for example Find your size. Hidden if the linked page is unpublished." />
               <OneSideDisclosure side={side} what="second link" written={Boolean(value.secondaryOneSide?.[side])} problem={Boolean(errors[`secondaryOneSide.${side}.label`] || errors[`secondaryOneSide.${side}.href`])}>
                 <LinkField

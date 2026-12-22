@@ -171,7 +171,7 @@ function Outcome({ line, choice, reason, refundTo, after, error, uid, onChange }
         onChange={() => onChange({ resolution: 'refund' })}
         title="Refund"
         disabled={!refundOffered}
-        disabledReason={refundOffered ? undefined : 'Offered only if the item is faulty or not what you ordered.'}
+        disabledReason={refundOffered ? undefined : 'Available only if the item is faulty, delivered late or not what you ordered.'}
         description={
           <>
             <span className="price">{formatINR(refundOf(line, choice.quantity))}</span> to {refundTo}
@@ -266,7 +266,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   // "size M of the Oxford Shirt and size L of the Poplin Shirt"; "the new size" until every size is chosen.
   const newSizes = exchanges.every((r) => r.choice.exchangeSize) ? exchanges.map((r) => ({ size: sizeName(r.line, r.choice.exchangeSize), of: r.line.shortName })) : null
   const after = props.exchangeAt === 'after'
-  const unfit = `If the new size does not fit, please call or message customer care within ${terms.days} days of the first delivery, and we will arrange its return.`
+  const unfit = `If the new size does not fit, please call or message customer care within ${terms.days} days of the original delivery, and we will arrange its return.`
   const anySize = exchanges.length > 1 ? 'new sizes' : 'new size'
   const exchangeItems = newSizes ? newSizes.map((n) => `size ${n.size}${newSizes.length > 1 ? ` of the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
   const refundTotal = Math.max(0, refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0) - fee)
@@ -384,7 +384,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       }
       if (choice.resolution === 'exchange' && !choice.exchangeSize) {
         const none = sizesFor(line, reasonOf(choice.reason)).length === 0
-        errors[`${line.orderLineId}-size`] = none ? 'No size is available to exchange this item for. Please contact customer care.' : 'Choose the new size you would like.'
+        errors[`${line.orderLineId}-size`] = none ? 'No size is available for this exchange. Please contact customer care.' : 'Choose the new size you would like.'
         first ??= none ? `${uid}-reason-${line.orderLineId}` : `${uid}-size-${line.orderLineId}`
       }
     }

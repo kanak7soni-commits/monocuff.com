@@ -193,7 +193,7 @@ export function DeliverySection({ detail, role, now }: { detail: OrderDetail; ro
   const parcel = shipment?.state ?? null
   const atStall = handedOverAtStall({ ...order, shipment })
   const headline = deliveryHeadline({ status: order.status, parcel, estimatedDelivery: order.estimatedDelivery, deliveredAt: delivered ? new Date(delivered.at) : null }, now)
-  const where = parcel === 'back' && order.status === 'packed' ? 'The parcel has returned to us. Send the order again, or cancel it.' : parcel === 'coming_back' ? 'The parcel is returning to us.' : headline
+  const where = parcel === 'back' && order.status === 'packed' ? 'The parcel has been returned to us. Send the order again, or cancel it.' : parcel === 'coming_back' ? 'The parcel is being returned to us.' : headline
   const timeline = timelineFor({
     status: order.status,
     placedAt: order.placedAt,

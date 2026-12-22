@@ -300,7 +300,7 @@ test.describe('what the product page says', () => {
       await expect(page).toHaveURL(`/admin/products/${slug}`)
       await expect(page.getByRole('main')).toContainText('Badge, You may also like, more details and whether it can be returned')
 
-      await shopShows(page, `/products/${slug}`, 'This item cannot be returned or exchanged, unless it is faulty or not what you ordered.')
+      await shopShows(page, `/products/${slug}`, 'This item cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered.')
       const details = page.getByRole('main').getByRole('button', { name: 'Product details' }).or(page.locator('summary', { hasText: 'Product details' })).first()
       // On a computer two panels above it open as the page finishes loading, which moves this one while it is pressed.
       await expect(async () => {
@@ -311,7 +311,7 @@ test.describe('what the product page says', () => {
       // Said again in the bag, before it is paid for.
       await page.getByRole('main').getByRole('button', { name: 'M', exact: true }).click()
       await page.getByRole('main').getByRole('button', { name: 'Add to bag' }).first().click()
-      await expect(page.getByRole('dialog').getByText('Not returnable unless faulty or not what you ordered.')).toBeVisible()
+      await expect(page.getByRole('dialog').getByText('Not returnable unless faulty, delivered late or not what you ordered.')).toBeVisible()
       await shopShows(page, '/men/formal-shirts', 'Limited edition')
 
       // Taken off in the office, the shop says what it said before.

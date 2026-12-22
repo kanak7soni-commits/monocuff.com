@@ -1007,13 +1007,13 @@ describe('what a product page can say of its own', () => {
         // Checkout opened before it was made so did not say it: the customer is told before anything is placed.
         const total = (await getDeliveryTotals(bag, await getShopRules())).standard.cod.total
         const asShown = (noReturns?: true) => ({ ...checkoutDetails, expected: { lines: [{ variantId: m.id, quantity: 1, noReturns }], total } })
-        expect(await placeOrder(asShown())).toMatchObject({ ok: false, changed: { lines: true }, message: expect.stringContaining('The Denim Shirt is now sold as not returnable, unless faulty or not what you ordered.') })
+        expect(await placeOrder(asShown())).toMatchObject({ ok: false, changed: { lines: true }, message: expect.stringContaining('The Denim Shirt can no longer be returned or exchanged, unless faulty, delivered late or not what you ordered.') })
         const placed = await placeOrder(asShown(true))
         if (!placed.ok) throw new Error(placed.message)
         return placed.orderNumber
       })
       const [mail] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.channel, 'email'), sql`${outbox.body} like ${`%${number}%`}`)).orderBy(desc(outbox.id)).limit(1)
-      expect(mail!.body).toContain('The items in this order can be returned only if they are faulty or not what you ordered.')
+      expect(mail!.body).toContain('The items in this order can be returned only if they are faulty, delivered late or not what you ordered.')
       // Made returnable again, orders already placed keep what the customer was told.
       await db.update(products).set({ details: before }).where(eq(products.slug, slug))
       await db.update(orders).set({ status: 'delivered' }).where(eq(orders.number, number))
@@ -1021,7 +1021,7 @@ describe('what a product page can say of its own', () => {
         const info = (await getReturnable(number))!
         expect(info).toMatchObject({ open: true, lines: [{ noReturns: true }] })
         const ask = (reason: string) => requestReturn({ orderNumber: number, lines: [{ orderLineId: info.lines[0]!.orderLineId, quantity: 1, reason, resolution: 'refund' }], pickupDate: info.pickupDates[0], refundTo: 'original' })
-        expect(await ask('Too big')).toEqual({ ok: false, message: 'The Denim Shirt cannot be returned or exchanged, unless it is faulty or not what you ordered.' })
+        expect(await ask('Too big')).toEqual({ ok: false, message: 'The Denim Shirt cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered.' })
         expect(await ask('Arrived damaged')).toMatchObject({ ok: true })
       })
     } finally {

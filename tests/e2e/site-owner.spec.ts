@@ -142,7 +142,7 @@ test('a campaign page: begun as an unfinished draft, finished with a button and 
   await linkTo(page, button.getByRole('group', { name: 'Button' }), 'Linen shirts')
   const products = await add(/^Products/)
   await products.getByLabel('Title').fill('New in linen')
-  await products.getByLabel('Products to show').selectOption({ label: 'The newest of a collection' })
+  await products.getByLabel('Products to show').selectOption({ label: 'Newest products in a collection' })
   await products.getByLabel('Collection').selectOption({ label: 'Linen shirts' })
   await expectNoOverflow(page)
 
@@ -224,7 +224,7 @@ test('a page’s web address: changed with the footer’s link following, the ol
   await removePage(page)
   expect((await shop.goto(`/help/${second}`))?.status()).toBe(404)
   const removed = page.getByRole('region', { name: 'Removed' })
-  await removed.getByRole('button', { name: 'Bring back as a draft (Collar care)' }).first().click()
+  await removed.getByRole('button', { name: 'Restore as a draft (Collar care)' }).first().click()
   await expect(page).toHaveURL(editorUrl)
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Collar care')
   expect((await shop.goto(`/help/${second}`))?.status()).toBe(404)

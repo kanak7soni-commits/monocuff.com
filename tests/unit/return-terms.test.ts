@@ -53,10 +53,10 @@ describe('items sold on other terms', () => {
   })
   it('says so under the item, and in the bag’s line on returns', () => {
     expect(itemReturnsNote({})).toBeNull()
-    expect(itemReturnsNote(exchange)).toBe('Exchange only, unless faulty or not what you ordered.')
+    expect(itemReturnsNote(exchange)).toBe('Exchange only, unless faulty, delivered late or not what you ordered.')
     expect(returnsLine(free, [{}])).toBe('Free returns within 15 days, with doorstep pickup')
     expect(returnsLine(free, [none, {}])).toBe('Free returns within 15 days, with doorstep pickup, except where stated')
-    expect(returnsLine(free, [none])).toBe('Returns are accepted if an item is faulty or not what you ordered')
+    expect(returnsLine(free, [none])).toBe('Returns are accepted if an item is faulty, delivered late or not what you ordered')
     expect(returnsLine(free, [exchange])).toBe('Free exchanges within 15 days, with doorstep pickup')
     expect(returnsLine(paid, [{}])).toBe('Returns within 15 days for a fee of ₹99, with doorstep pickup')
   })
@@ -68,7 +68,7 @@ describe('items sold on other terms', () => {
     expect(both).toEqual({ all: true, none: true, exchange: true })
     expect(limitedOrderSentence(both)).toBe('The items in this order can be returned or exchanged only as stated with each item.')
     expect(exceptClause(limitedReturnsIn([exchange, {}]))).toBe(', except on items marked as exchange only')
-    expect(limitedItemsSentence(limitedReturnsIn([none, {}])!)).toBe('Items marked as not returnable can be returned only if they are faulty or not what you ordered.')
+    expect(limitedItemsSentence(limitedReturnsIn([none, {}])!)).toBe('Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered.')
   })
   it('never limits a return for a fault of ours', () => {
     for (const item of [{}, none, exchange]) expect(itemChoices(item, true, true)).toEqual({ refund: true, exchange: true })

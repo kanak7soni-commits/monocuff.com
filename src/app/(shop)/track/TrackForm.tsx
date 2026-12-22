@@ -121,7 +121,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
               <p className={styles.muted}>We are sorry for the delay. Your order was expected on {order.estimated}.</p>
             ) : null}
             {order.status === 'cancelled' ? (
-              <p>This order has been cancelled. Any payment made will be refunded to the original payment method.</p>
+              <p>This order has been cancelled. Any payment made will be refunded to your original payment method.</p>
             ) : (
               <p className={styles.muted}>Delivering to {order.deliverTo}</p>
             )}

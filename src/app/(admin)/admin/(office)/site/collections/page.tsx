@@ -57,7 +57,7 @@ async function Collections() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          Open a collection to edit its introduction, picture, opening order, search results and Shop the look section. All collections share one draft, so publishing one publishes them all.
+          Open a collection to edit its introduction, picture, default sort order, search results and Shop the look section. All collections share one draft, so publishing one publishes them all.
         </p>
         {document.info.hasDraft ? (
           <Notice tone="info" title={document.info.scheduledAt ? 'Scheduled changes' : 'Unpublished changes'}>

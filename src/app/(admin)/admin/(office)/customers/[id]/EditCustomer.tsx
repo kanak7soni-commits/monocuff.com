@@ -31,7 +31,7 @@ export function EditCustomer({ id, name, mobile, email, emailSignsIn }: { id: st
           <Field id={`${field}-email`} label="Email address" optional={!emailSignsIn} hint={emailSignsIn ? 'The customer signs in with a code sent to this address.' : 'For order updates. The customer does not sign in with this address.'} error={errors.email}>
             {(p) => <TextInput {...p} name="email" type="email" defaultValue={email} maxLength={254} autoComplete="off" disabled={pending} />}
           </Field>
-          <Field id={`${field}-reason`} label="Reason" hint="Kept in History, for example: requested by telephone, order number confirmed." error={errors.reason}>
+          <Field id={`${field}-reason`} label="Reason" hint="Kept in History, for example: requested by phone, order number confirmed." error={errors.reason}>
             {(p) => <TextInput {...p} name="reason" maxLength={300} autoComplete="off" disabled={pending} />}
           </Field>
         </>

@@ -160,7 +160,7 @@ async function CustomerOffice({ params }: { params: Params }) {
                   title={guest ? 'Erase personal data?' : 'Close account and erase data?'}
                   confirmLabel={guest ? 'Erase personal data' : 'Close account and erase data'}
                   pendingLabel="Erasing"
-                  cancelLabel="Keep"
+                  cancelLabel="Keep data"
                   hidden={{ customer: customer.id }}
                   action={eraseCustomerAction}
                 >
@@ -207,7 +207,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           </AdminSection>
 
           <AdminSection title="Cash on delivery">
-            <p className={detail.cod}>{customer.codBlocked ? 'Not offered to this customer. Checkout shows the other ways to pay.' : 'Offered to this customer, as set in Policies.'}</p>
+            <p className={detail.cod}>{customer.codBlocked ? 'Not offered to this customer. Checkout shows the other payment methods.' : 'Offered to this customer, as set in Policies.'}</p>
             {canEdit ? (
               <ConfirmDialog
                 trigger={{ label: customer.codBlocked ? 'Offer cash on delivery' : 'Stop cash on delivery', variant: 'secondary' }}

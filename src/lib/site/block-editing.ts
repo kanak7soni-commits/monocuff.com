@@ -35,7 +35,7 @@ export const BLOCK_KINDS: readonly BlockKind[] = [
   { type: 'gallery', label: BLOCK_LABELS.gallery, description: 'Two or three photographs in a row.' },
   { type: 'quote', label: BLOCK_LABELS.quote, description: 'A short quotation in large text, with its source.' },
   { type: 'product', label: BLOCK_LABELS.product, description: 'A product from the shop, with its price and a link.' },
-  { type: 'products', label: BLOCK_LABELS.products, description: 'Up to eight products, or the newest of a collection.' },
+  { type: 'products', label: BLOCK_LABELS.products, description: 'Up to eight products, or the newest products in a collection.' },
   { type: 'button', label: BLOCK_LABELS.button, description: 'A link drawn as a button.' },
   { type: 'sizeChart', label: BLOCK_LABELS.sizeChart, description: 'A size chart from Catalogue, Size guide.' },
 ]
@@ -136,7 +136,7 @@ export function blockExcerpt(block: Block, productName?: (slug: string) => strin
       return clip(block.label)
     case 'products': {
       if (block.title) return clip(block.title)
-      if (block.from === 'newest') return block.collection ? 'The newest of a collection' : ''
+      if (block.from === 'newest') return block.collection ? 'Newest products in a collection' : ''
       return clip(block.slugs.map((slug) => productName?.(slug) ?? slug).join(', '))
     }
     case 'sizeChart':

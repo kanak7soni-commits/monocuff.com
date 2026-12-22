@@ -1,4 +1,4 @@
 import type { OpeningSort } from '@/lib/listing'
 
 /** Said while the collection opens in another order than the one of its products here. */
-export const opensWithNote = (sort: OpeningSort) => `Not used now: the collection opens with ${sort === 'new' ? 'the newest' : sort === 'price-asc' ? 'the lowest price' : 'the highest price'} first. Change Opening order below to use it.`
+export const opensWithNote = (sort: OpeningSort) => `This order is not in use: the collection shows the ${sort === 'new' ? 'newest products' : sort === 'price-asc' ? 'lowest prices' : 'highest prices'} first. To use it, change Default sort order below.`

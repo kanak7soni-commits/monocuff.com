@@ -60,14 +60,14 @@ export function BringBack({ kind, id, title }: { kind: 'page' | 'story'; id: num
   const router = useRouter()
   return (
     <ActionButton
-      label="Bring back as a draft"
+      label="Restore as a draft"
       hiddenText={` (${title})`}
-      pendingLabel="Bringing it back"
+      pendingLabel="Restoring"
       variant="text"
       hidden={{ kind, id: String(id) }}
       action={bringBackAction}
       onDone={(result) => {
-        toast({ message: result.message ?? 'Brought back as a draft.' })
+        toast({ message: result.message ?? 'Restored as a draft.' })
         router.push(`/admin/site/${kind === 'page' ? 'pages' : 'journal'}/${id}`)
       }}
     />
@@ -98,7 +98,7 @@ export function PageLinks({ id, isPublished, fixed, linkedFrom, addTo }: { id: n
         <LinkedFrom places={linkedFrom} />
       ) : (
         <p className={styles.note}>
-          {fixed ? 'The shop’s own screens link to this page. No menu, page or button does.' : isPublished ? 'Not linked from anywhere. Customers can open it only by its web address.' : 'Not linked from anywhere. Once it is published, you can add it to the menu or the footer here.'}
+          {fixed ? 'Fixed parts of the shop link to this page. No menu, page or button links to it.' : isPublished ? 'Not linked from anywhere. Customers can open it only by its web address.' : 'Not linked from anywhere. Once it is published, you can add it to the menu or the footer here.'}
         </p>
       )}
       {addTo.length ? (
@@ -216,7 +216,7 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
             To send visitors who open {href} to another page, <Link href={`/admin/site/addresses?from=${encodeURIComponent(href)}`}>add it to Old addresses</Link>.{' '}
           </>
         )}
-        {linked ? (what === 'page' ? 'It can be removed once the links above are gone.' : 'It can be removed once nothing links to it or features it. Change these first:') : `Removing it takes the ${what} out of the list. It is kept under Removed, where you can bring it back as a draft.`}
+        {linked ? (what === 'page' ? 'It can be removed once the links above are gone.' : 'It can be removed once nothing links to it or features it. Change these first:') : `Removing it takes the ${what} out of the list. It is kept under Removed, where you can restore it as a draft.`}
       </p>
       {linked && what === 'story' ? (
         <ul className={styles.places}>
@@ -257,7 +257,7 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
             }}
           >
             <p>
-              {isPublished ? `Customers who open ${href} will see Page not found. ` : ''}The {what} is kept with its versions under Removed, at the end of {what === 'page' ? 'Pages' : 'Journal'}, where you can bring it back as a draft.
+              {isPublished ? `Customers who open ${href} will see Page not found. ` : ''}The {what} is kept with its versions under Removed, at the end of {what === 'page' ? 'Pages' : 'Journal'}, where you can restore it as a draft.
             </p>
           </ConfirmDialog>
         )}

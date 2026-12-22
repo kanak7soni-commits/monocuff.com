@@ -27,9 +27,9 @@ export interface CollectionProductsProps {
 function note({ kind, ownOrder }: CollectionOrder, name: string): string {
   if (kind === 'new-in' || kind === 'sale') {
     const automatic = kind === 'new-in' ? 'newest first' : 'with the largest reduction first'
-    return ownOrder ? `${name} follows your order. Products that join it later start first.` : `${name} is in automatic order, ${automatic}. Move a product to set your own order.`
+    return ownOrder ? `${name} follows your order. Products added later appear first.` : `${name} is in automatic order, ${automatic}. Move a product to set your own order.`
   }
-  return `The order customers see first, called Recommended in the shop. ${kind === 'all' ? 'Each category follows the same order.' : `The first product is also shown beside ${name} in the menu, unless you chose another picture there.`} New products start first.`
+  return `The order customers see first, called Recommended in the shop. ${kind === 'all' ? 'Each category follows the same order.' : `The first product is also shown beside ${name} in the menu, unless you chose another picture there.`} New products appear first.`
 }
 
 /** The products of a collection in the order customers see first, each moved First, Up or Down and saved at once. */

@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Account details',
-    description: 'Update your name, email address and communication preferences.',
+    description: 'Update your name, email address and message preferences.',
     path: '/account/details',
     noIndex: true,
     store: settings.store,

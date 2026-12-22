@@ -8,7 +8,7 @@ import { istDateValue } from './admin-orders'
 
 /** How a person agreed when staff add them to the list (Add a subscriber), kept as the subscriber's source. */
 export const CONSENT_WAYS = [
-  { value: 'phone', label: 'By telephone' },
+  { value: 'phone', label: 'By phone' },
   { value: 'email', label: 'By email' },
   { value: 'whatsapp', label: 'On WhatsApp' },
   { value: 'in-person', label: 'In person' },

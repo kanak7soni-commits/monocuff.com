@@ -113,7 +113,7 @@ function wholeNumber(text: string): number | null {
 /** Reads an uploaded file: its headings, then each row, with the rows that cannot be used named. */
 export function readSheet(text: string): SheetRead {
   // A workbook saved by Excel or Numbers is a zip file, whatever its name says.
-  if (text.startsWith('PK')) return { ok: false, message: 'This is a workbook. In your spreadsheet, save it as CSV first, then choose that file.' }
+  if (text.startsWith('PK')) return { ok: false, message: 'This is an Excel or Numbers file. Please save it as a CSV file in your spreadsheet program, then choose the CSV file.' }
   if (text.length > SHEET_MAX_TEXT) return { ok: false, message: 'This file is too large. Please upload fewer products at a time.' }
   const [headings = [], ...rows] = parseCsv(text)
   const at = new Map(headings.map((heading, index) => [heading.trim().toLowerCase(), index]))

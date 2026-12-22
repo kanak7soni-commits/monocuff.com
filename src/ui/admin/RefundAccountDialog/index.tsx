@@ -22,7 +22,7 @@ export function RefundAccountDialog({ number, saved, action }: { number: string;
       hidden={{ number }}
       action={action}
       fieldNames={ACCOUNT_FIELD_NAMES}
-      intro={<p>The account must be in the customer’s name. It is offered when you issue the refund, and is shown masked once saved.</p>}
+      intro={<p>The account must be in the customer’s name. It is offered when you issue the refund. Once saved, it is shown only in part.</p>}
     >
       {({ errors, pending }) => (
         <RadioCardGroup legend="Refund to" error={errors.method}>

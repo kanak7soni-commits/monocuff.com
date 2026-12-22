@@ -246,8 +246,8 @@ async function ReturnOffice({ params }: { params: Params }) {
                           changes.has(l.id) ? (
                             <ConfirmDialog
                               trigger={{ label: 'Change', variant: 'text', hiddenText: ` the outcome of ${piecesInSentence([l.name])}` }}
-                              title="Change item"
-                              confirmLabel="Change item"
+                              title="Change outcome"
+                              confirmLabel="Change outcome"
                               pendingLabel="Saving"
                               hidden={{ number: ret.number, lineId: String(l.id) }}
                               action={changeReturnItemAction}

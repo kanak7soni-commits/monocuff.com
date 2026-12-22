@@ -52,7 +52,7 @@ describe('reading a file', () => {
   })
 
   it('refuses a workbook, a file without the columns it needs, an empty one and one too long', () => {
-    expect(readSheet('PK\u0003\u0004…')).toMatchObject({ ok: false, message: expect.stringContaining('save it as CSV') })
+    expect(readSheet('PK\u0003\u0004…')).toMatchObject({ ok: false, message: expect.stringContaining('save it as a CSV file') })
     expect(readSheet('Name,Price\nA,1')).toMatchObject({ ok: false, message: expect.stringContaining('no SKU column') })
     expect(readSheet('SKU,Name\nA,1')).toMatchObject({ ok: false, message: expect.stringContaining('changes nothing') })
     expect(readSheet(HEAD)).toMatchObject({ ok: false, message: 'This file has no products in it.' })

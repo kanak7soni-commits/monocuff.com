@@ -629,7 +629,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
       const restock = !accepted ? 0 : typed.restock === true ? received : typed.restock === false ? 0 : typed.restock
       if (restock > received) fieldErrors[`${at}.restock`] = `Enter ${received} or fewer.`
       if (!accepted && !typed.refusal) fieldErrors[`${at}.refusal`] = 'Enter the reason, in words for the customer.'
-      if (!accepted && line.exchangeSize && newSizeGone(ret)) fieldErrors[`${at}.accepted`] = 'The customer already has the new size, so this item cannot be refused.'
+      if (!accepted && line.exchangeSize && newSizeGone(ret)) fieldErrors[`${at}.accepted`] = 'The customer already has the new size, so this item must be accepted.'
       return { line, ordered, received, accepted, restock, refusal: accepted ? null : typed.refusal, note: typed.note }
     })
     if (Object.keys(fieldErrors).length) return { ok: false, message: 'Please check the details.', fieldErrors }
@@ -703,7 +703,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
 const NEXT: Partial<Record<ReturnStep, (refund: Paise) => string>> = {
   refund: (amount) => ` Next, refund ${formatINR(amount)}.`,
   send_new_size: () => ' Next, send the new size.',
-  send_back: () => ' Next, send the refused items back.',
+  send_back: () => ' Next, send back the items not accepted.',
   exchange: () => ' Next, mark it as exchanged.',
   close: () => ' No refund is due. Next, close the return.',
 }
@@ -857,7 +857,7 @@ export async function markExchanged(actor: Actor, raw: unknown): Promise<AdminRe
     if (ret.refundAmount > 0) return refused(`Return ${ret.number} has a refund of ${formatINR(ret.refundAmount)} due. Issue the refund instead.`)
     const facts = { ...ret, lines: (await linesOf(tx, ret.id)).map(({ line }) => line) }
     if (newSizesToSend(facts)) return refused(`The new size for return ${ret.number} has not been sent yet. Send it first.`)
-    if (nextReturnStep(facts) !== 'exchange') return refused(`Nothing in return ${ret.number} was exchanged. Send back what was refused, or close the return.`)
+    if (nextReturnStep(facts) !== 'exchange') return refused(`Nothing in return ${ret.number} was exchanged. Send back the items not accepted, or close the return.`)
     await tx.update(returns).set({ status: 'exchanged' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.exchanged', 'return', ret.number, { order: order.number })
     return { ok: true, message: `Return ${ret.number} marked as exchanged.` }

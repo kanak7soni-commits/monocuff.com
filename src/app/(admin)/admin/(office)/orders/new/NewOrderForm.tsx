@@ -142,7 +142,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
     setNoCash(customer.noCashOnDelivery)
     setFound(
       [
-        `${customer.hasAccount ? 'Customer with an account' : 'Earlier customer'}, ${customer.orders ? countLabel(customer.orders, 'order') : 'no orders yet'}.`,
+        `${customer.hasAccount ? 'Customer with an account' : 'Guest customer'}, ${customer.orders ? countLabel(customer.orders, 'order') : 'no orders yet'}.`,
         customer.address ? 'Check that the address is right for this order.' : null,
         customer.noCashOnDelivery ? 'Cash on delivery has been stopped for this customer.' : null,
       ]
@@ -211,7 +211,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
             <Field id="new-order-mobile" label="Mobile number" error={form.errors.mobile} hint={<span aria-live="polite">{found ?? (first ? (toMobile ? 'Delivery updates are sent to this number.' : 'For the courier to call the customer about the delivery.') : 'A customer with this number is found as you type.')}</span>}>
               {(p) => <TextInput {...p} name="mobile" type="tel" inputMode="tel" autoComplete="off" maxLength={16} value={mobile} onChange={(e) => void typedMobile(e.target.value)} />}
             </Field>
-            <Field id="new-order-email" label="Email address" optional error={form.errors.email} hint={toMobile ? 'For the confirmation and the GST invoice.' : 'For the confirmation, the GST invoice and delivery updates.'}>
+            <Field id="new-order-email" label="Email address" optional error={form.errors.email} hint={free ? (toMobile ? 'For the confirmation.' : 'For the confirmation and delivery updates.') : toMobile ? 'For the confirmation and the GST invoice.' : 'For the confirmation, the GST invoice and delivery updates.'}>
               {(p) => <TextInput {...p} name="email" type="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}
             </Field>
             {handedOver ? (
@@ -353,7 +353,7 @@ function ReplacementFor({ source, onSource, refused }: { source: OfficeSource; o
       <AdminSection title="How the order was received">
         <SourceField source={source} onSource={onSource} />
       </AdminSection>
-      <AdminSection title="First order" description="The replacement starts with its customer, address and items.">
+      <AdminSection title="Original order" description="Its customer, address and items are copied to the replacement.">
         <div className={styles.fields}>
           <Field
             id="new-order-replaces"

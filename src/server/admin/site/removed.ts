@@ -84,7 +84,7 @@ export async function bringBack(actor: Actor, kind: Kind, id: number): Promise<S
     let added: { id: number }[]
     if (kind === 'page') {
       const section = CONTENT_SECTIONS.find((s) => item.href.startsWith(SECTION_PATHS[s].prefix))
-      if (!section) return refused('This page can no longer be brought back.')
+      if (!section) return refused('This page can no longer be restored.')
       added = await tx
         .insert(contentPages)
         .values({ ...row, href: item.href, section, slug: item.href.slice(SECTION_PATHS[section].prefix.length), sort: sql`(select coalesce(max(sort), -1) + 1 from content_pages where section = ${section})` })
@@ -97,8 +97,8 @@ export async function bringBack(actor: Actor, kind: Kind, id: number): Promise<S
         .onConflictDoNothing()
         .returning({ id: journalStories.id })
     }
-    if (!added.length) return refused(`Another ${kind} now has the web address ${item.href}. Change that address first, then bring this ${kind} back.`)
-    await addRevision(tx, { kind, ref: String(id), version, snapshot: draft, state: 'draft', staffId: actor.id, note: 'Brought back after it was removed' })
+    if (!added.length) return refused(`Another ${kind} now has the web address ${item.href}. Change that address first, then restore this ${kind}.`)
+    await addRevision(tx, { kind, ref: String(id), version, snapshot: draft, state: 'draft', staffId: actor.id, note: 'Restored after it was removed' })
     await recordAction(tx, actor, `${kind}.brought_back`, kind, kind === 'page' ? item.href : item.href.slice('/journal/'.length), { id, version, title: item.title })
     return { ok: true, version, id, message: `${item.title} is a draft again. Publish it to show it in the shop.` }
   })

@@ -47,7 +47,7 @@ export interface LinkFieldProps {
 const ADDRESS_HINT = 'A full address starting https://, tel: or mailto:, or a page of the shop with its heading link, such as /help/returns#refunds.'
 
 const OFF_HINTS: Record<NonNullable<LinkChoice['off']>, string> = {
-  hidden: 'Hidden on the shop. The link does not open until it is shown again.',
+  hidden: 'Hidden from the shop. The link does not open until it is shown again.',
   unpublished: 'Not published yet. The link does not open until it is.',
 }
 

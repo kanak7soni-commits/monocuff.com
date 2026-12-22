@@ -46,7 +46,7 @@ export const MESSAGE_PROBLEMS = {
   quota: 'The provider’s sending limit has been reached.',
   unavailable: 'The provider did not respond.',
   late: 'The message could not be sent within a day.',
-  'off-sale': 'The item is no longer on sale.',
+  'off-sale': 'The item is no longer in the shop.',
 } as const
 export type MessageProblem = keyof typeof MESSAGE_PROBLEMS
 

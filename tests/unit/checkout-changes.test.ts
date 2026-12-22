@@ -31,10 +31,10 @@ describe('what checkout showed against the order', () => {
     const shown = { lines: [{ variantId: 1 }, { variantId: 2 }], fee: 0 }
     const now = (lines: Parameters<typeof returnsRefusal>[0]['lines'], fee = 0) => returnsRefusal({ lines, fee }, shown)
     expect(now([oxford, denim])).toBeNull()
-    expect(now([{ ...oxford, noReturns: true }, denim])).toBe(`The Oxford Shirt is now sold as not returnable, unless faulty or not what you ordered. ${again}`)
-    expect(now([{ ...oxford, noReturns: true }, { ...denim, noReturns: true }], 99_00)).toBe(`The Oxford Shirt and the Denim Shirt are now sold as not returnable, unless faulty or not what you ordered. ${again}`)
+    expect(now([{ ...oxford, noReturns: true }, denim])).toBe(`The Oxford Shirt can no longer be returned or exchanged, unless faulty, delivered late or not what you ordered. ${again}`)
+    expect(now([{ ...oxford, noReturns: true }, { ...denim, noReturns: true }], 99_00)).toBe(`The Oxford Shirt and the Denim Shirt can no longer be returned or exchanged, unless faulty, delivered late or not what you ordered. ${again}`)
     expect(now([{ ...oxford, noReturns: true }, { ...denim, exchangeOnly: true }])).toBe(
-      `The Oxford Shirt is now sold as not returnable, unless faulty or not what you ordered. The Denim Shirt is now sold for exchange only, unless faulty or not what you ordered. ${again}`,
+      `The Oxford Shirt can no longer be returned or exchanged, unless faulty, delivered late or not what you ordered. The Denim Shirt can now only be exchanged for another size, unless faulty, delivered late or not what you ordered. ${again}`,
     )
     expect(now([oxford, denim], 99_00)).toBe(`A fee of ₹99 now applies to returns. ${again}`)
     // As shown already, better than shown, and a page from before the fee was shown.

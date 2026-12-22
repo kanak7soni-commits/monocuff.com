@@ -235,7 +235,7 @@ describe('deliveryParagraphs', () => {
 
   it('says first that an item cannot be returned, and how long the refund of a faulty one takes', () => {
     expect(deliveryParagraphs(699_00, 'Shirt', startingSettings, { noReturns: true })[1]).toBe(
-      'This item cannot be returned or exchanged, unless it is faulty or not what you ordered. Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.',
+      'This item cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered. Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.',
     )
   })
 

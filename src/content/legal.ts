@@ -283,7 +283,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         type: 'list',
         items: [
           'Contact details: your name, mobile number and email address.',
-          'Addresses: your delivery and billing addresses, including a business’s name if you give one as the billing address, any delivery instructions you give us, and your GSTIN if you provide it.',
+          'Addresses: your delivery and billing addresses, including a business name if you provide one for billing, any delivery instructions you give us, and your GSTIN if you provide it.',
           'Order details: your orders, returns and exchanges, including any reasons and comments on fit that you give us.',
           'Payment details: the payment method you used, the last four digits of your card or your UPI ID, and the transaction reference. Your full card number is handled by your bank and our payment partner, and we never see it.',
           'Refund details: for a cash on delivery refund, the UPI ID or bank account you give us to receive it.',
@@ -325,7 +325,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Withdrawing your consent', id: 'consent' },
       {
         type: 'p',
-        text: 'You may withdraw your consent at any time, as easily as you gave it, by using the unsubscribe link in any marketing email from us, changing your communication preferences in [your account](/account) or writing to us. Once you withdraw your consent, we will stop using your personal data for that purpose. This does not affect our use of the data before that time, or your orders. When Consent Managers registered with the Data Protection Board of India become available, you may also give, manage and withdraw your consent through one of them.',
+        text: 'You may withdraw your consent at any time, as easily as you gave it, by using the unsubscribe link in any marketing email from us, changing your message preferences in [your account](/account) or writing to us. Once you withdraw your consent, we will stop using your personal data for that purpose. This does not affect our use of the data before that time, or your orders. When Consent Managers registered with the Data Protection Board of India become available, you may also give, manage and withdraw your consent through one of them.',
       },
 
       { type: 'h2', text: 'Sharing your data', id: 'sharing' },

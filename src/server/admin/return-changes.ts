@@ -512,8 +512,8 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     const { ret, order } = found
     const lines = await linesOf(tx, ret.id)
     const facts = { ...ret, lines: lines.map(({ line }) => line) }
-    if (ret.sentBackAt) return refused(`The refused items of return ${ret.number} have already been sent back.`)
-    if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no refused items to send back.`)
+    if (ret.sentBackAt) return refused(`The items not accepted in return ${ret.number} have already been sent back.`)
+    if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
     const next = nextReturnStep({ ...facts, sentBackAt: now })
     const status = next === 'close' ? ('closed' as const) : next === 'exchange' ? ('exchanged' as const) : ret.status
     await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, status }).where(eq(returns.id, ret.id))

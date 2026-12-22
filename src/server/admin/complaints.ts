@@ -131,7 +131,7 @@ async function check(tx: Tx, input: z.output<typeof fields>, now: Date): Promise
   if (!input.mobile && !input.email) fieldErrors.mobile = 'Enter a mobile number or an email address, so that the customer can be answered.'
   const receivedAt = istDateTime(input.received)
   if (!receivedAt) fieldErrors.received = 'Enter the date and time.'
-  else if (receivedAt.getTime() > now.getTime() + 60_000) fieldErrors.received = 'Enter a time that has passed.'
+  else if (receivedAt.getTime() > now.getTime() + 60_000) fieldErrors.received = 'The date and time cannot be in the future.'
   let orderId: string | null = null
   if (input.order) {
     const [order] = isOrderNumber(input.order) ? await tx.select({ id: orders.id }).from(orders).where(eq(orders.number, input.order)) : []

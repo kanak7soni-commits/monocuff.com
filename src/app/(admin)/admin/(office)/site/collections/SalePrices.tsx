@@ -101,7 +101,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
                           </p>
                         </ConfirmDialog>
                       ) : null}
-                      {row.next ? <ActionButton label="Cancel the start" pendingLabel="Cancelling the sale" action={clearSaleDatesAction} hidden={{ products: row.slug }} variant="secondary" /> : null}
+                      {row.next ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling the sale" action={clearSaleDatesAction} hidden={{ products: row.slug }} variant="secondary" /> : null}
                     </span>
                   ),
                 },

@@ -64,7 +64,7 @@ export default async function InvoicePage({ params }: { params: Params }) {
           {order.status === 'cancelled'
             ? `Order ${order.number} was cancelled, so no tax invoice was issued for it.`
             : isReplacement(order)
-              ? `Order ${order.number} was sent free of charge as a replacement. The tax invoice of the first order covers it.`
+              ? `Order ${order.number} was sent free of charge as a replacement. It is covered by the tax invoice for your original order.`
               : `We issue the GST tax invoice for order ${order.number} when it is dispatched. It will be ready here, and we will email it to you.`}
         </p>
         <Link href={back}>Back to order {order.number}</Link>

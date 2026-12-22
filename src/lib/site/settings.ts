@@ -489,7 +489,7 @@ export const policiesSettingsSchema = z.preprocess(
   })
   .superRefine((value, ctx) => {
     if (value.saleReturns === 'exchange' && !value.exchangesOn) {
-      ctx.addIssue({ code: 'custom', path: ['saleReturns'], message: 'Exchanges are not offered. Offer them, or choose another way for Sale items.' })
+      ctx.addIssue({ code: 'custom', path: ['saleReturns'], message: 'Exchanges are not offered. Offer them, or choose another option for returns of Sale items.' })
     }
     if (value.remoteFee === 0) ctx.addIssue({ code: 'custom', path: ['remoteFee'], message: 'Enter a fee of ₹1 or more, or leave the field blank to charge the standard fee.' })
     if (value.remoteFee && (value.standardFee === 0 || value.freeDeliveryFrom === 0)) {

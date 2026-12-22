@@ -18,7 +18,7 @@ import { findTrackedOrder, trackedOrder, type TrackResult } from './track'
 
 export type CancelOnlineResult = { ok: true } | { ok: false; message: string }
 
-const TOO_LATE = 'This order is already being prepared and can no longer be cancelled online. Please contact customer care.'
+const TOO_LATE = 'This order can no longer be cancelled online. Please contact customer care.'
 
 /** Cancels the order if it still can be: read again under its lock, so an order being packed at that moment is not. */
 async function cancelNow(number: string): Promise<CancelOnlineResult> {

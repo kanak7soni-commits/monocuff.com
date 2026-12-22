@@ -172,7 +172,7 @@ export const DOCUMENTS = {
   },
   collections: {
     label: 'Collections',
-    changes: 'Collection introductions, pictures, search results, opening order, filters, Shop the look and the message shown for an empty collection.',
+    changes: 'Collection introductions, pictures, search results, default sort order, filters, Shop the look and the message shown for an empty collection.',
     shopHref: '/',
     drafts: true,
     facts: true,
