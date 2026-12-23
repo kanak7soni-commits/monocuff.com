@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { linkWritten } from '@/content/text'
 import type { OneSideWording, ShopState } from '@/content/types'
 import { markedWords } from '@/lib/site/block-editing'
 import type { FactOption, FactValues } from '@/lib/site/facts'
@@ -131,6 +132,14 @@ function MarkButton({ target, mark, label }: { target: string; mark: '**' | '_';
 
 /* ───────────────────────── Add link ───────────────────────── */
 
+const LINK_TEXT_MAX = 80
+
+function linkTextProblem(text: string): string | undefined {
+  if (!text) return 'Enter the link text.'
+  if (/[[\]]/.test(text)) return 'Square brackets cannot be used in link text.'
+  return text.length > LINK_TEXT_MAX ? `Keep the link text to ${LINK_TEXT_MAX} characters.` : undefined
+}
+
 /**
  * "Add link": the words and the address of a link (LinkField, with the site's pages suggested and
  * checked), put into the field `target` at the cursor as [words](address). The words start as what
@@ -174,7 +183,7 @@ export function AddLink({ target }: { target: string }) {
     const label = link.label.trim()
     const href = link.href.trim()
     const problems = {
-      label: label ? (/[[\]]/.test(label) ? 'Square brackets cannot be used in link text.' : undefined) : 'Enter the link text.',
+      label: linkTextProblem(label),
       href: href ? (addressProblem(href, linkChoices) ?? undefined) : 'Enter an address, or choose a page from the list.',
     }
     if (problems.label || problems.href) {
@@ -187,7 +196,7 @@ export function AddLink({ target }: { target: string }) {
     // A link added after a word is kept apart from it by a space.
     const before = element.value.slice(0, range.current?.start ?? element.value.length)
     const space = before && !/\s$/.test(before) ? ' ' : ''
-    insertAtCursor(element, `${space}[${label}](${href})`, range.current ?? undefined)
+    insertAtCursor(element, `${space}${linkWritten(label, href)}`, range.current ?? undefined)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -208,7 +217,7 @@ export function AddLink({ target }: { target: string }) {
       </Button>
       {open ? (
         <div id={`${id}-panel`} ref={panelRef} className={styles.panel} role="group" aria-label="Add link" onKeyDown={onKeyDown}>
-          <LinkField legend="Link" value={link} onChange={setLink} linkChoices={linkChoices} facts={facts} errors={errors} labelMax={80} labelHint="For example our size guide." />
+          <LinkField legend="Link" value={link} onChange={setLink} linkChoices={linkChoices} facts={facts} errors={errors} labelMax={LINK_TEXT_MAX} labelHint="For example our size guide." />
           <div className={styles.panelActions}>
             <Button type="button" variant="secondary" onClick={add}>
               Insert link

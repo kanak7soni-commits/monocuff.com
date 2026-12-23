@@ -2,7 +2,8 @@
  * The checks the office runs on words before they are saved (CONTENT.md, Safe editing):
  *
  * - **problems** block saving, each shown beside its field: a link that is not a site address,
- *   https, tel or mailto, a fact inside an address that could later move it (`addressFactsProblem`),
+ *   https, tel or mailto, words written like a link that no reader takes for one (`unreadLink`),
+ *   a fact inside an address that could later move it (`addressFactsProblem`),
  *   a site address with no page, a photograph without a description, a description for search
  *   engines over 160 characters, a fact that does not exist, a product that does not exist, an
  *   express fact while express delivery is switched off. A link, product, story or category that was
@@ -18,11 +19,11 @@
  * Pure: the editor runs the same checks as the server, as the editor types.
  */
 
-import { linksIn, parseInline } from '@/content/text'
+import { linksIn, parseInline, unreadLink } from '@/content/text'
 import { isBuiltInImage } from '@/lib/images'
 import { altProblem, HREF_PROBLEM } from './fields'
 import { linkKind } from './link-kind'
-import { addressFactsProblem, factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
+import { addressFactsProblem, factDefinition, strayBraces, tokenFacts, unknownFacts, withFacts, type FactValues } from './facts'
 import { isKnownSitePath, noPageProblem, pagePath, slugInWords, waitingAt, type SitePathIndex } from './links'
 
 export interface CopyField {
@@ -44,7 +45,8 @@ export interface CopyField {
   photo?: { width?: number; height?: number }
   /** What the shop shows while the product, story or category chosen is not in the shop ("the newest product … is shown"); left out, it shows nothing in its place. */
   instead?: string
-  links?: boolean
+  /** Whether the words may hold links; `typed` where there is no Add link beside the field (a table's cells). */
+  links?: boolean | 'typed'
 }
 
 export interface CopyIssue {
@@ -138,6 +140,12 @@ function closedLinkNote(href: string, ctx: CopyContext): string | null {
   const name = (product && ctx.offShop?.get(product)) || (ctx.sitePaths && waitingAt(href, ctx.sitePaths))
   if (name) return product ? `${name} is not in the shop. The link does not open until the product is published.` : `${name} is not published yet. The link does not open until it is.`
   return ctx.sitePaths?.missing?.has(pagePath(href)) ? `There is no page at ${pagePath(href)}. The link does not open until there is one.` : null
+}
+
+/** What is said of words written like a link that the shop would show with their brackets, named by their first 60 characters. */
+function unreadProblem(written: string, links: CopyField['links']): string {
+  const named = written.length > 60 ? `${written.slice(0, 59).trimEnd()}…` : written
+  return `“${named}” is not recognised as a link. ${links === 'typed' ? 'Write a link as [words](address), with no spaces in the address.' : 'Please remove it and use Add link.'}`
 }
 
 /** A photograph the shop cannot show: a built-in one that does not exist, or an uploaded one without its size. */
@@ -282,13 +290,15 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
           problem(field.path, `Keep the description for search engines to ${META_MAX} characters, including details inserted from Settings (currently ${text.length}).`)
         }
         if (field.links) {
-          const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))
+          const written = linksIn(withFacts(raw, tokenFacts)).map((link) => ({ link, message: addressFactsProblem(link.href) }))
           const off = linksIn(text).flatMap((link) => closedLinkNote(link.href, ctx) ?? [])
           for (const message of off) notes.push({ path: field.path, message })
           const checked = linksIn(text).map((link) => ({ link, message: closedLinkNote(link.href, ctx) ? null : hrefProblem(link.href, ctx) }))
           const found = [...written, ...checked].find((entry) => entry.message)
           if (found?.message) problem(field.path, `The link “${found.link.text}”: ${found.message.charAt(0).toLowerCase()}${found.message.slice(1)}`)
-        } else if (/\[[^\]]+\]\([^)]*\)/.test(text)) {
+          const unread = unreadLink(text)
+          if (unread) problem(field.path, unreadProblem(unread, field.links))
+        } else if (linksIn(text).length || unreadLink(text)) {
           notes.push({ path: field.path, message: 'Links cannot be used in this field. The square brackets will be shown as text.' })
         } else if (parseInline(text).some((run) => run.kind === 'text' && (run.bold || run.italic))) {
           notes.push({ path: field.path, message: 'Bold and italic cannot be used in this field. The marks will be shown as text.' })

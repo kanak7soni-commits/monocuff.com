@@ -18,7 +18,7 @@ import { checkValue, factProblems, stringsIn } from '@/lib/site/checks'
 import { pageDocumentSchema, storyDocumentSchema, toContentPage, toJournalStory } from '@/lib/site/content'
 import { contrastFailures, contrastMessage, roleColours } from '@/lib/site/contrast'
 import { checkCopy, missingIn, problemsByField, type CopyField } from '@/lib/site/copy-checks'
-import { pageFields, storyFields } from '@/lib/site/copy-fields'
+import { blockFields, pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces, factOptions } from '@/lib/site/facts'
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, rowsMoved, setIn } from '@/lib/site/edit'
@@ -454,6 +454,24 @@ describe('the copy checks', () => {
     walk(menus)
     expect(hrefs.length).toBeGreaterThan(20)
     for (const href of hrefs) expect(linkKind(href), href).not.toBeNull()
+  })
+
+  it('refuse what is written like a link and is not read as one, with how to add it', () => {
+    const said = (text: string) => problemsByField(checkCopy([field(text)], { ...ctx, sitePaths: { paths: ['/help/size-guide'] } })).f
+    expect(said('See [our size guide](our size guide) first.')).toBe('“[our size guide](our size guide)” is not recognised as a link. Please remove it and use Add link.')
+    // A table's cells have no Add link: the link is typed.
+    const table = blockFields([{ type: 'table', caption: 'Sizes', head: ['Size', 'Chest'], rows: [['S', '38'], ['M', '[Size guide](size guide)']] }], 'blocks')
+    expect(problemsByField(checkCopy(table, ctx))).toEqual({ 'blocks.0.rows.1.1': '“[Size guide](size guide)” is not recognised as a link. Write a link as [words](address), with no spaces in the address.' })
+    // A long one is named by its beginning.
+    expect(said(`See [our size guide](${'and then the rest of the paragraph, '.repeat(10)}`)).toBe('“[our size guide](and then the rest of the paragraph, and th…” is not recognised as a link. Please remove it and use Add link.')
+    // The address is what is wrong: said first, as for any link.
+    expect(said('See [our size guide](/help/size-gide) or [us](call us).')).toMatch(/^The link “our size guide”: there is no page at \/help\/size-gide/)
+    // Round brackets in pairs, and a fact with spaces inside its braces, are read.
+    for (const text of ['See [our size guide](/help/size-guide?from=(home)).', 'Read about [Madras](https://en.wikipedia.org/wiki/Madras_(cloth)).', 'Write to [us](mailto:{{ email }}) or call {{phoneLink}}.', '[38] (S) to [44] (XL)']) expect(said(text), text).toBeUndefined()
+    // Where no link can be used, it is a note: the shop shows the words as they are typed.
+    const plain = checkCopy([field('See [our size guide](our size guide).', { links: undefined })], ctx)
+    expect(plain.problems).toEqual([])
+    expect(plain.notes.map((n) => n.message)).toEqual(['Links cannot be used in this field. The square brackets will be shown as text.'])
   })
 
   it('note house style without blocking', () => {

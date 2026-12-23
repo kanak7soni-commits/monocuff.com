@@ -66,7 +66,7 @@ export function blockFields(blocks: readonly Block[], prefix: string): CopyField
           ...block.head.map((cell, i): CopyField => ({ path: `${at}.head.${i}`, text: cell, kind: 'text' })),
           // A plain row's cells are at rows.<r>.<c>; a row with a condition's at rows.<r>.cells.<c>.
           ...block.rows.flatMap((row, r) =>
-            (Array.isArray(row) ? row : row.cells).map((cell, c): CopyField => ({ path: Array.isArray(row) ? `${at}.rows.${r}.${c}` : `${at}.rows.${r}.cells.${c}`, text: cell, kind: 'text', links: true })),
+            (Array.isArray(row) ? row : row.cells).map((cell, c): CopyField => ({ path: Array.isArray(row) ? `${at}.rows.${r}.${c}` : `${at}.rows.${r}.cells.${c}`, text: cell, kind: 'text', links: 'typed' })),
           ),
         ]
       case 'dl':

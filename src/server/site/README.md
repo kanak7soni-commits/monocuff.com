@@ -277,7 +277,8 @@ sets it in the shop face whatever face the words around it are in, by drawing th
 
 **Checks before saving** (`src/lib/site/checks.ts`, `copy-checks.ts`): problems block saving, each by
 its field path (`blocks.3.text`, `link.href`): a link that is not a site address, https, tel or mailto (`linkKind`; a backslash never
-makes a site address, since browsers read "/\\other.example" as another site), a fact inside an address
+makes a site address, since browsers read "/\\other.example" as another site), words written like a link that the
+shop would show with their brackets (`unreadLink`: "[our size guide](our size guide)"), a fact inside an address
 other than the telephone and WhatsApp addresses or an email after mailto: (`addressFactsProblem`, see
 Facts), a site address with no page,
 a photograph that is not one of the shop's own files or in the library's storage (`isPhotoAddress`:
@@ -501,7 +502,7 @@ from its words while it is new (`anchorFor`, kept apart from the others) and edi
 remove and move columns (`addColumn`, `removeColumn`, `moveColumn`), mark Numbers columns and add
 rows; photographs through PhotoPicker with their place on the page; products through ProductPicker;
 Products shows up to eight chosen, or the newest of a collection; Add link writes `[words](address)`
-with a LinkField; Bold and Italic write `**words**` and `_words_` (`markedWords`; read by `parseInline`
+with a LinkField (`linkWritten`); Bold and Italic write `**words**` and `_words_` (`markedWords`; read by `parseInline`
 in src/content/text.ts, and left out wherever plain words are needed); the FactsMenu; "Visibility" and
 "Replacement text" (`SideOptions`) on every section, point, row
 and gallery photograph; the live copy checks and side notes under each section, and the server's

@@ -18,7 +18,11 @@ export interface TextRun {
 /** A run of words, or a link. `text` is always the plain words; a link with bold or italic in it gives its words as `runs` too. */
 export type InlineRun = ({ kind: 'text' } & TextRun) | { kind: 'link'; text: string; href: string; runs?: TextRun[] }
 
-const LINK = /\[([^\]]+)\]\(([^()\s]+)\)/g
+/** A piece of a link's address, which has no spaces, and round brackets only in pairs ("https://en.wikipedia.org/wiki/Madras_(cloth)"). */
+export const ADDRESS_PIECE = String.raw`(?:[^()\s]|\([^()\s]*\))`
+/** A link in running text, [words](address): the one expression every reader of links uses. */
+const LINK = new RegExp(String.raw`\[([^\]]+)\]\((${ADDRESS_PIECE}+)\)`, 'g')
+const WHOLE_ADDRESS = new RegExp(`^${ADDRESS_PIECE}+$`)
 /** **bold**: from the first word to the last, so "4 ** 5" stays as typed. */
 const BOLD = /\*\*(?=[^\s*])([^*]*[^\s*])\*\*/g
 /** _italic_: only around whole words, so an address or a name such as first_last keeps its underscores. */
@@ -84,6 +88,16 @@ export function plainText(text: string): string {
 /** Every link in a string. */
 export function linksIn(text: string): { text: string; href: string }[] {
   return parseInline(text).flatMap((r) => (r.kind === 'link' ? [{ text: r.text, href: r.href }] : []))
+}
+
+/** What is written like a link and is not read as one ("[our size guide](our size guide)"), so that the shop shows its brackets; null when there is none. */
+export function unreadLink(text: string): string | null {
+  return /(?:\[[^\]]*)?\]*\]\([^)\n]*\)?/.exec(text.replace(LINK, ' '))?.[0] ?? null
+}
+
+/** A link as it is written in running text. Round brackets that are not in pairs would end the address early, so they are encoded. */
+export function linkWritten(words: string, href: string): string {
+  return `[${words}](${WHOLE_ADDRESS.test(href) ? href : href.replaceAll('(', '%28').replaceAll(')', '%29')})`
 }
 
 /**

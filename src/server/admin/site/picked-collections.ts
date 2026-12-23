@@ -85,7 +85,9 @@ export async function addPickedCollection(actor: Actor, input: unknown): Promise
   const { name, slug, introduction, addToMenu, hidden } = parsed.data
   if (/[{}]/.test(name)) return { ok: false, message: CHECK_FIELDS, fieldErrors: { name: 'Curly brackets cannot be used in this field.' } }
   const key = `men/${slug}`
-  const report = checkCopy(collectionsFields({ introductions: introduction ? { [key]: introduction } : {}, lookRows: [] }), { facts: factValues(await readStoredSettings()) })
+  // The form has no Add link beside the introduction: a link in it is typed.
+  const words = collectionsFields({ introductions: introduction ? { [key]: introduction } : {}, lookRows: [] }).map((field) => ({ ...field, links: 'typed' as const }))
+  const report = checkCopy(words, { facts: factValues(await readStoredSettings()) })
   if (report.problems.length) return { ok: false, message: CHECK_FIELDS, fieldErrors: { introduction: report.problems[0]!.message }, notes: report.notes }
 
   const result = await db.transaction(async (tx): Promise<SiteResult<{ slug?: string }>> => {

@@ -27,6 +27,7 @@ describe('words that hold a fact or a link', () => {
 
   it('gives a link as its words, without the address or the brackets', () => {
     expect(onTheShop('Sign in and open [Orders & returns](/account).', startingFacts)).toBe('Shown as: Sign in and open Orders & returns.')
+    expect(onTheShop('Read about [Madras](https://en.wikipedia.org/wiki/Madras_(cloth)).', startingFacts)).toBe('Shown as: Read about Madras.')
     // A fact written as a link (the telephone) reads as the number.
     expect(onTheShop('Call us on {{phoneLink}}.', startingFacts)).not.toMatch(/\[|\]\(|tel:/)
   })

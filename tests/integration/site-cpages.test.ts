@@ -268,7 +268,7 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     const document = delivery.published as { blocks: Block[] }
     const bad = {
       ...document,
-      blocks: [{ type: 'h2', text: 'Express for {{expressFee}}', id: 'express-fee' }, { type: 'p', text: '[Our sizes](/help/sizing)' }, { type: 'p', text: 'Within {{returnWindow}} days.', shownWhen: [] }, ...document.blocks],
+      blocks: [{ type: 'h2', text: 'Express for {{expressFee}}', id: 'express-fee' }, { type: 'p', text: '[Our sizes](/help/sizing)' }, { type: 'p', text: 'Within {{returnWindow}} days.', shownWhen: [] }, { type: 'p', text: 'See [our sizes](our sizes) first.' }, ...document.blocks],
     }
     const result = await as('manager', () => savePageAction(null, form({ id: delivery.id, version: delivery.version, value: JSON.stringify(bad), intent: 'publish' })))
     expect(result.ok).toBe(false)
@@ -278,6 +278,7 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     expect(second.ok).toBe(false)
     if (second.ok) return
     expect(Object.keys(second.fieldErrors ?? {})).toEqual(expect.arrayContaining(['blocks.0.text', 'blocks.1.text', 'blocks.2.text']))
+    expect(second.fieldErrors?.['blocks.3.text']).toBe('“[our sizes](our sizes)” is not recognised as a link. Please remove it and use Add link.')
     expect((await pageRow('/help/delivery')).version).toBe(delivery.version)
   })
 
@@ -300,7 +301,7 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     // An address of a kind the shop never links to stays out, and so does anything that is not the editor's.
     const unsafe = await send({ ...unfinished, blocks: [{ type: 'p', text: 'See [this](javascript:alert(1)).' }], actions: [{ label: 'Shop', href: '//other.example' }] }, { id: added.id!, version: 1, intent: 'draft' })
     expect(unsafe.ok).toBe(false)
-    if (!unsafe.ok) expect(Object.keys(unsafe.fieldErrors ?? {}).sort()).toEqual(['actions.0.href'])
+    if (!unsafe.ok) expect(Object.keys(unsafe.fieldErrors ?? {}).sort()).toEqual(['actions.0.href', 'blocks.0.text'])
     expect(await send({ ...unfinished, blocks: 'none' }, { id: added.id!, version: 1, intent: 'draft' })).toMatchObject({ ok: false, message: 'The form was not submitted completely. Please reload the page and try again.' })
     expect((await pageRow('/help/diwali-dates')).version).toBe(1)
     await as('manager', () => removePageAction(null, form({ id: added.id!, version: 1 })))
