@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { formatINR } from '@/lib/money'
 import { nearestRupee, type ProductSales } from '@/lib/sales-figures'
-import { Count } from '@/ui/admin/Count'
+import { Count } from '@/ui/Count'
 import { StatusChip } from '@/ui/admin/StatusChip'
 import { Icon } from '@/ui/Icon'
 import styles from './sales.module.css'

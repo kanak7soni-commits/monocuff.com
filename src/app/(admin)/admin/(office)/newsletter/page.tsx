@@ -8,6 +8,7 @@ import { dateParam, hrefWith, oneOf, pageParam, param, type SearchParamsRecord }
 import { SUBSCRIBER_PAGE_SIZE, listSubscribers, subscriberCounts } from '@/server/admin/newsletter'
 import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
+import { Count } from '@/ui/Count'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { DownloadLink } from '@/ui/admin/DownloadLink'
@@ -69,13 +70,13 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
       <div className={newsletterStyles.summary}>
         <p className={newsletterStyles.counts}>
           <span>
-            <strong className="num">{counts.subscribed.toLocaleString('en-IN')}</strong> {counts.subscribed === 1 ? 'subscriber' : 'subscribers'}
+            <strong><Count n={counts.subscribed} /></strong> {counts.subscribed === 1 ? 'subscriber' : 'subscribers'}
           </span>
           <span>
-            <strong className="num">{counts.recent.toLocaleString('en-IN')}</strong> signed up in the last 30 days
+            <strong><Count n={counts.recent} /></strong> signed up in the last 30 days
           </span>
           <span>
-            <strong className="num">{counts.left.toLocaleString('en-IN')}</strong> unsubscribed
+            <strong><Count n={counts.left} /></strong> unsubscribed
           </span>
         </p>
         {total > 0 ? (

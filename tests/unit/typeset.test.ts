@@ -1,8 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { keepUnits } from '@/lib/typeset'
 import { Typeset } from '@/ui/Typeset'
+import { Count } from '@/ui/Count'
 import { Measure } from '@/ui/Typeset/Measure'
 
 const markup = (text: string) => renderToStaticMarkup(createElement(Typeset, { text }))
@@ -60,5 +63,16 @@ describe('a measurement', () => {
     expect(measure(47.5)).toBe('<span class="num">47</span>.<span class="num">5</span>')
     expect(measure('36.5–38')).toBe('<span class="num">36</span>.<span class="num">5</span>–<span class="num">38</span>')
     expect(plain(measure('3XL'))).toBe('3XL')
+  })
+
+  it('is set like a grouped count, whose comma would print as wide as a digit', () => {
+    const count = (n: number) => renderToStaticMarkup(createElement(Count, { n }))
+    expect(count(204)).toBe('<span class="num">204</span>')
+    expect(count(104_250)).toBe('<span class="num">1</span>,<span class="num">04</span>,<span class="num">250</span>')
+    // No figure is grouped inside tabular digits anywhere else.
+    const src = join(process.cwd(), 'src')
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.tsx'))
+    expect(files.length).toBeGreaterThan(200)
+    expect(files.filter((name) => /\bnum\b[^>]*>\{[^}]*toLocaleString/.test(readFileSync(join(src, name), 'utf8')))).toEqual([])
   })
 })

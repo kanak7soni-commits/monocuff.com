@@ -7,6 +7,7 @@ import { countLabel } from '@/lib/admin-format'
 import type { ProductOutcome } from '@/lib/admin-result'
 import { sheetText, type OfficePrices } from '@/lib/product-sheet'
 import type { PriceChange, SheetPlan, StockChange } from '@/server/admin/spreadsheet'
+import { Count } from '@/ui/Count'
 import { DataTable } from '@/ui/admin/DataTable'
 import { WhenReady } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
@@ -175,9 +176,9 @@ function StockChanges({ rows }: { rows: readonly StockChange[] }) {
         columns={[
           { key: 'title', header: 'Size', phone: 'title', width: '40%', cell: (row) => <Link href={`/admin/stock/${row.variantId}`}>{row.title}</Link> },
           { key: 'sku', header: 'SKU', cell: (row) => row.sku },
-          { key: 'from', header: 'Now', align: 'end', cell: (row) => <span className="num">{row.from.toLocaleString('en-IN')}</span> },
-          { key: 'to', header: 'Will be', align: 'end', cell: (row) => <span className="num">{row.to.toLocaleString('en-IN')}</span> },
-          ...(sold ? [{ key: 'toPack', header: 'Sold and not yet packed', align: 'end' as const, cell: (row: StockChange) => <span className="num">{row.toPack.toLocaleString('en-IN')}</span> }] : []),
+          { key: 'from', header: 'Now', align: 'end', cell: (row) => <Count n={row.from} /> },
+          { key: 'to', header: 'Will be', align: 'end', cell: (row) => <Count n={row.to} /> },
+          ...(sold ? [{ key: 'toPack', header: 'Sold and not yet packed', align: 'end' as const, cell: (row: StockChange) => <Count n={row.toPack} /> }] : []),
         ]}
       />
     </section>

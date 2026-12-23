@@ -1,6 +1,6 @@
 import { formatINR, type Paise } from '@/lib/money'
 import { nearestRupee } from '@/lib/sales-figures'
-import { Count } from '../Count'
+import { Count } from '@/ui/Count'
 import styles from './FigureList.module.css'
 
 export interface FigureItem {

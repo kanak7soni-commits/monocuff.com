@@ -16,6 +16,7 @@ import { whereProductShown, type Place } from '@/server/admin/site/usage'
 import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
 import type { RecordedPrice } from '@/server/price-history'
+import { Count } from '@/ui/Count'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -458,7 +459,7 @@ function VariantsTable({ product, low, mayEdit, mayAdjust, shopOpen }: { product
             <>
               <span className={styles.stockCell}>
                 <Link href={`/admin/stock/${v.id}`} prefetch={false} className={styles.stockLink}>
-                  <span className="num">{v.stock.toLocaleString('en-IN')}</span>
+                  <Count n={v.stock} />
                   <span className="visually-hidden"> in stock, history of {title(v)}</span>
                 </Link>
                 {stockStatus(v.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock, low)} />}

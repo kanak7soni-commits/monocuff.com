@@ -10,7 +10,7 @@ import { CUSTOMER_PAGE_SIZE, CUSTOMER_SORTS, listCustomers, type CustomerListRow
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { countUnusedAccounts } from '@/server/unused-accounts'
-import { Count } from '@/ui/admin/Count'
+import { Count } from '@/ui/Count'
 import { DataTable } from '@/ui/admin/DataTable'
 import { DownloadLink } from '@/ui/admin/DownloadLink'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'

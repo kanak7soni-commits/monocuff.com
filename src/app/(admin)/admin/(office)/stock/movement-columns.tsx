@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { formatStamp } from '@/lib/admin-format'
 import { STOCK_REASON_LABELS } from '@/lib/admin-products'
 import type { StockMovementEntry } from '@/server/admin/stock'
+import { Count } from '@/ui/Count'
 import type { DataTableColumn } from '@/ui/admin/DataTable'
 import styles from './stock.module.css'
 
@@ -17,11 +18,11 @@ export function movementColumns(now: Date): DataTableColumn<StockMovementEntry>[
       cell: (m) => (
         <span className={styles.change}>
           {m.delta > 0 ? '+' : '−'}
-          <span className="num">{Math.abs(m.delta).toLocaleString('en-IN')}</span>
+          <Count n={Math.abs(m.delta)} />
         </span>
       ),
     },
-    { key: 'after', header: 'Stock after', align: 'end', cell: (m) => <span className="num">{m.stockAfter.toLocaleString('en-IN')}</span> },
+    { key: 'after', header: 'Stock after', align: 'end', cell: (m) => <Count n={m.stockAfter} /> },
     {
       key: 'why',
       header: 'Reason',

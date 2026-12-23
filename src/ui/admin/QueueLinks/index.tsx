@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Count } from '@/ui/Count'
 import styles from './QueueLinks.module.css'
 
 export interface QueueLink {
@@ -28,7 +29,11 @@ export function QueueLinks({ label, links }: { label: string; links: readonly Qu
               className={[styles.link, link.count === 0 ? styles.empty : null].filter(Boolean).join(' ')}
             >
               <span>{link.label}</span>
-              {link.count === undefined ? null : <span className={`${styles.count} num`}>{link.count}</span>}
+              {link.count === undefined ? null : (
+                <span className={styles.count}>
+                  <Count n={link.count} />
+                </span>
+              )}
             </Link>
           </li>
         ))}

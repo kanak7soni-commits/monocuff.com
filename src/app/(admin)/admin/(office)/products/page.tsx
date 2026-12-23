@@ -7,6 +7,7 @@ import { hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord }
 import { can } from '@/server/admin/permissions'
 import { listOfficeProducts, PRODUCT_SORTS, PRODUCTS_PAGE_SIZE, productFormOptions, type ProductListRow } from '@/server/admin/products'
 import { getStaff, requireStaff } from '@/server/admin/session'
+import { Count } from '@/ui/Count'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
@@ -176,7 +177,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
             cell: (p) => (
               <span className={styles.stock}>
                 <Link href={hrefWith('/admin/stock', {}, { product: p.slug })} prefetch={false}>
-                  <span className="num">{p.stockTotal.toLocaleString('en-IN')}</span> in stock<span className="visually-hidden"> of {p.name}</span>
+                  <Count n={p.stockTotal} /> in stock<span className="visually-hidden"> of {p.name}</span>
                 </Link>
                 {p.soldOutSizes ? (
                   <span className={styles.soldOut}>

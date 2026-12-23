@@ -4,6 +4,7 @@ import { coverSizes, cropStyle } from '@/lib/images'
 import { cardImageSizes, cardLabel, colourSummary, nameInColour } from '@/lib/product-display'
 import { ratingSentence, ratingText } from '@/lib/reviews'
 import type { ProductCardData } from '@/server/catalog'
+import { Count } from '@/ui/Count'
 import { Price } from '@/ui/Price'
 import { Star } from '@/ui/Stars'
 import { Typeset } from '@/ui/Typeset'
@@ -137,7 +138,7 @@ export function ProductCard({
             <span aria-hidden="true">
               {ratingText(product.rating)}{' '}
               <span className={styles.reviewCount}>
-                (<span className="num">{product.reviewCount.toLocaleString('en-IN')}</span>)
+                (<Count n={product.reviewCount} />)
               </span>
             </span>
           </span>

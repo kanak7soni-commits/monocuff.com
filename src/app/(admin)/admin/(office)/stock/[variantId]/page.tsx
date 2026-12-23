@@ -9,6 +9,7 @@ import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { getStockVariant, officeLowStock, type StockMovementEntry } from '@/server/admin/stock'
 import { getShopStatus } from '@/server/shop-status'
+import { Count } from '@/ui/Count'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
@@ -67,7 +68,7 @@ async function StockVariant({ params }: { params: Params }) {
         }
         description={
           <>
-            <span className="num">{variant.stock.toLocaleString('en-IN')}</span> in stock.{' '}
+            <Count n={variant.stock} /> in stock.{' '}
             <Link href={`/admin/products/${variant.productSlug}`}>View product</Link>
           </>
         }
@@ -82,7 +83,7 @@ async function StockVariant({ params }: { params: Params }) {
               { label: 'Size', value: variant.size },
               {
                 label: 'Sold and not yet packed',
-                value: variant.toPack.quantity ? <span className="num">{variant.toPack.quantity.toLocaleString('en-IN')}</span> : null,
+                value: variant.toPack.quantity ? <Count n={variant.toPack.quantity} /> : null,
                 hint: variant.toPack.quantity ? (
                   <>
                     Still on the shelf, but not included in the stock figure. Orders:{' '}

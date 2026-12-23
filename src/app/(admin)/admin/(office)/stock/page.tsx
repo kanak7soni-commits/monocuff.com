@@ -7,6 +7,7 @@ import { toPackLine, variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { listStock, officeLowStock, STOCK_PAGE_SIZE, STOCK_SORTS, STOCK_STATES, stockCounts, type StockRow, type StockState } from '@/server/admin/stock'
+import { Count } from '@/ui/Count'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
@@ -128,7 +129,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
             cell: (r) => (
               <>
                 <span className={styles.stock}>
-                  <span className="num">{r.stock.toLocaleString('en-IN')}</span>
+                  <Count n={r.stock} />
                   {stockStatus(r.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock, low)} />}
                 </span>
                 {r.toPack.quantity ? <span className={styles.toPack}>{toPackLine(r.toPack)}</span> : null}

@@ -360,8 +360,8 @@ describe('saved addresses', () => {
 
     // A field takes a longer text than it keeps, so what is wrong is said beside it.
     const long = await saveAddress({ ...officeAddress, fullName: 'n'.repeat(81), line1: 'a'.repeat(121), line2: 'b'.repeat(121), landmark: 'c'.repeat(121), city: 'd'.repeat(61) })
-    const lineProblem = 'Use 120 characters or fewer.'
-    expect(!long.ok && long.fieldErrors).toEqual({ fullName: 'Use 80 characters or fewer.', line1: lineProblem, line2: lineProblem, landmark: lineProblem, city: 'Use 60 characters or fewer.' })
+    const lineProblem = 'Please keep the address to 120 characters.'
+    expect(!long.ok && long.fieldErrors).toEqual({ fullName: 'Please keep the name to 80 characters.', line1: lineProblem, line2: lineProblem, landmark: 'Please keep the landmark to 120 characters.', city: 'Please keep the city to 60 characters.' })
     expect(await listAddresses()).toHaveLength(1)
   })
 

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { CSSProperties } from 'react'
 import { isInSection } from '@/lib/admin-paths'
+import { Count } from '@/ui/Count'
 import styles from './AdminNav.module.css'
 
 export interface AdminNavItem {
@@ -44,7 +45,7 @@ function ItemLabel({ item: { label, count } }: { item: AdminNavItem }) {
       {label}
       {count ? (
         <span className={styles.count}>
-          <span className="num">{count.n.toLocaleString('en-IN')}</span>
+          <Count n={count.n} />
           <span className="visually-hidden"> {count.of}</span>
         </span>
       ) : null}

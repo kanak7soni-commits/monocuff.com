@@ -1,5 +1,6 @@
 import { ratingSentence, ratingText } from '@/lib/reviews'
 import type { ProductReviews } from '@/server/reviews'
+import { Count } from '@/ui/Count'
 import { Stars } from '@/ui/Stars'
 import { ReviewList } from './ReviewList'
 import styles from './Reviews.module.css'
@@ -32,7 +33,7 @@ export function Reviews({ slug, rating, count, reviews }: ReviewsProps) {
           <span aria-hidden="true" className={styles.averageText}>
             <Stars tenths={rating} size={18} />
             <span>
-              <span className="num">{count.toLocaleString('en-IN')}</span> {count === 1 ? 'review' : 'reviews'}
+              <Count n={count} /> {count === 1 ? 'review' : 'reviews'}
             </span>
           </span>
         </p>
@@ -53,7 +54,7 @@ export function RatingLink({ rating, count, className }: { rating: number; count
       <span aria-hidden="true">
         {ratingText(rating)}{' '}
         <span className={styles.linkCount}>
-          (<span className="num">{count.toLocaleString('en-IN')}</span>)
+          (<Count n={count} />)
         </span>
       </span>
     </a>

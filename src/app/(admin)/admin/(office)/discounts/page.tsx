@@ -6,6 +6,7 @@ import { formatINR } from '@/lib/money'
 import { listDiscounts, type OfficeDiscount } from '@/server/admin/discounts'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { Count } from '@/ui/Count'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -85,10 +86,10 @@ async function DiscountsList() {
             align: 'end',
             cell: (row) => (
               <span className={own.uses}>
-                <span className="num">{row.uses.toLocaleString('en-IN')}</span>
+                <Count n={row.uses} />
                 {row.totalLimit === null ? null : (
                   <span className={styles.muted}>
-                    of <span className="num">{row.totalLimit.toLocaleString('en-IN')}</span>
+                    of <Count n={row.totalLimit} />
                   </span>
                 )}
               </span>
