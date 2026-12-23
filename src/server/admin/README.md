@@ -549,7 +549,9 @@ use a code is `src/server/discounts.ts`; the office only writes the terms.
   The types are a percentage, an amount, a price for several items, a percentage off several items,
   buy some and get some free, and free standard delivery.
   An amount off needs a minimum order value above the amount, so an order always leaves something to
-  pay. Dates are days in India: a discount that ends on 31 December lasts until midnight.
+  pay. Dates are days in India: a discount that ends on 31 December lasts until midnight. Under the
+  form the editor shows what customers read, from the shop's own functions: the label
+  (`discountLabel`) and the end and the limit for each customer (`discountConditions`).
 - `discountState` is what the list shows: Active, Scheduled, Paused, Ended, or Fully redeemed.
 - `addDiscount`, `updateDiscount` (with the version it was read at), `setDiscountActive`,
   `removeDiscount`: each writes its audit entry and expires the `discounts` tag, so the shop follows

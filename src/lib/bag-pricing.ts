@@ -12,6 +12,7 @@ import {
   freeDeliveryShort,
   leftOutInCash,
   nextOffer,
+  offerEnds,
   type AppliedDiscount,
   type CodeOutcome,
   type CodeStanding,
@@ -81,6 +82,8 @@ export interface BagDiscount {
   code: string | null
   label: string
   amount: Paise
+  /** "Offer valid until Saturday 26 December.", under the totals; null for an offer without an end and for a code, which says so itself (`code`). */
+  ends: string | null
 }
 
 /** What a bag comes to one way, and what is said of its discount. */
@@ -103,7 +106,7 @@ export function bagFigures(lines: readonly BagPricingLine[], choices: DiscountCh
   return {
     totals: { ...priced, freeDeliveryShortfall: shortfall },
     shares: applied?.byLine ?? new Map(),
-    discount: applied ? { code: applied.code, label: discountRowLabel(applied), amount: applied.amount } : null,
+    discount: applied ? { code: applied.code, label: discountRowLabel(applied), amount: applied.amount, ends: offerEnds(applied, options.now) } : null,
     code,
     codes: codesInBag(choices.shown, lines, options.now, { code: code?.code ?? null, saves }, terms),
     nextOffer: nextOffer(choices.offers, lines, options.now, saves, terms),

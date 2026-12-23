@@ -16,10 +16,10 @@ const FAILED = 'Something went wrong. Please try again.'
 
 /**
  * The discount code in the bag, its drawer and checkout (STITCHFORD.md §6): "Add a discount code"
- * opens a field; a code the bag holds is shown with what became of it ("Applied", or why it takes
- * nothing off yet) and Remove. Under it, the codes the shop shows that suit the bag (`codes`), each with
- * Apply. `onCart` takes the bag an action returns; where the page draws the bag itself (checkout), the
- * action's refresh is enough. Focus follows what changed.
+ * opens a field; a code the bag holds is shown with what became of it (applied, with its conditions, or
+ * why it takes nothing off yet) and Remove. Under it, the codes the shop shows that suit the bag
+ * (`codes`), each with its conditions and Apply. `onCart` takes the bag an action returns; where the
+ * page draws the bag itself (checkout), the action's refresh is enough. Focus follows what changed.
  */
 export function DiscountCode({ id, code, codes = [], onCart }: { id: string; code: CodeOutcome | null; codes?: readonly ShownCode[]; onCart?: (cart: CartView) => void }) {
   const [open, setOpen] = useState(false)
@@ -159,6 +159,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
                   <span className={styles.message}>
                     <Typeset text={shown.label} />
                   </span>
+                  {shown.conditions ? <span className={styles.message}>{shown.conditions}</span> : null}
                 </span>
               </p>
               <button type="button" className={styles.textButton} aria-label={`Apply code ${shown.code}`} aria-disabled={pending || undefined} onClick={() => enter(shown.code, false)}>

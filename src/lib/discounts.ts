@@ -10,7 +10,7 @@
  * that takes the goods below the free delivery threshold saves that much less.
  */
 
-import { formatWeekdayDate } from './dates'
+import { formatDate, formatMoment, isMidnight } from './dates'
 import { formatINR, sum, type Paise } from './money'
 
 /** What a discount takes off. */
@@ -387,8 +387,32 @@ export interface CodeStanding {
 
 export const UNKNOWN_CODE = 'This code is not recognised. Please check it and try again.'
 
-/** A date a discount ends on is its last day: the moment before it stops. */
-const lastDay = (endsAt: Date) => formatWeekdayDate(new Date(endsAt.getTime() - 1))
+/** When a discount stops, in words: its last day ("Saturday 26 December"), or the hour of it when it stops within one ("Saturday 26 December at 6 pm"). */
+const endWords = (endsAt: Date, now: Date) => (isMidnight(endsAt) ? formatDate(new Date(endsAt.getTime() - 1), now) : formatMoment(endsAt, now))
+/** When it starts, in the same words. */
+const startWords = (startsAt: Date, now: Date) => (isMidnight(startsAt) ? formatDate(startsAt, now) : formatMoment(startsAt, now))
+
+/** The sentences there are to say, one after the other; null when there is none. */
+const together = (...said: (string | null)[]): string | null => said.filter((one) => one !== null).join(' ') || null
+
+/**
+ * What else holds for a discount, told wherever it is told before it is used, as the terms promise:
+ * its end and how often each customer can use it, "Valid until Saturday 26 December. One use per
+ * customer."; null when it has neither. Its label says the rest. Nobody places a first order twice,
+ * whatever the limit of a code for one.
+ */
+export function discountConditions({ endsAt, firstOrderOnly, customerLimit }: Pick<Discount, 'endsAt' | 'firstOrderOnly'> & Pick<CodeStanding, 'customerLimit'>, now: Date): string | null {
+  const uses = customerLimit !== null && firstOrderOnly ? 1 : customerLimit
+  return together(
+    endsAt ? `Valid until ${endWords(endsAt, now)}.` : null,
+    uses === null ? null : uses === 1 ? 'One use per customer.' : `Up to ${uses.toLocaleString('en-IN')} uses per customer.`,
+  )
+}
+
+/** The end of an offer beside its words in the bag: "Offer valid until Saturday 26 December."; null for one without an end, and for a code, which says so where it is entered (`CodeOutcome.message`). */
+export function offerEnds(offer: Pick<Discount, 'kind' | 'endsAt'> | null, now: Date): string | null {
+  return offer?.kind === 'offer' && offer.endsAt ? `Offer valid until ${endWords(offer.endsAt, now)}.` : null
+}
 
 export function hasStarted(discount: Pick<Discount, 'startsAt'>, now: Date): boolean {
   return discount.startsAt === null || discount.startsAt <= now
@@ -409,9 +433,9 @@ export function isRunning(discount: Pick<Discount, 'startsAt' | 'endsAt'>, now: 
 export function codeProblem(standing: CodeStanding | null, now: Date): string | null {
   if (!standing) return UNKNOWN_CODE
   const { discount } = standing
-  if (hasEnded(discount, now)) return `This code expired on ${lastDay(discount.endsAt!)}.`
+  if (hasEnded(discount, now)) return `This code expired on ${endWords(discount.endsAt!, now)}.`
   if (!standing.active) return 'This code is currently unavailable.'
-  if (!hasStarted(discount, now)) return `This code can be used from ${formatWeekdayDate(discount.startsAt!)}.`
+  if (!hasStarted(discount, now)) return `This code can be used from ${startWords(discount.startsAt!, now)}.`
   if (standing.totalLimit !== null && standing.uses >= standing.totalLimit) return 'This code has been fully redeemed and is no longer available.'
   if (standing.customerLimit !== null && standing.customerUses >= standing.customerLimit) return 'You have already used this code.'
   if (discount.firstOrderOnly && standing.hasOrdered) return 'This code is valid on your first order only.'
@@ -458,6 +482,7 @@ export interface AppliedDiscount {
   saves: Paise
   /** Only while the order is paid online. */
   onlineOnly: boolean
+  endsAt: Date | null
 }
 
 export interface CodeOutcome {
@@ -465,7 +490,7 @@ export interface CodeOutcome {
   applied: boolean
   /** It cannot be used for what is in the bag, or by this customer (`message` says why); false when it applies, when another discount saves more, and when only the delivery or payment chosen leaves it out. */
   refused: boolean
-  /** Why it takes nothing off, why something else applies, or its condition; null when there is nothing to say. */
+  /** Why it takes nothing off, why something else applies, or its conditions; null when there is nothing to say. */
   message: string | null
 }
 
@@ -489,6 +514,7 @@ function applied(discount: Discount, lines: readonly DiscountLine[], terms: Orde
     delivery: saving.delivery,
     saves: saving.total,
     onlineOnly: discount.onlineOnly,
+    endsAt: discount.endsAt,
   }
 }
 
@@ -533,7 +559,10 @@ export function decide(
   const problem = refusal(standing, lines, now)
   if (problem || !standing) return { applied: offer, code: { code, applied: false, refused: true, message: problem ?? UNKNOWN_CODE } }
   const own = applied(standing.discount, lines, terms)
-  if (own && own.saves > (offer?.saves ?? 0)) return { applied: own, code: { code, applied: true, refused: false, message: own.onlineOnly ? 'This code applies only when you pay online.' : null } }
+  if (own && own.saves > (offer?.saves ?? 0)) {
+    const conditions = together(own.onlineOnly ? 'This code applies only when you pay online.' : null, discountConditions({ ...standing.discount, customerLimit: standing.customerLimit }, now))
+    return { applied: own, code: { code, applied: true, refused: false, message: conditions } }
+  }
   // An empty bag: the code is kept and says nothing until there is something to take it off.
   const message = lines.length ? notUsed(code, own, standing.discount, offer, goodsValue(lines), terms) : null
   return { applied: offer, code: { code, applied: false, refused: false, message } }
@@ -550,9 +579,10 @@ export function leftOutInCash(online: Pick<AppliedDiscount, 'code' | 'label' | '
 
 /**
  * The line in the bag when one or two more items would bring a larger saving: "Add 1 more to get any
- * 2 shirts for ₹1,799." Only when adding an item like the dearest one already there would save more
- * than the bag saves now, so the line never promises a saving that does not come. Free delivery is
- * told in the bag's line of its own (`freeDeliveryShort`), unless it asks for an online payment.
+ * 2 shirts for ₹1,799.", with the offer's end when it has one. Only when adding an item like the
+ * dearest one already there would save more than the bag saves now, so the line never promises a saving
+ * that does not come. Free delivery is told in the bag's line of its own (`freeDeliveryShort`), unless
+ * it asks for an online payment.
  */
 export function nextOffer(offers: readonly Discount[], lines: readonly DiscountLine[], now: Date, savedNow: Paise = 0, terms: OrderTerms = {}): string | null {
   for (const offer of oldestFirst(offers)) {
@@ -565,6 +595,7 @@ export function nextOffer(offers: readonly Discount[], lines: readonly DiscountL
     const units = unitCount(covered)
     const needed = itemsNeeded(rule)
     const label = labelInSentence(discountLabel(offer))
+    const say = (more: string) => together(more, offerEnds(offer, now))
     if (needed > 0) {
       // A price for a few items, or one of them free, comes again with every few more; a percentage off several comes once.
       const over = rule.type === 'multibuy' ? units : units % needed
@@ -572,14 +603,14 @@ export function nextOffer(offers: readonly Discount[], lines: readonly DiscountL
       if (over === 0 || missing <= 0) continue
       const withMore = onOrder(offer, [...lines, { ...dearest, key: -1, quantity: missing }], terms).total
       if (withMore <= savedNow) continue
-      if (rule.type === 'multibuy') return `Add ${missing} more to get ${rule.percent}% off your ${offer.goods}${offer.onlineOnly ? ONLINE : ''}.`
-      if (units >= needed) return `Add ${missing} more to use the offer again: ${label}.`
-      return rule.type === 'getfree' ? `Add ${missing} more to use the offer: ${label}.` : `Add ${missing} more to get ${label}.`
+      if (rule.type === 'multibuy') return say(`Add ${missing} more to get ${rule.percent}% off your ${offer.goods}${offer.onlineOnly ? ONLINE : ''}.`)
+      if (units >= needed) return say(`Add ${missing} more to use the offer again: ${label}.`)
+      return say(rule.type === 'getfree' ? `Add ${missing} more to use the offer: ${label}.` : `Add ${missing} more to get ${label}.`)
     }
     const short = offer.minimumGoods - goodsValue(lines)
     if (short <= 0) continue
     if ((rule.type === 'delivery' ? onceMet(offer, lines, terms) : savingOf({ ...offer, minimumGoods: 0 }, lines).amount) <= savedNow) continue
-    return `Add items worth ${formatINR(short)} to get ${label}.`
+    return say(`Add items worth ${formatINR(short)} to get ${label}.`)
   }
   return null
 }
@@ -618,33 +649,41 @@ function toldOn(discount: Discount, product: ToldProduct, now: Date, terms: Orde
   return isRunning(discount, now) && onceMet(discount, [{ ...product, key: 0, quantity: 1 }], asked) > 0
 }
 
+/** A discount told before it is used, in words. */
+export interface ToldDiscount {
+  /** "15% off orders of ₹1,999 or more" */
+  label: string
+  /** "Valid until Saturday 26 December. One use per customer." (`discountConditions`); null when nothing else holds. */
+  conditions: string | null
+}
+
+const inWords = (discount: Discount, customerLimit: number | null, now: Date): ToldDiscount => ({ label: discountLabel(discount), conditions: discountConditions({ ...discount, customerLimit }, now) })
+
 /** The offers a product page tells of, the oldest first: "Any 2 shirts for ₹1,799". */
-export function offersFor(offers: readonly Discount[], product: ToldProduct, now: Date, terms: OrderTerms = {}): string[] {
+export function offersFor(offers: readonly Discount[], product: ToldProduct, now: Date, terms: OrderTerms = {}): ToldDiscount[] {
   return oldestFirst(offers)
     .filter((offer) => toldOn(offer, product, now, terms))
-    .map(discountLabel)
+    .map((offer) => inWords(offer, null, now))
 }
 
 /** A code shown in the shop, with its terms in words. */
-export interface ShownCode {
+export interface ShownCode extends ToldDiscount {
   code: string
-  /** "15% off orders of ₹1,999 or more" */
-  label: string
 }
 
 /** A code shown in the shop, in one line: "Code DIWALI15: 15% off orders of ₹1,999 or more". */
-export function shownCodeLine({ code, label }: ShownCode): string {
+export function shownCodeLine({ code, label }: Pick<ShownCode, 'code' | 'label'>): string {
   return `Code ${code}: ${labelInSentence(label)}`
 }
 
-const shownAs = (discount: Discount): ShownCode => ({ code: discount.code!, label: discountLabel(discount) })
+const shownAs = ({ discount, customerLimit }: CodeStanding, now: Date): ShownCode => ({ code: discount.code!, ...inWords(discount, customerLimit, now) })
 const usable = (shown: readonly CodeStanding[], now: Date) => shown.filter((standing) => codeProblem(standing, now) === null).sort((a, b) => a.discount.id - b.discount.id)
 
 /** The codes shown in the shop that a product page tells this customer of: only those they can use. */
 export function codesOnProduct(shown: readonly CodeStanding[], product: ToldProduct, now: Date, terms: OrderTerms = {}): ShownCode[] {
   return usable(shown, now)
     .filter(({ discount }) => toldOn(discount, product, now, terms))
-    .map(({ discount }) => shownAs(discount))
+    .map((standing) => shownAs(standing, now))
 }
 
 /**
@@ -655,5 +694,5 @@ export function codesOnProduct(shown: readonly CodeStanding[], product: ToldProd
 export function codesInBag(shown: readonly CodeStanding[], lines: readonly DiscountLine[], now: Date, current: { code: string | null; saves: Paise }, terms: OrderTerms = {}): ShownCode[] {
   return usable(shown, now)
     .filter(({ discount }) => discount.code !== current.code && onceMet(discount, lines, terms) > current.saves)
-    .map(({ discount }) => shownAs(discount))
+    .map((standing) => shownAs(standing, now))
 }

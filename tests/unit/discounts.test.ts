@@ -8,6 +8,7 @@ import {
   codesOnProduct,
   coversItem,
   decide,
+  discountConditions,
   discountLabel,
   discountRowLabel,
   freeDeliveryShort,
@@ -17,6 +18,7 @@ import {
   leftOutInCash,
   nextOffer,
   normaliseCode,
+  offerEnds,
   offersFor,
   onOrder,
   paidForUnits,
@@ -38,6 +40,8 @@ import { rupees } from '@/lib/money'
 import { voiceProblems } from '../voice'
 
 const NOW = new Date('2026-12-21T12:00:00+05:30')
+/** The end of a discount whose last day is Saturday 26 December: the midnight after it. */
+const AFTER_THE_26TH = new Date('2026-12-27T00:00:00+05:30')
 const OXFORD = 1
 const LINEN = 2
 const CUBAN = 3
@@ -386,6 +390,13 @@ describe('a discount for paying online', () => {
     expect(decide(PAIR, [], entered, NOW).code).toEqual({ code: 'ONLINE5', applied: true, refused: false, message: 'This code applies only when you pay online.' })
     expect(decide(PAIR, [], entered, NOW, { inCash: true }).code).toEqual({ code: 'ONLINE5', applied: false, refused: false, message: 'ONLINE5 applies only when you pay online, so it is not included with cash on delivery.' })
   })
+  it('says until when a code is valid and how often it can be used, once it is entered and applies', () => {
+    const message = (discount: Partial<Discount>, limits: Partial<CodeStanding>) => decide([line(1, 999)], [], { code: 'WELCOME10', standing: standing({ ...WELCOME, ...discount }, limits) }, NOW).code?.message
+    expect(message({}, {})).toBeNull()
+    expect(message({}, { customerLimit: 1 })).toBe('One use per customer.')
+    expect(message({ endsAt: AFTER_THE_26TH }, { customerLimit: 1 })).toBe('Valid until Saturday 26 December. One use per customer.')
+    expect(message({ endsAt: AFTER_THE_26TH, onlineOnly: true }, {})).toBe('This code applies only when you pay online. Valid until Saturday 26 December.')
+  })
   it('is told at checkout as cash on delivery leaves it out', () => {
     const told = (over: Partial<Discount>) => leftOutInCash(decide(PAIR, [{ ...ONLINE, ...over }], null, NOW).applied)
     expect(told({})).toBe('5% off your order applies only when you pay online, so it is not included with cash on delivery.')
@@ -409,7 +420,9 @@ describe('why a code takes nothing off', () => {
     ['ended', standing({ ...WELCOME, endsAt: ends }), BAG, new Date('2027-01-04T09:00:00+05:30'), 'This code expired on Sunday 3 January.'],
     ['on its last evening', standing({ ...WELCOME, endsAt: ends }), BAG, new Date('2027-01-03T23:59:00+05:30'), null],
     ['switched off', standing(WELCOME, { active: false }), BAG, NOW, 'This code is currently unavailable.'],
-    ['not begun', standing({ ...WELCOME, startsAt: ends }), BAG, NOW, 'This code can be used from Monday 4 January.'],
+    ['ended in the evening', standing({ ...WELCOME, endsAt: new Date('2027-01-03T18:00:00+05:30') }), BAG, new Date('2027-01-03T20:00:00+05:30'), 'This code expired on Sunday 3 January at 6 pm.'],
+    ['not begun', standing({ ...WELCOME, startsAt: ends }), BAG, NOW, 'This code can be used from Monday 4 January 2027.'],
+    ['not begun, on its first day', standing({ ...WELCOME, startsAt: new Date('2026-12-21T18:00:00+05:30') }), BAG, NOW, 'This code can be used from Monday 21 December at 6 pm.'],
     ['used up', standing(WELCOME, { uses: 100, totalLimit: 100 }), BAG, NOW, 'This code has been fully redeemed and is no longer available.'],
     ['used by this customer', standing({ ...WELCOME, firstOrderOnly: false }, { customerUses: 1, customerLimit: 1 }), BAG, NOW, 'You have already used this code.'],
     ['a later order', standing(WELCOME, { hasOrdered: true }), BAG, NOW, 'This code is valid on your first order only.'],
@@ -460,6 +473,31 @@ describe('a discount in words', () => {
   })
 })
 
+describe('what else holds for a discount', () => {
+  it.each<[string, Partial<Discount>, number | null, string | null]>([
+    ['neither an end nor a limit', {}, null, null],
+    ['a last day', { endsAt: AFTER_THE_26TH }, null, 'Valid until Saturday 26 December.'],
+    ['a last hour', { endsAt: new Date('2026-12-26T18:00:00+05:30') }, null, 'Valid until Saturday 26 December at 6 pm.'],
+    ['the end of the year', { endsAt: new Date('2027-01-01T00:00:00+05:30') }, null, 'Valid until Thursday 31 December.'],
+    ['a day of another year', { endsAt: new Date('2027-01-04T00:00:00+05:30') }, null, 'Valid until Sunday 3 January 2027.'],
+    ['one use each', {}, 1, 'One use per customer.'],
+    ['a few uses each', {}, 3, 'Up to 3 uses per customer.'],
+    ['both', { endsAt: AFTER_THE_26TH }, 1, 'Valid until Saturday 26 December. One use per customer.'],
+    // Nobody places a first order twice, whatever the limit says.
+    ['a first order', { firstOrderOnly: true }, 3, 'One use per customer.'],
+  ])('%s', (_, over, customerLimit, expected) => {
+    const said = discountConditions({ ...ANY_TWO, ...over, customerLimit }, NOW)
+    expect(said).toBe(expected)
+    if (said) expect(voiceProblems(said)).toEqual([])
+  })
+  it('is, of an offer in the bag, only its end: a code says its own when it is entered', () => {
+    expect(offerEnds({ ...ANY_TWO, endsAt: AFTER_THE_26TH }, NOW)).toBe('Offer valid until Saturday 26 December.')
+    expect(offerEnds(ANY_TWO, NOW)).toBeNull()
+    expect(offerEnds({ ...WELCOME, endsAt: AFTER_THE_26TH }, NOW)).toBeNull()
+    expect(offerEnds(null, NOW)).toBeNull()
+  })
+})
+
 describe('offers told before they apply', () => {
   it('says how many more are needed, only when a saving would come', () => {
     expect(nextOffer([ANY_TWO], [line(1, 999)], NOW)).toBe('Add 1 more to get any 2 shirts for ₹1,799.')
@@ -477,8 +515,17 @@ describe('offers told before they apply', () => {
     expect(nextOffer([over], [line(1, 999)], NOW)).toBe('Add items worth ₹1,000 to get ₹200 off orders of ₹1,999 or more.')
     expect(nextOffer([over], [line(1, 999)], NOW, rupees(250))).toBeNull()
   })
-  it('appears on the pages of products that can bring the saving', () => {
-    expect(offersFor([ANY_TWO], { unitPrice: rupees(999), productId: 1, categoryId: OXFORD, onSale: false }, NOW)).toEqual(['Any 2 shirts for ₹1,799'])
+  it('says until when the offer is valid', () => {
+    const until = { endsAt: AFTER_THE_26TH }
+    const over = terms({ ...until, categoryIds: [], goods: 'items', minimumGoods: rupees(1_999), rule: { type: 'amount', amount: rupees(200) } })
+    expect(nextOffer([{ ...ANY_TWO, ...until }], [line(1, 999)], NOW)).toBe('Add 1 more to get any 2 shirts for ₹1,799. Offer valid until Saturday 26 December.')
+    expect(nextOffer([{ ...ANY_TWO, ...until }], [line(1, 999, 3)], NOW, rupees(199))).toBe('Add 1 more to use the offer again: any 2 shirts for ₹1,799. Offer valid until Saturday 26 December.')
+    expect(nextOffer([terms({ ...until, rule: { type: 'multibuy', quantity: 3, percent: 10 } })], [line(1, 999, 2)], NOW)).toBe('Add 1 more to get 10% off your shirts. Offer valid until Saturday 26 December.')
+    expect(nextOffer([over], [line(1, 999)], NOW)).toBe('Add items worth ₹1,000 to get ₹200 off orders of ₹1,999 or more. Offer valid until Saturday 26 December.')
+  })
+  it('appears on the pages of products that can bring the saving, with its end', () => {
+    expect(offersFor([ANY_TWO], { unitPrice: rupees(999), productId: 1, categoryId: OXFORD, onSale: false }, NOW)).toEqual([{ label: 'Any 2 shirts for ₹1,799', conditions: null }])
+    expect(offersFor([{ ...ANY_TWO, endsAt: AFTER_THE_26TH }], { unitPrice: rupees(999), productId: 1, categoryId: OXFORD, onSale: false }, NOW)).toEqual([{ label: 'Any 2 shirts for ₹1,799', conditions: 'Valid until Saturday 26 December.' }])
     expect(offersFor([ANY_TWO], { unitPrice: rupees(699), productId: 1, categoryId: CUBAN, onSale: false }, NOW)).toEqual([])
     expect(offersFor([ANY_TWO], { unitPrice: rupees(999), productId: 1, categoryId: OXFORD, onSale: true }, NOW)).toEqual([])
     expect(offersFor([ANY_TWO], { unitPrice: rupees(1_199), productId: 1, categoryId: TSHIRTS, onSale: false }, NOW)).toEqual([])
@@ -513,6 +560,12 @@ describe('codes shown in the shop', () => {
     expect(codesOnProduct(shown, { ...oxford, categoryId: LINEN }, NOW).map((one) => one.code)).toEqual(['WELCOME10', 'FESTIVE15', 'LINEN10'])
     expect(codesOnProduct(shown, { ...oxford, onSale: true }, NOW)).toEqual([])
   })
+  it('are told with their last day and how often each customer can use them, on the page and in the bag', () => {
+    const limited = [standing({ ...FESTIVE, endsAt: AFTER_THE_26TH }, { customerLimit: 1 }), standing(WELCOME, { customerLimit: 1 }), standing(LINEN10, { customerLimit: 2 })]
+    const conditions = ['One use per customer.', 'Valid until Saturday 26 December. One use per customer.', 'Up to 2 uses per customer.']
+    expect(codesOnProduct(limited, { ...oxford, categoryId: LINEN }, NOW).map((one) => one.conditions)).toEqual(conditions)
+    expect(codesInBag(limited, [line(1, 1_049, 1, LINEN)], NOW, { code: null, saves: 0 }).map((one) => one.conditions)).toEqual(conditions)
+  })
   it.each<[string, Partial<CodeStanding>]>([
     ['switched off', { active: false }],
     ['used up', { uses: 5, totalLimit: 5 }],
@@ -527,7 +580,10 @@ describe('codes shown in the shop', () => {
   })
   it('are listed in the bag while they would save more than it saves now, or will once it holds what they ask for', () => {
     const now = { code: null, saves: 0 }
-    expect(codesInBag(shown, [line(1, 1_049)], NOW, now)).toEqual([{ code: 'WELCOME10', label: '10% off your first order, up to ₹200' }, { code: 'FESTIVE15', label: '15% off orders of ₹1,999 or more' }])
+    expect(codesInBag(shown, [line(1, 1_049)], NOW, now)).toEqual([
+      { code: 'WELCOME10', label: '10% off your first order, up to ₹200', conditions: null },
+      { code: 'FESTIVE15', label: '15% off orders of ₹1,999 or more', conditions: null },
+    ])
     // 15% of ₹1,999 is ₹300: less than the ₹399 the offer saves already.
     expect(codesInBag(shown, [line(1, 999), line(2, 1_199, 1, LINEN)], NOW, { code: null, saves: rupees(399) })).toEqual([])
     // The code entered is shown above them.

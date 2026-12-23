@@ -7,7 +7,7 @@
 
 import { z } from 'zod'
 import { MAX_PRICE, parseRupees, rupeesForField } from './admin-products'
-import { formatDayMonth, formatFullDate, formatTime, istParts } from './dates'
+import { formatDayMonth, formatFullDate, formatTime, isMidnight, istParts } from './dates'
 import { CODE_PATTERN, coversItem, goodsWord, hasEnded, hasStarted, itemsNeeded, normaliseCode, onOrder, type Covered, type Coverage, type Discount, type DiscountLine, type DiscountRule, type GoodsWords } from './discounts'
 import { withoutSeparators, type Paise } from './money'
 import { PICKED_PRODUCTS_MAX } from './site/catalogue'
@@ -152,7 +152,6 @@ export function istMoment(date: string, time = ''): Date | null {
 }
 
 const DAY = 86_400_000
-const isMidnight = (moment: Date) => (moment.getTime() + 5.5 * 3_600_000) % DAY === 0
 
 /** A stored moment as the form's date and time: a discount that ends at midnight ends with the day before. */
 function dateFields(moment: Date | null, ends: boolean): { date: string; time: string } {

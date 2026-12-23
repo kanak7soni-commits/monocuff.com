@@ -501,6 +501,11 @@ another category.
   "shirts", "items", or "eligible items" for a selection) until the owner types a word.
 - **Online payment only:** the label says so, checkout takes the discount off for cash on delivery with a
   sentence, and an unpaid order moved to cash on delivery is priced again without it.
+- **Its end and its limit for each customer are told**, as the terms promise, wherever a discount is told
+  before it is used: under it on the product page and among the codes in the bag, and once a code is
+  entered and applies ("Valid until Saturday 26 December. One use per customer."). An end within a day
+  says its time. While an offer applies, its end is under the total. Messages, the order and the invoice
+  keep the short label.
 
 **Rules**
 - One discount per order: the larger saving of the best eligible offer and the entered code, being what

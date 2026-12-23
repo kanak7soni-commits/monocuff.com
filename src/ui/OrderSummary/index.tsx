@@ -57,7 +57,7 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
   offerProgress?: string | null
   /** Under the totals, inside the panel. */
   footer?: ReactNode
-  /** One more line under "Includes GST of ₹…", such as "Paid in full by UPI" on the confirmation. */
+  /** One more line under "Includes GST of ₹…": until when the offer that applies is valid (the bag, checkout), "Paid in full by UPI" (the confirmation). */
   note?: ReactNode
   /** Id of the heading; give one when a page shows two summaries. */
   id?: string

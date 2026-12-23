@@ -90,11 +90,17 @@ describe('what the bag says', () => {
 
   it('names the discount as its row does, with what it takes off the goods', () => {
     expect(figures([shirt(1, 1_199)], { offers: [online] })).toMatchObject({
-      discount: { code: null, label: '5% off your order when you pay online', amount: rupees(60) },
+      discount: { code: null, label: '5% off your order when you pay online', amount: rupees(60), ends: null },
       leftOutInCash: '5% off your order applies only when you pay online, so it is not included with cash on delivery.',
     })
     // Free delivery takes nothing off the goods: it is said under Delivery.
     expect(figures([shirt(1, 849)], { entered: { code: 'FREEDEL', standing: code('FREEDEL', freeDelivery()) } })).toMatchObject({ discount: { code: 'FREEDEL', label: 'Code FREEDEL', amount: 0 }, leftOutInCash: null })
+  })
+
+  it('says until when the offer it holds is valid; a code says so itself', () => {
+    const until = { endsAt: new Date('2026-12-27T00:00:00+05:30') }
+    expect(figures([shirt(1, 1_199)], { offers: [percent(1, 10, until)] })).toMatchObject({ discount: { label: '10% off your order', ends: 'Offer valid until Saturday 26 December.' }, code: null })
+    expect(figures([shirt(1, 1_199)], { entered: { code: 'TEN', standing: code('TEN', percent(1, 10, until)) } })).toMatchObject({ discount: { label: 'Code TEN', ends: null }, code: { applied: true, message: 'Valid until Saturday 26 December.' } })
   })
 
   it('tells the nearer way to free delivery: the offer’s, or the shop’s own', () => {
