@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type Keyboa
 import { dispatchManyAction } from '@/app/actions/admin/orders'
 import { nameAndCity } from '@/lib/address'
 import { countLabel } from '@/lib/admin-format'
+import { NO_ANSWER } from '@/lib/admin-result'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatINR } from '@/lib/money'
 import type { OrderToDispatch } from '@/server/admin/orders-together'
@@ -86,7 +87,7 @@ export function DispatchTable({ orders, carriers, askCode, today, told }: Dispat
     start(async () => {
       const result = await dispatchManyAction(orders.map((o) => ({ number: o.number, seen: o.estimatedDelivery, ...row(o) }))).catch(() => ({
         ok: false as const,
-        message: 'Your changes could not be saved. Please check your connection and try again.',
+        message: NO_ANSWER,
         errors: undefined,
       }))
       start(() => {

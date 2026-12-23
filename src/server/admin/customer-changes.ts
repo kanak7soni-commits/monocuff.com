@@ -15,6 +15,7 @@ import type { Tx } from '../db/client'
 import { customerNotes, newsletterSubscribers, orders, otpChallenges, sessions, users } from '../db/schema'
 import { sendEmailChanged, sendMobileChanged } from '../messages'
 import { leaveNewsletter } from '../newsletter'
+import { transactOnce } from '../once'
 import { expireReviews } from '../reviews'
 import { normaliseOrderNumber } from '../track'
 import { recordAction } from './audit'
@@ -205,7 +206,7 @@ export async function addCustomerNote(actor: Actor, raw: unknown): Promise<Admin
   if (no) return no
   const parsed = noteSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  return transact(async (tx): Promise<AdminResult> => {
+  return transactOnce(raw, parsed.data, async (tx): Promise<AdminResult> => {
     const person = await find(tx, parsed.data.number)
     await tx.insert(customerNotes).values({ userId: person.userId, mobile: person.userId ? null : person.mobile, staffId: actor.id, body: parsed.data.body })
     await recordAction(tx, actor, 'customer.note_added', 'customer', entityOf(person))

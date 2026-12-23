@@ -40,6 +40,7 @@ import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
 import { sendReturnCancelled, sendReturnPickedUp, sendReturnReceived } from '../messages'
 import { noticeRefundDue } from '../office-notices'
+import { sentBefore } from '../once'
 import { deliveredOn, paidForReturned, parcelToSend, recountReturns, returnsCloseOn } from '../returns'
 import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
@@ -854,6 +855,8 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   if (!ref) return refused('This return could not be found. Please reload the page.')
+  const answered = await sentBefore<{ refundId?: string; pending?: boolean }>(raw, input)
+  if (answered) return answered
   const [order] = await db.select().from(orders).where(eq(orders.number, ref.orderNumber))
   const courier = input.courierPaid ? { amount: amountField.parse(input.courierAmount), reference: input.courierReference! } : null
   const over = courier && overCourierCharge(courier.amount, await courierChargeFor(ref.id, order!))
@@ -918,6 +921,8 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
       alsoRecord: async (tx) => {
         if (courier) await recordCourierPaid(tx, actor, ref, courier, now)
       },
+      form: raw,
+      entered: input,
     },
     now,
   )

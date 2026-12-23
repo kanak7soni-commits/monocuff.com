@@ -14,6 +14,7 @@ import { complaintReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
 import { complaintNotes, complaints, orders, staff } from '../db/schema'
 import { sendComplaintAcknowledged, sendComplaintAnswered } from '../messages'
+import { transactOnce } from '../once'
 import { getSettings } from '../site'
 import { listActions, recordAction, type AuditEntry } from './audit'
 import { changedSince } from './changed-since'
@@ -168,7 +169,7 @@ export async function recordComplaint(actor: Actor, raw: unknown, now = new Date
   if (no) return no
   const parsed = fields.extend({ acknowledge: z.literal('on').optional() }).safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  return transact(async (tx): Promise<AdminResult<{ number?: string }>> => {
+  return transactOnce(raw, parsed.data, async (tx): Promise<AdminResult<{ number?: string }>> => {
     const checked = await check(tx, parsed.data, now)
     if (!checked.ok) return checked
     const [{ n }] = (await tx.execute(sql`select nextval('complaint_number_seq')::int as n`)) as unknown as [{ n: number }]
@@ -259,7 +260,7 @@ export async function addComplaintNote(actor: Actor, raw: unknown): Promise<Admi
   if (no) return no
   const parsed = noteSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  return transact(async (tx): Promise<AdminResult> => {
+  return transactOnce(raw, parsed.data, async (tx): Promise<AdminResult> => {
     const [complaint] = await tx.select({ id: complaints.id }).from(complaints).where(eq(complaints.number, parsed.data.number))
     if (!complaint) return refused(NOT_FOUND)
     await tx.insert(complaintNotes).values({ complaintId: complaint.id, staffId: actor.id, body: parsed.data.body })

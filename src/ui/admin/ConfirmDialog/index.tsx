@@ -7,6 +7,7 @@ import { Checkbox } from '@/ui/Checkbox'
 import { Drawer } from '@/ui/Drawer'
 import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -120,6 +121,9 @@ export function ConfirmDialog({
     if (open) setGeneration((n) => n + 1)
   }
 
+  // Kept here, not in the dialog: closed after a lost connection and opened again, it is still the same form.
+  const send = useSendOnce(action)
+
   function close() {
     if (controlled) onClose?.()
     else setOwnOpen(false)
@@ -152,7 +156,7 @@ export function ConfirmDialog({
             cancelLabel={cancelLabel}
             fields={fields}
             hidden={hidden}
-            action={action}
+            action={send}
             onCancel={close}
             onSuccess={(result) => {
               close()
@@ -207,12 +211,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
     if (pending) return
     const data = new FormData(event.currentTarget)
     startTransition(async () => {
-      let next: AdminResult
-      try {
-        next = await action(result, data)
-      } catch {
-        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
-      }
+      const next = await action(result, data)
       // Updates after an await need their own transition, so they land with the end of `pending`
       // (the fields are enabled again by the time focus moves to the first one with a problem).
       startTransition(() => {

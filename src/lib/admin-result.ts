@@ -27,6 +27,9 @@ export function invalid(error: z.ZodError, message = 'Please check the details.'
   return { ok: false, message, fieldErrors }
 }
 
+/** Said when no answer came back. The form may have arrived all the same: sent again, it is not done twice (src/server/once.ts). */
+export const NO_ANSWER = 'The connection was lost before your changes were confirmed. Please check your connection and try again.'
+
 /** A refusal with one sentence, for problems that are not about one field. */
 export function refused(message: string): AdminFailure {
   return { ok: false, message }

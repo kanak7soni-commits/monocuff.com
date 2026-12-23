@@ -293,7 +293,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           title="Issue refund"
           confirmLabel={`Refund order ${n}`}
           trigger={{ label: 'Issue refund', variant: 'secondary' }}
-          hidden={{ number: n }}
+          hidden={{ number: n, seen: String(money.refundable) }}
           action={issueRefundAction}
           amount={Math.max(0, money.refundable - money.due)}
           max={money.refundable}

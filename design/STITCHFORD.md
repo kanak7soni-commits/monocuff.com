@@ -1174,6 +1174,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
   page ("made in India", "badge", "composition") lead to Products. Policies, Delivery, and Menus and
   footer start with links to their sections.
 - **A form waits until its page is ready** (`OfficeForm`), so nothing typed early is lost.
+- **A form is saved once.** When the connection is lost before the answer arrives, the office says so and the same
+  button can be pressed again: a refund is never paid twice, nor stock received, a complaint recorded, a note
+  added or a customer written to twice. When the form was changed in between, it says what had been saved. A
+  refund from a page opened before a colleague refunded the same order is refused, with who and when.
 
 ## 14. Ideas for later
 

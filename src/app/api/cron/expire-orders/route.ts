@@ -1,7 +1,7 @@
 import { pruneStaffSessions } from '@/server/admin/session'
 import { answerWaitingRequests } from '@/server/back-in-stock'
 import { env } from '@/server/env'
-import { clearOldReturns, deleteAnsweredRequests, deleteEndedSessions, deleteOldAccessEntries, deleteOldComplaints, deleteOldMessages, deleteOldSignInCodes } from '@/server/old-data'
+import { clearOldReturns, deleteAnsweredRequests, deleteEndedSessions, deleteOldAccessEntries, deleteOldComplaints, deleteOldMessages, deleteOldSentForms, deleteOldSignInCodes } from '@/server/old-data'
 import { expireStaleOrders } from '@/server/orders'
 import { pruneRateLimits } from '@/server/rate-limit'
 import { sendDueMessages } from '@/server/send-messages'
@@ -29,8 +29,8 @@ import { authoriseCron, cronResponse } from '../authorise'
  * written>, unusedAccounts: { noticed, closed }, pruned: <rate-limit counts deleted>, staffSessionsEnded:
  * <staff sessions deleted>, oldData: <how many of each were deleted: { signInCodes, sessions, messages,
  * complaints, returns (cleared of what identifies the customer), accessEntries (staff sign-ins and
- * downloads in History), notifyRequests }>, messagesSent: <messages sent>, messagesWaiting: <messages
- * still waiting> }, or 500 when one of them failed. Refuses every request when CRON_SECRET is not set
+ * downloads in History), notifyRequests, sentForms (the office's forms, kept in case one is sent
+ * again) }>, messagesSent: <messages sent>, messagesWaiting: <messages still waiting> }, or 500 when one of them failed. Refuses every request when CRON_SECRET is not set
  * (503) and any request without the matching bearer token (401).
  */
 export async function POST(request: Request) {
@@ -64,6 +64,7 @@ export async function POST(request: Request) {
     returns: await done('clearing old returns', clearOldReturns),
     accessEntries: await done('deleting old sign-ins and downloads from History', deleteOldAccessEntries),
     notifyRequests: await done('deleting answered Notify me requests', deleteAnsweredRequests),
+    sentForms: await done('deleting the answers kept for forms', deleteOldSentForms),
   }
   // What waits for a later try is tried now: on a plan with one run a day, this may be its only one.
   const messages = await done('sending messages', () => sendDueMessages({ now: true, budgetMs: 200_000 }))

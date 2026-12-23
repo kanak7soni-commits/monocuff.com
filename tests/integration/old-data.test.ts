@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { asc, eq, isNull, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -21,7 +22,7 @@ import { bookReturn, sendBackRefused } from '@/server/admin/return-changes'
 import { listReturns, markReceived, refundReturn } from '@/server/admin/returns'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { cartLines, carts, complaintNotes, creditNotes, notifyRequests, orderLines, otpChallenges, outbox, products, rateLimitHits, refunds, returnLines, returns, sessions, staffActions, users, wishlistItems } from '@/server/db/schema'
+import { cartLines, carts, complaintNotes, creditNotes, notifyRequests, orderLines, otpChallenges, outbox, products, rateLimitHits, refunds, returnLines, returns, sentForms, sessions, staffActions, users, wishlistItems } from '@/server/db/schema'
 import { signInAs } from '@/server/session'
 import { countUnusedAccounts } from '@/server/unused-accounts'
 import { addToWishlist } from '@/server/wishlist'
@@ -43,7 +44,7 @@ async function job() {
   expect(answer).toMatchObject({ ok: true })
   return answer.oldData
 }
-const NOTHING = { signInCodes: 0, sessions: 0, messages: 0, complaints: 0, returns: 0, accessEntries: 0, notifyRequests: 0 }
+const NOTHING = { signInCodes: 0, sessions: 0, messages: 0, complaints: 0, returns: 0, accessEntries: 0, notifyRequests: 0, sentForms: 0 }
 
 /** This long ago, and an hour more or an hour less. */
 const over = (time: string) => sql`now() - ${time}::interval - interval '1 hour'`
@@ -332,5 +333,15 @@ describe('Notify me requests', () => {
     expect(await db.select().from(notifyRequests).where(isNull(notifyRequests.notifiedAt))).toHaveLength(1)
     expect(deleted).toEqual({ ...NOTHING, notifyRequests: 1 })
     expect(await job()).toEqual(NOTHING)
+  })
+})
+
+describe('the answers kept for the office’s forms', () => {
+  it('go after a week, when no form can still be sent again', async () => {
+    await db.delete(sentForms)
+    const [old, recent] = [randomUUID(), randomUUID()]
+    await db.insert(sentForms).values([{ id: old, content: 'a', answer: { ok: true }, createdAt: over('7 days') }, { id: recent, content: 'b', answer: { ok: true }, createdAt: within('7 days') }])
+    expect(await job()).toEqual({ ...NOTHING, sentForms: 1 })
+    expect((await db.select().from(sentForms)).map((f) => f.id)).toEqual([recent])
   })
 })

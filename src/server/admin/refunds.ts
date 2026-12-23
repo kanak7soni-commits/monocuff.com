@@ -32,10 +32,12 @@ import { isTestPayments } from '../env'
 import { creditRefund } from '../invoices'
 import { sendRefundIssued } from '../messages'
 import { noticeRefundDue } from '../office-notices'
+import { keepAnswer, transactOnce } from '../once'
 import { REFUND_DUE, paymentProvider } from '../orders'
 import { recountReturns } from '../returns'
 import { getSettings } from '../site'
 import { recordAction, THE_CUSTOMER } from './audit'
+import { changedSince } from './changed-since'
 import { tellByPhone } from './order-step'
 import { can, type StaffRole } from './permissions'
 import { refusalFor } from './session'
@@ -441,7 +443,7 @@ const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not confirm the refund
  * after a failure, or two people paying at once, never pays twice. If the provider does not
  * answer, the refund stays unpaid ("Refund due" on the order) and can be paid later.
  */
-async function payThroughProvider(actor: Actor, refundId: string, now: Date): Promise<RefundOutcome> {
+async function payThroughProvider(actor: Actor, refundId: string, now: Date, form?: unknown): Promise<RefundOutcome> {
   const [refund] = await db.select().from(refunds).where(eq(refunds.id, refundId))
   if (!refund) return refused('This refund could not be found. Please reload the page.')
   const payment = await paymentOf(db, refund)
@@ -466,7 +468,9 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date): Pr
     const settled = await settle(tx, actor, locked, order, providerRef, now)
     if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
-    return { ok: true, message: `${formatINR(locked.amount)} refunded on order ${order.number}.${isTestPayments ? ' Payments are in test mode, so no money was sent.' : ''}${await tellByPhone(order)}`, refundId: locked.id }
+    const paid = { ok: true, message: `${formatINR(locked.amount)} refunded on order ${order.number}.${isTestPayments ? ' Payments are in test mode, so no money was sent.' : ''}${await tellByPhone(order)}`, refundId: locked.id } as const
+    await keepAnswer(tx, form, paid)
+    return paid
   })
 }
 
@@ -475,7 +479,8 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date): Pr
  * dashboard) with the reference staff typed, in one transaction; or back the way the customer paid
  * through the payment provider, which is asked only once the refund is saved as to pay (see
  * payThroughProvider). If the provider does not answer, the refund stays as to pay and the result
- * says so (`pending`), so pressing again cannot record it twice.
+ * says so (`pending`), so pressing again cannot record it twice. Nor can the same form sent again (`form`, with
+ * its key: ../once.ts), which gets the answer of the first time.
  */
 export async function recordAndPay(
   actor: Actor,
@@ -484,14 +489,23 @@ export async function recordAndPay(
   /**
    * `lockReturn` checks, under the order's lock, what else the refund depends on (a return still
    * waiting for it): a sentence refuses it, `{ field, message }` puts the problem beside a field.
-   * `alsoRecord` writes what is kept with the refund, once it is recorded.
+   * `alsoRecord` writes what is kept with the refund, once it is recorded. `seen` is what could be refunded on the
+   * order when the form was opened: with another amount now, someone else has refunded it since. `form` is what
+   * was sent, and `entered` what the person filled in.
    */
-  options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | null>; alsoRecord?: (tx: Tx) => Promise<void> } = {},
+  options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | null>; alsoRecord?: (tx: Tx) => Promise<void>; seen?: string; form?: unknown; entered?: unknown } = {},
   now = new Date(),
 ): Promise<RefundOutcome> {
-  const recorded = await transact(async (tx): Promise<RefundOutcome | { ok: true; viaProvider: RefundRow }> => {
+  const toPay = (refund: RefundRow): RefundOutcome => ({
+    ok: true,
+    pending: true,
+    refundId: refund.id,
+    message: `A refund of ${formatINR(refund.amount)} is due on order ${number}. The payment provider did not confirm it. Please pay it from the order in a few minutes.`,
+  })
+  const recorded = await transactOnce(options.form, options.entered, async (tx): Promise<RefundOutcome | { ok: true; viaProvider: RefundRow }> => {
     const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
     if (!order) return refused('This order could not be found. Please reload the page.')
+    if (options.seen !== undefined && options.seen !== String((await refundState(tx, order.id)).summary.refundable)) return changedSince(tx, 'order', number, REFUND_STEPS)
     if (options.lockReturn) {
       const problem = await options.lockReturn(tx)
       if (typeof problem === 'string') return refused(problem)
@@ -506,19 +520,17 @@ export async function recordAndPay(
     if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
     return { ok: true, message: `${formatINR(input.amount)} refunded on order ${order.number}.${await tellByPhone(order)}`, refundId: made.refund.id }
-  })
+  }, (made) => ('viaProvider' in made ? toPay(made.viaProvider) : made))
   if (!recorded.ok || !('viaProvider' in recorded)) return recorded
-  const paid = await payThroughProvider(actor, recorded.viaProvider.id, now)
+  const paid = await payThroughProvider(actor, recorded.viaProvider.id, now, options.form)
   if (paid.ok || !paid.message.startsWith(PROVIDER_DID_NOT_ANSWER)) return paid
   // Recorded, not yet paid: the dialog closes and the order shows the refund to pay.
   await noticeRefundDue({ amount: recorded.viaProvider.amount, orderNumber: number, why: 'The payment provider did not confirm it.' })
-  return {
-    ok: true,
-    pending: true,
-    refundId: recorded.viaProvider.id,
-    message: `A refund of ${formatINR(recorded.viaProvider.amount)} is due on order ${number}. The payment provider did not confirm it. Please pay it from the order in a few minutes.`,
-  }
+  return toPay(recorded.viaProvider)
 }
+
+/** The steps after which another amount may be refunded than the form was opened with. */
+const REFUND_STEPS = ['refund.issued', 'refund.withdrawn'] as const
 
 const issueSchema = z
   .object({
@@ -530,13 +542,16 @@ const issueSchema = z
       .or(z.literal('').transform(() => undefined)),
     reason: z.enum(REFUND_REASONS.map((r) => r.value) as [string, ...string[]], { message: 'Choose a reason.' }),
     note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
+    /** What could be refunded when the form was opened, in paise: the office's own form always sends it. */
+    seen: z.string().optional(),
   })
   .and(refundRouteFields)
 
 /**
  * Issue refund, from an order's page (owners and managers): full or partial, never more than was
  * paid less what has been refunded; for cash on delivery to a UPI ID or a bank account. `paymentId`
- * refunds one payment (a payment marked refund due).
+ * refunds one payment (a payment marked refund due). Refused when someone else has refunded the order
+ * since the form was opened: two people would otherwise both give the customer the money back.
  */
 export async function issueRefund(actor: Actor, raw: unknown, now = new Date()): Promise<RefundOutcome> {
   if (!can(actor.role, 'refunds.issue')) return refused(refusalFor('refunds.issue'))
@@ -555,7 +570,7 @@ export async function issueRefund(actor: Actor, raw: unknown, now = new Date()):
       note: input.note || null,
       reference: input.reference,
     },
-    {},
+    { seen: input.seen, form: raw, entered: input },
     now,
   )
 }

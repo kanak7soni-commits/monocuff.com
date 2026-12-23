@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactN
 import type { AdminResult } from '@/lib/admin-result'
 import { givenName } from '@/lib/given-name'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
@@ -72,6 +73,7 @@ export function PasswordDialog({
   // A fresh form each time the dialog opens; 0 once it is closed, so a password shown is dropped at once.
   const [generation, setGeneration] = useState(0)
   const [revealed, setRevealed] = useState(false)
+  const send = useSendOnce(action)
   const close = () => {
     setOpen(false)
     setGeneration(0)
@@ -103,7 +105,7 @@ export function PasswordDialog({
             pendingLabel={pendingLabel}
             cancelLabel={cancelLabel}
             hidden={hidden}
-            action={action}
+            action={send}
             intro={intro}
             fieldNames={fieldNames}
             onClose={close}
@@ -156,12 +158,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     if (pending) return
     const data = new FormData(event.currentTarget)
     startTransition(async () => {
-      let next: PasswordResult
-      try {
-        next = await action(result, data)
-      } catch {
-        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
-      }
+      const next = await action(result, data)
       startTransition(() => {
         setResult(next)
         if (next.ok && next.password) onReveal()

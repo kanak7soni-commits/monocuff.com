@@ -46,6 +46,7 @@ import {
   type ReturnRecipient,
 } from '../messages'
 import { exchangeOffered } from '../off-shop'
+import { sentBefore, transactOnce } from '../once'
 import { addressSchema, snapshot } from '../orders'
 import { lookupPinCode } from '../pincode'
 import { deliveredOn, exchangeVariant, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
@@ -273,6 +274,8 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
   const parsed = bookSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
+  const before = await sentBefore<{ returnNumber?: string }>(raw, input)
+  if (before) return before
   const found = await bookable(input.number, now)
   if (!found) return refused('This order could not be found. Please reload the page.')
   const { order, settings, closesOn } = found
@@ -310,7 +313,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
   const problem = await problemWithItems(order.lines, found.lines, items)
   if (problem) return refused(problem)
 
-  return transact(async (tx): Promise<AdminResult<{ returnNumber?: string }>> => {
+  return transactOnce(raw, input, async (tx): Promise<AdminResult<{ returnNumber?: string }>> => {
     const exchangeAt = input.sentBy === 'customer' ? 'after' : settings.policies.exchangeHandover
     const booked = await insertReturn(tx, { ...order, closesOn }, items, {
       pickupDate: input.sentBy === 'pickup' ? input.pickupDate! : null,
@@ -708,7 +711,7 @@ export async function addReturnNote(actor: Actor, raw: unknown): Promise<AdminRe
   if (no) return no
   const parsed = noteSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  return transact(async (tx): Promise<AdminResult> => {
+  return transactOnce(raw, parsed.data, async (tx): Promise<AdminResult> => {
     const [ret] = await tx.select({ id: returns.id, number: returns.number, orderId: returns.orderId }).from(returns).where(eq(returns.number, parsed.data.number))
     if (!ret) return refused(NOT_FOUND)
     const [note] = await tx.insert(orderNotes).values({ orderId: ret.orderId, returnId: ret.id, staffId: actor.id, body: parsed.data.body }).returning({ id: orderNotes.id })

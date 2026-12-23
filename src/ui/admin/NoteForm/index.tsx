@@ -1,9 +1,9 @@
 'use client'
 
 import { useId, useRef, useState, useTransition, type FormEvent } from 'react'
-import type { AdminResult } from '@/lib/admin-result'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Textarea } from '@/ui/Textarea'
@@ -22,18 +22,14 @@ export function NoteForm({ number, action }: { number: string; action: ConfirmAc
   const [error, setError] = useState<string | undefined>()
   const [generation, setGeneration] = useState(0)
   const [pending, startTransition] = useTransition()
+  const send = useSendOnce(action)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
     const data = new FormData(event.currentTarget)
     startTransition(async () => {
-      let result: AdminResult
-      try {
-        result = await action(null, data)
-      } catch {
-        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
-      }
+      const result = await send(null, data)
       startTransition(() => {
         if (result.ok) {
           setError(undefined)

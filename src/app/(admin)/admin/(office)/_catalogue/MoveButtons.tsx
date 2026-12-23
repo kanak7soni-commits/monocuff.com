@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
-import type { AdminResult } from '@/lib/admin-result'
+import { NO_ANSWER, type AdminResult } from '@/lib/admin-result'
 import { MoveTo, offersPosition } from '@/ui/admin/MoveTo'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Icon } from '@/ui/Icon'
@@ -54,7 +54,7 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
       try {
         result = await action(null, form)
       } catch {
-        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
+        result = { ok: false, message: NO_ANSWER }
       }
       if (!result.ok) return setError(result.message)
       toast({ message: result.message ?? 'Position saved.' })

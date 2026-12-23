@@ -9,6 +9,7 @@ import { db, type Tx } from '../db/client'
 import { categories, notifyRequests, orderLines, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
 import { notifyBackInStock, queuedMessages } from '../back-in-stock'
 import { categoryShown, variantOffered } from '../off-shop'
+import { transactOnce } from '../once'
 import { reaches } from '../senders'
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
@@ -410,10 +411,10 @@ async function recordAdjustment(tx: Tx, staffMember: Staff, variantId: number, i
  * every size given, all saved together or none. A size whose count matches is left as it is. The
  * rules are adjustStock's; customers waiting for any size in stock after it are notified. Needs stock.adjust.
  */
-export async function adjustProductStock(staffMember: Staff, slug: string, input: ProductStockInput): Promise<AdminResult> {
+export async function adjustProductStock(staffMember: Staff, slug: string, input: ProductStockInput, form?: unknown): Promise<AdminResult> {
   if (!can(staffMember.role, 'stock.adjust')) return refused(refusalFor('stock.adjust'))
   if (!input.sizes.length) return refused('Enter a quantity for at least one size.')
-  return db.transaction(async (tx) => {
+  return transactOnce(form, { slug, ...input, sizes: input.sizes.map((s) => [s.variantId, s.quantity]) }, async (tx): Promise<AdminResult> => {
     const ids = input.sizes.map((s) => s.variantId)
     const rows = await tx
       .select({ id: variants.id, stock: variants.stock, name: products.name })
@@ -461,11 +462,13 @@ export async function adjustProductStock(staffMember: Staff, slug: string, input
  * staff member and the note; refuses to go below zero, and refuses a count when the stock or those
  * pieces have changed since the form was opened (an order came in, or was packed). A size
  * left in stock sends its waiting Notify me requests their message (a size back from none, or one
- * whose requests were left waiting when an unpaid order's pieces went back). Needs stock.adjust.
+ * whose requests were left waiting when an unpaid order's pieces went back). `form` is what was sent, with
+ * its key: the same pieces are never received twice (../once.ts). Needs stock.adjust.
  */
-export async function adjustStock(staffMember: Staff, input: StockAdjustInput): Promise<AdminResult<{ stock: number; notified: number }>> {
+export async function adjustStock(staffMember: Staff, input: StockAdjustInput, form?: unknown): Promise<AdminResult<{ stock: number; notified: number }>> {
   if (!can(staffMember.role, 'stock.adjust')) return refused(refusalFor('stock.adjust'))
-  return db.transaction(async (tx) => {
+  const { variantId, reason, quantity, note } = input
+  return transactOnce(form, { variantId, reason, quantity, note }, async (tx): Promise<AdminResult<{ stock: number; notified: number }>> => {
     const [variant] = await tx
       .select({
         id: variants.id,

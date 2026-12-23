@@ -7,6 +7,7 @@ import { invalid, refused } from '@/lib/admin-result'
 import { istDateValue, lineTitle, orderStands } from '@/lib/admin-orders'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isRemote } from '@/lib/delivery'
+import { FORM_KEY } from '@/lib/form-key'
 import { clothingRatesOn } from '@/lib/gst'
 import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { orderReturnDays, sellerSnapshot } from '@/lib/invoice'
@@ -29,6 +30,7 @@ import { addresses, orderLines, orders, payments, users, type AddressSnapshot } 
 import { getOffers } from '../discounts'
 import { issueInvoice } from '../invoices'
 import { sendOrderConfirmation, sendStallReceipt } from '../messages'
+import { firstAnswer, transactOnce } from '../once'
 import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, nextOrderNumber, paymentProvider, snapshot, typedLine } from '../orders'
 import { settleSales } from '../sale-dates'
 import { sendsOnWhatsapp } from '../senders/updates'
@@ -38,10 +40,10 @@ import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { recordOfficePayment } from './order-changes'
 import { officeItems, type OfficeItem } from './order-items'
-import { denied, fieldProblem, isUniqueViolation, lockOrder, orderNumber, recipientOf, toldAfter } from './order-step'
+import { denied, fieldProblem, lockOrder, orderNumber, recipientOf, toldAfter } from './order-step'
 import { invoiceFor } from './orders'
 import type { Actor } from './refunds'
-import { Refusal, transact } from './tx'
+import { Refusal } from './tx'
 
 /*
  * New order: an order staff take by telephone, on WhatsApp or at a stall, and a replacement sent free
@@ -120,7 +122,7 @@ const paymentValues = ['cod', ...OFFICE_PAYMENTS.map((p) => p.value)] as ['cod',
 
 const newOrderSchema = z
   .object({
-    /** Made by the form, once: the same order sent twice (a double press, a lost answer) is written once. */
+    /** The form's key: the same order sent twice (a double press, a lost answer) is written once (../once.ts). */
     id: z.uuid('Please reload the page.'),
     source: z.enum(['phone', 'whatsapp', 'stall', 'replacement'], { message: 'Choose how the order was received.' }),
     replaces: orderNumber.nullable().default(null),
@@ -157,8 +159,11 @@ const newOrderSchema = z
     if (v.payment !== 'cod' && needsReference(v.payment) && !v.reference) ctx.addIssue({ code: 'custom', path: ['reference'], message: 'Enter the payment reference (UTR) from your bank or UPI app.' })
   })
 
-/** What the form is told: the order's number, or the items as they are now when a price or the stock changed. */
-export type NewOrderResult = AdminResult<{ number?: string }> & { items?: OfficeItem[] }
+/**
+ * What the form is told: the order's number, or the items as they are now when a price or the stock changed. A
+ * refusal with a number: the order was placed the first time the form was sent, and the form has changed since.
+ */
+export type NewOrderResult = AdminResult<{ number?: string }> & { items?: OfficeItem[]; number?: string }
 
 const toLine = (item: OfficeItem, quantity: number): NewOrderLine => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, productId: item.productId, categoryId: item.categoryId, onSale: item.onSale })
 
@@ -176,6 +181,12 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
     return { ...refused('Please check the details.'), fieldErrors: missing }
   }
   const input = parsed.data
+  // What the person entered; the total follows from it and from the prices of the day.
+  const sent = { [FORM_KEY]: input.id }
+  const entered = { ...input, expectedTotal: null, address: handedOver ? null : address.data }
+  const before = await firstAnswer<{ number?: string }>(sent, entered)
+  if (before?.same) return before.answer
+  if (before?.answer.ok) return { ...refused(`Order ${before.answer.number} had already been placed, without the changes made since. Open the order to make them there.`), number: before.answer.number }
   const free = isReplacement(input)
   const cod = !free && input.payment === 'cod'
   const mobile = normaliseMobile(input.mobile)!
@@ -208,10 +219,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
   // The GST rates on clothing the day the order is placed, kept with its lines (Settings, Contact and legal).
   const clothing = clothingRatesOn(rules.clothingGst, now)
 
-  return transact(async (tx): Promise<NewOrderResult> => {
-    const [already] = await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, input.id))
-    if (already) return { ok: true, number: already.number, message: `Order ${already.number} has been placed.` }
-
+  return transactOnce(sent, entered, async (tx): Promise<NewOrderResult> => {
     const first = input.replaces && free ? await lockOrder(tx, input.replaces) : null
     if (free) {
       if (!first) return fieldProblem('replaces', 'This order could not be found. Check its number.')
@@ -383,12 +391,6 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
     // A customer at the stall has the items already: what a message would bring them is their invoice.
     const told = handedOver && !isReached(customerReach(to, settings)) ? 'This order has no email address. Please print the GST invoice for the customer.' : await toldAfter(to)
     return { ok: true, number, message: `Order ${number} placed. ${told}` }
-  }).catch(async (error: unknown): Promise<NewOrderResult> => {
-    // Sent twice at the same moment: the first one was written.
-    if (!isUniqueViolation(error)) throw error
-    const [already] = await db.select({ number: orders.number }).from(orders).where(eq(orders.id, input.id))
-    if (!already) throw error
-    return { ok: true, number: already.number, message: `Order ${already.number} has been placed.` }
   })
 }
 

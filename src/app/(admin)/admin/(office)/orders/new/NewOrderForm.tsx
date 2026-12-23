@@ -80,8 +80,6 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
   const [waiveFees, setWaiveFees] = useState(false)
   const [amountOff, setAmountOff] = useState('')
   const [payment, setPayment] = useState<NewOrderChoices['payment']>(rules.payMethods.includes('cod') ? 'cod' : 'upi')
-  // The order's own id, made once: pressed twice, or sent again after a lost answer, it is placed once.
-  const id = useRef<string | null>(null)
   const looking = useRef(0)
   const linesField = useRef<HTMLInputElement>(null)
 
@@ -100,8 +98,6 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
 
   const form = useAdminForm<NewOrderAnswer>(
     async (previous, data) => {
-      id.current ??= crypto.randomUUID()
-      data.set('id', id.current)
       const result = await createOrderAction(previous, data)
       if (!result.ok && result.place) setPlace(result.place)
       // Prices and stock as they are now, when either changed while the form was open.
@@ -178,6 +174,9 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
     )
     take({ email: customer.email, address: addressOf({ ...customer.address, fullName: customer.name }) }, answer.place)
   }
+
+  // The answer to the first press was lost, and the form has been changed since.
+  const placedBefore = form.result && !form.result.ok ? form.result.number : undefined
 
   if (free && !first) return <ReplacementFor source={source} onSource={setSource} refused={refused} />
 
@@ -348,9 +347,15 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
           </Notice>
         ) : null}
         <FormAlert form={form} summary />
-        <Button type="submit" fullWidth loading={form.pending} loadingLabel="Placing order">
-          {free ? 'Send the replacement' : 'Place order'}
-        </Button>
+        {placedBefore ? (
+          <Button href={`/admin/orders/${placedBefore}`} fullWidth>
+            Open order {placedBefore}
+          </Button>
+        ) : (
+          <Button type="submit" fullWidth loading={form.pending} loadingLabel="Placing order">
+            {free ? 'Send the replacement' : 'Place order'}
+          </Button>
+        )}
       </section>
     </OfficeForm>
   )

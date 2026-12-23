@@ -1,9 +1,11 @@
 'use client'
 
 import { startTransition as notUrgent, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
-import type { AdminResult } from '@/lib/admin-result'
+import type { AdminFailure, AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
+import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { useFinished } from '@/ui/useWhenHidden'
 import styles from './AdminForm.module.css'
 
@@ -61,6 +63,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   // Whether a field of this form shows one of the refusal's problems (then the message is not repeated).
   const [shownByField, setShownByField] = useState(false)
   const [pending, startTransition] = useTransition()
+  const send = useSendOnce(action)
   const finished = useFinished()
   // Each sending is numbered, and the fields changed since it are noted at once (by name): what the
   // server judged is no longer what those fields hold, so their problems are not shown. A field
@@ -141,12 +144,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
     const submitter = (event.nativeEvent as SubmitEvent).submitter
     const data = new FormData(form, submitter && submitter.getAttribute('name') ? submitter : undefined)
     startTransition(async () => {
-      let next: Result
-      try {
-        next = await action(result, data)
-      } catch {
-        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' } as Result
-      }
+      const next = await send(result, data)
       // The fields changed while it was on its way (by name).
       const changed = new Set(sending.current.number === number ? sending.current.changed : [])
       const shown =
@@ -188,11 +186,19 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
 /**
  * The form's refusal when no field shows it ("Only managers and owners can do this."), announced
  * at once. When fields show the problems, nothing more is said, unless `summary` asks for a quiet
- * line by the button (long forms, where the fields with problems may be out of sight).
+ * line by the button (long forms, where the fields with problems may be out of sight). What someone
+ * else changed first, or the same form had saved before, offers the latest version.
  */
 export function FormAlert<Result extends AdminResult<object>>({ form, summary = false, className }: { form: AdminForm<Result>; summary?: boolean; className?: string }) {
-  const failed = form.result && !form.result.ok ? form.result : null
+  const failed: AdminFailure | null = form.result && !form.result.ok ? form.result : null
   if (!failed) return null
+  if (failed.conflict) {
+    return (
+      <div className={[styles.conflict, className].filter(Boolean).join(' ')} tabIndex={-1} data-form-alert>
+        <ConflictNotice message={failed.message} />
+      </div>
+    )
+  }
   if (!form.problem) {
     // Every field it was about has been changed since: nothing is left beside any of them.
     if (!summary || Object.keys(form.errors).length === 0) return null

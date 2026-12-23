@@ -24,6 +24,7 @@ import {
 import type { Tx } from '../db/client'
 import { orderLines, orders, payments, refunds, returns, shipments, staffActions, type TrackingEvent } from '../db/schema'
 import { sendDeliveredWithdrawn, sendDeliveryAttempted, sendOrderSentAgain, sendParcelChanged } from '../messages'
+import { transactOnce } from '../once'
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
@@ -108,7 +109,7 @@ export async function recordAttempt(actor: Actor, raw: unknown, now = new Date()
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   const comingBack = input.next === 'back'
-  return transact(async (tx): Promise<AdminResult> => {
+  return transactOnce(raw, input, async (tx): Promise<AdminResult> => {
     const found = await onItsWay(tx, input.number, 'a delivery attempt cannot be recorded')
     if (!found.ok) return found.result
     const { order, shipment } = found

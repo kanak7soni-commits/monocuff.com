@@ -22,12 +22,14 @@
 }
 
 .alert:focus,
-.summary:focus {
+.summary:focus,
+.conflict:focus {
   outline: none;
 }
 
 .alert:focus-visible,
-.summary:focus-visible {
+.summary:focus-visible,
+.conflict:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

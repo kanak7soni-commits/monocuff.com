@@ -10,6 +10,7 @@ import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import styles from './FormDialog.module.css'
 
 export interface FormDialogFieldsProps {
@@ -65,6 +66,8 @@ export function FormDialog({
 }: FormDialogProps) {
   const [open, setOpen] = useState(false)
   const [generation, setGeneration] = useState(0)
+  // Kept here, not in the dialog: closed after a lost connection and opened again, it is still the same form.
+  const send = useSendOnce(action)
   useWhenHidden(() => setOpen(false))
 
   return (
@@ -90,7 +93,7 @@ export function FormDialog({
             pendingLabel={pendingLabel}
             cancelLabel={cancelLabel}
             hidden={hidden}
-            action={action}
+            action={send}
             intro={intro}
             fieldNames={fieldNames}
             onCancel={() => setOpen(false)}
@@ -145,12 +148,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     if (pending) return
     const data = new FormData(event.currentTarget)
     startTransition(async () => {
-      let next: AdminResult
-      try {
-        next = await action(result, data)
-      } catch {
-        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
-      }
+      const next = await action(result, data)
       startTransition(() => {
         setResult(next)
         if (next.ok) onSuccess(next)

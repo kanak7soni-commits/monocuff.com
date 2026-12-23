@@ -50,6 +50,8 @@ office page stays in memory for the next person at a shared computer.
   Never delete a staff row: the audit log refers to it. Deactivate instead.
 - `staff_sessions` (id = SHA-256 of the cookie token, staff_id, created_at, last_seen_at,
   expires_at, user_agent).
+- `sent_forms` (id: the key a form was sent with, content: a mark of what was entered, answer, created_at): forms
+  already saved, for one sent again after a lost connection (src/server/once.ts); kept for a week.
 - `staff_actions`, the audit log (staff_id, null for what a customer did to their own order; action, entity, entity_id, detail jsonb, created_at).
 - `stock_movements` (variant_id, delta ≠ 0, `stock_after`, reason `received | correction | damaged |
   given_out | returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
@@ -201,6 +203,15 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   are the form fields' `name`s; ConfirmDialog and forms show each beside its field.
 - Check state inside the transaction, under `for('update')`, so two people pressing at once
   cannot ship twice. Several rows → one transaction.
+- **A step that adds something** (a refund, stock received, a complaint, a note, an email, a delivery attempt, a
+  return booked) finds nothing in the state to stop it the second time, so it runs in
+  `transactOnce(raw, input, work)` (src/server/once.ts) instead of `transact`. A form is sent again when the
+  connection was lost before the answer came back: the change has been made, and nobody has been told. Every
+  office form sends a key of its own, the same until it has been saved (`useSendOnce`, src/ui/admin), and the
+  key is kept with the answer in the step's own transaction. The same form then gets the first answer,
+  also when both arrive at the same moment; with other contents it is refused with `conflict: true` and what had
+  been saved. A refusal keeps nothing. What a step reads before its transaction would refuse the second
+  time ("already refunded"), so such a step asks `sentBefore(raw, input)` first.
 - **Audit**: `recordAction(tx, staff, action, entity, entityId, detail?)` in the same transaction.
   Actions read `entity.past_tense` (`order.shipped`, `refund.issued`, `stock.adjusted`,
   `staff.role_changed`; it throws otherwise); `entityId` is what staff recognise (order or return
@@ -412,7 +423,8 @@ Track an order read the order at request time and show the new state on their ne
   date), and the step compares it with the order under its lock. When someone else has changed it since,
   nothing is saved: `changedSince` (changed-since.ts) answers `conflict: true` with who and when, and the
   dialog shows it with Open latest version. So an old page never puts an old value back, or takes an item
-  away twice.
+  away twice. Issue refund sends what could be refunded when it was opened: once somebody else has refunded the
+  order, a second refund is given only from the latest version.
 - **Whether the customer is told** is said by one helper, in every dialog before a step and in every
   answer after it: `customerTold` (src/lib/updates.ts; `customersTold` for orders dispatched together;
   in the steps `toldAfter`, and `toldWhenAsked` where Notify the customer can be unticked, order-step.ts).
@@ -490,7 +502,8 @@ Track an order read the order at request time and show the new state on their ne
   transaction marks it paid and writes the message. A provider that does not answer leaves the
   refund pending ("Refund due" on the order and on its return) and the step answers
   `{ ok: true, pending: true }`, so pressing again cannot record it twice; a return with a pending
-  refund refuses a second one. A reference typed when paying means staff made the refund in the
+  refund refuses a second one. The same form sent again after a lost connection gets the first answer
+  (`transactOnce`; `keepAnswer` puts "refunded" in place of "due" once the provider has paid). A reference typed when paying means staff made the refund in the
   provider's dashboard: it is kept and the provider is not asked again. Cash on delivery goes to a
   UPI ID or bank account once staff have made the transfer and typed its reference (UTR), in one
   transaction; the audit keeps only the account's last four digits, or a UPI ID in part.
@@ -727,7 +740,7 @@ itself, and is guarded:
   guest's bag and wishlist, sign-in codes a day after they expired, messages two years after they were written,
   complaints three years after the answer, sign-ins and downloads in History after a year
   (`ACCESS_ACTIONS`, audit.ts: a new download joins them) and Notify me requests 90 days after they were
-  answered. A return completed three years ago keeps what belongs to its order, and loses its pickup address, the
+  answered; and, with them, the answers kept for the office's forms after a week (`SENT_FORM_DAYS`). A return completed three years ago keeps what belongs to its order, and loses its pickup address, the
   comments, the reasons an item was refused or a late return accepted, the refund account and the AWB numbers:
   its page says “No longer kept”. What still waits (a message, a complaint, a request, a return with a refund or
   parcel to come) stays, however old. Code that reads any of these must not count on an old one being there.

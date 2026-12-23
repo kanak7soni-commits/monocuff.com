@@ -14,7 +14,7 @@ import {
   updateSkuAction,
 } from '@/app/actions/admin/products'
 import { asSeen, DEFAULT_SWATCH, parseRupees, rupeesForField, sizeList, SWATCH_HINT } from '@/lib/admin-products'
-import type { AdminResult } from '@/lib/admin-result'
+import { NO_ANSWER, type AdminResult } from '@/lib/admin-result'
 import { COLOUR_FAMILIES, swatchFor, type SwatchesUsed } from '@/lib/colours'
 import type { Paise } from '@/lib/money'
 import { wasPriceIfSaved } from '@/lib/prior-price'
@@ -170,7 +170,7 @@ function useRowAction(action: RowAction) {
       try {
         result = await action(null, data)
       } catch {
-        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
+        result = { ok: false, message: NO_ANSWER }
       }
       if (result.message) toast({ message: result.message, tone: result.ok ? 'success' : 'info' })
     })

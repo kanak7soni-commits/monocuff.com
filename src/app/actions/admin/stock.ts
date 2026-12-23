@@ -17,9 +17,10 @@ import { adjustProductStock, adjustStock } from '@/server/admin/stock'
 export async function adjustStockAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ stock?: number; notified?: number }>> {
   const access = await authorizeStaff('stock.adjust')
   if (!access.ok) return { ok: false, message: access.message }
-  const parsed = stockAdjustSchema.safeParse(Object.fromEntries(form))
+  const sent = Object.fromEntries(form)
+  const parsed = stockAdjustSchema.safeParse(sent)
   if (!parsed.success) return invalid(parsed.error, 'Please check the highlighted fields.')
-  const result = await adjustStock(access.staff, parsed.data)
+  const result = await adjustStock(access.staff, parsed.data, sent)
   if (result.ok) revalidateStock()
   refresh()
   return result
@@ -35,7 +36,7 @@ export async function adjustProductStockAction(_previous: AdminResult | null, fo
   if (!access.ok) return { ok: false, message: access.message }
   const read = productStockFrom(form)
   if (!read.ok) return { ok: false, message: 'Please check the highlighted fields.', fieldErrors: read.errors }
-  const result = await adjustProductStock(access.staff, String(form.get('product') ?? ''), read.input)
+  const result = await adjustProductStock(access.staff, String(form.get('product') ?? ''), read.input, Object.fromEntries(form))
   if (result.ok) revalidateStock()
   refresh()
   return result

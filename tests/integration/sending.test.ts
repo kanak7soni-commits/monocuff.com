@@ -300,6 +300,8 @@ describe('with emails sent through Resend', () => {
   let server: Server
   let taken: { key: string; body: { to: string[]; subject: string; html: string; from: string } }[] = []
   let answer: { status: number; body: object } = { status: 200, body: { id: 'resend-1' } }
+  /** How long the service takes to answer, in milliseconds. */
+  let slowly = 0
   let shop: {
     messages: typeof import('@/server/messages')
     sending: typeof import('@/server/send-messages')
@@ -315,8 +317,10 @@ describe('with emails sent through Resend', () => {
       request.on('data', (part: Buffer) => parts.push(part))
       request.on('end', () => {
         taken.push({ key: String(request.headers['idempotency-key']), body: JSON.parse(Buffer.concat(parts).toString()) })
-        response.writeHead(answer.status, { 'Content-Type': 'application/json' })
-        response.end(JSON.stringify(answer.body))
+        setTimeout(() => {
+          response.writeHead(answer.status, { 'Content-Type': 'application/json' })
+          response.end(JSON.stringify(answer.body))
+        }, slowly)
       })
     })
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
@@ -338,6 +342,7 @@ describe('with emails sent through Resend', () => {
   beforeEach(async () => {
     taken = []
     later = []
+    slowly = 0
     answer = { status: 200, body: { id: 'resend-1' } }
     await db.delete(staffActions).where(eq(staffActions.entity, 'message'))
   })
@@ -417,6 +422,17 @@ describe('with emails sent through Resend', () => {
       ['message.sent_again', { template: 'order-confirmed', channel: 'email', sent: true }],
       ['message.sent_again', { template: 'order-confirmed', channel: 'email', sent: true }],
     ])
+  })
+
+  it('sends one copy when two people press Send again at once, while the service is slow', async () => {
+    const earlier = await written({ nextAttemptAt: null, sentAt: new Date(Date.now() - 3_600_000), createdAt: new Date(Date.now() - 3_600_000) })
+    slowly = 1_000
+    const first = shop.office.sendMessageAgain(priya, earlier.id)
+    await new Promise((done) => setTimeout(done, 400))
+    expect(await shop.office.sendMessageAgain(priya, earlier.id)).toEqual({ ok: false, message: 'This message is already being sent.' })
+    expect(await first).toEqual({ ok: true, message: `Message sent to ${EMAIL}.` })
+    expect(await db.select().from(outbox)).toHaveLength(2)
+    expect(taken).toHaveLength(1)
   })
 
   it('tells staff why a message did not go, with the service’s own words', async () => {

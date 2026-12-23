@@ -12,6 +12,7 @@ import { db } from '../db/client'
 import { complaints, orders, outbox, returns, users } from '../db/schema'
 import { emailFrom } from '../email-look'
 import { sendWritten, writeTestEmail } from '../messages'
+import { transactOnce } from '../once'
 import { sendAfterResponse, sendDueMessages, sendMessageNow } from '../send-messages'
 import { senderFor, type SendOutcome } from '../senders'
 import { getMessageSettings, getSettings } from '../site'
@@ -235,10 +236,16 @@ export async function sendMessageAgain(actor: { id: string }, id: string): Promi
   if (message.sentAt) {
     const { channel, recipient, template, subject, body } = message
     const same = and(eq(outbox.channel, channel), eq(outbox.recipient, recipient), eq(outbox.template, template), eq(outbox.body, body))
-    const [recent] = await db.select({ id: outbox.id }).from(outbox).where(and(same, gt(outbox.sentAt, JUST_SENT))).limit(1)
-    if (recent) return refused(`This message was sent to ${recipientLabel(recipient)} less than a minute ago.`)
-    const [copy] = await db.insert(outbox).values({ channel, recipient, template, subject, body, nextAttemptAt: sql`now()` }).returning({ id: outbox.id })
-    sending = copy!.id
+    const onItsWay = and(isNull(outbox.sentAt), isNull(outbox.failedAt), gt(outbox.createdAt, JUST_SENT))
+    const copy = await db.transaction(async (tx) => {
+      // One at a time: a second press waits here, and finds the copy of the first.
+      await tx.select({ id: outbox.id }).from(outbox).where(eq(outbox.id, message.id)).for('update')
+      const [recent] = await tx.select({ sentAt: outbox.sentAt }).from(outbox).where(and(same, or(gt(outbox.sentAt, JUST_SENT), onItsWay))).limit(1)
+      if (recent) return recent
+      return (await tx.insert(outbox).values({ channel, recipient, template, subject, body, nextAttemptAt: sql`now()` }).returning({ id: outbox.id }))[0]!
+    })
+    if (!('id' in copy)) return refused(copy.sentAt ? `This message was sent to ${recipientLabel(recipient)} less than a minute ago.` : 'This message is already being sent.')
+    sending = copy.id
   }
   const outcome = (await sendMessageNow(sending)) ?? (await whatCameOf(sending))
   if (!outcome) return refused('This message is already being sent.')
@@ -308,9 +315,9 @@ export async function writeToCustomer(actor: Actor, raw: unknown): Promise<Admin
   if (!email) return refused('There is no email address for this customer.')
   // The number in the text is what lists the message on the order's, return's or complaint's page.
   const subject = about === 'customer' || `${parsed.data.subject} ${body}`.includes(ref) ? parsed.data.subject : `${parsed.data.subject} (${ref})`
-  await db.transaction(async (tx) => {
+  return transactOnce(raw, parsed.data, async (tx): Promise<AdminResult> => {
     await sendWritten({ email, subject, body }, tx)
     await recordAction(tx, actor, `${about}.written_to`, about, ref)
+    return { ok: true, message: 'Email queued.' }
   })
-  return { ok: true, message: 'Email queued.' }
 }

@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useTransition, type ReactNode } from 'react'
 import { markManyPackedAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
+import { NO_ANSWER } from '@/lib/admin-result'
 import { hrefForOrders } from '@/lib/office-orders'
 import type { OrderStatus } from '@/lib/order-status'
 import { Button } from '@/ui/Button'
@@ -55,7 +56,7 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
     start(async () => {
       const form = new FormData()
       form.set('orders', toPack.join(','))
-      const result = await markManyPackedAction(form).catch(() => ({ ok: false as const, message: 'Your changes could not be saved. Please check your connection and try again.' }))
+      const result = await markManyPackedAction(form).catch(() => ({ ok: false as const, message: NO_ANSWER }))
       // The ticks there were when the button was pressed go with the message, not with the list once it is read again: an order ticked meanwhile keeps its tick.
       if (result.ok) {
         setChosen((now) => new Set([...now].filter((number) => !numbers.includes(number))))

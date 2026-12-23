@@ -5,7 +5,8 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { KEPT_DAYS, KEPT_YEARS } from '@/lib/retention'
 import { ACCESS_ACTIONS } from './admin/audit'
 import { db } from './db/client'
-import { carts, complaints, notifyRequests, otpChallenges, outbox, refunds, returnLines, returns, sessions, staffActions, type AddressSnapshot } from './db/schema'
+import { carts, complaints, notifyRequests, otpChallenges, outbox, refunds, returnLines, returns, sentForms, sessions, staffActions, type AddressSnapshot } from './db/schema'
+import { SENT_FORM_DAYS } from './once'
 import { returnOpen } from './returns'
 
 /*
@@ -77,6 +78,9 @@ export const deleteOldAccessEntries = () => deleteOld(staffActions, and(inArray(
 
 /** Notify me requests that have been answered; the others wait. */
 export const deleteAnsweredRequests = () => deleteOld(notifyRequests, lt(notifyRequests.notifiedAt, daysAgo(KEPT_DAYS.notifyRequests)))
+
+/** The answers kept for the office's forms, in case one is sent again (./once.ts). */
+export const deleteOldSentForms = () => deleteOld(sentForms, lt(sentForms.createdAt, daysAgo(SENT_FORM_DAYS)))
 
 /** What is left of a pickup address: the column always holds one. */
 const NO_ADDRESS: AddressSnapshot = { fullName: '', mobile: '', pin: '', line1: '', line2: '', landmark: null, city: '', stateCode: '', stateName: '' }

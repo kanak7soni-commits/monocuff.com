@@ -24,8 +24,8 @@ export async function sendMessageAction(_previous: AdminResult | null, form: For
   const access = await authorizeStaff('messages.send')
   if (!access.ok) return { ok: false, message: access.message }
   const result = await sendMessageAgain(access.staff, String(form.get('id') ?? ''))
-  // A refusal changes what the list says of the message too.
-  refresh()
+  // A refusal changes what the list says of the message too, but may take it out of the list, and the dialog that says why with it: the list is read again as that closes (SendMessage).
+  if (result.ok) refresh()
   return result
 }
 

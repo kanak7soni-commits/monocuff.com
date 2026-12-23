@@ -5,6 +5,7 @@ import { useFormStatus } from 'react-dom'
 import type { AdminResult } from '@/lib/admin-result'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
@@ -45,15 +46,11 @@ function Submit({ label, hiddenText, pendingLabel, variant, fullWidth }: Pick<Ac
 export function ActionButton({ label, pendingLabel, action, hidden, variant = 'primary', fullWidth, hiddenText, onDone }: ActionButtonProps) {
   const [refusal, setRefusal] = useState<Extract<AdminResult, { ok: false }> | null>(null)
   useWhenHidden(() => setRefusal(null))
+  const send = useSendOnce(action)
 
   async function submit(form: FormData) {
     setRefusal(null)
-    let result: AdminResult
-    try {
-      result = await action(null, form)
-    } catch {
-      result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
-    }
+    const result = await send(null, form)
     if (result.ok) {
       if (onDone) onDone(result)
       else if (result.message) toast({ message: result.message })

@@ -1757,6 +1757,24 @@ export const oldAddresses = pgTable('old_addresses', {
 })
 
 /**
+ * Forms already saved, by the key each is sent with, so that one sent again after a lost connection gets the
+ * answer of the first time (src/server/once.ts). Kept for a week.
+ */
+export const sentForms = pgTable(
+  'sent_forms',
+  {
+    /** The key the form was sent with. */
+    id: uuid('id').primaryKey(),
+    /** A mark of what was entered (sha-256), to tell a form that was changed since. */
+    content: text('content').notNull(),
+    /** What the form was told; written with it in the same transaction. */
+    answer: jsonb('answer').$type<{ ok: boolean; message?: string }>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('sent_forms_created_idx').on(t.createdAt)],
+)
+
+/**
  * Every version saved of a document, page or story (`ref` is the document's key, or the page's or
  * story's id), newest last. Restoring a version saves it again as a new version.
  */

@@ -67,6 +67,7 @@ import {
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { queuedMessages } from '../back-in-stock'
+import { transactOnce } from '../once'
 import { releaseWithin } from '../unpaid-orders'
 import { listActions, recordAction, type AuditEntry } from './audit'
 import { courierHoldsCash } from './courier-money'
@@ -724,7 +725,7 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   const { delivery } = await getSettings()
-  return transact(async (tx): Promise<AdminResult> => {
+  return transactOnce(raw, input, async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
     if (!order) return refused(ORDER_NOT_FOUND)
     const [shipment] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
@@ -1030,7 +1031,7 @@ export async function addOrderNote(actor: Actor, raw: unknown): Promise<AdminRes
   if (no) return no
   const parsed = noteSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  return transact(async (tx): Promise<AdminResult> => {
+  return transactOnce(raw, parsed.data, async (tx): Promise<AdminResult> => {
     const [order] = await tx.select({ id: orders.id, number: orders.number }).from(orders).where(eq(orders.number, parsed.data.number))
     if (!order) return refused(ORDER_NOT_FOUND)
     const [note] = await tx.insert(orderNotes).values({ orderId: order.id, staffId: actor.id, body: parsed.data.body }).returning({ id: orderNotes.id })
