@@ -1,11 +1,11 @@
 import 'server-only'
 
-import { and, eq, inArray, isNull, lt, lte, ne, not, notExists, sql, type SQL } from 'drizzle-orm'
+import { and, eq, exists, inArray, isNotNull, isNull, lt, lte, ne, not, notExists, or, sql, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { KEPT_DAYS, KEPT_YEARS } from '@/lib/retention'
 import { ACCESS_ACTIONS } from './admin/audit'
 import { db } from './db/client'
-import { carts, complaints, notifyRequests, otpChallenges, outbox, refunds, returnLines, returns, sessions, staffActions, type AddressSnapshot } from './db/schema'
+import { carts, complaints, notifyRequests, orderNotes, otpChallenges, outbox, refunds, returnLines, returns, sessions, staffActions, stockMovements, type AddressSnapshot } from './db/schema'
 import { returnOpen } from './returns'
 
 /*
@@ -82,22 +82,45 @@ export const deleteAnsweredRequests = () => deleteOld(notifyRequests, lt(notifyR
 const NO_ADDRESS: AddressSnapshot = { fullName: '', mobile: '', pin: '', line1: '', line2: '', landmark: null, city: '', stateCode: '', stateName: '' }
 
 /**
- * Leaves in a return only what belongs to its order: what came back and why, the amounts and dates. Where
- * it was collected, what the customer and staff wrote, the account for its refund and the tracking
- * numbers go. Completed is when nothing about it is open and its refund has been paid; a return is not
- * changed after that, so `updated_at` says when, and stays as it is.
+ * What an entry of a return's history holds beyond the step itself: words staff wrote (why it was accepted late, closed or cancelled,
+ * why an item was refused, its condition), a parcel's number and the account saved for the refund. `reducedDetail` is the entry without
+ * them, which still says that an item was not accepted.
+ */
+const saysMore = sql`(${staffActions.detail} ?| '{lateReason,note,awb,account}'::text[] or jsonb_path_exists(${staffActions.detail}, '$.lines[*] ? (@.refusal != null || @.note != null)'))`
+const reducedDetail = sql`${staffActions.detail} - '{lateReason,note,awb,account}'::text[]
+  || case when jsonb_typeof(${staffActions.detail}->'lines') = 'array' then jsonb_build_object('lines', (
+      select coalesce(jsonb_agg(line - '{refusal,note}'::text[] || case when line->>'refusal' is null then '{}'::jsonb else '{"accepted": false}'::jsonb end order by place), '[]'::jsonb)
+      from jsonb_array_elements(${staffActions.detail}->'lines') with ordinality as l(line, place)))
+    else '{}'::jsonb end`
+
+/**
+ * Leaves in a return only what belongs to its order: what came back and why, the amounts and dates, and
+ * in its history who did what and when. Where it was collected, what the customer and staff wrote, the
+ * notes on it, the account for its refund and the tracking numbers go. Completed is when nothing about it
+ * is open and its refund has been paid; a return is not changed after that, so `updated_at` says when,
+ * and stays as it is.
  */
 export const clearOldReturns = () => {
   const unpaid = db.select({ id: refunds.id }).from(refunds).where(and(eq(refunds.returnId, returns.id), eq(refunds.status, 'pending')))
-  const old = and(not(returnOpen), notExists(unpaid), lt(returns.updatedAt, yearsAgo(KEPT_YEARS.returns)), ne(returns.pickupAddress, NO_ADDRESS))
+  const entries = db.select({ id: staffActions.id }).from(staffActions).where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, returns.number), saysMore))
+  const notes = db.select({ id: orderNotes.id }).from(orderNotes).where(and(eq(orderNotes.orderId, returns.orderId), eq(orderNotes.returnId, returns.id)))
+  const restocked = db.select({ id: stockMovements.id }).from(stockMovements).where(and(eq(stockMovements.returnId, returns.id), eq(stockMovements.reason, 'returned'), isNotNull(stockMovements.note)))
+  const personal = or(ne(returns.pickupAddress, NO_ADDRESS), exists(entries), exists(notes), exists(restocked))
+  const old = and(not(returnOpen), notExists(unpaid), lt(returns.updatedAt, yearsAgo(KEPT_YEARS.returns)), personal)
   return inBatches(BATCH, () =>
     db.transaction(async (tx) => {
       const cleared = await tx
         .update(returns)
         .set({ pickupAddress: NO_ADDRESS, awb: null, exchangeAwb: null, sentBackAwb: null, lateReason: null, refundAccount: null, updatedAt: sql`${returns.updatedAt}` })
         .where(and(old, inArray(returns.id, tx.select({ id: returns.id }).from(returns).where(old).limit(BATCH))))
-        .returning({ id: returns.id })
-      if (cleared.length) await tx.update(returnLines).set({ comment: null, refusal: null }).where(inArray(returnLines.returnId, cleared.map((r) => r.id)))
+        .returning({ id: returns.id, number: returns.number })
+      if (!cleared.length) return cleared
+      const ids = cleared.map((r) => r.id)
+      await tx.update(returnLines).set({ comment: null, refusal: null }).where(inArray(returnLines.returnId, ids))
+      await tx.delete(orderNotes).where(inArray(orderNotes.returnId, ids))
+      await tx.update(stockMovements).set({ note: null }).where(and(inArray(stockMovements.returnId, ids), eq(stockMovements.reason, 'returned')))
+      const numbers = cleared.map((r) => r.number)
+      await tx.update(staffActions).set({ detail: reducedDetail }).where(and(eq(staffActions.entity, 'return'), inArray(staffActions.entityId, numbers), saysMore))
       return cleared
     }),
   )

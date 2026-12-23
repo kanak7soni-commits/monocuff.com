@@ -658,8 +658,8 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     2025 (from May 2027: personal data, traffic data and logs are kept for at least a year after they are
     processed) asks for these, and for the data of a customer who is erased, to be kept longer. A return
     keeps, with its order, its items, reasons, amounts and the account a refund was paid to, and History
-    keeps what staff did to it, including why an item was not accepted. No job deletes orders and
-    invoices after their eight years yet.
+    keeps who did what to it and when, without what was written or the parcels' numbers. No job deletes
+    orders and invoices after their eight years yet.
   - Who makes the shirts: every product page declares the seller as "Manufactured and marketed
     by" at its registered office. If a contract maker makes them, enter its name and address in
     Settings, Contact and legal, Manufacturer: the pages then name it (Legal Metrology rule 6), and the
@@ -1015,7 +1015,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   with a guest's bag and wishlist, old sign-in codes, messages after two years, answered complaints after
   three, sign-ins and downloads in History after one, and Notify me requests 90 days after the answer. A
   return completed three years ago keeps what belongs to its order's accounts and loses what identifies the
-  customer. Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
+  customer and what was written about it: the notes on it, and the words and parcel numbers in its History.
+  Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
 - **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
   grievance policy gives.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is

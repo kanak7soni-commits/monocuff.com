@@ -728,8 +728,12 @@ itself, and is guarded:
   (`ACCESS_ACTIONS`, audit.ts: a new download joins them) and Notify me requests 90 days after they were
   answered. A return completed three years ago keeps what belongs to its order, and loses its pickup address, the
   comments, the reasons an item was refused or a late return accepted, the refund account and the AWB numbers:
-  its page says “No longer kept”. What still waits (a message, a complaint, a request, a return with a refund or
-  parcel to come) stays, however old. Code that reads any of these must not count on an old one being there.
+  its page says “No longer kept”. The notes written on it go too, and its entries in History (`staff_actions`
+  of the entity `return`) keep who did what and when: what an entry says in words, a parcel's number or an account
+  is taken out of its `detail` (`lateReason`, `note`, `awb`, `account`, and `refusal` and `note` of its lines; a
+  new entry uses these names), and the note of its stock movement. What still waits (a message, a complaint, a
+  request, a return with a refund or parcel to come) stays, however old. Code that reads any of these must not
+  count on an old one being there.
 - **Sample data** (`sample-data.ts`, `settings.edit`): Settings, Store details offers to clear the
   seeded orders and customers while they exist. A sample order is known by the payment the seed gave
   it (`pay_seed_<number>`), a sample customer by mobile number and email address together.
