@@ -129,13 +129,13 @@ export interface CourierCharge {
   fault: boolean
 }
 
-/** For a return, from what its order keeps (`orders.return_courier_cap`). An item found not to be as the customer said is no fault of ours. */
+/** For a return, from what its order keeps (`orders.return_courier_cap`). An item found not to be as the customer said, or not in the parcel, is no fault of ours. */
 export function courierChargeOf(
   courierCap: Paise | null | undefined,
-  lines: readonly { ourFault?: boolean | null; reason: string; accepted?: boolean | null }[],
+  lines: readonly { ourFault?: boolean | null; reason: string; accepted?: boolean | null; receivedQuantity?: number | null }[],
   policies: Pick<PoliciesSettings, 'promises'>,
 ): CourierCharge {
-  return { cap: promisedWay(courierCap, policies).courierCap, fault: lines.some((l) => l.accepted !== false && isOurFault(l)) }
+  return { cap: promisedWay(courierCap, policies).courierCap, fault: lines.some((l) => l.accepted !== false && l.receivedQuantity !== 0 && isOurFault(l)) }
 }
 
 /** The same in words, for one return: all of it repaid, up to the most the shop repays, or the customer's own. `email` is customer care's, for the receipt. */

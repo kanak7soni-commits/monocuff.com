@@ -7,7 +7,7 @@ import { addReturnNoteAction, changeReturnItemAction, saveRefundAccountAction } 
 import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { auditDetail, canCancelReturn, capitalise, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep } from '@/lib/admin-orders'
+import { auditDetail, canCancelReturn, capitalise, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
@@ -212,7 +212,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                     l.exchangeSize ? (
                       <span className={styles.itemText}>
                         <span>Exchange for size {l.exchangeSize}</span>
-                        {l.exchangeStock !== null && l.accepted !== false && (waiting || newSizesToSend(facts)) ? (
+                        {l.exchangeStock !== null && inReturn(l) && (waiting || newSizesToSend(facts)) ? (
                           <span className={styles.muted}>{l.exchangeStock > 0 ? `${l.exchangeStock} in stock` : 'Out of stock'}</span>
                         ) : null}
                       </span>
@@ -227,7 +227,12 @@ async function ReturnOffice({ params }: { params: Params }) {
                   key: 'received',
                   header: 'Received',
                   cell: (l) =>
-                    l.received ? (
+                    l.received?.quantity === 0 ? (
+                      <span className={styles.itemText}>
+                        <span>Not in the parcel</span>
+                        {l.received.note ? <span className={styles.muted}>{l.received.note}</span> : null}
+                      </span>
+                    ) : l.received ? (
                       <span className={styles.itemText}>
                         <span>
                           {l.received.refusal ? 'Not accepted' : 'Accepted'}

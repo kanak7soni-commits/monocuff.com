@@ -103,6 +103,8 @@ describe('the courier charge of a parcel the customer sends', () => {
     expect(courierChargeOf(null, [own], policies)).toEqual({ cap: 500_00, fault: false })
     // Found on receipt not to be as the customer said.
     expect(courierChargeOf(0, [{ ...ours, accepted: false }], policies)).toEqual({ cap: 0, fault: false })
+    // Nor one that was not in the parcel.
+    expect(courierChargeOf(0, [own, { ...ours, accepted: true, receivedQuantity: 0 }], policies)).toEqual({ cap: 0, fault: false })
   })
   it('is said in a sentence, in a few words and for every return', () => {
     const [upTo, unpaid, full] = [{ cap: 500_00, fault: false }, { cap: 0, fault: false }, { cap: 0, fault: true }]

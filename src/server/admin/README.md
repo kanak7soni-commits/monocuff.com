@@ -384,12 +384,12 @@ Track an order read the order at request time and show the new state on their ne
 | The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
 | Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
 | Send the new size | `sendNewSize` (courier, AWB, date) | `returns.process` | received → exchanged when nothing else is due; a refunded return stays refunded | `exchange` | `return-new-size-sent` |
-| Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | received → closed or exchanged when nothing else is due; a refunded return stays refunded | | `return-sent-back` |
+| Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | when nothing else is due, received → exchanged if another of its items was exchanged, else closed; a refunded return stays refunded | | `return-sent-back` |
 | The customer does not want them back | `closeReturn` with the reason `not_wanted` | `returns.cancel` | as Send back, without a parcel | | |
 | Refund return | `refundReturn` (amount, the order's fees, a courier charge reimbursed) | `refunds.issue` | → refunded | | `return-refunded` |
 | Reimburse the courier charge | `reimburseCourier` (amount, UTR; of a return already refunded, or with nothing to refund) | `refunds.issue` | | | none: it shows on the return in the account |
 | Close without a refund | `closeReturn` (reason; once no parcel is left to send) | `returns.cancel` | received → closed, or refunded again for what was refunded before | | |
-| Mark as exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
+| Mark as exchanged | `markExchanged` (an item came back and was accepted in exchange; a return with none is closed) | `returns.process` | received → exchanged | | |
 | Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
 
 - **New order** (`/admin/orders/new`, new-order.ts; the sums `newOrderFigures` and the limits

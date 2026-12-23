@@ -10,7 +10,7 @@ import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
-import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
+import { feesPhrase, itemNames, notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
 import { productHref } from '@/lib/product-address'
 import { refundWithin, type RefundRoute } from '@/lib/refunds'
@@ -555,10 +555,10 @@ function checkTime(s: SiteSettings): string {
 }
 
 /** "return" or "exchange", as the customer's account page calls it. */
-const kindOf = (newSizes: readonly string[], exchangeOnly: boolean): 'return' | 'exchange' => (exchangeOnly && newSizes.length ? 'exchange' : 'return')
+const kindOf = (newSizes: readonly unknown[], exchangeOnly: boolean): 'return' | 'exchange' => (exchangeOnly && newSizes.length ? 'exchange' : 'return')
 
-/** "We will dispatch size L and send you the tracking details.", when the new sizes are still to come. */
-const sizesFollowing = (newSizes: readonly string[], follow: boolean) => and(follow && newSizes.length, `We will dispatch ${sizesInWords(newSizes)} and send you the tracking details.`)
+/** "We will dispatch size L and send you the tracking details.", of new sizes still to come. */
+const sizesFollowing = (sizes: string) => `We will dispatch ${sizes} and send you the tracking details.`
 
 export interface ReturnBooked {
   returnNumber: string
@@ -611,7 +611,7 @@ export interface PickedUp {
 export function returnPickedUp(s: SiteSettings, input: PickedUp): Written {
   const kind = kindOf(input.newSizes, input.exchangeOnly)
   const sizes = input.sizesFollow ? [] : input.newSizes
-  const newSizeSentence = sizesFollowing(input.newSizes, input.sizesFollow)
+  const newSizeSentence = and(input.sizesFollow && input.newSizes.length, sizesFollowing(sizesInWords(input.newSizes)))
   return {
     // Nothing is left to come: the exchange is complete, as the customer's account page says.
     kind: kind === 'exchange' && !newSizeSentence ? 'exchange-completed' : 'return-picked-up',
@@ -646,8 +646,8 @@ const itemsInFull = (items: readonly ReturnedItem[]) =>
 
 export interface Received {
   returnNumber: string
-  /** The new sizes of the items accepted for exchange. */
-  newSizes: readonly string[]
+  /** The items accepted for exchange, each with its new size. */
+  newSizes: readonly { name: string; size: string }[]
   /** Those sizes are still to be dispatched. */
   sizesFollow: boolean
   exchangeOnly: boolean
@@ -658,17 +658,20 @@ export interface Received {
 }
 
 export function returnReceived(s: SiteSettings, input: Received): Written {
-  const newSizeSentence = sizesFollowing(input.newSizes, input.sizesFollow)
-  const about = { returnNumber: input.returnNumber, returnKind: kindOf(input.newSizes, input.exchangeOnly), newSizeSentence }
-  const { refund, missing, refused } = input
+  const { newSizes, refund, missing, refused } = input
+  const following = input.sizesFollow && newSizes.length
+  const newSizeSentence = and(following, sizesFollowing(sizesInWords(newSizes.map((n) => n.size))))
+  const about = { returnNumber: input.returnNumber, returnKind: kindOf(newSizes, input.exchangeOnly), newSizeSentence }
   if (missing.length || refused.length) {
     const notAccepted = [
-      ...missing.map((m) => (m.received ? `For ${itemInFull(m)}, we received ${m.received} ${m.received === 1 ? 'item' : 'items'} instead of ${m.booked}.` : `The parcel did not contain ${itemInFull(m)}.`)),
+      ...missing.map((m) => notInParcel(itemInFull(m), m.received, m.booked)),
       ...refused.map((r) => `We could not accept ${itemInFull(r)}: ${sentenceOf(r.reason)}`),
       ...(refused.length ? [`We will send ${refused.length > 1 ? 'these items' : 'this item'} back to you and share the tracking details.`] : []),
     ].join(' ')
     const refundSentence = refund ? willRefund(s, refund) : ''
-    return { kind: 'return-not-accepted', details: { ...about, notAccepted, refundSentence } }
+    // Named with its item, a new size is not taken for that of one missing or not accepted.
+    const items = `${itemNames(newSizes.map((n) => `${piecesInSentence([n.name])} in size ${n.size}`))}${and(newSizes.length > 1, ',')}`
+    return { kind: 'return-not-accepted', details: { ...about, notAccepted, refundSentence, newSizeSentence: and(following, sizesFollowing(items)) } }
   }
   if (!refund) return { kind: 'exchange-received', details: { ...about, nextStep: newSizeSentence || 'No further action is needed.' } }
   return { kind: 'return-received', details: { ...about, checkTime: checkTime(s), refundAmount: formatINR(refund.amount), refundTo: refund.destination } }

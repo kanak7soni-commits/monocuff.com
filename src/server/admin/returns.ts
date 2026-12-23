@@ -7,6 +7,7 @@ import {
   canCancelReturn,
   courierToReimburse,
   daysBetween,
+  inReturn,
   isReturnNumber,
   istDateValue,
   istDayStart,
@@ -54,8 +55,8 @@ import { Refusal, transact } from './tx'
  *
  *   pickup_scheduled → picked_up (exchange sizes handed over at the same visit leave stock)
  *     → received (each item counted, accepted or refused, and restocked or not, with its condition)
- *     → refunded (the refund is paid; src/server/admin/refunds.ts) or exchanged (nothing to refund)
- *       or closed (nothing is due, or what was not accepted has gone back)
+ *     → refunded (the refund is paid; src/server/admin/refunds.ts) or exchanged (an item was, and
+ *       nothing is to be refunded) or closed (neither: no refund is due, or what was not accepted has gone back)
  *   requested | pickup_scheduled → cancelled
  *
  * A return the customer sends themselves is received without a pickup. An exchange whose new size is
@@ -426,7 +427,10 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
 
 /** What is repaid of the courier's charge for a stored return, read with its items. */
 async function courierChargeFor(returnId: string, order: Pick<typeof orders.$inferSelect, 'returnCourierCap'>, tx: Tx | typeof db = db): Promise<CourierCharge> {
-  const lines = await tx.select({ ourFault: returnLines.ourFault, reason: returnLines.reason, accepted: returnLines.accepted }).from(returnLines).where(eq(returnLines.returnId, returnId))
+  const lines = await tx
+    .select({ ourFault: returnLines.ourFault, reason: returnLines.reason, accepted: returnLines.accepted, receivedQuantity: returnLines.receivedQuantity })
+    .from(returnLines)
+    .where(eq(returnLines.returnId, returnId))
   return courierChargeOf(order.returnCourierCap, lines, (await getSettings()).policies)
 }
 
@@ -504,7 +508,7 @@ export const allExchanged = (lines: Awaited<ReturnType<typeof linesOf>>) => line
  */
 export async function recount(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect): Promise<ReturnRow> {
   const lines = await linesOf(tx, ret.id)
-  const kept = lines.filter(({ line }) => line.accepted !== false && (line.receivedQuantity ?? line.quantity) > 0)
+  const kept = lines.filter(({ line }) => inReturn(line))
   const due = kept.filter(({ line }) => !line.exchangeSize && !line.refundId).reduce((t, { line }) => t + line.paid, 0)
   const fee = returnFeeFor(order.returnFee, kept.map(({ line }) => ({ refund: !line.exchangeSize, fault: isOurFault(line) })))
   const feeTaken = kept.some(({ line }) => line.refundId)
@@ -526,7 +530,7 @@ export async function refundsPaid(tx: Tx, returnId: string): Promise<(typeof ref
  * each line is exchanged for. Refuses (throws, nothing kept) when one is not in stock. Returns a size for each unit.
  */
 export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: Awaited<ReturnType<typeof linesOf>>): Promise<string[]> {
-  const exchanges = lines.filter(({ line }) => line.exchangeSize && line.accepted !== false && (line.receivedQuantity ?? line.quantity) > 0)
+  const exchanges = lines.filter(({ line }) => line.exchangeSize && inReturn(line))
   const sizes = await exchangeStockFor(exchanges.map(({ line, ordered }) => ({ id: line.id, ordered, exchangeSize: line.exchangeSize })), tx)
   const taken: string[] = []
   // Sizes in variant order, as everywhere stock moves.
@@ -746,7 +750,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         email: order.email,
         mobile: order.mobile,
         returnNumber: ret.number,
-        newSizes: counted.filter((l) => l.line.exchangeSize && l.accepted && l.received).map((l) => l.line.exchangeSize!),
+        newSizes: counted.flatMap((l) => (l.line.exchangeSize && l.accepted && l.received ? { name: l.ordered.name, size: l.line.exchangeSize } : [])),
         sizesFollow: newSizesToSend(facts),
         exchangeOnly: allExchanged(lines),
         refund: after.refundAmount > 0 ? { amount: after.refundAmount, ...(await refundsTo(tx, order, ret)) } : null,

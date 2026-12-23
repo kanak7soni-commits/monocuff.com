@@ -115,6 +115,8 @@ const LINEN = { name: 'The Linen Shirt', colourName: 'White', sizeLabel: 'Size 3
 /** Items of a return, as its order keeps them. */
 const SKY_M = { name: 'The Oxford Shirt', colourName: 'Sky', size: 'M' }
 const WHITE_M = { name: 'The Linen Shirt', colourName: 'White', size: 'M' }
+/** An item accepted for exchange, and its new size. */
+const NEW_L = { name: 'The Denim Shirt', size: 'L' }
 const confirmation = {
   ...ANANYA,
   name: 'Ananya Rao',
@@ -333,9 +335,9 @@ const returnsAfter: Case[] = [
   ['exchange picked up, two new sizes handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'], exchangeOnly: true, refund: null })],
   ['exchange picked up, the new sizes to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'], sizesFollow: true, exchangeOnly: true, refund: null })],
   ['return received', (m) => m.sendReturnReceived(received)],
-  ['return received, a new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], sizesFollow: true })],
-  ['exchange received, the new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], sizesFollow: true, exchangeOnly: true, refund: null })],
-  ['exchange received, the new size handed over before', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], exchangeOnly: true, refund: null })],
+  ['return received, a new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: [NEW_L], sizesFollow: true })],
+  ['exchange received, the new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: [NEW_L], sizesFollow: true, exchangeOnly: true, refund: null })],
+  ['exchange received, the new size handed over before', (m) => m.sendReturnReceived({ ...received, newSizes: [NEW_L], exchangeOnly: true, refund: null })],
   ['return received, nothing to refund', (m) => m.sendReturnReceived({ ...received, refund: null })],
   ['return received, fewer of one item', (m) => m.sendReturnReceived({ ...received, missing: [{ ...SKY_M, received: 1, booked: 2 }] })],
   ['return received, one item missing', (m) => m.sendReturnReceived({ ...received, missing: [{ ...SKY_M, received: 0, booked: 1 }] })],
@@ -345,7 +347,7 @@ const returnsAfter: Case[] = [
     (m) =>
       m.sendReturnReceived({
         ...received,
-        newSizes: ['L'],
+        newSizes: [NEW_L],
         sizesFollow: true,
         missing: [{ ...WHITE_M, received: 0, booked: 1 }],
         refused: [

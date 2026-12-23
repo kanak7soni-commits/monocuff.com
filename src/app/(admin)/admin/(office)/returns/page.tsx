@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { formatDay, formatStamp } from '@/lib/admin-format'
 import { formatINR } from '@/lib/money'
+import { returnOutcome } from '@/lib/admin-orders'
 import { OVERVIEW_LINKS } from '@/lib/admin-overview'
 import { hrefWith, pageParam, type SearchParamsRecord } from '@/lib/admin-query'
 import { can } from '@/server/admin/permissions'
@@ -115,7 +116,7 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
               </span>
             ),
           },
-          { key: 'for', header: 'Outcome', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
+          { key: 'for', header: 'Outcome', cell: returnOutcome },
           { key: 'items', header: 'Items', align: 'end', width: '5rem', cell: (r) => <span className="num">{r.items}</span> },
           {
             key: 'pickup',

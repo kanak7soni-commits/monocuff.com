@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
-import { itemsOfRefund, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
+import { inReturn, itemsOfRefund, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import { namesApart, type PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { pinListed } from '@/lib/delivery'
@@ -390,13 +390,16 @@ export interface AccountReturnLine {
   name: string
   /** Its name in a sentence that lists the items, with its colour and size when the product is in the return twice. */
   named: string
-  /** How many came back once received, else how many are booked. */
+  /** How many came back once received, 0 when it was not in the parcel; until then, how many are booked. */
   quantity: number
+  booked: number
   reason: string
   exchangeSize: string | null
   /** Once checked: whether the item was accepted, and why not. */
   accepted: boolean | null
   refusal: string | null
+  /** Refunded or exchanged, or to be: not an item refused, nor one that was not in the parcel. */
+  inReturn: boolean
   /** The refund due, or the one paid last, is for this item. */
   inRefund: boolean
 }
@@ -536,10 +539,12 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
         name,
         named: named[index]!,
         quantity: line.receivedQuantity ?? line.quantity,
+        booked: line.quantity,
         reason: line.reason,
         exchangeSize: line.exchangeSize,
         accepted: line.accepted,
         refusal: line.refusal,
+        inReturn: inReturn(line),
         inRefund: toRefund.has(line.id),
       })),
       paidWith: paid.get(ret.orderId) ?? null,

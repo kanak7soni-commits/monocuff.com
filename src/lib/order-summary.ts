@@ -175,6 +175,15 @@ export function namesApart(lines: readonly { name: string; colourName: string; s
   )
 }
 
+/**
+ * What did not come of an item in a return, named as in a sentence: "The parcel did not contain the Oxford
+ * Shirt.", "For the Oxford Shirt, we received 1 item instead of 2.". Null when all that was booked came.
+ */
+export function notInParcel(item: string, received: number, booked: number): string | null {
+  if (received >= booked) return null
+  return received ? `For ${item}, we received ${received} ${received === 1 ? 'item' : 'items'} instead of ${booked}.` : `The parcel did not contain ${item}.`
+}
+
 /** The reason stored on a payment attempt closed because the shopper checked out the same bag again. */
 export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'
 

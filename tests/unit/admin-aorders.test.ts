@@ -32,6 +32,7 @@ import {
   refundReasonLabel,
   refundReasonsFor,
   returnNumberFromSearch,
+  returnOutcome,
   returnStands,
 } from '@/lib/admin-orders'
 import { STARTING_RULES } from '@/lib/shop-rules'
@@ -115,9 +116,23 @@ describe('the order of an order’s steps', () => {
     expect(nextReturnStep({ ...refund, status: 'refunded', lines: [line, ...refused] })).toBe('send_back')
     expect(nextReturnStep({ ...refund, status: 'refunded', lines: [line, ...refused], notWantedAt: new Date() })).toBeNull()
     // Nothing came of it: there is nothing to send back.
-    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: [{ ...line, accepted: true, receivedQuantity: 0 }] })).toBe('close')
+    const missing = { ...line, accepted: true, receivedQuantity: 0 }
+    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: [missing] })).toBe('close')
+    // An exchange is made of an item that came back and was accepted. When none did, the return is closed.
+    const [came, notAccepted, notSent] = [{ ...line, accepted: true, receivedQuantity: 1 }, refused[0]!, missing].map((l) => ({ ...l, exchangeSize: 'M' }))
+    for (const exchangeAt of ['pickup', 'after'] as const) {
+      const checked = { ...exchange, status: 'received' as const, exchangeAt }
+      expect(nextReturnStep({ ...checked, lines: [notAccepted!, notSent!] }), exchangeAt).toBe('send_back')
+      expect(nextReturnStep({ ...checked, sentBackAt: new Date(), lines: [notAccepted!, notSent!] }), exchangeAt).toBe('close')
+      expect(nextReturnStep({ ...checked, exchangeSentOn: '2026-10-30', sentBackAt: new Date(), lines: [came!, notAccepted!, notSent!] }), exchangeAt).toBe('exchange')
+    }
     expect(canCancelReturn('pickup_scheduled')).toBe(true)
     expect(canCancelReturn('picked_up')).toBe(false)
+  })
+
+  it('says what a return gave the customer: nothing when it was closed or cancelled', () => {
+    expect((['received', 'refunded', 'exchanged', 'closed', 'cancelled'] as const).map((status) => returnOutcome({ status, resolution: 'refund' }))).toEqual(['Refund', 'Refund', 'Exchange', 'None', 'None'])
+    expect((['requested', 'received', 'exchanged', 'closed'] as const).map((status) => returnOutcome({ status, resolution: 'exchange' }))).toEqual(['Exchange', 'Exchange', 'Exchange', 'None'])
   })
 
   it('lets staff reimburse the customer’s courier by itself once the parcel is here and no refund is due', () => {

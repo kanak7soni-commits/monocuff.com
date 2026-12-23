@@ -3,7 +3,7 @@ import 'server-only'
 import { asc, eq, inArray, sql } from 'drizzle-orm'
 import { addressInline } from '@/lib/address'
 import { arrivalDate, orderDiscountLabel, paymentChoice } from '@/lib/order-summary'
-import { istDateValue } from '@/lib/admin-orders'
+import { istDateValue, returnOutcome } from '@/lib/admin-orders'
 import { grouped, orderSourceLabel } from '@/lib/office-orders'
 import type { OrderCells, ReturnCells } from '@/lib/office-downloads'
 import { returnStatus, statusChip } from '@/ui/admin/StatusChip'
@@ -107,7 +107,7 @@ export async function exportReturns(filter: ReturnFilter): Promise<ReturnCells[]
     order: order.number,
     requestedAt: ret.createdAt,
     status: returnStatus(ret).label,
-    outcome: ret.resolution === 'exchange' ? 'Exchange' : 'Refund',
+    outcome: returnOutcome(ret),
     customer: order.shippingAddress.fullName,
     mobile: order.mobile,
     city: order.shippingAddress.city,
