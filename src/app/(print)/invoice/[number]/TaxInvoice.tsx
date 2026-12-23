@@ -233,8 +233,9 @@ export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; cre
           <Address a={billing} gstin={order.gstin} />
         </div>
         <div>
-          <h2 className={styles.label}>Delivery address</h2>
-          <Address a={order.shippingAddress} />
+          {/* A sale handed over at a stall was made without an address. */}
+          <h2 className={styles.label}>{order.shippingAddress.line1 ? 'Delivery address' : 'Contact details'}</h2>
+          {order.shippingAddress.line1 ? <Address a={order.shippingAddress} /> : null}
           <p className={styles.small}>
             Mobile <span className="num">{formatMobile(order.mobile)}</span>
             {order.email ? (

@@ -925,7 +925,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   was opened.
 - **Staff can book a return** for a customer, change an item or its pickup, and record a parcel the
   customer sends. Outside the policy it takes a manager and a reason. Replacements, and stall sales
-  without an address, are returned through customer care: an address is asked for when a pickup or a new
+  without an address, are returned through customer care, as their messages, the account and Track an
+  order say; a stall sale is promised no doorstep pickup. An address is asked for when a pickup or a new
   size needs one, and a replacement's refund is issued on its first order.
 - **Items not accepted** are sent back, with the reason the customer reads, before the return can be
   closed. Only when the customer has said that they do not want them does a manager or an owner record

@@ -1,11 +1,16 @@
 import { execSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { asc, eq } from 'drizzle-orm'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asBrowser, jar } from './setup'
-import { actor, deliver, nextAwb, packAndShip, place, setStock, variant, type Placed } from './office-orders'
+import { prerender } from 'react-dom/static'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asBrowser, jar, newBrowser } from './setup'
+import { actor, contact, deliver, nextAwb, packAndShip, place, setStock, variant, type Placed } from './office-orders'
+import InvoicePage from '@/app/(print)/invoice/[number]/page'
 import { accountOrder, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
+import OrderPage from '@/app/(shop)/account/orders/[number]/page'
+import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { istDateValue, nextReturnStep } from '@/lib/admin-orders'
 import { formatDayMonth } from '@/lib/dates'
@@ -13,19 +18,26 @@ import type { Paise } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
+import { createOrder } from '@/server/admin/new-order'
 import { changeReturnItem, closeReturn, sendBackRefused, sendNewSize } from '@/server/admin/return-changes'
 import { getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { orders, outbox, rateLimitHits, users } from '@/server/db/schema'
+import { outbox, products, rateLimitHits, users } from '@/server/db/schema'
 import { getOrderForViewer } from '@/server/orders'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { signInAs } from '@/server/session'
+import { trackOrder } from '@/server/track'
 
 /*
  * What the customer reads of a return, whatever becomes of its items: its card in the account, the note under the
- * order, its line on the order's page once it has ended, and the message sent when the parcel has been checked.
+ * order, its line on the order's page once it has ended, and the messages about it; and how to ask for one, where
+ * it is arranged with customer care.
  */
+
+// The pages are drawn without a request, which they would wait for.
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: async () => {} }))
+vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {} }) }))
 
 beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
@@ -43,9 +55,9 @@ async function savePolicies(change: Partial<PoliciesSettings>) {
   if (!saved.ok) throw new Error(saved.message)
 }
 
-function done<T extends { ok: boolean }>(result: T): T {
+function done<T extends { ok: boolean }>(result: T): Extract<T, { ok: true }> {
   if (!result.ok) throw new Error(JSON.stringify(result))
-  return result
+  return result as Extract<T, { ok: true }>
 }
 
 /** Words as they are read, without what changes from one run to the next: today, the day of a pickup or a refund, the return's number. */
@@ -58,6 +70,23 @@ const words = (html: string) =>
     .replace(/\b(by|on) (?:[A-Z][a-z]+day )?\d{1,2} [A-Z][a-z]+/gi, '$1 [day]')
     .replace(/RT-\d+/g, 'RT-0')
     .trim()
+
+/** Opens an account with an order's mobile number and signs in to it in the browser it was placed in: the order joins it. */
+async function openAccount({ mobile, email, browser }: Pick<Placed, 'mobile' | 'email' | 'browser'>) {
+  const [user] = await db.insert(users).values({ mobile, email }).returning()
+  await asBrowser(browser, () => signInAs(user!.id))
+}
+
+/** One of an order's pages, as its customer reads it. */
+async function page({ number, browser }: Pick<Placed, 'number' | 'browser'>, Page: (props: { params: Promise<{ number: string }> }) => ReactNode | Promise<ReactNode>) {
+  return asBrowser(browser, async () => {
+    let failed: unknown
+    const { prelude } = await prerender(createElement(Page, { params: Promise.resolve({ number }) }), { onError: (error) => void (failed ??= error) })
+    const html = await new Response(prelude).text()
+    if (failed) throw failed
+    return words(html.replace(/<(script|style)[^>]*>.*?<\/\1>/gs, '').replace(/<!--.*?-->/gs, '').replace(/<[^>]+>/g, ' '))
+  })
+}
 
 /** The return's card in the account: its heading and sentences, then its steps. */
 async function card(order: Placed): Promise<{ says: string; steps: string }> {
@@ -99,10 +128,8 @@ async function request(items: Items, policies: Partial<PoliciesSettings>): Promi
   const order = await place(bought.map(({ id }, i) => ({ id, quantity: items[i]!.booked ?? 1 })))
   await packAndShip(order.number, nextAwb())
   await deliver(order.number)
-  const [user] = await db.insert(users).values({ mobile: order.mobile, email: order.email }).returning()
-  await db.update(orders).set({ userId: user!.id }).where(eq(orders.id, order.id))
+  await openAccount(order)
   const asked = await asBrowser(order.browser, async () => {
-    await signInAs(user!.id)
     const info = (await getReturnable(order.number))!
     const wants = { refund: { resolution: 'refund' }, exchange: { resolution: 'exchange', exchangeSize: 'L' } }
     return requestReturn({
@@ -142,8 +169,8 @@ async function finish(number: string, { amount, lowerBecause }: { amount?: Paise
   }
 }
 
-/** The latest email of each kind to the customer about the return, without its closing lines. */
-async function told(order: Placed): Promise<Record<string, string>> {
+/** The latest email of each kind to the customer, without its closing lines. */
+async function told(order: Pick<Placed, 'email'>): Promise<Record<string, string>> {
   const sent = await db.select().from(outbox).where(eq(outbox.recipient, order.email)).orderBy(asc(outbox.createdAt))
   return Object.fromEntries(sent.map((m) => [m.template, words(m.body).split(' If you have any questions')[0]!]))
 }
@@ -365,5 +392,46 @@ describe('a return with a fee', () => {
     }
     expect((await told(refund.order))['return-refunded']).toContain('We have refunded ₹981.34 for your Stitchford return RT-0')
     expect((await told(fault.order))['return-scheduled']).not.toContain('fee')
+  })
+})
+
+describe('an order whose returns are arranged with customer care', () => {
+  beforeAll(() => savePolicies({ returnFee: 0 }))
+
+  /** Taken by staff for a customer who has an account. */
+  async function taken(who: Pick<Placed, 'mobile' | 'email' | 'browser'>, choices: Record<string, unknown>) {
+    const m = await variant('the-poplin-shirt', 'White', 'M')
+    await setStock(m.id, 5)
+    const lines = [{ variantId: m.id, quantity: 1 }]
+    const { number } = done(await createOrder(await actor('manager'), { id: randomUUID(), lines, mobile: who.mobile, email: who.email, fullName: 'Meera Iyer', payment: 'cash', expectedTotal: 0, ...choices }))
+    return { ...who, number: number! }
+  }
+  const tracked = async ({ number, mobile, browser }: Pick<Placed, 'number' | 'mobile' | 'browser'>) => done(await asBrowser(browser, () => trackOrder(number, mobile))).order
+
+  it('is told so for a replacement, before and after it is delivered', async () => {
+    const first = await place([{ id: (await variant('the-poplin-shirt', 'White', 'M')).id }])
+    await openAccount(first)
+    const address = { pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: '', city: 'Bengaluru', stateCode: '29' }
+    const order = await taken(first, { source: 'replacement', replaces: first.number, address })
+    expect(await page(order, ReturnPage)).toContain('has not been delivered yet. To return or exchange an item after delivery, please contact customer care.')
+    expect(await tracked(order)).toMatchObject({ returnsByCare: true })
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    expect((await told(order))['order-delivered']).toMatch(/To request a return or exchange, please call or WhatsApp customer care on [+0-9 ]+ with your order number, and we will arrange the pickup for you\.$/)
+    // The customer's own order is returned from the account.
+    expect(await tracked(first)).toMatchObject({ returnsByCare: false })
+  })
+
+  it('names no place, and promises no pickup, for a sale handed over at a stall', async () => {
+    const who = { ...contact(), browser: newBrowser() }
+    await openAccount(who)
+    const [poplin] = await db.select({ price: products.price }).from(products).where(eq(products.slug, 'the-poplin-shirt'))
+    const order = await taken(who, { source: 'stall', handedOver: true, address: {}, expectedTotal: poplin!.price })
+    const receipt = (await told(order))['stall-receipt']!
+    expect(receipt).toMatch(/return it until [A-Z][a-z]+ \d+ [A-Z][a-z]+\. Both are free\. To request a return or exchange, please call or WhatsApp customer care on [+0-9 ]+ with your order number, and we will book it for you\./)
+    expect(receipt).toContain('Billed to Meera Iyer, Maharashtra. Place of supply: Maharashtra, code 27.')
+    expect(await tracked(order)).toMatchObject({ deliverTo: null, returnsByCare: true, returnTerms: { noAddress: true } })
+    expect(await page(order, OrderPage)).toMatch(/Contact details Meera Iyer Mobile [+0-9 ]+ Delivery Handed over at our stall/)
+    expect(await page(order, InvoicePage)).toMatch(/Billed to Meera Iyer Maharashtra State code 27 Contact details Mobile [+0-9 ]+ meera/)
   })
 })

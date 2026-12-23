@@ -84,6 +84,13 @@ describe('the promise', () => {
     expect(doesNotFitSentence(free, false)).toBe('If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.')
     expect(doesNotFitSentence({ ...sent, exchanges: false }, true)).toMatch(/^If an item does not fit, request a return from your account\. You will need to send the parcel to us by tracked courier, and /)
   })
+  it('names no pickup for an order without an address, sold at a stall', () => {
+    const stall = { ...free, noAddress: true }
+    expect(returnsSentence(stall)).toBe('Free returns within 15 days.')
+    expect(returnCostSentence(stall)).toBe('Both are free.')
+    expect(returnCostSentence({ ...stall, fee: 99_00 })).toBe('Exchanges are free, and a fee of ₹99 is deducted from the refund for a return.')
+    expect(returnCostSentence({ ...stall, fee: 99_00, exchanges: false })).toBe('A fee of ₹99 is deducted from the refund for a return.')
+  })
   it('is kept with an order as it was when placed', () => {
     const { policies } = startingSettings
     expect(promisedReturns(policies)).toEqual({ returnDays: 15, returnFee: 0, returnCourierCap: null })

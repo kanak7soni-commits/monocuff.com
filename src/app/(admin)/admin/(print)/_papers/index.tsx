@@ -64,9 +64,11 @@ export function PostalAddress({ address, mobile, large = false }: { address: Add
         <span key={line}>{line}</span>
       ))}
       {address.landmark ? <span>Landmark: {address.landmark}</span> : null}
-      <span>
-        {townAndState(address)} {address.pin ? <span className={`${styles.pin} num`}>{address.pin}</span> : null}
-      </span>
+      {address.line1 ? (
+        <span>
+          {townAndState(address)} <span className={`${styles.pin} num`}>{address.pin}</span>
+        </span>
+      ) : null}
       {mobile ? (
         <span>
           Mobile <span className="num">{formatMobile(mobile)}</span>

@@ -179,17 +179,22 @@ async function OrderContent({ params }: { params: Params }) {
           </h2>
           <dl className={styles.facts}>
             <div className={styles.fact}>
-              <dt className={styles.factLabel}>Delivery address</dt>
+              {/* A sale handed over at a stall was made without an address. */}
+              <dt className={styles.factLabel}>{address.line1 ? 'Delivery address' : 'Contact details'}</dt>
               <dd className={styles.factValue}>
                 <span className={styles.addressLine}>{address.fullName}</span>
-                {streetLines(address).map((line) => (
-                  <span key={line} className={styles.addressLine}>
-                    {line}
-                  </span>
-                ))}
-                {townAndState(address)} {address.pin ? <span className="num">{address.pin}</span> : null}
-                {address.landmark ? (
-                  <span className={styles.factNote}>Landmark: {address.landmark}</span>
+                {address.line1 ? (
+                  <>
+                    {streetLines(address).map((line) => (
+                      <span key={line} className={styles.addressLine}>
+                        {line}
+                      </span>
+                    ))}
+                    {townAndState(address)} <span className="num">{address.pin}</span>
+                    {address.landmark ? (
+                      <span className={styles.factNote}>Landmark: {address.landmark}</span>
+                    ) : null}
+                  </>
                 ) : null}
                 <span className={styles.factNote}>
                   Mobile <span className="num">{mobile}</span>
@@ -252,7 +257,7 @@ async function OrderContent({ params }: { params: Params }) {
                   {order.gstin ? <span className={styles.factNote}>Business invoice for GSTIN {order.gstin}</span> : null}
                   {billing ? (
                     <span className={styles.factNote}>
-                      Billed to {billing.fullName}, {billing.city}, {billing.stateName}
+                      Billed to {billing.fullName}, {townAndState(billing)}
                     </span>
                   ) : null}
                 </dd>
@@ -367,9 +372,9 @@ async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, refund }
 /** Return or exchange while the window is open (with its closing date), and the day it closed once it has. */
 function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.status === 'cancelled') return null
-  if (view.returnsByCare) return <p className={styles.body}>To return or exchange an item from this order, please contact customer care.</p>
-  const limited = limitedReturnsIn(view.lines)
   const terms = view.returnTerms
+  if (view.returnsByCare) return <p className={styles.body}>To return {terms.exchanges ? 'or exchange ' : ''}an item from this order, please contact customer care.</p>
+  const limited = limitedReturnsIn(view.lines)
   const request = terms.exchanges ? 'a return or exchange' : 'a return'
   // Who pays the courier, when the customer sends the parcel; the promise itself says that it is collected.
   const sending = terms.by === 'customer' && (!limited?.all || limited.exchange) ? ` ${sendingSentences(terms)}` : ''

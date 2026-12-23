@@ -86,6 +86,7 @@ async function ReturnContent({ params }: { params: Params }) {
     />
   )
   const delivered = deliveredOn(order)
+  const exchange = info.terms.exchanges ? 'or exchange ' : ''
 
   if (order.status === 'cancelled' || !delivered || !info.closesOn) {
     return (
@@ -98,8 +99,15 @@ async function ReturnContent({ params }: { params: Params }) {
               ? <>Order <span className="unbroken">{order.number}</span> was cancelled, so no return is required.</>
               : (
                   <>
-                    Order <span className="unbroken">{order.number}</span> has not been delivered yet. You can return {info.terms.exchanges ? 'or exchange ' : ''}items within {info.terms.days} days of delivery
-                    {info.terms.by === 'pickup' ? `, with ${info.terms.fee ? '' : 'free '}doorstep pickup.` : <>. <Typeset text={sendingSentences(info.terms)} /></>}
+                    Order <span className="unbroken">{order.number}</span> has not been delivered yet.{' '}
+                    {returnsThroughCare(order) ? (
+                      `To return ${exchange}an item after delivery, please contact customer care.`
+                    ) : (
+                      <>
+                        You can return {exchange}items within {info.terms.days} days of delivery
+                        {info.terms.by === 'pickup' ? `, with ${info.terms.fee ? '' : 'free '}doorstep pickup.` : <>. <Typeset text={sendingSentences(info.terms)} /></>}
+                      </>
+                    )}
                   </>
                 )}
           </p>
@@ -122,7 +130,7 @@ async function ReturnContent({ params }: { params: Params }) {
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
             {returnsThroughCare(order) ? (
-              <>To return or exchange an item from order <span className="unbroken">{order.number}</span>, please contact customer care.</>
+              <>To return {exchange}an item from order <span className="unbroken">{order.number}</span>, please contact customer care.</>
             ) : (
               <>
                 Order <span className="unbroken">{order.number}</span> was delivered on {formatDayMonth(delivered)}. The {info.terms.days}-day return window closed on{' '}

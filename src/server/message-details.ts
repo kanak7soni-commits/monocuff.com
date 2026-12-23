@@ -80,7 +80,7 @@ export function shopDetails(s: SiteSettings): Details {
 function sizeHelp(s: SiteSettings, until: string | undefined, returns: OrderReturns): string {
   const { limited } = returns
   if (limited?.all) return limitedOrderSentence(limited)
-  const terms = { ...returnTerms(s.policies), fee: returns.fee, ...promisedWay(returns.courierCap, s.policies) }
+  const terms = { ...returnTerms(s.policies), fee: returns.fee, ...promisedWay(returns.courierCap, s.policies), noAddress: returns.noAddress }
   const window = until ? `until ${until}` : `within ${terms.days} days of delivery`
   return `If an item does not fit, you can ${terms.exchanges ? 'exchange it for another size or ' : ''}return it ${window}. ${returnCostSentence(terms)}${limited ? ` ${limitedItemsSentence(limited)}` : ''}`
 }
@@ -91,11 +91,14 @@ export interface OrderReturns {
   fee: Paise
   /** `orders.return_courier_cap`: none for doorstep pickup. */
   courierCap?: Paise | null
+  /** Handed over at a stall, with no address to collect from. */
+  noAddress?: boolean
 }
 
 /**
- * How to send something back and how to ask for it, in the delivery message and on the packing slip:
- * from the account, or with customer care for an order placed without one.
+ * How to send something back and how to ask for it, in the delivery message, on the packing slip and
+ * on a stall's receipt: from the account (`returnsFromAccount`, src/lib/office-orders.ts), or with
+ * customer care.
  */
 export function returnHelp(s: SiteSettings, order: { orderNumber: string; hasAccount: boolean; returnUntil?: string; returns: OrderReturns }): string {
   return `${sizeHelp(s, order.returnUntil, order.returns)} ${requestSentence(s, order)}`
@@ -103,10 +106,10 @@ export function returnHelp(s: SiteSettings, order: { orderNumber: string; hasAcc
 
 function requestSentence(s: SiteSettings, order: { orderNumber: string; hasAccount: boolean; returns: OrderReturns }): string {
   const request = `To request a return${s.policies.exchangesOn ? ' or exchange' : ''}`
-  const { by } = promisedWay(order.returns.courierCap, s.policies)
+  const pickup = promisedWay(order.returns.courierCap, s.policies).by === 'pickup' && !order.returns.noAddress
   return order.hasAccount
     ? `${request}, visit your account at ${absoluteUrl(`/account/orders/${order.orderNumber}`)}`
-    : `${request}, please ${callOrWhatsapp(s, 'customer care')} with your order number, and we will ${by === 'pickup' ? 'arrange the pickup' : 'book it'} for you.`
+    : `${request}, please ${callOrWhatsapp(s, 'customer care')} with your order number, and we will ${pickup ? 'arrange the pickup' : 'book it'} for you.`
 }
 
 /**
@@ -250,7 +253,7 @@ export const stallReceipt = (s: SiteSettings, input: StallSale): Written => ({
     orderNumber: input.orderNumber,
     total: formatINR(input.total),
     paidBy: input.paid,
-    howToReturn: sizeHelp(s, input.returnUntil, input.returns),
+    howToReturn: returnHelp(s, { ...input, hasAccount: false, returns: { ...input.returns, noAddress: true } }),
     invoiceSentence: 'Your GST tax invoice is included below.',
     invoice: invoiceText(input.invoice),
   },
