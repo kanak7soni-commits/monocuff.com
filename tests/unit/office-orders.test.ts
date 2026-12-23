@@ -6,9 +6,10 @@ import { newOrderFigures, pastLimits, type NewOrderChoices, type NewOrderLine } 
 import { cashToCollect, collectedPhrase, handedOverAtStall, paidOnDelivery, returnsFromAccount, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { deliveryHeadline, statusSentence, timelineFor } from '@/lib/order-status'
-import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, dateToPutBack, deliveryStays, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
+import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, dateToPutBack, deliveryStays, isLateScan, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
 import { priceLine } from '@/lib/pricing'
 import { STARTING_RULES } from '@/lib/shop-rules'
+import { trackingSteps } from '@/lib/tracking'
 
 /*
  * What staff do with orders beyond the usual steps, as sums and words: an order taken in the office,
@@ -173,6 +174,32 @@ describe('a parcel that does not arrive the first time', () => {
     expect(stateAfter([...turned, at(24, attemptLabel('refused')), at(24, COMING_BACK_LABEL)]).parcel).toBe('coming_back')
     // A new parcel of the same order does not turn back because the first one did.
     expect(stateAfter([...first, at(26, 'Dispatched with Blue Dart'), at(27, 'In transit')]).parcel).toBe('with_courier')
+  })
+
+  it('leaves a parcel where the latest scan says it is when an earlier one is recorded after it', () => {
+    const out = [at(20, 'Dispatched with Delhivery'), at(22, 'Out for delivery')]
+    const still = { status: 'out_for_delivery', parcel: 'with_courier' }
+    expect(stateAfter([...out, at(21, 'In transit')])).toEqual(still)
+    expect(stateAfter([...out, at(21, 'In transit'), at(21, 'In transit')])).toEqual(still)
+    expect(stateAfter([out[0]!, at(23, 'In transit'), at(22, 'Out for delivery')])).toEqual({ status: 'shipped', parcel: 'with_courier' })
+    expect(stateAfter([...first.slice(0, 3), at(21, 'Out for delivery')])).toEqual({ status: 'shipped', parcel: 'coming_back' })
+    // A failed attempt says what happens next, whatever time staff gave it.
+    expect(stateAfter([...out, at(21, attemptLabel('no_one')), at(21, COMING_BACK_LABEL), at(23, 'In transit')])).toEqual({ status: 'shipped', parcel: 'coming_back' })
+    expect(isLateScan([...out, at(21, 'Out for delivery')])).toBe(true)
+    expect(isLateScan([...out, at(22, 'In transit')])).toBe(false)
+    // The last one recorded can be removed, whichever time it has.
+    expect(removableScan([...out, at(21, 'In transit')])?.label).toBe('In transit')
+  })
+
+  it('keeps scans of one minute in the order they were recorded, since staff type no seconds', () => {
+    const now = { at: '2026-10-22T04:00:41.200Z', label: 'Dispatched with Own delivery' }
+    const typed = { at: '2026-10-22T04:00:00.000Z', label: 'Out for delivery' }
+    expect(stateAfter([now, typed])).toEqual({ status: 'out_for_delivery', parcel: 'with_courier' })
+    expect(trackingSteps([now, typed]).map((s) => [s.label, s.state])).toEqual([
+      ['Dispatched with Own delivery', 'done'],
+      ['Out for delivery', 'current'],
+      ['Delivered', 'upcoming'],
+    ])
   })
 
   it('puts back the delivery date an update moved, unless the order has another one by now', () => {

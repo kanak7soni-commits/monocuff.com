@@ -15,9 +15,11 @@ import {
 import { cancelReturnAction, markExchangedAction, markPickedUpAction, markReceivedAction, refundReturnAction } from '@/app/actions/admin/returns'
 import { istDateValue, istDateTimeValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
+import { trackingSteps } from '@/lib/tracking'
 import { listActions } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
 import { listMessages, messagesAbout } from '@/server/admin/messages'
+import { removeTrackingUpdate } from '@/server/admin/order-parcels'
 import {
   addOrderNote,
   addTrackingEvent,
@@ -418,6 +420,61 @@ describe('packing, sending and delivering an order', () => {
     expect((await orderOf(order.number)).estimatedDelivery).toBe(sooner)
     const [moved] = await sent(order.mobile, 'delivery-date-changed')
     expect(moved!.body).toMatch(/will arrive earlier than expected, on \w+day \d+ \w+ instead of \w+day \d+ \w+\./)
+  })
+
+  it('adds a scan recorded late to the tracking in its place, and leaves the order where the latest one says it is', async () => {
+    const neha = await actor('assistant')
+    const xxl = (await variant('the-poplin-shirt', 'White', 'XXL')).id
+    const typed = (time: string, daysAgo = 0) => `${istDateValue(addDays(new Date(), -daysAgo))}T${time}`
+    const at = (time: string, daysAgo = 0) => new Date(`${typed(time, daysAgo)}:00+05:30`)
+    /** Placed two days ago, and collected by the courier yesterday morning. */
+    const onItsWay = async () => {
+      const order = await place([{ id: xxl }])
+      await db.update(orders).set({ placedAt: at('18:00', 2) }).where(eq(orders.id, order.id))
+      await markPacked(neha, { number: order.number })
+      expect(await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: nextAwb(), arrives: in3Days() }, at('06:00', 1))).toMatchObject({ ok: true })
+      return order
+    }
+    const order = await onItsWay()
+    const track = (input: Record<string, string>, now: string) => addTrackingEvent(neha, { number: order.number, ...input }, at(now))
+    const stands = async () => (await orderOf(order.number)).status
+    const told = async () => (await sent(order.email, 'out-for-delivery')).length
+
+    expect(await track({ kind: 'out_for_delivery' }, '09:30')).toMatchObject({ ok: true, message: expect.stringContaining('A message is queued for the customer') })
+    expect(await track({ kind: 'in_transit', place: 'Bhiwandi', at: typed('07:00') }, '10:00')).toEqual({
+      ok: true,
+      message: `Tracking update “In transit” added to order ${order.number}. A later update is already recorded, so the order is still out for delivery.`,
+    })
+    expect(await stands()).toBe('out_for_delivery')
+    const tracked = await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))
+    expect(tracked.ok && tracked.order).toMatchObject({ statusName: 'Out for delivery', headline: 'Arrives today' })
+    const scans = trackingSteps(tracked.ok ? tracked.order.events : []).filter((s) => s.location)
+    expect(scans.map((s) => [s.label, s.location, s.state])).toEqual([
+      ['In transit', 'Bhiwandi', 'done'],
+      ['Out for delivery', 'Bengaluru', 'current'],
+    ])
+    // Recorded by mistake, it is the one that is taken back.
+    const [shipment] = await db.select().from(shipments).where(eq(shipments.orderId, order.id))
+    const last = shipment!.events.at(-1)!
+    expect(last).toMatchObject({ label: 'In transit' })
+    expect(await removeTrackingUpdate(neha, { number: order.number, at: last.at, label: last.label, reason: 'Wrong order' })).toMatchObject({ ok: true })
+    expect(await stands()).toBe('out_for_delivery')
+
+    // Back at the hub at noon: that it went out at 11 am is history, and no longer news to the customer.
+    expect(await track({ kind: 'in_transit', place: 'Bhiwandi' }, '12:00')).toEqual({ ok: true, message: `Tracking update “In transit” added to order ${order.number}.` })
+    expect(await stands()).toBe('shipped')
+    expect(await track({ kind: 'out_for_delivery', at: typed('11:00') }, '12:10')).toEqual({
+      ok: true,
+      message: `Tracking update “Out for delivery” added to order ${order.number}. A later update is already recorded, so the order is still on its way.`,
+    })
+    expect(await stands()).toBe('shipped')
+    expect(await told()).toBe(1)
+
+    // One of yesterday, with nothing since, is where the parcel is; the message would say it is out for delivery today.
+    const other = await onItsWay()
+    expect(await addTrackingEvent(neha, { number: other.number, kind: 'out_for_delivery', at: typed('09:00', 1) }, at('08:00'))).toEqual({ ok: true, message: `Tracking update “Out for delivery” added to order ${other.number}.` })
+    expect((await orderOf(other.number)).status).toBe('out_for_delivery')
+    expect(await sent(other.email, 'out-for-delivery')).toEqual([])
   })
 
   it('collects cash on delivery when a cash order is delivered', async () => {

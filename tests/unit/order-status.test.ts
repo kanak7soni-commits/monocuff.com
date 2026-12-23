@@ -48,6 +48,7 @@ describe('order status wording', () => {
     // The day it went out is the last of the parcel's now on its way.
     const at = (day: number, label: string) => ({ at: ist(`2026-10-${day}T09:00:00`).toISOString(), label })
     expect(outForDeliveryOn([at(20, 'Dispatched'), at(22, 'Out for delivery'), at(22, 'Delivery attempted'), at(23, 'Out for delivery')])).toEqual(ist('2026-10-23T09:00:00'))
+    expect(outForDeliveryOn([at(20, 'Dispatched'), at(23, 'Out for delivery'), at(22, 'Out for delivery')])).toEqual(ist('2026-10-23T09:00:00'))
     expect(outForDeliveryOn([at(20, 'Dispatched'), at(22, 'Out for delivery'), at(24, 'Returned to us'), at(26, 'Dispatched')])).toBeNull()
     expect(outForDeliveryOn(null)).toBeNull()
     expect(deliveryHeadline({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:22:00') })).toBe(
