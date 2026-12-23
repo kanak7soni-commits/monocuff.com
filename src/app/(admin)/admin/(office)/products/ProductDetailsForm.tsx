@@ -257,14 +257,14 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
 
           <Section title="Fabric and care">
             <div className={styles.grid}>
-              <Field id={`${id}-composition`} label="Composition" hint="For example 100% cotton, 140 g per square metre. Shown in Fabric & care, where the care label takes its fibres from here." error={e.composition}>
+              <Field id={`${id}-composition`} label="Composition" hint="For example 100% cotton, 140 g per square metre. Customers read its fibres on the care label, and the full line in Fabric & care while Fabric details is blank or gives no percentages." error={e.composition}>
                 {(f) => <TextInput {...f} name="composition" defaultValue={initial.composition} maxLength={200} autoComplete="off" />}
               </Field>
               <Field id={`${id}-lining`} label="Lining" optional error={e.lining}>
                 {(f) => <TextInput {...f} name="lining" defaultValue={initial.lining} maxLength={120} autoComplete="off" />}
               </Field>
             </div>
-            <Field id={`${id}-outer`} label="Fabric details" optional hint="A fuller line with the origin and weight, for example 100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre. Shown in Fabric & care in place of Composition. Without percentages, it is shown below Composition." error={e.outer}>
+            <Field id={`${id}-outer`} label="Fabric details" optional hint="A fuller line with the origin and weight, for example 100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre. Shown in Fabric & care in place of Composition, or below it when it gives no percentages." error={e.outer}>
               {(f) => <TextInput {...f} name="outer" defaultValue={initial.outer} maxLength={200} autoComplete="off" />}
             </Field>
             <CareFields id={id} initial={initial.care} errors={e} />

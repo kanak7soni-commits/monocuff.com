@@ -223,14 +223,28 @@ async function conflict(tx: Tx, row: { version: number; updatedAt: Date; updated
   return { ok: false, conflict: true, message: conflictMessage(name, row.updatedAt) }
 }
 
-/** Saves a fabric's words and swatch (its address stays). The shop follows at once. */
-export async function updateFabric(actor: Actor, id: number, input: unknown, version: number): Promise<SiteResult> {
+/** What of a fabric its products state in words of their own (their fabric line and Fabric details). */
+const STATED_BY_PRODUCTS = ['name', 'origin', 'weight'] as const
+
+/** After one of those changed: its products keep what they say, so staff are asked to check them. */
+function productsToCheck(n: number): string {
+  if (!n) return ''
+  return n === 1
+    ? ' The product in this fabric states its own fabric line and fabric details, so please check it.'
+    : ` Each product states its own fabric line and fabric details, so please check the ${n} products in this fabric.`
+}
+
+/**
+ * Saves a fabric's words and swatch (its address stays). The shop follows at once, except for what its
+ * products say of the fabric themselves: `productsToCheck` is how many there are when that may be out of date.
+ */
+export async function updateFabric(actor: Actor, id: number, input: unknown, version: number): Promise<SiteResult<{ productsToCheck?: number }>> {
   const denied = permitted(actor)
   if (denied) return denied
   const verdict = await check(fabricSchema, input)
   if (!verdict.ok) return verdict
   const value = verdict.value
-  const result = await db.transaction(async (tx): Promise<SiteResult> => {
+  const result = await db.transaction(async (tx): Promise<SiteResult<{ productsToCheck?: number }>> => {
     const row = await lockFabric(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     const clash = await conflict(tx, row, version)
@@ -244,7 +258,8 @@ export async function updateFabric(actor: Actor, id: number, input: unknown, ver
     if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: verdict.notes, message: 'No changes to save.' }
     await tx.update(fabrics).set({ ...next, version: row.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, id))
     await recordAction(tx, actor, 'fabric.updated', 'fabric', row.slug, { name: value.name, changed })
-    return { ok: true, version: row.version + 1, notes: verdict.notes, message: `${value.name} saved.` }
+    const toCheck = STATED_BY_PRODUCTS.some((key) => key in changed) ? await tx.$count(products, eq(products.fabricId, id)) : 0
+    return { ok: true, version: row.version + 1, notes: verdict.notes, message: `${value.name} saved.${productsToCheck(toCheck)}`, ...(toCheck ? { productsToCheck: toCheck } : {}) }
   })
   if (result.ok) expire()
   return result

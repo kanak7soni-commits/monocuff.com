@@ -1001,7 +1001,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Fabrics** can be hidden one by one, or the whole Fabrics section at once, with every link to them. A
   knitted fabric is "made in" a place, a woven one "woven in" it. One kept off the shop by the hidden
   section, or by the hidden categories of its products, reads Hidden in the office, and showing it says
-  when customers will see it.
+  when customers will see it. After its name, origin or weight changes, the office asks to check its
+  products, which state their own fabric line and fabric details.
 - **Names and links.** Renaming a category or a collection renames the links that read its old name; "In
   a sentence" holds how a proper name reads after other words. A link to anything not in the shop is
   left out everywhere, and its words stay.

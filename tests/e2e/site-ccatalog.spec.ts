@@ -332,6 +332,17 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
   await page.goto(fabricScreen)
   await fill(page, 'Used for', 'Oxford shirts')
   await save(page, 'Oxford cotton saved.')
+  // Its products state their own fabric line and fabric details: a new weight asks to check them.
+  const weight = page.getByRole('textbox', { name: 'Weight' })
+  const stored = await weight.inputValue()
+  const check = 'Oxford cotton saved. Each product states its own fabric line and fabric details, so please check the 2 products in this fabric.'
+  await weight.fill('150 g per square metre')
+  await save(page, check)
+  await page.getByRole('link', { name: 'View products' }).first().click()
+  await expect(page).toHaveURL(/#products-in-fabric$/)
+  await expect(page.getByRole('region', { name: 'Products in this fabric' }).getByRole('link', { name: 'The Oxford Shirt' })).toBeInViewport()
+  await weight.fill(stored)
+  await save(page, check)
   await page.goto(categoryScreen)
   await fill(page, 'Name', 'Formal shirts')
   await save(page, 'Formal shirts saved.')
