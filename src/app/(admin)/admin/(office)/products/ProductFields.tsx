@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { CARE_SYMBOLS, type CareSymbolKey } from '@/lib/admin-products'
+import { CARE_SYMBOLS, careContradictions, type CareSymbolKey } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
+import { Notice } from '@/ui/Notice'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import styles from './details.module.css'
@@ -64,9 +65,10 @@ export function GstFields({ id, kind, rate, errors }: { id: string; kind: 'appar
   )
 }
 
-/** The care symbols, each with its wording once it is chosen. */
+/** The care symbols, each with its wording once it is chosen, and a note on those that contradict each other. */
 export function CareFields({ id, initial, errors }: { id: string; initial: readonly { symbol: CareSymbolKey; label: string }[]; errors: Record<string, string> }) {
   const [care, setCare] = useState<Record<string, boolean>>(() => Object.fromEntries(initial.map((c) => [c.symbol, true])))
+  const contradictions = careContradictions(CARE_SYMBOLS.map((c) => c.symbol).filter((symbol) => care[symbol]))
   return (
     <fieldset className={styles.fieldset}>
       <legend className={styles.legend}>Care instructions</legend>
@@ -95,6 +97,16 @@ export function CareFields({ id, initial, errors }: { id: string; initial: reado
           )
         })}
       </ul>
+      {/* Always there, so that a note is announced as it appears. */}
+      <div aria-live="polite">
+        {contradictions.length ? (
+          <Notice tone="info" className={styles.careNote}>
+            {contradictions.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </Notice>
+        ) : null}
+      </div>
     </fieldset>
   )
 }

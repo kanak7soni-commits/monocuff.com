@@ -98,6 +98,10 @@
   padding-bottom: var(--s-2);
 }
 
+.careNote {
+  margin-top: var(--s-2);
+}
+
 .colourInput {
   width: var(--control-h);
   height: var(--control-h);
