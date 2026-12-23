@@ -271,7 +271,7 @@ test.describe('bag', () => {
     await expect(drawer.getByRole('link', { name: 'Pay with UPI' })).toBeVisible()
 
     await drawer.getByRole('button', { name: 'Increase quantity of the Linen Shirt' }).click()
-    await expect(drawer.getByText('Quantity of the Linen Shirt: 2')).toBeAttached()
+    await expect(drawer.getByText('Quantity of the Linen Shirt in Sand: 2')).toBeAttached()
     await expect(drawer.getByText('₹2,398')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Bag, 3 items' })).toBeAttached()
 

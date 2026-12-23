@@ -703,7 +703,7 @@ test.describe('delivery and cash on delivery fees', () => {
     // row shows Free), read out whole. Once its contents change, the drawer is simply the bag.
     await drawer.getByRole('button', { name: 'Increase quantity of the Cuban Collar Shirt' }).click()
     const bagDrawer = page.getByRole('dialog', { name: /^(Added to your bag|Your bag)/ })
-    await expect(bagDrawer.getByText('Quantity of the Cuban Collar Shirt: 2')).toBeAttached()
+    await expect(bagDrawer.getByText('Quantity of the Cuban Collar Shirt in Ecru: 2')).toBeAttached()
     const after = bagDrawer.getByRole('region', { name: 'Order summary' })
     await expect(after).toContainText('DeliveryFree')
     await expect(after).toContainText('Total₹1,398')

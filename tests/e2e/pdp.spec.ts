@@ -127,7 +127,7 @@ test.describe('product page', () => {
     await drawer.getByRole('button', { name: 'Increase quantity of the Oxford Shirt' }).click()
     // Once its contents change, the drawer is simply the bag.
     const bag = page.getByRole('dialog', { name: /^(Added to your bag|Your bag)/ })
-    await expect(bag.getByText('Quantity of the Oxford Shirt: 2')).toBeAttached()
+    await expect(bag.getByText('Quantity of the Oxford Shirt in Sky: 2')).toBeAttached()
     await expect(bag.getByText('₹1,998').first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Bag, 2 items' }).first()).toBeAttached()
     await expectProfessionalCopy(page)
