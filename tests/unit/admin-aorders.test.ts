@@ -458,6 +458,7 @@ describe('the office’s words', () => {
     expect(auditDetail('return.picked_up', { handedOver: ['M', 'M', 'One size', 'One size'] })).toBe('Size M and replacements delivered at pickup.')
     expect(auditDetail('return.item_changed', { name: 'The Tie', size: 'One size' })).toBe('The Tie: exchange.')
     expect(auditDetail('return.item_changed', { name: 'The Oxford Shirt', size: 'L' })).toBe('The Oxford Shirt: exchange for size L.')
+    expect(auditDetail('return.item_changed', { name: 'The Oxford Shirt', size: 'L', address: true })).toBe('The Oxford Shirt: exchange for size L. Address added.')
     expect(auditDetail('order.packed', {})).toBeNull()
     expect(auditDetail('order.tracking_removed', { label: 'In transit', location: 'Pune hub', arrives: '2026-10-31', reason: 'wrong order' })).toBe('In transit, Pune hub. Delivery date changed back to Saturday 31 October. Wrong order.')
     expect(inSentence('Today, 10:12 am')).toBe('today, 10:12 am')

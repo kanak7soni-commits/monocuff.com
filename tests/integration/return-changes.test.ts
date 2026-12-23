@@ -9,7 +9,6 @@ import { isActiveReturn } from '@/app/(shop)/account/orders-data'
 import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { guestRef } from '@/lib/admin-customers'
 import { auditDetail, istDateValue, itemsToSendBack, newSizeGone, newSizesToSend, type ReturnFacts } from '@/lib/admin-orders'
-import { asSeen } from '@/lib/admin-products'
 import { addDays, formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
@@ -30,6 +29,7 @@ import {
   closeReturn,
   customerSends,
   getBookable,
+  itemSeen,
   pickupSeen,
   saveRefundAccount,
   sendBackRefused,
@@ -468,9 +468,12 @@ describe('changing a return', () => {
     expect(await retOf(number)).toMatchObject({ sentBy: 'customer', carrier: 'DTDC', awb: 'D1234567' })
 
     // An item's outcome: the customer asked Arjun for the refund, and an old page still offers another size.
-    const [line] = await linesOf(number)
-    expect(await changeReturnItem(neha, { number, lineId: line!.id, seen: asSeen(null), outcome: 'L' })).toMatchObject({ ok: true })
-    const item = { number, lineId: line!.id, seen: asSeen('L') }
+    const itemOpened = async () => {
+      const [line] = await linesOf(number)
+      return { number, lineId: line!.id, seen: itemSeen(await retOf(number), line!) }
+    }
+    expect(await changeReturnItem(neha, { ...(await itemOpened()), outcome: 'L' })).toMatchObject({ ok: true })
+    const item = await itemOpened()
     expect(await changeReturnItem(arjun, { ...item, outcome: 'refund' })).toMatchObject({ ok: true })
     expect(await changeReturnItem(neha, { ...item, outcome: 'M' })).toEqual(changedBy('Arjun Shah'))
     expect((await linesOf(number))[0]!.exchangeSize).toBeNull()

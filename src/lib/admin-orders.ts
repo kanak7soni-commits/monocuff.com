@@ -533,6 +533,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       break
     case 'return.item_changed':
       parts.push(`${text(detail.name) ?? 'Item'}: ${text(detail.size) ? `exchange${forNewSize(String(detail.size))}` : 'refund'}.`)
+      if (detail.address) parts.push('Address added.')
       break
     case 'return.pickup_changed':
       if (text(detail.pickup)) parts.push(`${formatWeekdayDate(new Date(`${detail.pickup}T12:00:00+05:30`))}.`)

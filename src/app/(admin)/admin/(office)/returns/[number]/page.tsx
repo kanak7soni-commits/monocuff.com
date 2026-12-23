@@ -3,16 +3,15 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { addReturnNoteAction, changeReturnItemAction, saveRefundAccountAction } from '@/app/actions/admin/returns'
+import { addReturnNoteAction, saveRefundAccountAction } from '@/app/actions/admin/returns'
 import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { auditDetail, canCancelReturn, capitalise, exchangedOf, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
-import { asSeen } from '@/lib/admin-products'
+import { auditDetail, canCancelReturn, capitalise, exchangedOf, inReturn, inSentence, isReturnNumber, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
-import { itemNames, piecesInSentence } from '@/lib/order-summary'
+import { itemNames } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { maskedAccount, refundRouteForStaff, refundWithin } from '@/lib/refunds'
 import { keptFor } from '@/lib/retention'
@@ -20,7 +19,6 @@ import { courierChargePhrase, sentenceCase } from '@/lib/return-terms'
 import { eachNewSize, forNewSize, newSizesNoun } from '@/lib/sizes'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
-import { customerTold } from '@/lib/updates'
 import { whatsappChat } from '@/lib/whatsapp'
 import { messagesAbout } from '@/server/admin/messages'
 import { can } from '@/server/admin/permissions'
@@ -28,10 +26,8 @@ import { changesOffered } from '@/server/admin/return-changes'
 import { getReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
 import { formatMobile } from '@/server/auth'
-import { returnReach } from '@/server/customer-reach'
 import { getMessageSettings, getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
-import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { PageHeader } from '@/ui/admin/PageHeader'
@@ -45,7 +41,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
 import styles from '../../orders/[number]/order.module.css'
 import { MessagesSection } from '../../orders/[number]/parts'
-import { pickupDay, PickupActions, ReturnActions } from './parts'
+import { ChangeItem, pickupDay, PickupActions, ReturnActions } from './parts'
 
 type Params = Promise<{ number: string }>
 
@@ -250,23 +246,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                       {
                         key: 'change',
                         header: 'Change',
-                        cell: (l: ReturnLineView) =>
-                          changes.has(l.id) ? (
-                            <ConfirmDialog
-                              trigger={{ label: 'Change', variant: 'text', hiddenText: ` the outcome of ${piecesInSentence([l.name])}` }}
-                              title="Change outcome"
-                              confirmLabel="Change outcome"
-                              pendingLabel="Saving"
-                              hidden={{ number: ret.number, lineId: String(l.id), seen: asSeen(l.exchangeSize) }}
-                              action={changeReturnItemAction}
-                              fields={[{ name: 'outcome', label: 'Outcome', kind: 'select', options: changes.get(l.id)! }]}
-                            >
-                              <p>
-                                {lineTitle(l)}. {customerTold(returnReach(order, settings))}
-                                {ret.status === 'refunded' ? ' The refund already paid does not change. If you change this item to a refund, only the amount for this item is due.' : ''}
-                              </p>
-                            </ConfirmDialog>
-                          ) : null,
+                        cell: (l: ReturnLineView) => (changes.has(l.id) ? <ChangeItem line={l} options={changes.get(l.id)!} detail={detail} settings={settings} /> : null),
                       },
                     ]
                   : []),

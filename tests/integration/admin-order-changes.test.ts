@@ -3,6 +3,8 @@ import { execSync } from 'node:child_process'
 import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
+import { wordsOf } from './page-words'
+import { ChangeItem } from '@/app/(admin)/admin/(office)/returns/[number]/parts'
 import { createOrderAction, findCustomerAction, recordCourierPaymentAction, searchItemsAction } from '@/app/actions/admin/orders'
 import { auditDetail, istDateTimeValue, istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
@@ -18,7 +20,7 @@ import { changeParcel, markReturnedToUs, recordAttempt, removeTrackingUpdate, re
 import { addOrderNote, addTrackingEvent, cancelOrder, getOrderDetail, listOrders, markDelivered, markPacked, orderQueueCounts, shipOrder } from '@/server/admin/orders'
 import type { StaffRole } from '@/server/admin/permissions'
 import { issueRefund, payRefund, withdrawRefund, type Actor } from '@/server/admin/refunds'
-import { bookReturn, closeReturn, getBookable } from '@/server/admin/return-changes'
+import { bookReturn, changeReturnItem, changesOffered, closeReturn, getBookable, itemSeen } from '@/server/admin/return-changes'
 import { getReturnDetail, markReceived } from '@/server/admin/returns'
 import { addToBag } from '@/server/cart'
 import { getCheckoutDefaults } from '@/server/checkout-defaults'
@@ -27,6 +29,7 @@ import { orderLines, orders, outbox, payments, productColours, products, rateLim
 import { applyPaymentOutcome, placeOrder } from '@/server/orders'
 import { returnsCloseOn } from '@/server/returns'
 import { signInAs } from '@/server/session'
+import { getSettings } from '@/server/site'
 import { moveStock } from '@/server/stock-movements'
 import { trackOrder } from '@/server/track'
 
@@ -344,6 +347,46 @@ describe('New order', () => {
     // With no email address on the order, the message goes by SMS alone.
     expect(await said(who.mobile, 'return-scheduled')).toHaveLength(2)
     expect(await said('', 'return-scheduled')).toEqual([])
+  })
+
+  it('asks for the address, too, when the item of such a return is changed to an exchange: no new size is promised without one', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    for (const name of ['M', 'L']) await setStock((await size('the-poplin-shirt', 'White', name)).id, 5)
+    const who = contact()
+    const neha = await actor('assistant')
+    const made = await createOrder(await actor(), input({ source: 'stall', handedOver: true, address: {}, fullName: 'Rohan Kapoor', lines: [{ variantId: m.id, quantity: 1 }], mobile: who.typed, email: who.email, payment: 'cash', expectedTotal: m.price }))
+    if (!made.ok) throw new Error(made.message)
+    const [line] = await linesOf((await orderOf(made.number!)).id)
+    const booked = await bookReturn(neha, { number: made.number, lines: [{ orderLineId: line!.id, quantity: 1, reason: 'Too small', outcome: 'refund' }], sentBy: 'customer' })
+    if (!booked.ok) throw new Error(booked.message)
+    const number = booked.returnNumber!
+    const detail = async () => (await getReturnDetail(number))!
+    const change = { number, lineId: (await detail()).lines[0]!.id, outcome: 'L' }
+    /** Change outcome as staff read it now: its words, and the labels of its fields. */
+    const dialog = async () => {
+      const [found, settings] = [await detail(), await getSettings()]
+      const [item] = found.lines
+      return wordsOf(ChangeItem({ line: item!, options: (await changesOffered(found, 'assistant', settings.policies)).get(item!.id)!, detail: found, settings })).split('\n')
+    }
+    const place = ['Name', 'Mobile number', 'Flat or house number and building', 'Street, area or locality', 'Landmark', 'City', 'PIN code', 'This order was handed over at a stall, so it has no address. Enter the delivery address for the new size.']
+    expect(await dialog()).toEqual(expect.arrayContaining(place))
+    const opened = itemSeen((await detail()).ret, { exchangeSize: null })
+    const to = { fullName: 'Rohan Kapoor', mobile: who.typed, line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: '', city: 'Bengaluru', pin: '560001' }
+
+    expect(await changeReturnItem(neha, change)).toMatchObject({ ok: false, fieldErrors: { fullName: expect.any(String), mobile: expect.any(String), line1: expect.any(String), line2: expect.any(String), city: expect.any(String), pin: expect.any(String) } })
+    expect(await changeReturnItem(neha, { ...change, ...to, line1: '' })).toEqual({ ok: false, message: 'Please check the details.', fieldErrors: { line1: 'Enter the flat or house number and building.' } })
+    expect(await changeReturnItem(neha, { ...change, ...to, pin: '999999' })).toMatchObject({ ok: false, fieldErrors: { pin: 'This PIN code could not be found. Check it and try again.' } })
+    expect(await detail()).toMatchObject({ ret: { pickupAddress: { line1: '' } }, lines: [{ exchangeSize: null }] })
+    expect(await said(who.email, 'return-changed')).toEqual([])
+
+    expect(await changeReturnItem(neha, { ...change, ...to })).toMatchObject({ ok: true, message: expect.stringMatching(/^Item changed to an exchange for size L\./) })
+    expect(await detail()).toMatchObject({ ret: { exchangeAt: 'after', pickupAddress: { ...to, mobile: who.mobile, landmark: null, stateCode: '29', stateName: 'Karnataka' } }, lines: [{ exchangeSize: 'L' }] })
+    expect((await said(who.email, 'return-changed'))[0]).toContain('The Poplin Shirt in White, size M, will be exchanged for size L.')
+    // With an address on it, the return is changed again without one, and a dialog opened before that does not replace it.
+    for (const words of place) expect(await dialog()).not.toContain(words)
+    expect(await changeReturnItem(neha, { ...change, outcome: 'refund' })).toMatchObject({ ok: true })
+    expect(await changeReturnItem(neha, { ...change, ...to, line1: '9 Hill Road', seen: opened })).toMatchObject({ ok: false, conflict: true })
+    expect((await detail()).ret.pickupAddress).toMatchObject({ line1: '22 Lavelle Road' })
   })
 
   it('takes back a replacement with nothing to refund on it: the refund is issued on the first order', async () => {

@@ -23,7 +23,7 @@ import {
   type ReturnFacts,
 } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
-import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
@@ -35,11 +35,11 @@ import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, itemChoices, sentenceCase, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { forNewSize, newSizesHave, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
-import type { PoliciesSettings } from '@/lib/site/settings'
+import type { PoliciesSettings, SiteSettings } from '@/lib/site/settings'
 import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
-import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, staff, staffActions, variants } from '../db/schema'
+import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, staff, staffActions, variants, type AddressSnapshot } from '../db/schema'
 import {
   sendCustomerSends,
   sendPickupChanged,
@@ -50,7 +50,7 @@ import {
 } from '../messages'
 import { exchangeOffered } from '../off-shop'
 import { addressSchema, snapshot } from '../orders'
-import { lookupPinCode } from '../pincode'
+import { lookupPinCode, type PinCodeInfo } from '../pincode'
 import { deliveredOn, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
@@ -77,7 +77,7 @@ const NOT_FOUND = 'This return could not be found. Please reload the page.'
 const TRACKING = 'the tracking details'
 const PARCEL_ADDRESS = 'the address for the parcel'
 
-const check = (fieldErrors: Record<string, string>): AdminResult => ({ ok: false, message: 'Please check the details.', fieldErrors })
+const check = (fieldErrors: Record<string, string>): AdminFailure => ({ ok: false, message: 'Please check the details.', fieldErrors })
 
 /** Who the return's messages go to, and whether the customer reads "return" or "exchange". */
 function recipient(ret: ReturnRow, order: typeof orders.$inferSelect, lines: Awaited<ReturnType<typeof linesOf>>): ReturnRecipient {
@@ -134,6 +134,49 @@ const ourParcel = z
     else if (!isAwb(value.awb)) ctx.addIssue({ code: 'custom', path: ['awb'], message: 'Enter the AWB as printed on the label: 6 to 30 letters and digits.' })
   })
 
+/* ───────────────────────── An address given with a return ───────────────────────── */
+
+/** Whether an address says where: a sale handed over at a stall, and a return of one that the customer sends, keep a name and a mobile number alone. */
+export const hasAddress = (address: Pick<AddressSnapshot, 'line1'>) => Boolean(address.line1)
+
+/** An address as the dialogs of a return take it: Change pickup, and Change outcome while the return has none. */
+const addressFields = {
+  fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
+  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
+  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120, 'Use 120 characters or fewer.'),
+  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120, 'Use 120 characters or fewer.'),
+  landmark: z.string().trim().max(120, 'Use 120 characters or fewer.').optional().transform((v) => v || null),
+  city: z.string().trim().min(2, 'Enter the city.').max(60, 'Use 60 characters or fewer.'),
+  pin: z.string().trim(),
+}
+const addressTyped = z.object(addressFields)
+
+const PIN_NOT_FOUND = { pin: 'This PIN code could not be found. Check it and try again.' }
+
+/** The address typed there, as a return keeps it: the state is the PIN code's. */
+const addressAt = (typed: z.output<typeof addressTyped>, { pin, state }: PinCodeInfo): AddressSnapshot => ({
+  fullName: typed.fullName,
+  mobile: normaliseMobile(typed.mobile)!,
+  pin,
+  line1: typed.line1,
+  line2: typed.line2,
+  landmark: typed.landmark,
+  city: typed.city,
+  stateCode: state.code,
+  stateName: state.name,
+})
+
+/** Where a new size is to be sent, from the dialog's fields: a place the shop delivers to, as for an order. */
+async function addressForNewSize(raw: unknown, settings: SiteSettings): Promise<{ ok: true; address: AddressSnapshot } | AdminFailure> {
+  const typed = addressTyped.safeParse(raw)
+  if (!typed.success) return invalid(typed.error)
+  const pin = await lookupPinCode(typed.data.pin)
+  if (!pin) return check(PIN_NOT_FOUND)
+  const address = addressAt(typed.data, pin)
+  const place = await checkDestination({ pin: address.pin, stateCode: address.stateCode, express: false, cashOnDelivery: false }, settings)
+  return place.ok ? { ok: true, address } : place
+}
+
 /* ───────────────────────── Booking a return for a customer ───────────────────────── */
 
 export interface BookableLine extends ReturnableLine {
@@ -189,8 +232,6 @@ async function bookable(number: string, now: Date) {
   }
 }
 
-const hasAddress = (order: { shippingAddress: { line1: string } }) => Boolean(order.shippingAddress.line1)
-
 /** What the Book a return page shows of a delivered order, or null when there is nothing to return from it. */
 export async function getBookable(number: string, now = new Date()): Promise<BookableReturn | null> {
   const found = await bookable(number, now)
@@ -203,7 +244,7 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
     }),
   )
   return {
-    order: { number: order.number, customer: order.shippingAddress.fullName, city: order.shippingAddress.city, email: order.email, hasAddress: hasAddress(order), replaces: found.replaces },
+    order: { number: order.number, customer: order.shippingAddress.fullName, city: order.shippingAddress.city, email: order.email, hasAddress: hasAddress(order.shippingAddress), replaces: found.replaces },
     deliveredOn: found.delivered,
     closesOn: found.closesOn,
     open: found.closesOn > now,
@@ -303,7 +344,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
   })
   if (input.sentBy === 'pickup' && !found.pickupDates.includes(input.pickupDate ?? '')) errors.pickupDate = 'Choose a pickup date.'
   let address = order.shippingAddress
-  if (!hasAddress(order) && (input.sentBy === 'pickup' || input.lines.some((l) => l.outcome !== 'refund'))) {
+  if (!hasAddress(order.shippingAddress) && (input.sentBy === 'pickup' || input.lines.some((l) => l.outcome !== 'refund'))) {
     const given = addressSchema.safeParse(input)
     const place = given.success ? await checkDestination({ pin: given.data.pin, stateCode: given.data.stateCode, express: false, cashOnDelivery: false }, settings) : null
     if (!given.success) Object.assign(errors, invalid(given.error).fieldErrors)
@@ -372,6 +413,11 @@ export function canChangeItem(ret: Pick<ReturnRow, 'status' | 'exchangeAt' | 'ex
   return back && Boolean(line.exchangeSize) && line.accepted !== false && line.receivedQuantity !== 0 && !newSizeGone(ret)
 }
 
+/** What Change outcome was opened with, as the page sends it back (`seen`): the size the item is exchanged for, and whether the return has an address, as the dialog asks for one when it has none. */
+export function itemSeen({ pickupAddress }: Pick<ReturnRow, 'pickupAddress'>, { exchangeSize }: Pick<ReturnLineView, 'exchangeSize'>): string {
+  return asSeen(exchangeSize, Number(hasAddress(pickupAddress)))
+}
+
 /** An item of a return, by what decides the sizes it can be changed to. */
 type ItemToChange = Pick<ReturnLineView, 'id' | 'productId' | 'variantId' | 'quantity' | 'receivedQuantity' | 'accepted' | 'exchangeSize' | 'ourFault'>
 
@@ -407,8 +453,10 @@ export async function changesOffered({ ret, lines }: Pick<ReturnDetail, 'ret' | 
  * Change an item to a refund, or to another size with enough left, when the customer changes their mind
  * or a size sells out before it is handed over. What is refunded follows: a return refunded for its other
  * items is received again, with only what was paid for the rest due. An item sold for exchange only is
- * changed to a refund by a manager or an owner. Refused when someone has changed it since the page was
- * opened (`seen`, the size it was to be exchanged for). The customer is told. Needs returns.process.
+ * changed to a refund by a manager or an owner. A return without an address (a stall sale's, which the
+ * customer sends) is given one with the new size, which has to be sent somewhere. Refused when someone
+ * has changed the item, or given an address, since the page was opened (`seen`). The customer is told.
+ * Needs returns.process.
  */
 export async function changeReturnItem(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -416,7 +464,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
   const parsed = itemSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
-  const { policies } = await getSettings()
+  const settings = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
     if (!found) return refused(NOT_FOUND)
@@ -426,7 +474,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     if (!line) return refused('The items in this return have changed. Please reload the page and try again.')
     const { ordered } = line
     if (!canChangeItem(ret, line)) return refused(`${returnIs(ret)}, so this item can no longer be changed.`)
-    if (input.seen !== undefined && input.seen !== asSeen(line.exchangeSize)) return changedSince(tx, ret, ['return.item_changed'])
+    if (input.seen !== undefined && input.seen !== itemSeen(ret, line)) return changedSince(tx, ret, ['return.item_changed', 'return.pickup_changed'])
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it before changing an item.')
     const size = input.outcome === 'refund' ? null : input.outcome
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
@@ -436,12 +484,15 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
         return check({ outcome: `${found ? onlyLeft(found.stock, size) : `${size === ONE_SIZE ? 'This item' : `Size ${size}`} is not in stock`}. Choose ${size === ONE_SIZE ? '' : 'another size or '}a refund.` })
       }
     }
-    if (!itemChoices(ordered, line.ourFault, policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
+    if (!itemChoices(ordered, line.ourFault, settings.policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
+    const to = size && !hasAddress(ret.pickupAddress) ? await addressForNewSize(raw, settings) : null
+    if (to && !to.ok) return to
+    if (to) await tx.update(returns).set({ pickupAddress: to.address }).where(eq(returns.id, ret.id))
     await tx.update(returnLines).set({ exchangeSize: size }).where(eq(returnLines.id, line.id))
     const after = ret.status !== 'refunded' ? (await recountReturns(tx, order)).get(ret.id)! : size ? ret : await refundOneMore(tx, ret, order, line.id)
-    await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size })
+    await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size, ...(to ? { address: true } : {}) })
     await sendReturnChanged(
       recipient(ret, order, await linesOf(tx, ret.id)),
       {
@@ -487,13 +538,7 @@ const pickupSchema = z.object({
   seen: seenField,
   pickupDate: z.string().trim(),
   ...optionalParcel,
-  fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
-  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
-  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120, 'Use 120 characters or fewer.'),
-  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120, 'Use 120 characters or fewer.'),
-  landmark: z.string().trim().max(120, 'Use 120 characters or fewer.').optional().transform((v) => v || null),
-  city: z.string().trim().min(2, 'Enter the city.').max(60, 'Use 60 characters or fewer.'),
-  pin: z.string().trim(),
+  ...addressFields,
 })
 
 /**
@@ -510,7 +555,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   const [settings, pin] = await Promise.all([getSettings(), lookupPinCode(input.pin)])
-  if (!pin) return check({ pin: 'This PIN code could not be found. Check it and try again.' })
+  if (!pin) return check(PIN_NOT_FOUND)
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
     if (!found) return refused(NOT_FOUND)
@@ -518,17 +563,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so the pickup can no longer be changed.`)
     if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, ret, PICKUP_STEPS)
     if (input.pickupDate !== ret.pickupDate && !staffPickupDates(settings, now).pickupDates.includes(input.pickupDate)) return check({ pickupDate: 'Choose a day on which the courier collects.' })
-    const address = {
-      fullName: input.fullName,
-      mobile: normaliseMobile(input.mobile)!,
-      pin: pin.pin,
-      line1: input.line1,
-      line2: input.line2,
-      landmark: input.landmark,
-      city: input.city,
-      stateCode: pin.state.code,
-      stateName: pin.state.name,
-    }
+    const address = addressAt(input, pin)
     const old = ret.pickupAddress
     const moved = (Object.keys(address) as (keyof typeof address)[]).some((key) => (address[key] || null) !== (old[key] || null))
     const told = ret.sentBy === 'customer' || input.pickupDate !== ret.pickupDate || moved

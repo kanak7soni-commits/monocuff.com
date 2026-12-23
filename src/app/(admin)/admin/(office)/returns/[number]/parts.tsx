@@ -1,6 +1,7 @@
 import {
   cancelReturnAction,
   changePickupAction,
+  changeReturnItemAction,
   closeReturnAction,
   customerSendsAction,
   markExchangedAction,
@@ -31,15 +32,15 @@ import {
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { itemNames } from '@/lib/order-summary'
+import { itemNames, piecesInSentence } from '@/lib/order-summary'
 import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { eachNewSize, forNewSize, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
-import { pickupSeen } from '@/server/admin/return-changes'
-import { accountMark, type ReturnDetail } from '@/server/admin/returns'
+import { hasAddress, itemSeen, pickupSeen } from '@/server/admin/return-changes'
+import { accountMark, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
 import { returnReach } from '@/server/customer-reach'
 import { staffPickupDates } from '@/server/returns'
@@ -61,6 +62,17 @@ function parcelFields(settings: SiteSettings): ConfirmField[] {
     { name: 'awb', label: 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
   ]
 }
+
+/** Where the courier collects from, or the new size is sent, with what the return has of it. */
+const addressFields = (address: ReturnDetail['ret']['pickupAddress']): ConfirmField[] => [
+  { name: 'fullName', label: 'Name', defaultValue: address.fullName, maxLength: 80 },
+  { name: 'mobile', label: 'Mobile number', inputMode: 'tel', defaultValue: formatMobile(address.mobile) },
+  { name: 'line1', label: 'Flat or house number and building', defaultValue: address.line1, maxLength: 120 },
+  { name: 'line2', label: 'Street, area or locality', defaultValue: address.line2, maxLength: 120 },
+  { name: 'landmark', label: 'Landmark', optional: true, defaultValue: address.landmark ?? '', maxLength: 120 },
+  { name: 'city', label: 'City', defaultValue: address.city, maxLength: 60 },
+  { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin },
+]
 
 /** Whether the customer is told once the parcel is checked: `on`, whether one that arrives complete is confirmed (Messages, Wording); one that does not always is. */
 function receivedTold(reach: Reach, on: boolean): string {
@@ -294,13 +306,38 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   )
 }
 
+/**
+ * Change outcome: an item is to be refunded, or exchanged for a size in stock (`options`). A return without an
+ * address refunds every item, so any change to it sends a new size, and the dialog asks where to.
+ */
+export function ChangeItem({ line, options, detail, settings }: { line: ReturnLineView; options: NonNullable<ConfirmField['options']>; detail: ReturnDetail; settings: SiteSettings }) {
+  const { ret } = detail
+  const toSend = hasAddress(ret.pickupAddress) ? null : newSizesNoun([{ size: options[0]!.value }])
+  return (
+    <ConfirmDialog
+      trigger={{ label: 'Change', variant: 'text', hiddenText: ` the outcome of ${piecesInSentence([line.name])}` }}
+      title="Change outcome"
+      confirmLabel="Change outcome"
+      pendingLabel="Saving"
+      hidden={{ number: ret.number, lineId: String(line.id), seen: itemSeen(ret, line) }}
+      action={changeReturnItemAction}
+      fields={[{ name: 'outcome', label: 'Outcome', kind: 'select', options }, ...(toSend ? addressFields(ret.pickupAddress) : [])]}
+    >
+      <p>
+        {lineTitle(line)}. {customerTold(returnReach(detail.order, settings))}
+        {ret.status === 'refunded' ? ' The refund already paid does not change. If you change this item to a refund, only the amount for this item is due.' : ''}
+      </p>
+      {toSend ? <p>This order was handed over at a stall, so it has no address. Enter the delivery address for the {toSend}.</p> : null}
+    </ConfirmDialog>
+  )
+}
+
 /** Change pickup, and The customer sends it: before the parcel has left the customer. */
 export function PickupActions({ detail, settings, now }: { detail: ReturnDetail; settings: SiteSettings; now: Date }) {
   const { ret } = detail
   const customer = ret.sentBy === 'customer'
   const exchanged = exchangedOf(detail.lines)
   const reach = returnReach(detail.order, settings)
-  const address = ret.pickupAddress
   const offered = staffPickupDates(settings, now)
   const days = [...new Set([...(ret.pickupDate ? [ret.pickupDate] : []), ...offered.pickupDates])].sort()
   return (
@@ -316,13 +353,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
           { name: 'pickupDate', label: 'Pickup date', kind: 'select', options: days.map((day) => ({ value: day, label: pickupDay(day) })), defaultValue: ret.pickupDate ?? offered.firstPickup },
           { name: 'carrier', label: 'Courier', optional: true, defaultValue: customer ? '' : (ret.carrier ?? ''), maxLength: 60 },
           { name: 'awb', label: 'AWB', optional: true, hint: 'The courier’s number for this pickup.', defaultValue: customer ? '' : (ret.awb ?? ''), maxLength: 40 },
-          { name: 'fullName', label: 'Name', defaultValue: address.fullName, maxLength: 80 },
-          { name: 'mobile', label: 'Mobile number', inputMode: 'tel', defaultValue: formatMobile(address.mobile) },
-          { name: 'line1', label: 'Flat or house number and building', defaultValue: address.line1, maxLength: 120 },
-          { name: 'line2', label: 'Street, area or locality', defaultValue: address.line2, maxLength: 120 },
-          { name: 'landmark', label: 'Landmark', optional: true, defaultValue: address.landmark ?? '', maxLength: 120 },
-          { name: 'city', label: 'City', defaultValue: address.city, maxLength: 60 },
-          { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin },
+          ...addressFields(ret.pickupAddress),
         ]}
       >
         <p>
