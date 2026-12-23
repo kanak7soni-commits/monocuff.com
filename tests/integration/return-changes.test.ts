@@ -26,6 +26,7 @@ import {
   bookReturn,
   changePickup,
   changeReturnItem,
+  changesOffered,
   closeReturn,
   customerSends,
   getBookable,
@@ -287,6 +288,33 @@ describe('changing a return', () => {
     await setStock(xl.id, 2)
     expect(await change()).toMatchObject({ ok: true })
     expect(await asked(both, 'Too small', 'XL')).toMatchObject({ ok: true })
+  })
+
+  it('never promises the last of a size to two items of a return', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }, { id: (await linen('L')).id }])
+    const number = await returned(order, 'Too small')
+    const [neha, xl] = [await actor('assistant'), await linen('XL')]
+    await setStock(xl.id, 1)
+    const [first, second] = await linesOf(number)
+    const change = (line: typeof first, outcome: string) => changeReturnItem(neha, { number, lineId: line!.id, outcome })
+    /** Whether the office's page offers the size for each of them. */
+    const offered = async () => {
+      const changes = await changesOffered((await getReturnDetail(number))!, 'assistant', { exchangesOn: true })
+      return [first, second].map((line) => changes.get(line!.id)!.some(({ value }) => value === 'XL'))
+    }
+    expect(await offered()).toEqual([true, true])
+    expect(await change(first, 'XL')).toMatchObject({ ok: true })
+    expect(await offered()).toEqual([false, false])
+    expect(await change(second, 'XL')).toMatchObject({ ok: false, fieldErrors: { outcome: 'Only 1 left in XL. Choose another size or a refund.' } })
+    // Refunded after all, the first leaves it to the second. With one more in stock, both have theirs.
+    expect(await change(first, 'refund')).toMatchObject({ ok: true })
+    expect(await offered()).toEqual([true, true])
+    expect(await change(second, 'XL')).toMatchObject({ ok: true })
+    await setStock(xl.id, 2)
+    expect(await offered()).toEqual([true, false])
+    expect(await change(first, 'XL')).toMatchObject({ ok: true })
+    expect(await markPickedUp(neha, { number })).toMatchObject({ ok: true })
+    expect(await stockOf(xl.id)).toBe(0)
   })
 
   it('turns a refund into an exchange for a size in stock, and back, until the parcel has gone', async () => {

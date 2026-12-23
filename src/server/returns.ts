@@ -512,7 +512,7 @@ export async function insertReturn(
 }
 
 /** A size of the same item in the same colour, and how many are in stock now: what an exchange can send. The size bought itself only when the fault is ours. */
-export async function exchangeVariant(line: typeof orderLines.$inferSelect, size: string, fault: boolean): Promise<{ id: number; stock: number } | undefined> {
+async function exchangeVariant(line: typeof orderLines.$inferSelect, size: string, fault: boolean): Promise<{ id: number; stock: number } | undefined> {
   if (!line.productId || !line.variantId) return undefined
   const [bought] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, line.variantId)).limit(1)
   if (!bought) return undefined

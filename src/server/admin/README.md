@@ -384,7 +384,7 @@ Track an order read the order at request time and show the new state on their ne
 | Add note, Remove note | `addOrderNote`, `removeOrderNote` (its writer, or orders.edit; History keeps the reason, not the words) | `orders.note` | | | |
 | Mark as picked up | `markPickedUp` (the day it was collected, today when left out) | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
 | Book a return | `bookReturn` (items, quantity, reason, refund or size, pickup day or sent by the customer) | `returns.process`; outside the policy also `returns.cancel` and a reason | → pickup_scheduled | | `return-scheduled` |
-| Change an item | `changeReturnItem` (a refund, or another size in stock; until its new size has been sent) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
+| Change an item | `changeReturnItem` (a refund, or another size with enough left once the return's other items have theirs; until its new size has been sent) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
 | Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes |
 | The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
 | Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |

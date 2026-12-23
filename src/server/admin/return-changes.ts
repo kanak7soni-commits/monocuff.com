@@ -27,13 +27,14 @@ import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
-import { formatINR } from '@/lib/money'
+import { formatINR, sum } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
 import { onlyLeft } from '@/lib/product-display'
 import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { forNewSize, ONE_SIZE } from '@/lib/sizes'
+import type { PoliciesSettings } from '@/lib/site/settings'
 import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
@@ -49,14 +50,14 @@ import {
 import { exchangeOffered } from '../off-shop'
 import { addressSchema, snapshot } from '../orders'
 import { lookupPinCode } from '../pincode'
-import { deliveredOn, exchangeVariant, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
+import { deliveredOn, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
-import { can } from './permissions'
+import { can, type StaffRole } from './permissions'
 import { returnToldAfter } from './order-step'
 import type { Actor } from './refunds'
-import { allExchanged, denied, linesOf, lockReturn, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes } from './returns'
+import { allExchanged, denied, exchangeStockFor, linesOf, lockReturn, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
 import { transact } from './tx'
 
 /*
@@ -220,16 +221,21 @@ export interface SizeInStock {
 }
 
 /** The sizes of an item bought, in its colour, that are in stock and offered, in the product's order: the size bought among them, or not (`ownToo`). */
-export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo = true): Promise<SizeInStock[]> {
+async function variantsInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo: boolean, tx: Tx | typeof db = db): Promise<(SizeInStock & { id: number })[]> {
   if (!bought.productId || !bought.variantId) return []
-  const [own] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, bought.variantId)).limit(1)
+  const [own] = await tx.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, bought.variantId)).limit(1)
   if (!own) return []
-  const rows = await db
+  const rows = await tx
     .select({ id: variants.id, size: variants.size, stock: variants.stock })
     .from(variants)
     .where(and(eq(variants.productId, bought.productId), eq(variants.colourId, own.colourId), exchangeOffered))
     .orderBy(variants.sort)
-  return rows.filter((r) => r.stock > 0 && (ownToo || r.id !== bought.variantId)).map(({ size, stock }) => ({ size, stock }))
+  return rows.filter((r) => r.stock > 0 && (ownToo || r.id !== bought.variantId))
+}
+
+/** `variantsInStock`, as a form needs them. */
+export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo = true): Promise<SizeInStock[]> {
+  return (await variantsInStock(bought, ownToo)).map(({ size, stock }) => ({ size, stock }))
 }
 
 const bookSchema = z.object({
@@ -364,12 +370,43 @@ export function canChangeItem(ret: Pick<ReturnRow, 'status' | 'exchangeAt' | 'ex
   return back && Boolean(line.exchangeSize) && line.accepted !== false && line.receivedQuantity !== 0 && !newSizeGone(ret)
 }
 
+/** An item of a return, by what decides the sizes it can be changed to. */
+type ItemToChange = Pick<ReturnLineView, 'id' | 'productId' | 'variantId' | 'quantity' | 'receivedQuantity' | 'accepted' | 'exchangeSize' | 'ourFault'>
+
+/** How many of an item are to be exchanged: those that came, or, until its parcel has been checked, those booked. */
+const unitsOf = (item: Pick<ItemToChange, 'quantity' | 'receivedQuantity'>) => item.receivedQuantity ?? item.quantity
+
+/** The sizes in stock that an item of a return can be changed to, and how many are left for it (`left`) once the return's other items to be exchanged for the same size have theirs. */
+async function sizesFor(item: ItemToChange, items: readonly ItemToChange[], tx: Tx | typeof db = db): Promise<(SizeInStock & { left: number })[]> {
+  const others = items.filter((other) => other.id !== item.id && other.exchangeSize && inReturn(other))
+  const theirs = await exchangeStockFor(others.map((other) => ({ id: other.id, ordered: other, exchangeSize: other.exchangeSize })), tx)
+  const sizes = await variantsInStock(item, item.ourFault, tx)
+  return sizes.map(({ id, size, stock }) => ({ size, stock, left: stock - sum(others.filter((other) => theirs.get(other.id)?.variantId === id).map(unitsOf)) }))
+}
+
+/** What the office offers to change each item of a return to, while it can be changed: a refund, or a size with enough left. A manager or an owner may go against the policy it was sold with. */
+export async function changesOffered({ ret, lines }: Pick<ReturnDetail, 'ret' | 'lines'>, role: StaffRole, { exchangesOn }: Pick<PoliciesSettings, 'exchangesOn'>): Promise<Map<number, { value: string; label: string }[]>> {
+  const changes = new Map<number, { value: string; label: string }[]>()
+  if (!can(role, 'returns.process')) return changes
+  const any = can(role, 'returns.cancel')
+  for (const line of lines.filter((l) => canChangeItem(ret, l))) {
+    const offered = itemChoices(line, line.ourFault, exchangesOn)
+    const sizes = offered.exchange || any ? (await sizesFor(line, lines)).filter(({ size, left }) => size !== line.exchangeSize && left >= unitsOf(line)) : []
+    const options = [
+      ...(line.exchangeSize && (offered.refund || any) ? [{ value: 'refund', label: 'Refund' }] : []),
+      ...sizes.map(({ size }) => ({ value: size, label: `Exchange${forNewSize(size)}` })),
+    ]
+    if (options.length) changes.set(line.id, options)
+  }
+  return changes
+}
+
 /**
- * Change an item to a refund, or to another size in stock, when the customer changes their mind or a
- * size sells out before it is handed over. What is refunded follows: a return refunded for its other
- * items is received again, with only this item's amount due. An item sold for exchange only
- * is changed to a refund by a manager or an owner. Refused when someone has changed it since the page
- * was opened (`seen`, the size it was to be exchanged for). The customer is told. Needs returns.process.
+ * Change an item to a refund, or to another size with enough left, when the customer changes their mind
+ * or a size sells out before it is handed over. What is refunded follows: a return refunded for its other
+ * items is received again, with only what was paid for the rest due. An item sold for exchange only is
+ * changed to a refund by a manager or an owner. Refused when someone has changed it since the page was
+ * opened (`seen`, the size it was to be exchanged for). The customer is told. Needs returns.process.
  */
 export async function changeReturnItem(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -382,22 +419,22 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     const found = await lockReturn(tx, input.number)
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
-    const lines = await linesOf(tx, ret.id)
-    const at = lines.find(({ line }) => line.id === input.lineId)
-    if (!at) return refused('The items in this return have changed. Please reload the page and try again.')
-    const { line, ordered } = at
+    const items = (await linesOf(tx, ret.id)).map(({ line, ordered }) => ({ ...line, ordered, productId: ordered.productId, variantId: ordered.variantId, ourFault: isOurFault(line) }))
+    const line = items.find(({ id }) => id === input.lineId)
+    if (!line) return refused('The items in this return have changed. Please reload the page and try again.')
+    const { ordered } = line
     if (!canChangeItem(ret, line)) return refused(`${returnIs(ret)}, so this item can no longer be changed.`)
     if (input.seen !== undefined && input.seen !== asSeen(line.exchangeSize)) return changedSince(tx, ret, ['return.item_changed'])
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it before changing an item.')
     const size = input.outcome === 'refund' ? null : input.outcome
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
-    const fault = isOurFault(line)
-    const units = line.receivedQuantity ?? line.quantity
     if (size) {
-      const stock = (await exchangeVariant(ordered, size, fault))?.stock ?? 0
-      if (stock < units) return check({ outcome: `${stock ? onlyLeft(stock, size) : `${size === ONE_SIZE ? 'This item' : `Size ${size}`} is not in stock`}. Choose ${size === ONE_SIZE ? '' : 'another size or '}a refund.` })
+      const found = (await sizesFor(line, items, tx)).find((s) => s.size === size)
+      if (!found || found.left < unitsOf(line)) {
+        return check({ outcome: `${found ? onlyLeft(found.stock, size) : `${size === ONE_SIZE ? 'This item' : `Size ${size}`} is not in stock`}. Choose ${size === ONE_SIZE ? '' : 'another size or '}a refund.` })
+      }
     }
-    if (!itemChoices(ordered, fault, policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
+    if (!itemChoices(ordered, line.ourFault, policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
     await tx.update(returnLines).set({ exchangeSize: size }).where(eq(returnLines.id, line.id))

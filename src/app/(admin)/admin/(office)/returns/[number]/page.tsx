@@ -10,14 +10,13 @@ import { countLabel, formatStamp } from '@/lib/admin-format'
 import { auditDetail, canCancelReturn, capitalise, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { formatDate } from '@/lib/dates'
-import { enoughLeft } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
 import { piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { maskedAccount, refundRouteForStaff, refundWithin } from '@/lib/refunds'
 import { keptFor } from '@/lib/retention'
-import { courierChargePhrase, itemChoices, sentenceCase } from '@/lib/return-terms'
+import { courierChargePhrase, sentenceCase } from '@/lib/return-terms'
 import { forNewSize, newSizeInWords } from '@/lib/sizes'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
@@ -25,7 +24,7 @@ import { customerTold } from '@/lib/updates'
 import { whatsappChat } from '@/lib/whatsapp'
 import { messagesAbout } from '@/server/admin/messages'
 import { can } from '@/server/admin/permissions'
-import { canChangeItem, sizesInStock } from '@/server/admin/return-changes'
+import { changesOffered } from '@/server/admin/return-changes'
 import { getReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
 import { formatMobile } from '@/server/auth'
@@ -113,20 +112,7 @@ async function ReturnOffice({ params }: { params: Params }) {
   const refundedBefore = !ended && detail.refunds.some((r) => r.status === 'processed')
   const messages = await messagesAbout(ret.number, [order.email, order.mobile])
   const canProcess = can(staff.role, 'returns.process')
-  // What each item can be changed to while it can be: a refund, or another size in stock.
-  const changes = new Map<number, { value: string; label: string }[]>()
-  if (canProcess) {
-    for (const l of detail.lines.filter((line) => canChangeItem(ret, line))) {
-      const offered = itemChoices(l, l.ourFault, settings.policies.exchangesOn)
-      const any = can(staff.role, 'returns.cancel')
-      const sizes = enoughLeft(await sizesInStock(l, l.ourFault), l.receivedQuantity ?? l.quantity).filter(({ size }) => size !== l.exchangeSize)
-      const options = [
-        ...(l.exchangeSize && (offered.refund || any) ? [{ value: 'refund', label: 'Refund' }] : []),
-        ...(offered.exchange || any ? sizes.map(({ size }) => ({ value: size, label: `Exchange${forNewSize(size)}` })) : []),
-      ]
-      if (options.length) changes.set(l.id, options)
-    }
-  }
+  const changes = await changesOffered(detail, staff.role, settings.policies)
   const customerPath = order.userId ? `/admin/customers/${order.userId}` : !order.erased && customerRef(guestRef(order.mobile)) ? `/admin/customers/${guestRef(order.mobile)}` : null
   const feesBack = detail.refunds.some((r) => r.fees.delivery + r.fees.cod > 0)
 

@@ -455,7 +455,7 @@ async function courierChargeFor(returnId: string, order: Pick<typeof orders.$inf
  * in the size asked for. Read with `tx` to lock nothing; the pickup locks what it takes.
  */
 export async function exchangeStockFor(
-  lines: readonly { id: number; ordered: typeof orderLines.$inferSelect; exchangeSize: string | null }[],
+  lines: readonly { id: number; ordered: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>; exchangeSize: string | null }[],
   tx: Tx | typeof db = db,
 ): Promise<Map<number, { variantId: number; stock: number }>> {
   const out = new Map<number, { variantId: number; stock: number }>()
