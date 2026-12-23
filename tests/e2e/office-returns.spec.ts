@@ -211,6 +211,34 @@ test('the owner’s return rules: a fee and a new size sent afterwards, on the s
   await expect(promise.first()).toContainText('and size exchanges')
 })
 
+test('two pieces are exchanged only for a size with two left, and a return refunds no more than was collected for the order', async ({ page, browser }) => {
+  const customer = await newCustomer()
+  const order = await deliveredOrder(customer, [OXFORD], { inCash: true })
+  // Two pieces, of which the courier collected ₹1,200 at the door.
+  await db`update order_lines set quantity = 2, taxable = taxable * 2, tax = tax * 2 where order_id = ${order.id}`
+  await db`update payments set amount = 1200_00 where order_id = ${order.id}`
+  await db`update variants v set stock = 1 from products p, product_colours c where p.id = v.product_id and c.id = v.colour_id and p.slug = ${OXFORD.slug} and c.name = ${OXFORD.colour} and v.size = 'M'`
+
+  await openOffice(page, `/admin/orders/${order.number}/return`, 'manager')
+  const [item, outcome, quantity] = [main(page).getByRole('checkbox').first(), main(page).getByLabel('Refund or exchange'), main(page).getByLabel('Quantity', { exact: true })]
+  await item.press('Space')
+  await expect(outcome.getByRole('option', { name: 'Exchange for size M, only 1 left' })).toBeDisabled()
+  await expect(main(page).getByText('Refund once received: ₹1,200, limited to the amount available to refund on this order')).toBeVisible()
+  await quantity.selectOption('1')
+  await outcome.selectOption({ label: 'Exchange for size M' })
+  await quantity.selectOption('2')
+  await expect(outcome).toHaveValue('refund')
+  await look(page, 'a return limited to what was collected')
+
+  const theirs = await signInCustomer(browser, customer, `/account/orders/${order.number}/return`)
+  await expect(async () => {
+    await main(theirs).getByRole('combobox', { name: 'Reason for return' }).selectOption('Too big')
+    await expect(main(theirs).getByText('Your refund is limited to the amount you paid for this order, less any refund already issued or due.')).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 30_000 })
+  await look(theirs, 'the customer’s form of the same order')
+  await theirs.context().close()
+})
+
 test('an item not accepted that the customer does not want back is not sent, and only then is the return closed', async ({ page }) => {
   const customer = await newCustomer({ guest: true })
   const number = await receivedReturn(await deliveredOrder(customer, [POPLIN]), false)
