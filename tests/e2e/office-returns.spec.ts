@@ -84,6 +84,35 @@ test('a return booked by staff: an item changed to a refund, the pickup changed,
   await look(page, 'a return the customer sends')
 })
 
+test('a return of a stall sale, changed to an exchange, asks for the address the new size is sent to', async ({ page }) => {
+  const order = await deliveredOrder(await newCustomer({ guest: true }), [OXFORD])
+  // Handed over at a stall, so no address is known; the customer sends the parcel, for a refund.
+  await db`update orders set source = 'stall', shipping_address = shipping_address || ${db.json({ line1: '', line2: '', city: '', pin: '' })} where id = ${order.id}`
+  await openOffice(page, `/admin/orders/${order.number}/return`, 'manager')
+  await page.waitForLoadState('networkidle')
+  await main(page).getByRole('checkbox').first().press('Space')
+  await main(page).getByLabel('Reason', { exact: true }).selectOption({ label: 'Too big' })
+  await main(page).getByText('Sent by the customer', { exact: true }).click()
+  await main(page).getByRole('button', { name: 'Book return' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /^Return RT-/ })).toBeVisible()
+
+  const item = await dialog(page, /^Change the outcome/, 'Change outcome')
+  await expect(item.getByText('This order was handed over at a stall, so it has no address. Enter the delivery address for the new size.')).toBeVisible()
+  await item.getByLabel('Outcome').selectOption({ label: 'Exchange for size M' })
+  await item.getByRole('button', { name: 'Change outcome' }).click()
+  await expect(item.getByLabel('Flat or house number and building')).toBeFocused()
+  await expect(item.getByText('Enter a 6-digit PIN code, for example 400050.')).toBeVisible()
+  await expect(item.getByLabel('Outcome')).toHaveValue('M')
+  await item.getByLabel('Flat or house number and building').fill('Flat 4, 9 Church Street')
+  await item.getByLabel('Street, area or locality').fill('Ashok Nagar')
+  await item.getByLabel('City').fill('Bengaluru')
+  await item.getByLabel('PIN code').fill('560001')
+  await look(page, 'a new size that needs an address')
+  await confirm(item, 'Change outcome')
+  await expect(main(page).getByText('Exchange for size M').filter({ visible: true }).first()).toBeVisible()
+  await expect(main(page).getByText('Flat 4, 9 Church Street').first()).toBeVisible()
+})
+
 test('a pickup opened before someone else changed it is not written over theirs, and the latest is one press away', async ({ page, browser }) => {
   const order = await deliveredOrder(await newCustomer({ guest: true }), [OXFORD])
   const number = await book(page, order.number, 'M')

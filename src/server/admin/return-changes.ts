@@ -30,6 +30,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
 import { formatINR, sum } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
+import { isPinCode } from '@/lib/pin-code'
 import { onlyLeft } from '@/lib/product-display'
 import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
@@ -147,7 +148,7 @@ const addressFields = {
   line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120, 'Use 120 characters or fewer.'),
   landmark: z.string().trim().max(120, 'Use 120 characters or fewer.').optional().transform((v) => v || null),
   city: z.string().trim().min(2, 'Enter the city.').max(60, 'Use 60 characters or fewer.'),
-  pin: z.string().trim(),
+  pin: z.string().refine((pin) => isPinCode(pin.replace(/\s/g, '')), 'Enter a 6-digit PIN code, for example 400050.'),
 }
 const addressTyped = z.object(addressFields)
 

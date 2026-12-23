@@ -373,7 +373,19 @@ describe('New order', () => {
     const opened = itemSeen((await detail()).ret, { exchangeSize: null })
     const to = { fullName: 'Rohan Kapoor', mobile: who.typed, line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: '', city: 'Bengaluru', pin: '560001' }
 
-    expect(await changeReturnItem(neha, change)).toMatchObject({ ok: false, fieldErrors: { fullName: expect.any(String), mobile: expect.any(String), line1: expect.any(String), line2: expect.any(String), city: expect.any(String), pin: expect.any(String) } })
+    // Every field left blank is named at once.
+    expect(await changeReturnItem(neha, { ...change, fullName: '', mobile: '', line1: '', line2: '', landmark: '', city: '', pin: '' })).toEqual({
+      ok: false,
+      message: 'Please check the details.',
+      fieldErrors: {
+        fullName: 'Enter the full name.',
+        mobile: 'Enter a 10-digit mobile number, for example 98200 41873.',
+        line1: 'Enter the flat or house number and building.',
+        line2: 'Enter the street, area or locality.',
+        city: 'Enter the city.',
+        pin: 'Enter a 6-digit PIN code, for example 400050.',
+      },
+    })
     expect(await changeReturnItem(neha, { ...change, ...to, line1: '' })).toEqual({ ok: false, message: 'Please check the details.', fieldErrors: { line1: 'Enter the flat or house number and building.' } })
     expect(await changeReturnItem(neha, { ...change, ...to, pin: '999999' })).toMatchObject({ ok: false, fieldErrors: { pin: 'This PIN code could not be found. Check it and try again.' } })
     expect(await detail()).toMatchObject({ ret: { pickupAddress: { line1: '' } }, lines: [{ exchangeSize: null }] })
