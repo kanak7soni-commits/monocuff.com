@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './base'
 import postgres from 'postgres'
-import { expectNoOverflow, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
+import { dayIn2026, expectNoOverflow, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
  * Signing in: the /sign-in page (phones, links, no JavaScript) and the drawer the header's
@@ -406,7 +406,7 @@ test.describe('the sign-in drawer', () => {
     const latest = done.getByRole('region', { name: 'Your latest order' })
     await expect(latest).toBeVisible()
     await expect(latest.getByText('The Denim Shirt in Indigo, size L (42)', { exact: true })).toBeVisible()
-    await expect(latest.getByText(/^Order SF-0396, placed 21 October\. /)).toBeVisible()
+    await expect(latest.getByText(new RegExp(`^Order SF-0396, placed ${dayIn2026('21 October')}\\. `))).toBeVisible()
     await expect(latest.getByRole('link', { name: 'Track this order' })).toHaveAttribute('href', '/account/orders/SF-0396')
     await expectProfessionalCopy(page)
     await axe(page, 'dialog[open]')

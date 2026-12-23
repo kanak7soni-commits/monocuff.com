@@ -3,7 +3,7 @@
  * happened (from the carrier's scans), the latest update, and what is still to come.
  */
 
-import { formatDayMonth, formatTime, istParts } from './dates'
+import { formatShortDate, formatTime, istParts } from './dates'
 import { currentScans, oldestFirst } from './parcels'
 
 /** One scan from the carrier (the shape stored on a shipment). */
@@ -39,11 +39,11 @@ function sameIstDay(a: Date, b: Date): boolean {
   return x.year === y.year && x.month === y.month && x.day === y.day
 }
 
-/** "Today", "Yesterday" or "21 October", in India Standard Time. */
+/** "Today", "Yesterday" or "21 October" (with the year when it is not this one), in India Standard Time. */
 export function dayLabel(at: Date, now: Date): string {
   if (sameIstDay(at, now)) return 'Today'
   if (sameIstDay(at, new Date(now.getTime() - 86_400_000))) return 'Yesterday'
-  return formatDayMonth(at)
+  return formatShortDate(at, now)
 }
 
 export interface TrackingOptions {

@@ -7,7 +7,7 @@ import { refundCall, refundWithin } from '@/lib/refunds'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { usualCourier } from '@/lib/courier'
-import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
+import { formatDate, formatDayMonth, formatShortDate, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
@@ -133,8 +133,8 @@ async function ReturnContent({ params }: { params: Params }) {
               <>To return {exchange}an item from order <span className="unbroken">{order.number}</span>, please contact customer care.</>
             ) : (
               <>
-                Order <span className="unbroken">{order.number}</span> was delivered on {formatDayMonth(delivered)}. The {info.terms.days}-day return window closed on{' '}
-                {formatWeekdayDate(info.closesOn)}, so these items can no longer be returned.
+                Order <span className="unbroken">{order.number}</span> was delivered on {formatShortDate(delivered)}. The {info.terms.days}-day return window closed on{' '}
+                {formatDate(info.closesOn)}, so these items can no longer be returned.
               </>
             )}
           </p>
@@ -165,7 +165,7 @@ async function ReturnContent({ params }: { params: Params }) {
       <div className={styles.intro}>
         <h1 className={styles.title}>Return items</h1>
         <p className={styles.lead}>
-          Order <span className="unbroken">{order.number}</span>, delivered on {formatDayMonth(delivered)}. Returns are accepted until {formatDayMonth(info.closesOn)}.
+          Order <span className="unbroken">{order.number}</span>, delivered on {formatShortDate(delivered)}. Returns are accepted until {formatDayMonth(info.closesOn)}.
         </p>
       </div>
       <ReturnRequest
@@ -273,7 +273,7 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   if (ret.refundedBefore && ret.status === 'received' && !exchanged && !returned?.inRefund) return { text: 'Returned. Refund issued.', link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
   switch (ret.status) {
     case 'refunded':
-      return { text: `Returned. Refund issued${ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.`, link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
+      return { text: `Returned. Refund issued${ret.refundedAt ? ` on ${formatShortDate(ret.refundedAt)}` : ''}.`, link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
     case 'exchanged':
       return { text: exchanged ? `Exchanged for size ${exchanged}.` : 'Returned.', link: null }
     case 'closed':

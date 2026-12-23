@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './base'
 import postgres from 'postgres'
-import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
+import { dayIn2026, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
  * The account (Account board), an order, a return (ReturnRequest board), details and addresses,
@@ -241,7 +241,7 @@ test.describe('Orders & returns', () => {
     await resetMC0371()
     await signIn(page, ANANYA, '/account/orders/SF-0322/return')
     await expect(page.getByRole('heading', { level: 1, name: 'Return items' })).toBeVisible()
-    await expect(main(page)).toContainText('Order SF-0322 was delivered on 18 August. The 15-day return window closed on Wednesday 2 September')
+    await expect(main(page)).toContainText(`Order SF-0322 was delivered on ${dayIn2026('18 August')}. The 15-day return window closed on ${dayIn2026('Wednesday 2 September')}, so`)
     await expect(main(page)).toContainText('If a manufacturing defect appears within 12 months of delivery, we will replace the item or refund you.')
     await expect(main(page).getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
     await expect(main(page).getByRole('link', { name: /repair|fitting/i })).toHaveCount(0)
@@ -252,7 +252,7 @@ test.describe('Orders & returns', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Order SF-0371' })).toBeVisible()
     await expect(main(page)).toContainText('Delivered by Delhivery, AWB 77312039114')
     // A finished return names its pieces as the return card and the Account board do.
-    await expect(main(page)).toContainText('Return RT-0119: ₹949 refunded for the Madras Check Shirt on 24 October.')
+    await expect(main(page)).toContainText(`Return RT-0119: ₹949 refunded for the Madras Check Shirt on ${dayIn2026('24 October')}.`)
     if (Date.now() < MC0371_RETURNS_CLOSE) {
       await expect(main(page)).toContainText('Free returns and exchanges until Wednesday 21 October, with doorstep pickup.')
       await main(page).getByRole('link', { name: 'Return or exchange' }).click()
@@ -263,7 +263,7 @@ test.describe('Orders & returns', () => {
       await expect(main(page).getByRole('checkbox', { name: 'The Madras Check Shirt' })).toBeDisabled()
       await expect(main(page)).toContainText('Returned. Refund issued on 24 October.')
     } else {
-      await expect(main(page)).toContainText('The return window closed on Wednesday 21 October.')
+      await expect(main(page)).toContainText(`The return window closed on ${dayIn2026('Wednesday 21 October')}.`)
       await expect(main(page).getByRole('link', { name: 'Return or exchange' })).toHaveCount(0)
       await page.goto('/account/orders/SF-0371/return')
       await expect(main(page)).toContainText('The 15-day return window closed on Wednesday 21 October')

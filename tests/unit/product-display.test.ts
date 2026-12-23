@@ -328,6 +328,7 @@ describe('tracking', () => {
     expect(dayLabel(new Date('2026-10-26T02:42:00Z'), now)).toBe('Today')
     expect(dayLabel(new Date('2026-10-25T17:00:00Z'), now)).toBe('Yesterday')
     expect(dayLabel(new Date('2026-10-21T13:10:00Z'), now)).toBe('21 October')
+    expect(dayLabel(new Date('2026-10-21T13:10:00Z'), new Date('2027-01-02T05:30:00Z'))).toBe('21 October 2026')
   })
 
   it('orders the scans, marks the latest and adds the steps to come', () => {

@@ -3,6 +3,11 @@ import postgres from 'postgres'
 
 const sql = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 
+/** "24 October", a day of 2026 in the loaded orders, as the pages write a day of the past: with its year once that is not this one. */
+export function dayIn2026(day: string): string {
+  return new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric' }) === '2026' ? day : `${day} 2026`
+}
+
 /** The latest one-time code sent to a mobile number (E.164) or an email address (read from the message outbox). */
 export async function latestCode(recipient: string): Promise<string> {
   for (let i = 0; i < 20; i++) {

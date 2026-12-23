@@ -1,4 +1,4 @@
-import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
+import { formatDayMonth, formatShortDate, formatWeekdayDate } from '@/lib/dates'
 import { notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { afterReturnFee, refundCall, refundDestination as accountDestination, refundInWords, refundWithin } from '@/lib/refunds'
@@ -69,13 +69,13 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
     ret.sentBy === 'customer'
       ? { label: 'Return booked', when: collected ? null : ret.parcel.carrier ? 'Your parcel is on its way to us' : 'Send the parcel by courier' }
       : collected
-        ? { label: 'Picked up', when: collectedOn ? formatDayMonth(collectedOn) : null }
+        ? { label: 'Picked up', when: collectedOn ? formatShortDate(collectedOn) : null }
         : { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null }
   const inOrder = (list: Omit<Step, 'state'>[], current: number): Step[] => list.map((s, i) => ({ ...s, state: i < current ? 'done' : i === current ? 'current' : 'upcoming' }))
 
   if (ret.status === 'closed') {
     const back = ret.sentBack
-    return inOrder([first, { label: 'Return received', when: null }, back ? { label: 'Sent back to you', when: formatDayMonth(back.at) } : { label: 'Return closed', when: null }], 2)
+    return inOrder([first, { label: 'Return received', when: null }, back ? { label: 'Sent back to you', when: formatShortDate(back.at) } : { label: 'Return closed', when: null }], 2)
   }
   const refused = refusedLines(ret).length > 0
   if (noRefund(ret) && (ret.resolution === 'refund' || refused)) {
@@ -86,12 +86,12 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
       ...(ret.exchangeAt === 'after' && exchangedLines(ret).length ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? dayOf(ret.newSize.sentOn) : null }] : []),
       ...(refused && !ret.notWanted ? [{ label: 'Sent back to you', at: ret.sentBack?.at ?? null }] : []),
     ].sort((a, b) => Number(!a.at) - Number(!b.at))
-    return inOrder([first, received, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatDayMonth(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
+    return inOrder([first, received, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatShortDate(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
   }
   if (ret.resolution === 'exchange') {
     if (ret.exchangeAt === 'after') {
       const wait = collected ? null : `After ${ret.sentBy === 'customer' ? 'we receive your parcel' : 'the pickup'}`
-      const sent = { label: `${newSizeLabel(ret)} dispatched`, when: ret.newSize ? formatDayMonth(dayOf(ret.newSize.sentOn)!) : wait }
+      const sent = { label: `${newSizeLabel(ret)} dispatched`, when: ret.newSize ? formatShortDate(dayOf(ret.newSize.sentOn)!) : wait }
       return inOrder([first, sent], ret.newSize ? 1 : 0)
     }
     // Once the item has been picked up, the new size is with the customer: the courier delivers it at the pickup.
@@ -101,7 +101,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
     [
       first,
       { label: 'Return received', when: null },
-      { label: 'Refund issued', when: ret.refundedAt ? formatDayMonth(ret.refundedAt) : null },
+      { label: 'Refund issued', when: ret.refundedAt ? formatShortDate(ret.refundedAt) : null },
       {
         label: 'Refund credited',
         when: ret.refundExpectedBy ? `By ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : sentenceCase(withinOf(ret, p)),
@@ -173,7 +173,7 @@ function NewSize({ ret }: { ret: AccountReturn }) {
     return (
       <>
         {' '}
-        We dispatched {sizes} on {formatDayMonth(dayOf(ret.newSize.sentOn)!)}
+        We dispatched {sizes} on {formatShortDate(dayOf(ret.newSize.sentOn)!)}
         <Parcel parcel={ret.newSize.parcel} />.
       </>
     )
@@ -218,7 +218,7 @@ function NotAccepted({ ret }: { ret: AccountReturn }) {
       {ret.sentBack ? (
         <>
           {' '}
-          We dispatched {refused.length > 1 ? 'them' : 'it'} back to you on {formatDayMonth(ret.sentBack.at)}
+          We dispatched {refused.length > 1 ? 'them' : 'it'} back to you on {formatShortDate(ret.sentBack.at)}
           <Parcel parcel={ret.sentBack.parcel} />.
         </>
       ) : null}
@@ -252,7 +252,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     return collectedBy(ret.status) ? (
       <>
         The courier collected {what}
-        {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''} and delivered the new {many ? 'sizes' : 'size'}.
+        {collectedOn ? ` on ${formatShortDate(collectedOn)}` : ''} and delivered the new {many ? 'sizes' : 'size'}.
         <NotAccepted ret={ret} />
       </>
     ) : (
@@ -318,7 +318,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
       return (
         <>
           The courier collected {what}
-          {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''}
+          {collectedOn ? ` on ${formatShortDate(collectedOn)}` : ''}
           {handedOver ? ` and delivered ${handedOver}` : ''}.{then}
           <NewSize ret={ret} />
         </>
@@ -376,7 +376,7 @@ export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolea
       ) : ret.status === 'refunded' ? (
         <>
           <Amount value={ret.refundAmount} /> refunded for {items(returned)}
-          {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}
+          {ret.refundedAt ? ` on ${formatShortDate(ret.refundedAt)}` : ''}
           {ret.returnFee ? <Typeset text={`, ${afterReturnFee(ret.returnFee)}`} /> : null}.
         </>
       ) : null}

@@ -7,7 +7,7 @@
 
 import { z } from 'zod'
 import { MAX_PRICE, parseRupees, rupeesForField } from './admin-products'
-import { formatDayMonth, formatFullDate, formatTime, isMidnight, istParts } from './dates'
+import { formatShortDate, formatTime, isMidnight, istParts } from './dates'
 import { CODE_PATTERN, coversItem, goodsWord, hasEnded, hasStarted, itemsNeeded, normaliseCode, onOrder, type Covered, type Coverage, type Discount, type DiscountLine, type DiscountRule, type GoodsWords } from './discounts'
 import { withoutSeparators, type Paise } from './money'
 import { PICKED_PRODUCTS_MAX } from './site/catalogue'
@@ -167,7 +167,7 @@ function dateFields(moment: Date | null, ends: boolean): { date: string; time: s
 function momentWords(moment: Date, ends: boolean, now: Date): string {
   const midnight = isMidnight(moment)
   const shown = ends && midnight ? new Date(moment.getTime() - 1) : moment
-  const day = istParts(shown).year === istParts(now).year ? formatDayMonth(shown) : formatFullDate(shown)
+  const day = formatShortDate(shown, now)
   return midnight ? day : `${day}, ${formatTime(shown)}`
 }
 

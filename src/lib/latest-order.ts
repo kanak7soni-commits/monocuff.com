@@ -3,7 +3,7 @@
  * with the day it was placed, and where the parcel is. Pure: pass `now` for "today".
  */
 
-import { formatDayMonth, formatFullDate, istParts } from './dates'
+import { formatShortDate } from './dates'
 import { DELIVERY_DELAYED, deliveryHeadline, NOT_DELIVERED, statusSentence, type OrderStatus } from './order-status'
 import type { ParcelState } from './parcels'
 
@@ -43,7 +43,6 @@ export function latestOrderNote(order: LatestOrderInput, now: Date = new Date())
   const item = `${first.name} in ${first.colourName}, ${size}${others > 0 ? `, and ${others} more ${others === 1 ? 'item' : 'items'}` : ''}`
 
   const placed = order.placedAt ?? order.createdAt
-  const placedLabel = istParts(placed).year === istParts(now).year ? formatDayMonth(placed) : formatFullDate(placed)
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: order.deliveredAt, outOn: order.outOn, parcel: order.parcel }
   const headline = deliveryHeadline(state, now)
   // "Delivery delayed" and "Delivery not completed" alone say too little: the whole sentence, as the account gives it.
@@ -52,7 +51,7 @@ export function latestOrderNote(order: LatestOrderInput, now: Date = new Date())
   return {
     number: order.number,
     item,
-    meta: `Order ${order.number}, placed ${placedLabel}. ${progress}`,
+    meta: `Order ${order.number}, placed ${formatShortDate(placed, now)}. ${progress}`,
     href: `/account/orders/${order.number}`,
     linkLabel: order.status === 'delivered' ? 'View this order' : 'Track this order',
   }

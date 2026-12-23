@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
-import { formatDayMonth } from '@/lib/dates'
+import { formatDayMonth, formatShortDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { DELIVERY_DELAYED, isInProgress, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { arrivalLabel } from '@/lib/order-summary'
@@ -28,7 +28,7 @@ import { AccountFrame, Greeting } from './AccountFrame'
 import { AddOrder } from './AddOrder'
 import { accountOrder, isActiveReturn, returnNotes, type AccountOrder } from './orders-data'
 import { ReturnProgress } from './ReturnProgress'
-import { helpHref, isSwatchImage, LineItem, orderCodeWords, placedLabel, requireAccount, shortName } from './shared'
+import { helpHref, isSwatchImage, LineItem, orderCodeWords, requireAccount, shortName } from './shared'
 import shared from './account.module.css'
 import styles from './overview.module.css'
 
@@ -114,7 +114,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
       <div className={styles.featuredBody}>
         <div className={styles.featuredHead}>
           <p id={kickerId} className={shared.kicker}>
-            Order <span className="unbroken">{order.number}</span>, placed {formatDayMonth(order.placedAt)}
+            Order <span className="unbroken">{order.number}</span>, placed {formatShortDate(order.placedAt)}
           </p>
           <h2 id={headingId} className={styles.headline}>
             {order.headline}
@@ -195,7 +195,7 @@ function OrderRow({ order }: { order: AccountOrder }) {
       </div>
       <div className={styles.rowText}>
         <h2 id={id} className={styles.rowHeading}>
-          Order <span className="unbroken">{order.number}</span>, placed {formatDayMonth(order.placedAt)}
+          Order <span className="unbroken">{order.number}</span>, placed {formatShortDate(order.placedAt)}
         </h2>
         <span className={shared.muted}>{order.sentence}</span>
       </div>
@@ -250,7 +250,7 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
                   <span className={styles.phoneLabel} aria-hidden="true">
                     Placed{' '}
                   </span>
-                  {placedLabel(order.placedAt, now)}
+                  {formatShortDate(order.placedAt, now)}
                 </td>
                 <td role="cell" className={styles.cellItems}>
                   {order.lines.map((l) => (

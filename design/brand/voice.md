@@ -123,7 +123,7 @@ The office is a work tool for the owner and staff. Labels are the nouns people k
 - Sizes: the letter, then the chest in inches: "M (40)" (STITCHFORD.md §4.4).
 - Money: ₹ before the figure, Indian grouping, no paise, in the shop face. A sale price reads "₹799, was ₹999". Totals say "Includes GST of ₹…".
 - "Free" for anything without a charge, in price cells and in prose; never "complimentary".
-- Dates in words ("Thursday 29 October"), times as "2 pm", number ranges as "3 to 5".
+- Dates in words ("Thursday 29 October"; a day of another year has its year), times as "2 pm", number ranges as "3 to 5".
 - Low stock is a fact: "Only 2 left in M".
 - An offer is stated once, with its condition.
 - Policies and prices in stored words are inserted from Settings ({{returnDays}}, {{freeDeliveryPromise}}; "facts" in the code), so they follow the office's settings.

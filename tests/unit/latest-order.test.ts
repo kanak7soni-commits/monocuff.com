@@ -43,7 +43,7 @@ describe('"Your latest order" after signing in (SignIn board)', () => {
     const late = latestOrderNote(striped, ist('2026-10-28T10:00:00'))
     expect(late?.meta).toBe('Order SF-0396, placed 21 October. On its way. Delivery was expected on Tuesday 27 October and has been delayed.')
     const old = latestOrderNote({ ...striped, status: 'delivered', placedAt: ist('2025-12-02T11:00:00'), deliveredAt: ist('2025-12-05T11:00:00') }, monday)
-    expect(old?.meta).toBe('Order SF-0396, placed 2 December 2025. Delivered on Friday 5 December.')
+    expect(old?.meta).toBe('Order SF-0396, placed 2 December 2025. Delivered on Friday 5 December 2025.')
   })
 
   it('picks the newest order that was not cancelled', () => {

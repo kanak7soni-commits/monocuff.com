@@ -28,7 +28,7 @@ import {
   RETURN_CLOSE_REASONS,
 } from '@/lib/admin-orders'
 import { OWN_DELIVERY } from '@/lib/courier'
-import { formatWeekdayDate } from '@/lib/dates'
+import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
@@ -48,7 +48,7 @@ import { RefundDialog } from '@/ui/admin/RefundDialog'
 import styles from '../../orders/[number]/order.module.css'
 
 /** "Thursday 29 October" from a stored day. */
-export const pickupDay = (date: string) => formatWeekdayDate(new Date(`${date}T12:00:00+05:30`))
+export const pickupDay = (date: string) => formatDate(new Date(`${date}T12:00:00+05:30`))
 
 /** The courier and AWB of a parcel we send. */
 function parcelFields(settings: SiteSettings): ConfirmField[] {

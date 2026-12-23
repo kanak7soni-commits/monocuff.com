@@ -4,7 +4,6 @@ import Image from 'next/image'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { formatDayMonth, formatFullDate, istParts } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { lineDetail } from '@/ui/OrderSummary'
 import { signInHref, signsInWith } from '@/lib/sign-in'
@@ -65,11 +64,6 @@ export function helpHref({ whatsappHref, phoneHref }: CustomerCareLinks, orderNu
 export interface CustomerCareLinks {
   whatsappHref: string | null
   phoneHref: string
-}
-
-/** "2 October", or "3 June 2025" for an earlier year. */
-export function placedLabel(date: Date, now = new Date()): string {
-  return istParts(date).year === istParts(now).year ? formatDayMonth(date) : formatFullDate(date)
 }
 
 /** Where a refund goes: "your card ending 4417", "the UPI account you paid from", "your Stitchford credit" (the store's name now). */

@@ -9,7 +9,7 @@ import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { auditDetail, canCancelReturn, capitalise, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
-import { formatWeekdayDate } from '@/lib/dates'
+import { formatDate } from '@/lib/dates'
 import { enoughLeft } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
@@ -435,7 +435,7 @@ async function ReturnOffice({ params }: { params: Params }) {
               <KeyValue
                 layout="stacked"
                 items={[
-                  { label: 'Dispatched', value: formatWeekdayDate(ret.sentBackAt) },
+                  { label: 'Dispatched', value: formatDate(ret.sentBackAt) },
                   { label: 'Courier', value: <Parcel carrier={ret.sentBackCarrier} awb={ret.sentBackAwb} couriers={settings.delivery.couriers} /> },
                 ]}
               />
@@ -465,10 +465,10 @@ async function ReturnOffice({ params }: { params: Params }) {
                 ...(offersWhatsapp(settings) ? [{ label: 'WhatsApp', value: <a href={whatsappChat(order.mobile)}>Message on WhatsApp</a> }] : []),
                 {
                   label: 'Delivered',
-                  value: order.delivered ? formatWeekdayDate(order.delivered) : null,
+                  value: order.delivered ? formatDate(order.delivered) : null,
                   hint: `Delivery date given: ${pickupDay(order.promised)}`,
                 },
-                { label: 'Last day for returns', value: order.returnUntil ? formatWeekdayDate(order.returnUntil) : null },
+                { label: 'Last day for returns', value: order.returnUntil ? formatDate(order.returnUntil) : null },
               ]}
             />
           </AdminSection>

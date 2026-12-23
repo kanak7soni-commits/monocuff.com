@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { nameAndCity } from '@/lib/address'
-import { formatWeekdayDate } from '@/lib/dates'
+import { formatDate, formatWeekdayDate } from '@/lib/dates'
 import { returnAddress } from '@/lib/site/parcels'
 import { customerTold } from '@/lib/updates'
 import { can } from '@/server/admin/permissions'
@@ -48,7 +48,7 @@ async function BookReturn({ params }: { params: Params }) {
       <PageHeader
         title="Book a return"
         breadcrumbs={[{ label: 'Orders', href: '/admin/orders' }, { label: found.order.number, href: `/admin/orders/${found.order.number}` }, { label: 'Book a return' }]}
-        description={`Order ${found.order.number} for ${nameAndCity(found.order.customer, found.order.city)}, delivered on ${formatWeekdayDate(found.deliveredOn)}`}
+        description={`Order ${found.order.number} for ${nameAndCity(found.order.customer, found.order.city)}, delivered on ${formatDate(found.deliveredOn)}`}
       />
       {found.order.replaces && left.length ? (
         <Notice tone="info" title="This order is a replacement.">
@@ -61,7 +61,7 @@ async function BookReturn({ params }: { params: Params }) {
         </Notice>
       ) : !found.open && !mayExcept ? (
         <Notice tone="info" title="The return window has closed.">
-          It closed on {formatWeekdayDate(found.closesOn)}. A manager or owner can still book this return.
+          It closed on {formatDate(found.closesOn)}. A manager or owner can still book this return.
         </Notice>
       ) : (
         <BookReturnForm
@@ -83,7 +83,7 @@ async function BookReturn({ params }: { params: Params }) {
           refundable={found.refundable}
           firstPickup={found.firstPickup}
           pickupDates={found.pickupDates.map((day) => ({ value: day, label: formatWeekdayDate(new Date(`${day}T12:00:00+05:30`)) }))}
-          closedOn={found.open ? null : formatWeekdayDate(found.closesOn)}
+          closedOn={found.open ? null : formatDate(found.closesOn)}
           mayExcept={mayExcept}
           customer={found.order.customer}
           hasAddress={found.order.hasAddress}

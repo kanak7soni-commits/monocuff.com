@@ -29,6 +29,11 @@ export function formatFullDate(date: Date): string {
   return fullDate.format(date)
 }
 
+/** "29 October", with the year when it is not this one ("3 June 2025"): how a day of the past is written. */
+export function formatShortDate(date: Date, now: Date = new Date()): string {
+  return istParts(date).year === istParts(now).year ? formatDayMonth(date) : formatFullDate(date)
+}
+
 /** "Thursday 29 October", with the year when it is not this one ("Friday 1 January 2027"). */
 export function formatDate(date: Date, now: Date = new Date()): string {
   const { year } = istParts(date)

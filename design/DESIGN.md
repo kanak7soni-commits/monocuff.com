@@ -563,7 +563,7 @@ Everything else:
 - **Full-scope links:** "Shop Oxford shirts", not "Shop now".
 - **Policies in standard terms, near the decision:** "Free returns within 15 days, with doorstep pickup."
 - **Offers are stated once, with their condition,** never as a countdown or a nudge; low stock is a fact ("Only 2 left in M"), never "selling fast" or a timer.
-- **Spelling and formats:** British-Indian spelling, dates in words ("Thursday 29 October"), times as "10 am".
+- **Spelling and formats:** British-Indian spelling, dates in words ("Thursday 29 October", with the year for a day of another year: "Thursday 29 October 2026"), times as "10 am".
 - **The journal gives advice** in the same professional voice: practical, well organised, no anecdotes or literary asides.
 - **Copy to avoid:** "Elevate", "timeless", "curated", "premium", "must-have", "steal", "hurry", exclamation marks, emoji, capitals for emphasis, slang, discount-led newsletter pitches.
 - **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3). Stitchford names no women anywhere and never pairs "women and men" (STITCHFORD.md §3.7).

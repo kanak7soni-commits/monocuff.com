@@ -5,7 +5,7 @@ import { connection } from 'next/server'
 import { cache, Suspense } from 'react'
 import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { courierInSentence, usualCourier } from '@/lib/courier'
-import { formatWeekdayDate } from '@/lib/dates'
+import { formatDate, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { exceptClause, limitedOrderSentence, limitedReturnsIn, pickupClause, returnsAndExchangesPhrase, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
 import { DELIVERY_DELAYED, deliveryRow, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
@@ -100,7 +100,7 @@ async function OrderHeading({ params }: { params: Params }) {
     <>
       <Breadcrumbs items={[{ label: 'Orders & returns', href: '/account' }, { label: `Order ${order.number}` }]} />
       <h1 className={shared.title}>Order {order.number}</h1>
-      <p className={shared.signedIn}>Placed on {formatWeekdayDate(order.placedAt ?? order.createdAt)}</p>
+      <p className={shared.signedIn}>Placed on {formatDate(order.placedAt ?? order.createdAt)}</p>
     </>
   )
 }
@@ -407,7 +407,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.returnsOpen) {
     return <p className={styles.body}>{nothingToReturn(view.returns)}</p>
   }
-  return <p className={styles.body}>The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}. If an item has a manufacturing defect, please contact customer care.</p>
+  return <p className={styles.body}>The return window closed on {formatDate(view.returnsCloseOn!)}. If an item has a manufacturing defect, please contact customer care.</p>
 }
 
 function HeadingPlaceholder() {

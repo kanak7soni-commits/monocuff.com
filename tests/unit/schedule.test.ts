@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatMoment } from '@/lib/dates'
+import { formatDate, formatMoment, formatShortDate } from '@/lib/dates'
 import { isDue, nextMoment, settled } from '@/lib/site/schedule'
 import { contentState, draftLine } from '@/lib/site/versions'
 
@@ -38,6 +38,10 @@ describe('Publish on (src/lib/site/schedule.ts)', () => {
     expect(formatMoment(at('2027-01-01T09:30:00'), now)).toBe('Friday 1 January 2027 at 9:30 am')
     expect(formatDate(ten, now)).toBe('Thursday 29 October')
     expect(formatDate(at('2027-01-01T09:30:00'), now)).toBe('Friday 1 January 2027')
+    // The year is India's: at half past midnight on 1 January there, it is still 31 December in London.
+    expect(formatShortDate(ten, now)).toBe('29 October')
+    expect(formatShortDate(ten, at('2027-01-01T00:30:00'))).toBe('29 October 2026')
+    expect(formatShortDate(at('2027-01-01T00:30:00'), now)).toBe('1 January 2027')
     const info = { hasDraft: true, isPublished: true, updatedAt: now, updatedBy: 'Arjun Shah', publishedAt: null, publishedBy: null, scheduledAt: ten, scheduledBy: 'Priya Nair' }
     expect(draftLine(info, now)).toBe('Scheduled by Priya Nair to be published on Thursday 29 October at 10 am.')
     expect(contentState(info).label).toBe('Scheduled')

@@ -3,7 +3,7 @@
  * times as "10:12 am", IST throughout. Pure: pass `now` for "Today" and "Yesterday".
  */
 
-import { formatDayMonth, formatFullDate, formatTime, formatWeekdayDate, istParts } from './dates'
+import { formatShortDate, formatTime, formatWeekdayDate, istParts } from './dates'
 
 function sameDay(a: Date, b: Date): boolean {
   const x = istParts(a)
@@ -22,15 +22,14 @@ export function formatStamp(date: Date, now: Date = new Date()): string {
   if (sameDay(date, new Date(now.getTime() - 86_400_000))) return `Yesterday, ${time}`
   const age = now.getTime() - date.getTime()
   if (age > 0 && age < 6 * 86_400_000) return `${formatWeekdayDate(date)}, ${time}`
-  if (istParts(date).year === istParts(now).year) return `${formatDayMonth(date)}, ${time}`
-  return `${formatFullDate(date)}, ${time}`
+  return `${formatShortDate(date, now)}, ${time}`
 }
 
 /** The day only: "Today", "Yesterday", "21 October", or "3 June 2025" before this year. */
 export function formatDay(date: Date, now: Date = new Date()): string {
   if (sameDay(date, now)) return 'Today'
   if (sameDay(date, new Date(now.getTime() - 86_400_000))) return 'Yesterday'
-  return istParts(date).year === istParts(now).year ? formatDayMonth(date) : formatFullDate(date)
+  return formatShortDate(date, now)
 }
 
 /** "1 order", "12 orders": a count with its noun, singular or plural. */

@@ -4,7 +4,7 @@
  * recorded, in the words its messages use. Pure; money in paise.
  */
 
-import { formatDayMonth } from './dates'
+import { formatShortDate } from './dates'
 import { formatINR, sum, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import { receivedTooLate, refundDestination, refundTiming, refundWithin, timingTogether, type RefundMethod, type RefundPayee, type RefundStatus, type RefundTiming, type RefundWindows } from './refunds'
@@ -58,7 +58,7 @@ function refundSentence(refund: RefundRow, payment: PaymentRow | undefined, wind
   const to = refundDestination({ method: refund.method, paidBy: payment?.method, cardLast4: payment?.cardLast4, upiId: payment?.upiId, payee: refund.payee })
   const amount = formatINR(refund.amount)
   return refund.status === 'processed'
-    ? `${amount} refunded to ${to}${refund.processedAt ? ` on ${formatDayMonth(refund.processedAt)}` : ''}${refundFor(refund)}.`
+    ? `${amount} refunded to ${to}${refund.processedAt ? ` on ${formatShortDate(refund.processedAt)}` : ''}${refundFor(refund)}.`
     : `We will refund ${amount} to ${to} ${refundWithin(refundTiming(refund.method, payment?.method), windows)}${refundFor(refund)}.`
 }
 

@@ -1,5 +1,5 @@
 /** What a customer reads of an order's money (src/lib/order-payment.ts): what was really paid, and each refund. */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { REFUND_DUE } from '@/lib/refunds'
@@ -12,6 +12,9 @@ const refund = { paymentId: 'a', amount: 641_67, method: 'original' as const, pa
 const paidOn = { status: 'processed' as const, processedAt: new Date('2026-10-27T11:00:00+05:30') }
 
 describe('an order’s money, as its customer reads it', () => {
+  beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-10-28T09:00:00+05:30'), toFake: ['Date'] }))
+  afterEach(() => void vi.useRealTimers())
+
   it('is what the payment took, with the refund of a cancelled item to come and then made', () => {
     const due = orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [refund] }, WINDOWS)
     expect(due).toMatchObject({ paid: 1_925_00, late: 0, refundedInFull: false })
@@ -19,6 +22,9 @@ describe('an order’s money, as its customer reads it', () => {
     expect(orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [{ ...refund, ...paidOn }] }, WINDOWS).notes).toEqual([
       '₹641.67 refunded to the UPI account you paid from (ananyarao@okicici) on 27 October, for the cancelled part of your order.',
     ])
+    // Read in another year, the day has its own.
+    vi.setSystemTime(new Date('2027-01-02T09:00:00+05:30'))
+    expect(orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [{ ...refund, ...paidOn }] }, WINDOWS).notes[0]).toContain('on 27 October 2026, for')
   })
 
   it('names a return by its number and where the money went, and keeps the office’s other reasons to itself', () => {

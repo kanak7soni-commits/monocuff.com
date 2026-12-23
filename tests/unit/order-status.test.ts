@@ -51,9 +51,9 @@ describe('order status wording', () => {
     expect(outForDeliveryOn([at(20, 'Dispatched'), at(23, 'Out for delivery'), at(22, 'Out for delivery')])).toEqual(ist('2026-10-23T09:00:00'))
     expect(outForDeliveryOn([at(20, 'Dispatched'), at(22, 'Out for delivery'), at(24, 'Returned to us'), at(26, 'Dispatched')])).toBeNull()
     expect(outForDeliveryOn(null)).toBeNull()
-    expect(deliveryHeadline({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:22:00') })).toBe(
-      'Delivered on Tuesday 6 October',
-    )
+    const delivered = { status: 'delivered' as const, estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:22:00') }
+    expect(deliveryHeadline(delivered, monday)).toBe('Delivered on Tuesday 6 October')
+    expect(deliveryHeadline(delivered, ist('2027-01-02T09:00:00'))).toBe('Delivered on Tuesday 6 October 2026')
     expect(deliveryHeadline({ status: 'cancelled', estimatedDelivery: '2026-10-06' })).toBe('Cancelled')
   })
 
@@ -63,9 +63,7 @@ describe('order status wording', () => {
     expect(statusSentence({ status: 'shipped', estimatedDelivery: '2026-10-23' }, monday)).toBe(
       'On its way. Delivery was expected on Friday 23 October and has been delayed.',
     )
-    expect(statusSentence({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:00:00') })).toBe(
-      'Delivered on Tuesday 6 October.',
-    )
+    expect(statusSentence({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:00:00') }, monday)).toBe('Delivered on Tuesday 6 October.')
   })
 
   it('gives the last three digits of a mobile number', () => {

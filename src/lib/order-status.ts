@@ -4,7 +4,7 @@
  * pass `now` for "today".
  */
 
-import { formatWeekdayDate, istParts } from './dates'
+import { formatDate, formatWeekdayDate, istParts } from './dates'
 import { arrivalDate, arrivalLabel, deliveryRowLabel } from './order-summary'
 import { currentScans, type ParcelState } from './parcels'
 import { FINAL_STEPS, type TrackingEvent } from './tracking'
@@ -87,14 +87,14 @@ export const DELIVERY_DELAYED = 'Delivery delayed'
 
 /**
  * The headline for an order's delivery: "Arrives Tuesday 27 October", "Arrives today",
- * "Delivered on Tuesday 6 October", "Cancelled". An order still on its way after its delivery date
+ * "Delivered on Tuesday 6 October" (with the year when it is not this one), "Cancelled". An order still on its way after its delivery date
  * reads "Delivery delayed" rather than showing a date that has passed. One out for delivery arrives today, on the
  * day it went out: without another update the next day, it reads as any other on its way.
  */
 export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): string {
   if (order.status === 'cancelled') return 'Cancelled'
   if (order.status === 'delivered') {
-    return order.deliveredAt ? `Delivered on ${formatWeekdayDate(order.deliveredAt)}` : 'Delivered'
+    return order.deliveredAt ? `Delivered on ${formatDate(order.deliveredAt, now)}` : 'Delivered'
   }
   if (isComingBack(order)) return NOT_DELIVERED
   if (order.status === 'pending_payment') return 'Awaiting payment'

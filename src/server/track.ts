@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { townAndState } from '@/lib/address'
 import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
-import { formatWeekdayDate } from '@/lib/dates'
+import { formatDate } from '@/lib/dates'
 import { orderReturnTerms } from '@/lib/invoice'
 import type { RefundWindows } from '@/lib/refunds'
 import { limitedReturnsIn, type LimitedReturns, type ReturnTerms } from '@/lib/return-terms'
@@ -194,7 +194,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
 
   return {
     number: order.number,
-    placedOn: formatWeekdayDate(order.placedAt ?? order.createdAt),
+    placedOn: formatDate(order.placedAt ?? order.createdAt, now),
     status: order.status,
     statusName: statusName(order.status),
     headline: deliveryHeadline(state, now),

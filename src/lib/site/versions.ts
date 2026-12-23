@@ -9,7 +9,7 @@
  */
 
 import { formatStamp } from '@/lib/admin-format'
-import { formatDayMonth, formatFullDate, formatMoment, formatTime, formatWeekdayDate, istParts } from '@/lib/dates'
+import { formatFullDate, formatMoment, formatShortDate, formatTime, formatWeekdayDate, istParts } from '@/lib/dates'
 
 function sameDay(a: Date, b: Date): boolean {
   const x = istParts(a)
@@ -27,8 +27,7 @@ export function whenPhrase(date: Date, now: Date = new Date()): string {
   if (sameDay(date, new Date(now.getTime() - 86_400_000))) return `yesterday at ${time}`
   const age = now.getTime() - date.getTime()
   if (age > 0 && age < 6 * 86_400_000) return `on ${formatWeekdayDate(date)} at ${time}`
-  if (istParts(date).year === istParts(now).year) return `on ${formatDayMonth(date)} at ${time}`
-  return `on ${formatFullDate(date)} at ${time}`
+  return `on ${formatShortDate(date, now)} at ${time}`
 }
 
 /** "today at 3:40 pm" for a line of its own (whenPhrase reads "at 3:40 pm" inside a sentence). */
@@ -100,9 +99,9 @@ export function revisionLabel(revision: { state: RevisionState; note: string | n
   return revision.note ? `${state}: ${revision.note}` : state
 }
 
-/** The note on a restored version: "Restored from version 3, saved 29 October at 3:40 pm". */
+/** The note on a restored version, kept with it: "Restored from version 3, saved 29 October 2026 at 3:40 pm". */
 export function restoredNote(from: { createdAt: Date; version: number }): string {
-  return `Restored from version ${from.version}, saved ${formatDayMonth(from.createdAt)} at ${formatTime(from.createdAt)}`
+  return `Restored from version ${from.version}, saved ${formatFullDate(from.createdAt)} at ${formatTime(from.createdAt)}`
 }
 
 /** A version as the history lists it, in words worked out on the server (so the browser shows the same). */
