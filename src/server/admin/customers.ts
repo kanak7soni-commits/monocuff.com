@@ -5,13 +5,14 @@ import { customerRef, guestRef, LAST_ORDERS, ORDER_COUNTS } from '@/lib/admin-cu
 import { likePattern, orderNumberFromSearch } from '@/lib/admin-orders'
 import { variantTitle } from '@/lib/admin-products'
 import { pageWindow, type SortState } from '@/lib/admin-query'
-import { rupees, type Paise } from '@/lib/money'
+import { rupees, sum, type Paise } from '@/lib/money'
 import { stateByCode } from '@/lib/states'
 import { formatMobile } from '../auth'
 import { codBlocked } from '../cod-blocks'
 import { customerPerson, guestOrdersOf, guestOrdersOfAccounts, whoseNumber } from '../customer-data'
 import { db } from '../db/client'
-import { addresses, customerNotes, newsletterSubscribers, notifyRequests, orders, productColours, products, refunds, returnLines, returns, staff, users, variants } from '../db/schema'
+import { addresses, customerNotes, newsletterSubscribers, notifyRequests, orders, productColours, products, returnLines, returns, staff, users, variants } from '../db/schema'
+import { refundedOffTotals } from './refunds'
 
 /*
  * Customers in the office (ADMIN.md, screen 7): everyone with an account, and everyone who ordered as
@@ -261,7 +262,7 @@ export interface CustomerDetail {
     orders: number
     /** Stored totals of orders placed and not cancelled. */
     spent: Paise
-    /** Refunds paid back on the orders counted in `spent`. */
+    /** What refunds have taken off `spent` since: together, the money kept. */
     refunded: Paise
   }
 }
@@ -358,32 +359,24 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
   // cancelled order's refund gives back money the spending never counted; guest orders are apart).
   const theirs = user ? own : guest
   const counted = theirs.filter((o) => o.status !== 'cancelled')
-  const spentIds = counted.map((o) => o.id)
-  const [returnRows, [refunded]] = orderIds.length
-    ? await Promise.all([
-        db
-          .select({
-            number: returns.number,
-            orderNumber: orders.number,
-            status: returns.status,
-            sentBy: returns.sentBy,
-            resolution: returns.resolution,
-            refundAmount: returns.refundAmount,
-            createdAt: returns.createdAt,
-            items: sql<number>`(select coalesce(sum(${returnLines.quantity}), 0) from ${returnLines} where ${returnLines.returnId} = ${returns.id})::int`,
-          })
-          .from(returns)
-          .innerJoin(orders, eq(orders.id, returns.orderId))
-          .where(inArray(returns.orderId, orderIds))
-          .orderBy(desc(returns.createdAt), desc(returns.number)),
-        spentIds.length
-          ? db
-              .select({ amount: sql<string>`coalesce(sum(${refunds.amount}), 0)::bigint` })
-              .from(refunds)
-              .where(and(inArray(refunds.orderId, spentIds), eq(refunds.status, 'processed')))
-          : Promise.resolve([{ amount: '0' }]),
-      ])
-    : [[], [{ amount: '0' }]]
+  const [returnRows, refunded] = await Promise.all([
+    db
+      .select({
+        number: returns.number,
+        orderNumber: orders.number,
+        status: returns.status,
+        sentBy: returns.sentBy,
+        resolution: returns.resolution,
+        refundAmount: returns.refundAmount,
+        createdAt: returns.createdAt,
+        items: sql<number>`(select coalesce(sum(${returnLines.quantity}), 0) from ${returnLines} where ${returnLines.returnId} = ${returns.id})::int`,
+      })
+      .from(returns)
+      .innerJoin(orders, eq(orders.id, returns.orderId))
+      .where(inArray(returns.orderId, orderIds))
+      .orderBy(desc(returns.createdAt), desc(returns.number)),
+    refundedOffTotals(counted.map((o) => o.id)),
+  ])
 
   return {
     id: user ? user.id : guestRef(mobile!),
@@ -423,8 +416,8 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
     codBlocked: blocked,
     totals: {
       orders: theirs.filter((o) => o.source !== 'replacement').length,
-      spent: counted.reduce((sum, o) => sum + o.total, 0),
-      refunded: Number(refunded?.amount ?? 0),
+      spent: sum(counted.map((o) => o.total)),
+      refunded: sum([...refunded.values()]),
     },
   }
 }

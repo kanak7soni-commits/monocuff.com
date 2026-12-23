@@ -670,9 +670,12 @@ itself, and is guarded:
   (`placed_at`: paid, or confirmed for cash on delivery), at its **stored** totals (`total`, `tax_total`),
   never recomputed; a checkout never paid for has no `placed_at`. Cancelled orders and orders paid in
   test mode (`testPaidOrders`, order-export.ts) are left out and counted apart, and replacements are left
-  out. A refund counts on the day it was paid, and comes off the sales only when its order is in them:
-  one for a cancelled order or item, or for a payment made twice, is said apart (`otherRefunds`). The
-  database adds it all up (`orders_placed_idx`).
+  out. A refund counts on the day it was paid, for what it takes off an order in the sales: what gives
+  back the money of a cancelled order or item, or of a payment made twice, is said apart
+  (`otherRefunds`). `refundsOffTotal` (refunds.ts) says how much of each refund that is, whatever reason
+  it was given, for the customer's page (`refundedOffTotals`) and the orders download too: everywhere a
+  total less what was refunded is the money kept, as a credit note leaves the invoice. The database adds
+  it all up (`orders_placed_idx`).
 - **Customers** (`customers.ts`, `customers.view`): `listCustomers({ q, kind, orders, spent, last,
   newsletter, sort, page })` lists accounts and guests in one list: a guest is everyone who ordered
   signed out with one mobile number, and is addressed by its digits (`/admin/customers/919820041873`,

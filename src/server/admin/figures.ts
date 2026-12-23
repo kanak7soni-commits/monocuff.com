@@ -2,13 +2,13 @@ import 'server-only'
 
 import { asc, eq, inArray, min, sql, type SQL } from 'drizzle-orm'
 import type { Paise } from '@/lib/money'
-import { REFUND_DUE } from '@/lib/refunds'
 import { NO_SALES, addUp, byDate, listedBy, periodWindow, productSales, type CatalogueSize, type DatedTally, type Figures, type ListedBy, type Period, type ProductSales, type SoldLine, type Tally } from '@/lib/sales-figures'
 import { store } from '@/theme/store'
 import { db } from '../db/client'
 import { orders, productColours, products, variants } from '../db/schema'
 import { variantOffered } from '../off-shop'
 import { testPaidOrders } from './order-export'
+import { refundsOffTotal } from './refunds'
 
 /*
  * The shop's sales, for Overview (the last days) and for Shop, Sales figures (any dates, and by
@@ -20,10 +20,11 @@ import { testPaidOrders } from './order-export'
  * one paid in the payment provider's test mode, as from a month's GST. A checkout never paid for was
  * never placed. The database adds everything up, so a year of orders is a few rows here.
  *
- * A refund counts on the day it was paid, whenever its order was placed, when it takes something off a
- * sale that is counted: for items returned, a fault, a late delivery. One for a cancelled order or item,
- * or for a payment made twice, takes nothing off, as that money is not in the sales to begin with
- * (`otherRefunds`).
+ * A refund counts on the day it was paid, whenever its order was placed, for what it takes off a sale
+ * that is counted (`refundsOffTotal`, ./refunds.ts): for items returned, a fault, a late delivery. What
+ * gives back the money of a cancelled order or item, or of a payment made twice, takes nothing off, as
+ * that money is not in the sales to begin with (`otherRefunds`). So the sales less the refunds are the
+ * money kept, once every refund recorded has been paid.
  */
 
 /** A moment's day or month in India, as a tally's key. The column is one written here, and the zone a fixed setting. */
@@ -43,15 +44,15 @@ function placedOrders(period: Period, by: ListedBy): SQL {
   )`
 }
 
-/** The refunds paid in a period, each with its day or month and whether it takes something off the sales. */
+/** The refunds paid in a period, each with its day or month and what it takes off the sales. */
 function paidRefunds(period: Period, by: ListedBy): SQL {
   const { start, end } = periodWindow(period)
+  const paidThen = sql`r.processed_at >= ${start.toISOString()} and r.processed_at < ${end.toISOString()}`
   return sql`(
-    select ${keyOf('r.processed_at', by)} as key, r.amount,
-      o.placed_at is not null and o.status <> 'cancelled' and r.reason <> 'items_cancelled'
-        and (r.return_id is not null or (r.reason <> 'duplicate_payment' and not coalesce(p.events @> ${JSON.stringify([{ type: REFUND_DUE }])}::jsonb, false))) as off_sales
-    from refunds r join orders o on o.id = r.order_id left join payments p on p.id = r.payment_id left join ${testPaidOrders} t on t.order_id = o.id
-    where r.status = 'processed' and r.processed_at >= ${start.toISOString()} and r.processed_at < ${end.toISOString()} and t.order_id is null
+    select ${keyOf('r.processed_at', by)} as key, r.amount, case when o.placed_at is not null and o.status <> 'cancelled' then r.off_total else 0 end as off_sales
+    from ${refundsOffTotal(sql`r.order_id in (select r.order_id from refunds r where r.status = 'processed' and ${paidThen})`)} r
+      join orders o on o.id = r.order_id left join ${testPaidOrders} t on t.order_id = o.id
+    where ${paidThen} and t.order_id is null
   )`
 }
 
@@ -60,7 +61,7 @@ export interface SalesByDate {
   total: Figures
   /** Every day or month of the dates, oldest first, those without orders included. */
   rows: DatedTally[]
-  /** Refunds paid in these dates that take nothing off the sales: for cancelled orders and items, and payments made twice. */
+  /** What was refunded in these dates and takes nothing off the sales: for cancelled orders and items, and payments made twice. */
   otherRefunds: Paise
 }
 
@@ -73,7 +74,7 @@ export async function salesByDate(period: Period): Promise<SalesByDate> {
         sum(o.fees) filter (where o.state = 'sale') as fees, count(*) filter (where o.state = 'cancelled') as cancelled, count(*) filter (where o.state = 'test') as test
       from ${placedOrders(period, by)} o group by o.key`),
     db.execute(sql`select o.key, sum(l.quantity) as items from ${placedOrders(period, by)} o join order_lines l on l.order_id = o.id where o.state = 'sale' group by o.key`),
-    db.execute(sql`select r.key, sum(r.amount) filter (where r.off_sales) as refunds, sum(r.amount) filter (where not r.off_sales) as others from ${paidRefunds(period, by)} r group by r.key`),
+    db.execute(sql`select r.key, sum(r.off_sales) as refunds, sum(r.amount - r.off_sales) as others from ${paidRefunds(period, by)} r group by r.key`),
     by === 'month' ? db.select({ placedAt: min(orders.placedAt) }).from(orders) : [],
   ])
   const tallies = new Map<string, Tally>()

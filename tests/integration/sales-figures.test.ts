@@ -4,19 +4,23 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { actor, auditOf, deliver, nextAwb, packAndShip, place, setStock, variant, type Placed } from './office-orders'
 import { GET as download } from '@/app/(admin)/admin/(office)/sales/export/route'
+import { guestRef } from '@/lib/admin-customers'
+import { creditForRefund } from '@/lib/credit-note'
 import { listActions } from '@/server/admin/audit'
 import { subjectsOf } from '@/server/admin/audit-subjects'
 import { signInStaff } from '@/server/admin/auth'
+import { getCustomer } from '@/server/admin/customers'
 import { salesByDate, salesByProduct } from '@/server/admin/figures'
 import { cancelItem } from '@/server/admin/order-changes'
-import { isTestPaid, testPaidOrders } from '@/server/admin/order-export'
-import { cancelOrder } from '@/server/admin/orders'
+import { exportOrders, isTestPaid, testPaidOrders } from '@/server/admin/order-export'
+import { cancelOrder, markPacked } from '@/server/admin/orders'
 import { overviewFigures } from '@/server/admin/overview'
-import { issueRefund } from '@/server/admin/refunds'
+import { issueRefund, payRefund, refundsOffTotal, withdrawRefund } from '@/server/admin/refunds'
 import { bookReturn } from '@/server/admin/return-changes'
 import { markReceived, refundReturn } from '@/server/admin/returns'
 import { db } from '@/server/db/client'
 import { orderLines, orders, payments, productColours, products, rateLimitHits, refunds, returnLines, returns, variants } from '@/server/db/schema'
+import { creditNotesOf } from '@/server/invoices'
 
 /*
  * Shop, Sales figures, against a real database: which orders count and on which day in India, which
@@ -43,6 +47,9 @@ const COD = { method: 'cod' }
 async function refunded(order: Placed, amount: number, reason: string, at: string | null, extra: Partial<typeof refunds.$inferInsert> = {}) {
   await db.insert(refunds).values({ orderId: order.id, amount, method: 'upi', reason, status: at ? 'processed' : 'pending', processedAt: at ? ist(at) : null, staffId: (await actor('manager')).id, ...extra })
 }
+
+/** Every order a list can be in. */
+const arrangements = <T>(list: readonly T[]): T[][] => (list.length < 2 ? [list.slice()] : list.flatMap((first, i) => arrangements([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [first, ...rest])))
 
 describe('orders and refunds by date', () => {
   it('counts an order on its day in India, and leaves out what was cancelled, replaced or paid in test mode', async () => {
@@ -152,6 +159,88 @@ describe('orders and refunds by date', () => {
     const { total, otherRefunds } = await salesByDate({ from: '2031-10-01', to: '2031-10-31' })
     expect(total).toMatchObject({ orders: 1, items: 1, sales: after.total, refunds: 0, kept: after.total })
     expect(otherRefunds).toBe(before.total - after.total)
+  })
+
+  it.each([
+    ['as the refund recorded with the cancellation', '2032-01', false],
+    ['as another, once that one was withdrawn', '2032-02', true],
+  ])('counts a cancelled item once, on the customer’s page and in the orders download too, with its money sent back %s', async (_, month, withdrawn) => {
+    const [m, s] = [(await variant('the-linen-shirt', 'White', 'M')).id, (await variant('the-linen-shirt', 'White', 'S')).id]
+    const manager = await actor('manager')
+    const order = await place([{ id: m }, { id: s }])
+    // Paid by a provider that takes money, so that it is a sale.
+    await db.update(payments).set({ provider: 'razorpay' }).where(eq(payments.orderId, order.id))
+    await placedAt(order, `${month}-05T12:00:00`)
+    const [line] = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id))
+    expect(await cancelItem(manager, { number: order.number, line: line!.id, quantity: '1', reason: 'customer', restock: 'on' })).toMatchObject({ ok: true })
+    const { total } = await orderRow(order)
+    const owed = order.total - total
+
+    const [due] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
+    expect(due).toMatchObject({ amount: owed, reason: 'items_cancelled', status: 'pending' })
+    const upi = { method: 'upi', upiId: 'meera@okaxis', reference: 'UTR55120' }
+    const issue = async (amount: number, reason: string) => expect(await issueRefund(manager, { number: order.number, amount: (amount / 100).toFixed(2), reason, ...upi })).toMatchObject({ ok: true })
+    if (withdrawn) {
+      expect(await withdrawRefund(manager, { refundId: due!.id, reason: 'To be sent by UPI' })).toMatchObject({ ok: true })
+      await issue(owed, 'other')
+    } else expect(await payRefund(manager, { refundId: due!.id, ...upi })).toMatchObject({ ok: true })
+
+    /** The total and what was refunded of it: in Sales figures, on the customer's page and in the orders download. */
+    const shown = async () => {
+      await db.update(refunds).set({ processedAt: ist(`${month}-06T12:00:00`) }).where(eq(refunds.orderId, order.id))
+      const figures = await salesByDate({ from: `${month}-01`, to: `${month}-28` })
+      const customer = (await getCustomer(guestRef(order.mobile)))!.totals
+      const [row] = await exportOrders({ numbers: [order.number] })
+      return { sales: [figures.total.sales, figures.total.refunds], customer: [customer.spent, customer.refunded], download: [row!.total, row!.refunded], others: figures.otherRefunds }
+    }
+    expect(await shown()).toEqual({ sales: [total, 0], customer: [total, 0], download: [total, 0], others: owed })
+    // Something given back beyond it comes off, on every page alike: what is left is the money kept.
+    await issue(100_00, 'goodwill')
+    expect(await shown()).toEqual({ sales: [total, 100_00], customer: [total, 100_00], download: [total, 100_00], others: owed })
+    // So it does off the GST invoice.
+    expect(await markPacked(manager, { number: order.number })).toMatchObject({ ok: true })
+    expect((await creditNotesOf(order.id)).map((note) => note.amount)).toEqual([100_00])
+  })
+
+  it('takes off the sales what a credit note takes off the invoice, whichever refund is paid first', async () => {
+    // Paid twice; an item at ₹300 was cancelled before dispatch, and its refund kept, or withdrawn and issued again as another.
+    const order = await place([{ id: (await variant('the-linen-shirt', 'White', 'M')).id, quantity: 2 }])
+    const second = (await db.insert(payments).values({ orderId: order.id, provider: 'razorpay', method: 'upi', amount: order.total, status: 'cancelled', events: ['captured', 'refund_due'].map((type) => ({ at: '2032-03-01T07:00:00Z', type })) }).returning())[0]!
+    const total = order.total - 300_00
+    await db.update(orders).set({ total, status: 'delivered' }).where(eq(orders.id, order.id))
+    const { shippingAddress } = await orderRow(order)
+    const [ret] = await db.insert(returns).values({ number: 'RT-810000', orderId: order.id, status: 'refunded', resolution: 'refund', pickupAddress: shippingAddress, refundAmount: 700_00 }).returning()
+    for (const cancelled of ['items_cancelled', 'other']) {
+      await db.delete(refunds).where(eq(refunds.orderId, order.id))
+      const base = { orderId: order.id, paymentId: order.paymentId, method: 'original' as const, status: 'pending' as const }
+      const rows = await db
+        .insert(refunds)
+        .values([
+          { ...base, amount: 300_00, reason: cancelled },
+          { ...base, amount: 100_00, reason: 'goodwill' },
+          { ...base, amount: 700_00, reason: 'returned', returnId: ret!.id },
+          { ...base, amount: order.total, reason: 'other', paymentId: second.id },
+        ])
+        .returning()
+      for (const paid of arrangements(rows)) {
+        const state = rows.map((r) => ({ ...r, status: 'pending' as 'pending' | 'processed', duplicate: r.paymentId === second.id }))
+        await db.update(refunds).set({ status: 'pending', processedAt: null }).where(eq(refunds.orderId, order.id))
+        let credited = 0
+        const expected: number[] = []
+        for (const [i, { id }] of paid.entries()) {
+          const refund = state.find((r) => r.id === id)!
+          refund.status = 'processed'
+          expected.push(creditForRefund(refund, { total, credited, paid: order.total, refunds: state }))
+          credited += expected[i]!
+          await db.update(refunds).set({ status: 'processed', processedAt: ist(`2032-03-02T1${i}:00:00`) }).where(eq(refunds.id, id))
+          const off = (await db.execute(sql`select r.off_total from ${refundsOffTotal(sql`r.order_id = ${order.id}`)} r order by r.processed_at`)) as unknown as { off_total: string }[]
+          expect(off.map((r) => Number(r.off_total)), `${cancelled}: ${paid.map((r) => r.reason).join(', ')}`).toEqual(expected)
+        }
+        // The money kept: what the order's own payment took, less what went back of it.
+        expect(total - credited).toBe(order.total - 1_100_00)
+      }
+    }
+    await db.delete(returns).where(eq(returns.id, ret!.id))
   })
 
   it('tells an order paid in test mode as the downloads do, for every order there is', async () => {

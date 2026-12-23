@@ -51,6 +51,7 @@ export interface OrderCells {
   paymentStatus: string
   /** Paid through the payment provider's test mode: no money moved. */
   test: boolean
+  /** What refunds have taken off the total: the total less this is the money kept. */
   refunded: Paise
   deliveryMethod: string
   courier: string | null
