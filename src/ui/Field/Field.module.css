@@ -1,7 +1,7 @@
 /*
- * Rows: label, control, error, hint. A control may add a counter (the Textarea's
- * "32 of 200 characters") that sits at the right of the hint row. Spacing is set with
- * margins rather than row-gap so an absent error leaves no gap behind.
+ * Rows: label, control, error, length, hint. A control may count its characters (CharacterCount):
+ * within its limit ("32 of 200 characters") at the right of the hint row, past it as a problem in a row
+ * of its own. Spacing is set with margins rather than row-gap so an absent row leaves no gap behind.
  */
 .field {
   display: grid;
@@ -71,8 +71,12 @@
   margin-top: 1px;
 }
 
-.field > .hint {
+.field > [data-field-slot='over'] {
   grid-row: 4;
+}
+
+.field > .hint {
+  grid-row: 5;
   grid-column: 1;
   font-size: var(--fs-small);
   line-height: 1.45;
@@ -80,6 +84,7 @@
 }
 
 .field > [data-field-slot='counter'] {
-  grid-row: 4;
+  grid-row: 5;
   grid-column: 2;
+  white-space: nowrap;
 }

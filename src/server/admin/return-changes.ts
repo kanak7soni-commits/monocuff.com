@@ -112,7 +112,6 @@ async function changedSince(tx: Tx, ret: ReturnRow, steps: readonly string[]): P
 const awbField = z
   .string()
   .trim()
-  .max(60)
   .optional()
   .transform((v) => normaliseAwb(v ?? ''))
 

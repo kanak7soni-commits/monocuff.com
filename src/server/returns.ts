@@ -7,6 +7,7 @@ import { addDays, endOfDay, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
 import { returnNumberFor } from '@/lib/ids'
 import { sum } from '@/lib/money'
+import { MAX_RETURN_COMMENT, RETURN_COMMENT_LONG } from '@/lib/order-limits'
 import { piecesInSentence } from '@/lib/order-summary'
 import { orderReturnDays, orderReturnTerms } from '@/lib/invoice'
 import { returnsThroughCare } from '@/lib/office-orders'
@@ -265,7 +266,7 @@ const requestSchema = z.object({
         orderLineId: z.coerce.number().int(),
         quantity: z.coerce.number().int().min(1),
         reason: z.string(),
-        comment: z.string().trim().max(500).optional().nullable(),
+        comment: z.string().trim().max(MAX_RETURN_COMMENT, RETURN_COMMENT_LONG).optional().nullable(),
         resolution: z.enum(['refund', 'exchange']),
         exchangeSize: z.string().optional().nullable(),
       }),

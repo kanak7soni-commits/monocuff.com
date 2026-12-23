@@ -544,7 +544,7 @@ const shipSchema = z.object({
   // One of the couriers that are on (Settings, Delivery), or the shop's own delivery: checked in shipOrder.
   carrier: z.string().trim().min(1, 'Choose the courier.'),
   // The shop's own delivery needs no tracking number; a courier's does.
-  awb: z.string().trim().max(60).optional().transform((v) => normaliseAwb(v ?? '')),
+  awb: z.string().trim().optional().transform((v) => normaliseAwb(v ?? '')),
   arrives: arrivalField,
   /** The delivery date the page showed. */
   seen: seenField,

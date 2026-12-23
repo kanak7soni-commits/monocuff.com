@@ -237,6 +237,11 @@ describe('saved addresses', () => {
       expect(empty.fieldErrors?.mobile).toMatch(/10-digit mobile number/)
       expect(empty.fieldErrors?.line1).toBe('Enter the flat or house number and building.')
     }
+
+    // A field takes a longer text than it keeps, so what is wrong is said beside it.
+    const long = await saveAddress({ ...officeAddress, fullName: 'n'.repeat(81), line1: 'a'.repeat(121), line2: 'b'.repeat(121), landmark: 'c'.repeat(121), city: 'd'.repeat(61) })
+    const lineProblem = 'Use 120 characters or fewer.'
+    expect(!long.ok && long.fieldErrors).toEqual({ fullName: 'Use 80 characters or fewer.', line1: lineProblem, line2: lineProblem, landmark: lineProblem, city: 'Use 60 characters or fewer.' })
     expect(await listAddresses()).toHaveLength(1)
   })
 
@@ -488,7 +493,7 @@ describe('return requests', () => {
   // SF-0371 was delivered on 6 October: ten days later its 15-day window is open (STITCHFORD.md §5).
   const sf0371Open = new Date('2026-10-16T06:00:00Z')
 
-  it('refuses another customer’s order and the same item twice in one request', async () => {
+  it('refuses another customer’s order, the same item twice in one request and comments that are too long', async () => {
     await signIn(ANANYA)
     const info = await getReturnable('SF-0371', sf0371Open)
     const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!
@@ -500,6 +505,8 @@ describe('return requests', () => {
     // Refunds go back to the original payment (STITCHFORD.md §5): store credit, which nothing could be
     // spent on, is refused, and nothing is booked.
     expect(await requestReturn({ ...request, refundTo: 'credit' }, sf0371Open)).toEqual({ ok: false, message: 'Refunds are made to your original payment method.' })
+    // Comments longer than the form takes are refused rather than cut.
+    expect(await requestReturn({ ...request, lines: [{ ...line, comment: 'c'.repeat(301) }] }, sf0371Open)).toEqual({ ok: false, message: 'Please keep your comments to 300 characters.' })
     expect((await getReturnable('SF-0371', sf0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
 
     await signIn(KABIR)

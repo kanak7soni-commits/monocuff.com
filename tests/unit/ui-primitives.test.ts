@@ -26,7 +26,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Switch } from '@/ui/Switch'
 import { TapeMeasure } from '@/ui/TapeMeasure'
 import { Textarea } from '@/ui/Textarea'
-import { TextInput } from '@/ui/TextInput'
+import { TextInput, type TextInputProps } from '@/ui/TextInput'
 import { ToastCard } from '@/ui/Toast'
 import { WovenLabel } from '@/ui/WovenLabel'
 
@@ -89,17 +89,63 @@ describe('Field with TextInput', () => {
   })
 })
 
+/** Longer than any limit below: 44 characters, 40 times over. */
+const pasted = 'We have been making shirts for a long time. '.repeat(40)
+/** The words as they are drawn: a figure's digits and its comma are elements of their own. */
+const drawn = (markup: string) => markup.replace(/<[^>]+>/g, '')
+
 describe('Textarea', () => {
   it('counts characters against the limit and links the counter', () => {
     const markup = html(h(Textarea, { id: 'note', maxLength: 200, defaultValue: 'Please leave the parcel with the guard at the gate.' }))
     expect(text(markup)).toContain('51 of 200 characters')
     expect(markup).toContain('aria-describedby="note-count"')
-    expect(markup).toContain('maxLength="200"')
     expect(markup).toContain('aria-live="polite"')
+    expect(markup).not.toContain('aria-invalid')
+  })
+
+  it('takes a text longer than its limit whole, and says how much of it is too much', () => {
+    const markup = html(h(Field, { id: 'text', label: 'Text', hint: 'Shown on the page', children: (control) => h(Textarea, { ...control, maxLength: 1_500, value: pasted, onChange() {} }) }))
+    expect(markup).not.toMatch(/maxlength/i)
+    expect(markup).toContain(pasted.trim())
+    expect(drawn(markup)).toContain('1,759 of 1,500 characters: 259 too many.')
+    // Beside the field as any problem is, and read out with it.
+    expect(markup).toContain('aria-describedby="text-hint text-count"')
+    expect(markup).toContain('aria-invalid="true"')
+    // Spaces round the words are not kept, so they are not counted.
+    expect(text(html(h(Textarea, { id: 'text', maxLength: 5, defaultValue: ' linen\n' })))).toContain('5 of 5 characters')
   })
 
   it('shows no counter without a limit', () => {
     expect(html(h(Textarea, { id: 'comments' }))).not.toContain('characters')
+  })
+})
+
+describe('TextInput with a limit', () => {
+  const field = (props: TextInputProps) => html(h(Field, { id: 'title', label: 'Title', hint: 'Up to 60 characters', children: (control) => h(TextInput, { ...control, maxLength: 60, ...props }) }))
+
+  it('takes words longer than the limit whole, and says how much of them is too much', () => {
+    for (const props of [{ value: pasted, onChange() {} }, { defaultValue: pasted }]) {
+      const markup = field(props)
+      expect(markup).not.toMatch(/maxlength/i)
+      expect(drawn(markup)).toContain('1,759 of 60 characters: 1,699 too many.')
+      expect(markup).toContain('aria-describedby="title-hint title-count"')
+      expect(markup).toContain('aria-invalid="true"')
+    }
+  })
+
+  it('says nothing while the words are within it', () => {
+    const markup = field({ defaultValue: 'Our story' })
+    expect(markup).not.toMatch(/maxlength|aria-invalid/i)
+    expect(markup).toContain('aria-describedby="title-hint"')
+    expect(text(markup)).toBe('Title Up to 60 characters')
+  })
+
+  it('leaves a number, a code or an address to the limit of the browser', () => {
+    for (const props of [{ inputMode: 'numeric' }, { type: 'tel' }, { type: 'email' }, { spellCheck: false }, { autoCapitalize: 'characters' }] satisfies TextInputProps[]) {
+      const markup = field({ ...props, maxLength: 6, defaultValue: '1234567' })
+      expect(markup).toContain('maxLength="6"')
+      expect(drawn(markup)).not.toContain('too many')
+    }
   })
 })
 

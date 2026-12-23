@@ -216,12 +216,6 @@
   border-left: 2px solid var(--hairline);
 }
 
-.countOver {
-  color: var(--thread-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
 .shows {
   color: var(--ink);
   font-size: var(--fs-ui);

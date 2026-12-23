@@ -246,6 +246,7 @@ function TryTracking({ id, courier }: { id: string; courier: Courier }) {
             {...control}
             maxLength={60}
             autoComplete="off"
+            spellCheck={false}
             value={number}
             onChange={(event) => {
               setNumber(event.target.value)

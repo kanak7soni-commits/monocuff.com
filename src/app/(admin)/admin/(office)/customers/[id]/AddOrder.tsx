@@ -46,7 +46,7 @@ export function AddOrder({ customer }: { customer: string }) {
       {({ errors, pending }) => (
         <>
           <Field id={`${field}-number`} label="Order number" error={errors.number}>
-            {(p) => <TextInput {...p} name="number" defaultValue={found?.number} placeholder={EXAMPLE_ORDER_NUMBER} maxLength={12} autoComplete="off" readOnly={pending} onChange={() => setFound(null)} data-autofocus />}
+            {(p) => <TextInput {...p} name="number" defaultValue={found?.number} placeholder={EXAMPLE_ORDER_NUMBER} maxLength={12} autoComplete="off" spellCheck={false} readOnly={pending} onChange={() => setFound(null)} data-autofocus />}
           </Field>
           {found ? (
             <div role="status" className={styles.found}>

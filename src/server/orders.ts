@@ -120,14 +120,14 @@ export function paymentProvider(): PaymentProvider {
 
 /* ───────────────────────── Checkout input ───────────────────────── */
 
-/** An address as checkout and the office (New order, Edit details) take it. */
+/** An address as checkout, the address book and the office (New order, Edit details) take it. */
 export const addressSchema = z.object({
-  fullName: z.string().trim().min(2, 'Enter the full name.').max(80),
+  fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
   pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit PIN code, for example 400050.'),
-  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120),
-  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120),
-  landmark: z.string().trim().max(120).optional().nullable(),
-  city: z.string().trim().min(2, 'Enter the city.').max(60),
+  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120, 'Use 120 characters or fewer.'),
+  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120, 'Use 120 characters or fewer.'),
+  landmark: z.string().trim().max(120, 'Use 120 characters or fewer.').optional().nullable(),
+  city: z.string().trim().min(2, 'Enter the city.').max(60, 'Use 60 characters or fewer.'),
   stateCode: z.string('Choose a state.').refine((c) => !!stateByCode(c), 'Choose a state.'),
 })
 

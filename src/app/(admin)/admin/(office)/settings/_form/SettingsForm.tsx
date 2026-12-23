@@ -197,31 +197,33 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
   return (
     <div className={`${styles.field} ${sizeClass}`}>
       <Field id={id} label={label} hint={facts ? hintWithReading(hint, onTheShop(value, factReadings(options))) : hint} error={errors[name]} optional={optional} mark={value && value === samples[name] ? <Chip tone="attention">Sample</Chip> : undefined}>
-        {(control) =>
-          kind === 'lines' ? (
-            <Textarea {...control} name={name} value={value} rows={3} maxLength={maxLength} onChange={(event) => set(name, event.target.value)} />
-          ) : (
-            <span className={styles.control}>
-              <TextInput
-                {...control}
-                name={name}
-                value={value}
-                onChange={(event) => set(name, event.target.value)}
-                prefix={kind === 'rupees' ? '₹' : undefined}
-                inputMode={kind === 'number' ? 'numeric' : kind === 'rupees' ? 'decimal' : kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : undefined}
-                type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'datetime' ? 'datetime-local' : kind === 'date' ? 'date' : 'text'}
-                autoComplete={autoComplete ?? 'off'}
-                maxLength={maxLength}
-                spellCheck={numeric ? false : undefined}
-              />
-              {unit ? (
-                <span className={styles.unit} aria-hidden="true">
-                  {value.trim() === '1' ? unit.replace(/s$/, '') : unit}
-                </span>
-              ) : null}
-            </span>
+        {(control) => {
+          if (kind === 'lines') return <Textarea {...control} name={name} value={value} rows={3} maxLength={maxLength} onChange={(event) => set(name, event.target.value)} />
+          const input = (
+            <TextInput
+              {...control}
+              name={name}
+              value={value}
+              onChange={(event) => set(name, event.target.value)}
+              prefix={kind === 'rupees' ? '₹' : undefined}
+              inputMode={kind === 'number' ? 'numeric' : kind === 'rupees' ? 'decimal' : kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : undefined}
+              type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'datetime' ? 'datetime-local' : kind === 'date' ? 'date' : 'text'}
+              autoComplete={autoComplete ?? 'off'}
+              maxLength={maxLength}
+              spellCheck={numeric ? false : undefined}
+            />
           )
-        }
+          return unit ? (
+            <span className={styles.control}>
+              {input}
+              <span className={styles.unit} aria-hidden="true">
+                {value.trim() === '1' ? unit.replace(/s$/, '') : unit}
+              </span>
+            </span>
+          ) : (
+            input
+          )
+        }}
       </Field>
       {facts && !readOnly ? (
         <div>

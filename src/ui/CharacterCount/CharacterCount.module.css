@@ -1,0 +1,21 @@
+.count,
+.over {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.count {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.over {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--negative);
+}
+
+.over svg {
+  margin-top: 1px;
+}

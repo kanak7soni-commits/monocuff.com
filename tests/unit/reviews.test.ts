@@ -28,6 +28,9 @@ describe('what a customer writes', () => {
     expect(problem({ body: `Good.${' '.repeat(40)}` }, 'body')).toBe('Please write at least 20 characters.')
     expect(problem({ body: 'a'.repeat(BODY_MAX + 1) }, 'body')).toBe('Please keep your review to 1,500 characters.')
     expect(problem({ title: 'a'.repeat(TITLE_MAX + 1) }, 'title')).toBe('Please keep the title to 80 characters.')
+    // However long the text pasted is.
+    expect(problem({ body: 'a'.repeat(25_000) }, 'body')).toBe('Please keep your review to 1,500 characters.')
+    expect(problem({ title: 'a'.repeat(25_000) }, 'title')).toBe('Please keep the title to 80 characters.')
   })
 
   it('leaves out the title and the fit when they are not given, and refuses an unknown fit', () => {

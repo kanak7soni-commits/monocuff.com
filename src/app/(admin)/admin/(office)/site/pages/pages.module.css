@@ -111,17 +111,6 @@
   min-width: 0;
 }
 
-.count {
-  color: var(--ink-muted);
-  font-size: var(--fs-small);
-}
-
-.countOver {
-  color: var(--thread-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
 .dateRow {
   display: flex;
   flex-wrap: wrap;

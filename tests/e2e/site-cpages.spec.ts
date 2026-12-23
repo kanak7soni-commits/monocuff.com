@@ -8,7 +8,8 @@ import sharp from 'sharp'
 
 /*
  * Site, Pages and Site, Journal in the browser, at 1440 px (desktop) and 390 px (phone), on a
- * production build: a help page added and published opens on the shop at once (200), is linked from
+ * production build: a text longer than its field is taken whole, and refused when the page is
+ * published; a help page added and published opens on the shop at once (200), is linked from
  * the footer through Menus and footer, cannot be taken off the shop while linked, and once unlinked
  * is taken off (404 at once) and removed; a journal story written with an uploaded photograph and a
  * product, previewed as a draft, published onto the journal and its own page, then removed; the
@@ -115,6 +116,22 @@ function section(page: Page, place: number | 'last'): Locator {
   const rows = page.locator('[data-section]')
   return place === 'last' ? rows.last() : rows.nth(place - 1)
 }
+
+test('a text longer than its field is taken whole and counted, and the page is not published with it', async ({ page }) => {
+  await signIn(page, 'manager', '/admin/site/pages/new')
+  await page.getByLabel('Title', { exact: true }).fill('Shirt care')
+  await page.getByLabel('Description for search engines', { exact: true }).fill('How to wash, dry and iron a cotton or linen shirt so that it keeps its size and colour, and what the symbols on its label mean.')
+  const text = section(page, 1).getByLabel('Text', { exact: true })
+  const pasted = 'We make shirts in linen and cotton, cut and finished with care. '.repeat(40).trim()
+  await text.fill(pasted)
+  await expect(text).toHaveValue(pasted)
+  await expect(section(page, 1).getByText('2,559 of 1,500 characters: 1,059 too many.')).toBeVisible()
+  await expectNoOverflow(page)
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(section(page, 1).getByRole('alert')).toHaveText('Keep the paragraph to 1,500 characters.')
+  await expect(text).toBeFocused()
+  await expect(page).toHaveURL(/\/admin\/site\/pages\/new$/)
+})
 
 test('a help page: added and published, opened on the shop, linked from the footer, taken off the shop, and removed once unlinked', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'

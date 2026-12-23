@@ -15,6 +15,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
+import { CharacterCount } from '@/ui/CharacterCount'
 import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import styles from '../pages/pages.module.css'
@@ -110,8 +111,8 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
                 multiline
                 rows={3}
               />
-              <p className={length > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{length}</span> of <span className="num">{META_MAX}</span> characters, including details inserted from Settings{length > META_MAX ? `: ${length - META_MAX} too many.` : '.'}
+              <p aria-live="polite">
+                <CharacterCount length={length} max={META_MAX} including="including details inserted from Settings" />
               </p>
             </div>
           </fieldset>

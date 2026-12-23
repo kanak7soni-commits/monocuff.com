@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { enoughLeft, heldExchangeSize, misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
+import { MAX_RETURN_COMMENT, RETURN_COMMENT_LONG } from '@/lib/order-limits'
 import { onlyLeft } from '@/lib/product-display'
 import { feesBeside, refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
 import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
@@ -486,6 +487,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
     setLineErrors((errors) => {
       const copy = { ...errors }
       if (change.reason) delete copy[`${id}-reason`]
+      if (change.comment !== undefined) delete copy[`${id}-comment`]
       if (change.exchangeSize || change.quantity || change.resolution === 'refund') delete copy[`${id}-size`]
       return copy
     })
@@ -526,6 +528,10 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       if (!choice.reason) {
         errors[`${line.orderLineId}-reason`] = `Choose a reason for returning the ${line.shortName}.`
         first ??= `${uid}-reason-${line.orderLineId}`
+      }
+      if (choice.comment.trim().length > MAX_RETURN_COMMENT) {
+        errors[`${line.orderLineId}-comment`] = RETURN_COMMENT_LONG
+        first ??= `${uid}-comment-${line.orderLineId}`
       }
       if (choice.resolution === 'exchange' && !choice.exchangeSize) {
         const reason = reasonOf(choice.reason)
@@ -818,12 +824,13 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                         label="Comments"
                         optional
                         hint="Your comments help us to improve our products and size guide."
+                        error={lineErrors[`${line.orderLineId}-comment`]}
                       >
                         {(p) => (
                           <Textarea
                             {...p}
                             rows={3}
-                            maxLength={300}
+                            maxLength={MAX_RETURN_COMMENT}
                             value={choice.comment}
                             onChange={(e) => update(line.orderLineId, { comment: e.currentTarget.value })}
                           />

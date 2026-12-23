@@ -28,8 +28,8 @@ export function returnRefundTiming(account: RefundPayee | null | undefined, paid
 
 /** The details a UPI ID or a bank account needs. */
 export const accountFields = {
-  upiId: z.string().trim().max(320).optional(),
-  accountName: z.string().trim().max(120).optional(),
+  upiId: z.string().trim().optional(),
+  accountName: z.string().trim().max(120, 'Use 120 characters or fewer.').optional(),
   accountNumber: z
     .string()
     .trim()

@@ -8,6 +8,10 @@ export type OrderLimits = Pick<ShopRules, 'maxPerItem' | 'maxItems' | 'minOrder'
 /** The most characters of a customer's delivery instructions: what fits a courier's label. */
 export const MAX_INSTRUCTIONS = 200
 
+/** The most characters of a customer's comments on an item they return, and what a longer text is refused with. */
+export const MAX_RETURN_COMMENT = 300
+export const RETURN_COMMENT_LONG = `Please keep your comments to ${MAX_RETURN_COMMENT} characters.`
+
 /** The most addresses an account keeps: those saved in the address book, and new ones that checkout saves. */
 export const MAX_ADDRESSES = 10
 
