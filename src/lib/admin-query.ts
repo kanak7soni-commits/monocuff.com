@@ -11,10 +11,10 @@ export interface SortState<Key extends string = string> {
   dir: SortDirection
 }
 
-/** The first value of a parameter, trimmed; undefined when absent or empty. */
+/** The first value of a parameter, trimmed; undefined when absent or empty. Without the null character, which the database refuses. */
 export function param(params: SearchParamsRecord, name: string): string | undefined {
   const raw = params[name]
-  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim()
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.replaceAll('\0', '').trim()
   return value ? value.slice(0, 200) : undefined
 }
 

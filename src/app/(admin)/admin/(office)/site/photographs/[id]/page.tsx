@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { formatStamp } from '@/lib/admin-format'
 import { param, type SearchParamsRecord } from '@/lib/admin-query'
+import { rowIdIn } from '@/lib/ids'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { getBuiltInPhotograph, getUploadedPhotograph, replaceable } from '@/server/admin/site/media'
@@ -34,10 +35,9 @@ export default function PhotographPage({ params, searchParams }: { params: Promi
 async function Photograph({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParamsRecord> }) {
   const { id } = await params
   const staff = await requireStaff('content.view', `/admin/site/photographs/${encodeURIComponent(id)}`)
-  const photoId = Number(id)
-  const uploaded = Number.isInteger(photoId) && photoId > 0
-  if (!uploaded && id !== 'included') notFound()
-  const photo = uploaded ? await getUploadedPhotograph(photoId) : await getBuiltInPhotograph(param(await searchParams, 'photo') ?? '')
+  const photoId = rowIdIn(id)
+  if (photoId === null && id !== 'included') notFound()
+  const photo = photoId !== null ? await getUploadedPhotograph(photoId) : await getBuiltInPhotograph(param(await searchParams, 'photo') ?? '')
   if (!photo) notFound()
   const places = replaceable(photo.usedIn)
   const canEdit = can(staff.role, 'content.edit')

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { readingMinutes, storyFor, storyOnShop } from '@/content/text'
 import { istDay } from '@/lib/dates'
+import { rowIdIn } from '@/lib/ids'
 import { toJournalStory, type StoryDocument } from '@/lib/site/content'
 import { drawableStory } from '@/lib/site/drafts'
 import { wordsOnShop } from '@/lib/site/facts'
@@ -40,8 +41,8 @@ export default function StoryPreview({ params, searchParams }: { params: Promise
 async function Preview({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const { id } = await params
   await requireStaff('content.view', `/admin/preview/stories/${encodeURIComponent(id)}`)
-  const storyId = Number(id)
-  if (!Number.isInteger(storyId) || storyId <= 0) notFound()
+  const storyId = rowIdIn(id)
+  if (storyId === null) notFound()
   const [row, settings, stories] = await Promise.all([readStory(storyId), readStoredSettings(), listStories({ whileOff: true })])
   if (!row) notFound()
   const viewed = await viewedVersion<StoryDocument>('story', String(storyId), (await searchParams).version)

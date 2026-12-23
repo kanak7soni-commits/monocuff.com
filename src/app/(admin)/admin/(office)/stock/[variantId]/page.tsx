@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { countLabel, formatDay } from '@/lib/admin-format'
+import { rowIdIn } from '@/lib/ids'
 import { variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -44,7 +45,7 @@ export default function StockVariantPage({ params }: { params: Params }) {
 async function StockVariant({ params }: { params: Params }) {
   const { variantId: raw } = await params
   const staff = await requireStaff('stock.view', `/admin/stock/${encodeURIComponent(raw)}`)
-  const variantId = /^\d{1,9}$/.test(raw) ? Number(raw) : null
+  const variantId = rowIdIn(raw)
   const variant = variantId ? await getStockVariant(variantId) : null
   if (!variant) notFound()
   const title = variantTitle(variant.productName, variant.size, variant.colours > 1 ? variant.colourName : null)

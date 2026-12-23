@@ -13,6 +13,12 @@ export function isRowId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= 2_147_483_647
 }
 
+/** The row an address names (/admin/site/pages/12); null for anything that is no such number. */
+export function rowIdIn(segment: string): number | null {
+  const id = /^\d{1,10}$/.test(segment) ? Number(segment) : null
+  return isRowId(id) ? id : null
+}
+
 /** "SF": order numbers read SF-0419. Fixed in code. */
 export const ORDER_PREFIX: string = store.orderPrefix
 /** "RT": returns read RT-0120. Fixed in code. */

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { AdminResult } from '@/lib/admin-result'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { MOST_AT_ONCE, numbersFrom } from '@/lib/office-orders'
+import { typedSearch } from '@/lib/search-words'
 import { createOrder, findCustomer, type FoundCustomer, type NewOrderResult } from '@/server/admin/new-order'
 import { searchItems, type OfficeItem } from '@/server/admin/order-items'
 import { addOrderNote, addTrackingEvent, cancelOrder, markDelivered, markPacked, releaseUnpaidOrder, shipOrder } from '@/server/admin/orders'
@@ -257,7 +258,7 @@ export async function searchItemsAction(typed: string): Promise<{ ok: true; item
   const access = await authorizeStaff('orders.edit')
   if (!access.ok) return access
   try {
-    return { ok: true, items: await searchItems(String(typed).slice(0, 80)) }
+    return { ok: true, items: await searchItems(typedSearch(typed)) }
   } catch (error) {
     console.error('[admin/orders] searching items failed', error)
     return { ok: false, message: NOT_ANSWERED }

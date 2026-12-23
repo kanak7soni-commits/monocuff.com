@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 import { setDiscountActiveAction } from '@/app/actions/admin/discounts'
 import { discountDates, discountToForm } from '@/lib/admin-discounts'
 import { countLabel } from '@/lib/admin-format'
+import { rowIdIn } from '@/lib/ids'
 import { formatINR } from '@/lib/money'
 import { discountOptions, getDiscountDetail, type DiscountDetail } from '@/server/admin/discounts'
 import { can } from '@/server/admin/permissions'
@@ -60,8 +61,8 @@ function standing({ discount }: DiscountDetail, now: Date): string {
 async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const staff = await requireStaff('discounts.view', `/admin/discounts/${encodeURIComponent(raw)}`)
-  const id = Number(raw)
-  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) notFound()
+  const id = rowIdIn(raw)
+  if (id === null) notFound()
   const now = new Date()
   const [detail, options] = await Promise.all([getDiscountDetail(id, now), discountOptions()])
   if (!detail) notFound()

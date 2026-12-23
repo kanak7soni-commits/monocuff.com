@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { istDay } from '@/lib/dates'
+import { rowIdIn } from '@/lib/ids'
 import { withFacts, type FactValues } from '@/lib/site/facts'
 import { contentState, draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
@@ -33,8 +34,8 @@ export default function PageScreen({ params }: { params: Promise<{ id: string }>
 async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const staff = await requireStaff('content.view', `/admin/site/pages/${encodeURIComponent(raw)}`)
-  const id = Number(raw)
-  if (!Number.isInteger(id) || id <= 0) notFound()
+  const id = rowIdIn(raw)
+  if (id === null) notFound()
   const data = await loadPageEditor(id)
   if (!data) notFound()
   const { page, history, context, products, linkedFrom, addTo, credited } = data

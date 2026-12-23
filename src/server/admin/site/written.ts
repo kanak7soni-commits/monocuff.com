@@ -2,6 +2,7 @@ import 'server-only'
 
 import { creditedPhotographs } from '@/content/about'
 import type { ContentSection } from '@/content/types'
+import { rowIdIn } from '@/lib/ids'
 import { productSlugsIn } from '@/lib/site/block-editing'
 import { CREDITS_PAGE, type PageDocument, type StoryDocument } from '@/lib/site/content'
 import { pageFields, storyFields } from '@/lib/site/copy-fields'
@@ -158,8 +159,8 @@ export type { ContentSection }
 
 /** The title a page or story has now, for its editor's browser tab; null without one, or for someone not signed in. */
 export async function editorTitle(kind: 'page' | 'story', id: string): Promise<string | null> {
-  const number = Number(id)
-  if (!Number.isInteger(number) || number <= 0 || !(await authorizeStaff('content.view')).ok) return null
+  const number = rowIdIn(id)
+  if (number === null || !(await authorizeStaff('content.view')).ok) return null
   const [row, facts] = await Promise.all([kind === 'page' ? pageRow(number) : storyRow(number), currentFacts()])
   return row ? readableTitle(row.draft, facts) || readableTitle(row.published, facts) || null : null
 }

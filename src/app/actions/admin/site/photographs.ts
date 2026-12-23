@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { typedSearch } from '@/lib/search-words'
 import { photoSrcSchema } from '@/lib/site/fields'
 import { LIBRARY_PAGE, mediaDetailsSchema, replacementSchema, type LibraryPhoto } from '@/lib/site/media'
 import { listLibrary, removePhotograph, replacePhotograph, updatePhotograph } from '@/server/admin/site/media'
@@ -79,7 +80,7 @@ export async function replacePhotographAction(_previous: unknown, form: FormData
 export async function pickerPhotographsAction(q: string, { products = false, from = 0 }: { products?: boolean; from?: number } = {}): Promise<{ ok: true; photos: LibraryPhoto[]; total: number } | { ok: false; message: string }> {
   const access = await authorizeStaff('content.view')
   if (!access.ok) return { ok: false, message: access.message }
-  const photos = await listLibrary({ q: typeof q === 'string' ? q.slice(0, 80) : '', kind: products === true ? 'product' : 'all' })
+  const photos = await listLibrary({ q: typedSearch(q), kind: products === true ? 'product' : 'all' })
   const start = Number.isInteger(from) && from > 0 ? from : 0
   return { ok: true, total: photos.length, photos: photos.slice(start, start + LIBRARY_PAGE).map(({ kind, id, src, width, height, name, alt, credit }) => ({ kind, id, src, width, height, name, alt, credit })) }
 }

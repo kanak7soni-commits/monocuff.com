@@ -8,6 +8,7 @@ import { withFacts } from '@/lib/site/facts'
 import { currentFacts } from '@/server/admin/site/engine'
 import { countLabel } from '@/lib/admin-format'
 import { sizeSystemOptions } from '@/lib/admin-products'
+import { rowIdIn } from '@/lib/ids'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { categoryLinks, getOfficeCategory } from '@/server/admin/site/categories'
@@ -50,8 +51,8 @@ export default function CategoryScreen({ params }: { params: Promise<{ id: strin
 async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const staff = await requireStaff('content.view', `/admin/categories/${encodeURIComponent(raw)}`)
-  const id = Number(raw)
-  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) notFound()
+  const id = rowIdIn(raw)
+  if (id === null) notFound()
   const category = await getOfficeCategory(id)
   if (!category) notFound()
   const canEdit = can(staff.role, 'content.edit')

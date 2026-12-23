@@ -276,6 +276,7 @@ function forgetSideCookie(request: NextRequest, response: NextResponse, scope: S
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+  if (!readable(pathname)) return NextResponse.rewrite(new URL('/_not-found', request.url))
   const segments = pathname.split('/').filter(Boolean)
   const first = segments[0] ?? ''
   if (first === 'admin') return adminResponse(request)
@@ -414,6 +415,15 @@ async function adminResponse(request: NextRequest): Promise<NextResponse> {
   if (token && session && !session.found) response.cookies.delete(store.storageKeys.staff)
   response.headers.set('X-Robots-Tag', 'noindex, nofollow')
   return response
+}
+
+/** Whether an address can be read: one with a broken percent sign, or a null character, which the database refuses, is no page's. */
+function readable(pathname: string): boolean {
+  try {
+    return !decodeURIComponent(pathname).includes('\0')
+  } catch {
+    return false
+  }
 }
 
 function decodeSegment(segment: string): string {

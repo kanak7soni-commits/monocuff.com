@@ -14,7 +14,7 @@ import { getShopScope } from '@/server/site/sides'
 import { getStandingCollection } from '@/server/standing-collections'
 import { derivedSettings } from '@/lib/site/settings'
 import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
-import { matchesSearch } from '@/lib/search-words'
+import { matchesSearch, typedSearch } from '@/lib/search-words'
 import { searchDescription, searchLede, searchTerms, type ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
@@ -48,9 +48,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 const RESULTS_LIMIT = 60
 
 function queryOf(params: Record<string, string | string[] | undefined>): string {
-  const raw = params.q
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return (value ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  return typedSearch(Array.isArray(params.q) ? params.q[0] : params.q)
 }
 
 // A fixed title, so the page has one from its first byte (the query is in the heading).

@@ -6,6 +6,7 @@ import { bodyForStaff, countLabel, formatDay, formatStamp } from '@/lib/admin-fo
 import { ADMIN_HOME, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { dateParam, hrefWith, lastPage, oneOf, pageParam, pageWindow, param, sortParam } from '@/lib/admin-query'
 import { invalid, refusalSummary, refused } from '@/lib/admin-result'
+import { rowIdIn } from '@/lib/ids'
 import { decoyPasswordCheck, hashPassword, verifyPassword } from '@/lib/password'
 import { generateStaffPassword, staffEmailSchema, staffNameSchema, staffPasswordSchema, staffRoleSchema } from '@/lib/staff-account'
 import { statusChip, statusOptions, stockStatus } from '@/ui/admin/StatusChip'
@@ -66,11 +67,19 @@ describe('list state in the address', () => {
     expect(param({ q: ['a', 'b'] }, 'q')).toBe('a')
     expect(param({ q: '   ' }, 'q')).toBeUndefined()
     expect(param({ q: 'x'.repeat(500) }, 'q')).toHaveLength(200)
+    // The null character, which the database refuses, is nobody's search.
+    expect(param({ q: 'linen\0 shirt' }, 'q')).toBe('linen shirt')
+    expect(param({ q: '\0' }, 'q')).toBeUndefined()
     expect(oneOf(params, 'status', ['confirmed', 'packed'])).toBe('packed')
     expect(oneOf(params, 'bad', ['confirmed', 'packed'])).toBeUndefined()
     expect(dateParam(params, 'from')).toBe('2026-10-01')
     expect(dateParam(params, 'to')).toBeUndefined()
     expect(dateParam({ from: '1/10/2026' }, 'from')).toBeUndefined()
+  })
+
+  it('reads the row an address names', () => {
+    expect(rowIdIn('12')).toBe(12)
+    for (const segment of ['', '0', '-1', '1.5', '1e3', ' 12', '0x1f', 'new', '2147483648', '99999999999999999999']) expect(rowIdIn(segment), segment).toBeNull()
   })
 
   it('reads the page and the sort, falling back safely', () => {

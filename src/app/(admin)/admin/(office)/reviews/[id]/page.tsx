@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { publishReviewAction } from '@/app/actions/admin/reviews'
+import { rowIdIn } from '@/lib/ids'
 import { FIT_LABELS, rejectionReason, RATING_WORDS, type Rating } from '@/lib/reviews'
 import { can } from '@/server/admin/permissions'
 import { getReviewDetail, type ReviewDetail } from '@/server/admin/reviews'
@@ -49,8 +50,8 @@ function standing(review: ReviewDetail): string {
 async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const staff = await requireStaff('reviews.view', `/admin/reviews/${encodeURIComponent(raw)}`)
-  const id = Number(raw)
-  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) notFound()
+  const id = rowIdIn(raw)
+  if (id === null) notFound()
   const review = await getReviewDetail(id)
   if (!review) notFound()
   const now = new Date()

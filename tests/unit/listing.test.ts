@@ -3,7 +3,7 @@
  * the grid, sorting, paging, the applied-filter chips and the words around them.
  */
 import { STARTING_LOW_STOCK } from '@/lib/product-display'
-import { matchesSearch, withTShirts } from '@/lib/search-words'
+import { matchesSearch, typedSearch, withTShirts } from '@/lib/search-words'
 import { conversionLine, sizeRangeLine, STARTING_BODY_CHARTS } from '@/lib/size-chart'
 import { describe, expect, it } from 'vitest'
 import {
@@ -476,6 +476,12 @@ describe('words', () => {
     // Olive sold out and blue not: blue comes first.
     expect(shown({ colours: ['olive', 'blue'] })).toBe(2)
     expect(colourShown({ shades: [], variants: [] }, q({ colours: ['blue'] }))).toBeNull()
+  })
+
+  it('looks up what was typed in one line, without a sign the database refuses', () => {
+    expect(typedSearch('  linen \n  shirt\0 ')).toBe('linen shirt')
+    expect(typedSearch('x'.repeat(200))).toHaveLength(80)
+    for (const nothing of ['', ' \0 ', undefined, null, 42, ['linen'], { q: 'linen' }]) expect(typedSearch(nothing)).toBe('')
   })
 
   it('matches category names to a search, allowing plurals', () => {

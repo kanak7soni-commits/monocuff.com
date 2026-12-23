@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
+import { rowIdIn } from '@/lib/ids'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { fabricFormValue, fabricWaits, getOfficeFabric, hiddenCategoriesOf } from '@/server/admin/site/fabrics'
@@ -35,8 +36,8 @@ export default function FabricScreen({ params }: { params: Promise<{ id: string 
 async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const staff = await requireStaff('content.view', `/admin/fabrics/${encodeURIComponent(raw)}`)
-  const id = Number(raw)
-  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) notFound()
+  const id = rowIdIn(raw)
+  if (id === null) notFound()
   const fabric = await getOfficeFabric(id)
   if (!fabric) notFound()
   const canEdit = can(staff.role, 'content.edit')

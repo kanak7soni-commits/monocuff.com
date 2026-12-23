@@ -1,5 +1,8 @@
 /** How a search is read word by word: against the names of categories and fabrics (the dialog and the results page), and for a T-shirt. */
 
+/** What was typed into a search, as it is looked up: in one line, no longer than anybody types, and without the null character, which the database refuses. */
+export const typedSearch = (typed: unknown): string => (typeof typed === 'string' ? typed.replaceAll('\0', '').replace(/\s+/g, ' ').trim().slice(0, 80) : '')
+
 /**
  * The ways customers write a T-shirt (STITCHFORD.md §4.6): "T-shirt", "t shirt", "tshirt", "tee", "tee shirt". Read
  * word by word, "t shirt" is only "shirt", which every shirt is, so each of them counts as one word.

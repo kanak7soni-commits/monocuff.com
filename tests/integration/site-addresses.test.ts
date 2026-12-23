@@ -255,6 +255,13 @@ describe('an old address that leads to something not published yet', () => {
   })
 })
 
+describe('an address nobody can read', () => {
+  it('is no page of the shop or the office: one with a broken percent sign, or a null character', async () => {
+    for (const path of ['/order/%FF', '/order/SF-0419%00', '/journal/%E0%A4', '/admin/orders/%FF', '/admin/products/the-oxford-shirt%00', '/%00']) expect(await visit(path), path).toBe('404')
+    expect(await visit('/order/SF-0419')).toBe('next')
+  })
+})
+
 describe('Site, Old addresses', () => {
   it('sends a short address and an archived product’s to a page of the shop, until it is removed', async () => {
     expect(await visit('/diwali')).toBe('404')

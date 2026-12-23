@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { rowIdIn } from '@/lib/ids'
 import { productSlugsIn } from '@/lib/site/block-editing'
 import type { PageDocument } from '@/lib/site/content'
 import { drawablePage } from '@/lib/site/drafts'
@@ -37,8 +38,8 @@ export default function PagePreview({ params, searchParams }: { params: Promise<
 async function Preview({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const { id } = await params
   await requireStaff('content.view', `/admin/preview/pages/${encodeURIComponent(id)}`)
-  const pageId = Number(id)
-  if (!Number.isInteger(pageId) || pageId <= 0) notFound()
+  const pageId = rowIdIn(id)
+  if (pageId === null) notFound()
   const [page, settings] = await Promise.all([readPage(pageId), getSettings()])
   if (!page) notFound()
   const viewed = await viewedVersion<PageDocument>('page', String(pageId), (await searchParams).version)

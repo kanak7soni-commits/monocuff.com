@@ -1,5 +1,6 @@
 'use server'
 
+import { typedSearch } from '@/lib/search-words'
 import { pickedProducts, searchShopProducts, type PickedProduct } from '@/server/admin/site/products'
 import { authorizeStaff } from '@/server/admin/session'
 
@@ -7,7 +8,7 @@ import { authorizeStaff } from '@/server/admin/session'
 export async function pickerProductsAction(q: string, from = 0): Promise<{ ok: true; products: PickedProduct[]; total: number } | { ok: false; message: string }> {
   const access = await authorizeStaff('content.view')
   if (!access.ok) return { ok: false, message: access.message }
-  return { ok: true, ...(await searchShopProducts(typeof q === 'string' ? q.slice(0, 80) : '', Number.isSafeInteger(from) && from > 0 ? from : 0)) }
+  return { ok: true, ...(await searchShopProducts(typedSearch(q), Number.isSafeInteger(from) && from > 0 ? from : 0)) }
 }
 
 /** The products at these addresses, for a list that knows some of its products only by address: one left out of the answer is not in the catalogue. Everyone in the office. */

@@ -1,5 +1,6 @@
 'use server'
 
+import { typedSearch } from '@/lib/search-words'
 import { searchProducts, type ProductCardData } from '@/server/catalog'
 import { countSearchResults } from '@/server/listing'
 import { clientAddress, takeRate } from '@/server/rate-limit'
@@ -16,7 +17,7 @@ export interface SearchSuggestions {
 
 /** Quick results for the search dialog as the shopper types (at most six), with the full count. */
 export async function searchAction(query: string): Promise<SearchSuggestions> {
-  const q = typeof query === 'string' ? query.trim().slice(0, 80) : ''
+  const q = typedSearch(query)
   if (q.length < 2) return { query: q, products: [], total: 0 }
   // Far more than anyone types; it stops a script from using the dialog to load the database.
   const [viewer, address] = await Promise.all([getViewer(), clientAddress()])

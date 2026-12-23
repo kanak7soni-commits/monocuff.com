@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { rowIdIn } from '@/lib/ids'
 import { withFacts, type FactValues } from '@/lib/site/facts'
 import { contentState, draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
@@ -31,8 +32,8 @@ export default function StoryScreen({ params }: { params: Promise<{ id: string }
 async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const staff = await requireStaff('content.view', `/admin/site/journal/${encodeURIComponent(raw)}`)
-  const id = Number(raw)
-  if (!Number.isInteger(id) || id <= 0) notFound()
+  const id = rowIdIn(raw)
+  if (id === null) notFound()
   const data = await loadStoryEditor(id)
   if (!data) notFound()
   const { story, history, context, products, stories, linkedFrom, state, kinds, journalShown } = data
