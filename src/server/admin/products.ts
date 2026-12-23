@@ -1063,7 +1063,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
     // Details saved before the two were compared are corrected first, not copied.
     const composition = compositionProblem(product.details)
-    if (composition) return refused(`${product.name} cannot be copied yet. ${composition}`)
+    if (composition) return refused(`${product.name} cannot be duplicated yet. ${composition}`)
     const { first, next } = await newPlace(tx)
     const styleCode = input.styleCode || (await freeStyleCode(tx, input.name, next))
     const { fabricLine, side, categoryId, fabricId, gstRule, hsn, sizeSystem, summary, searchWords, details } = product

@@ -415,7 +415,7 @@ describe('adding a product', () => {
     const { details } = await productRow('the-lawn-shirt')
     await db.update(products).set({ details: { ...details, outer } }).where(eq(products.slug, 'the-lawn-shirt'))
     const copy = { product: 'the-lawn-shirt', name: 'The Second Lawn Shirt', slug: 'the-second-lawn-shirt', styleCode: '' }
-    expect(await as('manager', () => duplicateProductAction(null, form(copy)))).toEqual({ ok: false, message: `The Lawn Shirt cannot be copied yet. ${disagree}` })
+    expect(await as('manager', () => duplicateProductAction(null, form(copy)))).toEqual({ ok: false, message: `The Lawn Shirt cannot be duplicated yet. ${disagree}` })
     expect(await getOfficeProduct('the-second-lawn-shirt')).toBeNull()
   })
 
