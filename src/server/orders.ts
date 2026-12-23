@@ -1,10 +1,10 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, isNotNull, ne, not, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, ne, not, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { laterArrivalLine, laterArrivalRefusal, returnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
-import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
+import { MAX_ADDRESSES, MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryOptions, dispatchDate, expressOffered, isRemote, pinListed } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderNumberFor } from '@/lib/ids'
@@ -28,7 +28,7 @@ import { ONE_SIZE } from '@/lib/sizes'
 import { istDay } from '@/lib/working-days'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
-import { dropCode, emptyCart, getCart, type CartView } from './cart'
+import { dropCode, getCart, takeOrdered, type CartView } from './cart'
 import { db, type Tx } from './db/client'
 import {
   addresses,
@@ -46,7 +46,7 @@ import {
   type AddressSnapshot,
   type PaymentEvent,
 } from './db/schema'
-import { codBlocked } from './cod-blocks'
+import { codBlockedFor } from './cod-blocks'
 import { codeRefusedNow, discountChoices, pricingLines, type DiscountCustomer } from './discounts'
 import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
@@ -54,8 +54,9 @@ import { noticeNewOrder, noticeRefundDue } from './office-notices'
 import { subscribe } from './newsletter'
 import { categoryShown, variantOffered } from './off-shop'
 import { lookupPinCode } from './pincode'
+import { clientAddress, takeRate, waitPhrase, type RateRule } from './rate-limit'
 import { sendsOnWhatsapp } from './senders/updates'
-import { getViewer, requireViewer } from './session'
+import { getViewer, requireViewer, type Viewer } from './session'
 import { orderInCash, type OrderInCash } from './order-in-cash'
 import { notTakingOrders } from './shop-status'
 import { getSettings } from './site'
@@ -87,8 +88,11 @@ function methodRefusal(method: PayMethod, t: Pick<Totals, 'upiAvailable' | 'codA
 
 const GSTIN_UNAVAILABLE = 'Invoices with a business GSTIN are currently unavailable. Please remove the GSTIN to place your order.'
 
-/** Raised inside the order transaction when stock ran out or the bag changed; rolls the transaction back. */
+/** Raised inside the order transaction when stock ran out; rolls the transaction back. */
 class StockShortage extends Error {}
+
+/** Raised inside the order transaction when the bag is no longer the one checked: another request emptied or changed it. */
+class BagChanged extends Error {}
 
 /** Raised inside the order transaction when an item stopped being on sale between the check and the transaction (a side turned off, a category hidden). */
 class BecameUnavailable extends Error {
@@ -100,7 +104,8 @@ class BecameUnavailable extends Error {
 /** Raised inside the order transaction when the discount code can no longer be used: its last use went to another order, say. */
 class CodeRefused extends Error {}
 
-/** Another request changed the bag (or placed the order) while this one waited for it. */
+const BAG_EMPTY = 'Your bag is empty.'
+/** Another request changed the bag while this one waited for it. */
 const BAG_CHANGED = 'Your bag has changed. Please review it and place your order again.'
 
 /** True when the bag holds exactly these lines (variant and quantity), those no longer available included. */
@@ -183,9 +188,11 @@ export const checkoutSchema = z.object({
    * lines have changed, or the total worked out now differs, the date is later or the return terms are
    * stricter (a fee, limit, price or holiday changed in the office meanwhile), nothing is reserved or
    * charged and the page says what changed instead, so the shopper gets only what they agreed to.
+   * `shownAt`: when the page was drawn, by the server's clock (`placedSinceShown`).
    */
   expected: z
     .object({
+      shownAt: z.iso.datetime().optional(),
       lines: z
         .array(z.object({ variantId: z.number().int().positive(), quantity: z.number().int().positive(), noReturns: z.boolean().optional(), exchangeOnly: z.boolean().optional() }))
         // As many as the most items an order may be allowed (Settings, Policies).
@@ -273,14 +280,53 @@ async function heldToConfirm(tx: Tx, check: ShopRules['codCheck'], customer: { u
   return earlier ? {} : held
 }
 
-/** An account's mobile number and email address, for a choice made about the customer (./cod-blocks.ts). */
-async function accountContacts(userId: string | null): Promise<(string | null)[]> {
-  if (!userId) return []
-  const [user] = await db.select({ mobile: users.mobile, email: users.email }).from(users).where(eq(users.id, userId))
-  return user ? [user.mobile, user.email] : []
+/* ───────────────────────── Place an order ───────────────────────── */
+
+/** The answer for an order that is placed already: there is nothing more to pay, and its confirmation opens. */
+const placed = (orderNumber: string): PlaceOrderResult => ({ ok: true, orderNumber, paymentId: null, next: { kind: 'complete' } })
+
+/**
+ * The order this customer has placed with exactly the items the page shows, since that page was drawn:
+ * the answer to a cash on delivery order may be lost on its way, or another tab may have placed it.
+ * "Your bag is empty" would then have them order everything again, so its confirmation opens instead.
+ */
+async function placedSinceShown(viewer: Viewer, expected: CheckoutInput['expected']): Promise<PlaceOrderResult | null> {
+  if (!expected?.shownAt || !expected.lines.length) return null
+  const since = await db
+    .select({ id: orders.id, number: orders.number })
+    .from(orders)
+    .where(and(placedBy(viewer), gte(orders.placedAt, new Date(expected.shownAt)), ne(orders.status, 'cancelled')))
+    .orderBy(desc(orders.placedAt))
+    .limit(10)
+  if (!since.length) return null
+  const lines = await db
+    .select({ orderId: orderLines.orderId, variantId: orderLines.variantId, quantity: orderLines.quantity })
+    .from(orderLines)
+    .where(inArray(orderLines.orderId, since.map((order) => order.id)))
+  const same = since.find((order) => {
+    const its = lines.filter((line) => line.orderId === order.id)
+    return its.length === expected.lines.length && expected.lines.every((e) => its.some((line) => line.variantId === e.variantId && line.quantity === e.quantity))
+  })
+  return same ? placed(same.number) : null
 }
 
-/* ───────────────────────── Place an order ───────────────────────── */
+/*
+ * How many orders are taken in an hour: stock is held, and messages are sent, the moment one is placed,
+ * so nobody can empty the shelves with a script or fill somebody else's telephone. Far more than
+ * customers place; a network counts many of them, because phones share one address through their carrier.
+ */
+export const ORDERS_AN_HOUR = { customer: 10, mobile: 10, network: 100 } as const
+
+async function orderRules(viewer: Viewer, mobile: string): Promise<RateRule[]> {
+  const windowSeconds = 60 * 60
+  // Others' orders given a customer's own number do not stop the customer, who has signed in with it.
+  const [account] = viewer.userId ? await db.select({ mobile: users.mobile }).from(users).where(eq(users.id, viewer.userId)) : []
+  return [
+    { bucket: 'order:customer', key: viewer.userId ?? viewer.sessionId, max: ORDERS_AN_HOUR.customer, windowSeconds },
+    { bucket: 'order:mobile', key: account?.mobile === mobile ? null : mobile, max: ORDERS_AN_HOUR.mobile, windowSeconds },
+    { bucket: 'order:network', key: await clientAddress(), max: ORDERS_AN_HOUR.network, windowSeconds },
+  ]
+}
 
 export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceOrderResult> {
   const parsed = checkoutSchema.safeParse(raw)
@@ -323,7 +369,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }
 
   const viewer = await requireViewer()
-  if (await codBlocked([mobile, input.email, ...(await accountContacts(viewer.userId))])) rules.payMethods = withoutCash(rules.payMethods)
+  if (await codBlockedFor({ userId: viewer.userId, mobile, email: input.email })) rules.payMethods = withoutCash(rules.payMethods)
   if (!settings.policies.guestOn && !viewer.userId) return { ok: false, message: 'Please sign in to place your order.', signIn: true }
   if (input.gstin && !settings.policies.gstinOn) {
     return { ok: false, message: GSTIN_UNAVAILABLE, fieldErrors: { gstin: GSTIN_UNAVAILABLE } }
@@ -332,8 +378,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   // Only the pieces on sale are ordered (the sellable rule, spec/SIDES.md §2.4): a bag left with
   // none says so; one whose pieces all became unavailable while the page was open says that.
   if (!cart.id || cart.lines.length === 0) {
+    const done = await placedSinceShown(viewer, input.expected)
+    if (done) return done
     if (cart.unavailable.length) return unavailableResult([], null)
-    return { ok: false, message: 'Your bag is empty.' }
+    return { ok: false, message: BAG_EMPTY }
   }
   // A piece that looks sold out may only be held by another shopper's order whose time to pay has
   // run out and that the scheduled job has not released yet: release those first, so the sale is
@@ -368,7 +416,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     if (gone.length) return unavailableResult(gone.map((l) => l.name), t.total)
     // The bag changed in another tab (a size swapped at the same price, a quantity), or a piece is
     // back on sale: the page is drawn again with the bag as it is.
-    if (!sameLineSet(input.expected.lines, cart.lines)) return { ok: false, message: BAG_CHANGED, changed: { total: t.total, lines: true } }
+    if (!sameLineSet(input.expected.lines, cart.lines)) {
+      return (await placedSinceShown(viewer, input.expected)) ?? { ok: false, message: BAG_CHANGED, changed: { total: t.total, lines: true } }
+    }
     // Return terms made stricter in the office while checkout was open: the page is drawn again with what applies now.
     const stricter = returnsRefusal({ lines: cart.lines, fee: settings.policies.returnFee, by: settings.policies.returnsBy }, { lines: input.expected.lines, fee: input.expected.returnFee, by: input.expected.returnsBy })
     if (stricter) return { ok: false, message: stricter, changed: { total: t.total, lines: true } }
@@ -400,6 +450,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     return { ok: false, message: 'Enter your UPI ID.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   }
 
+  const allowed = await takeRate(await orderRules(viewer, mobile), now)
+  if (!allowed.ok) return { ok: false, message: `Too many orders have been placed in a short time. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
+
   const shipping = snapshot(input.address, mobile)
   const billing = input.billingSame || !input.billingAddress ? null : snapshot(input.billingAddress, mobile)
   const paymentChoice: PaymentChoice =
@@ -419,8 +472,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     const held = locked
       ? await tx.select({ variantId: cartLines.variantId, quantity: cartLines.quantity }).from(cartLines).where(eq(cartLines.cartId, cart.id!))
       : []
-    if (!held.length) throw new StockShortage('Your bag is empty.')
-    if (!sameLines(cart, held)) throw new StockShortage(BAG_CHANGED)
+    if (!held.length) throw new BagChanged(BAG_EMPTY)
+    if (!sameLines(cart, held)) throw new BagChanged(BAG_CHANGED)
 
     // Checking out again replaces an earlier order still waiting for payment (a UPI request left
     // open when the shopper went back to choose another payment method, say), so the same items are
@@ -506,7 +559,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         whatsappUpdates,
         estimatedDelivery: istDay(chosen.arrives),
         dispatchBy: istDay(dispatchDate(now, rules, chosen.method)),
-        paymentDueBy: isCod ? null : new Date(now.getTime() + rules.holdMinutes * 60_000),
+        paymentDueBy: isCod ? null : minutesAfter(now, rules.holdMinutes),
         placedAt: isCod ? now : null,
         ...(isCod ? await heldToConfirm(tx, rules.codCheck, { userId: viewer.userId, mobile }, now) : {}),
       })
@@ -576,18 +629,19 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           })
           .where(eq(users.id, user.id))
         const existing = await tx.select().from(addresses).where(eq(addresses.userId, user.id))
-        const same = existing.some((a) => a.pin === shipping.pin && a.line1 === shipping.line1)
-        if (!same) {
+        const known = existing.some((a) => sameDoor(a, shipping))
+        if (!known && existing.length < MAX_ADDRESSES) {
           await tx.insert(addresses).values({ userId: user.id, ...input.address, landmark: input.address.landmark || null, mobile, isDefault: existing.length === 0 })
         }
       }
     }
     if (joins) await subscribe(tx, input.email, 'checkout')
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
-    if (isCod) await emptyCart(cart.id!, tx, cart.lines.map((l) => l.variantId))
+    if (isCod) await takeOrdered(cart.id!, cart.lines, tx)
     return { ok: true as const, order, payment: payment! }
   }).catch((error: unknown) => {
     if (error instanceof StockShortage) return { ok: false as const, message: error.message }
+    if (error instanceof BagChanged) return { ok: false as const, message: error.message, bagChanged: true }
     if (error instanceof BecameUnavailable) return { ok: false as const, message: '', becameUnavailable: error.variantIds as number[] | undefined }
     if (error instanceof CodeRefused) return { ok: false as const, message: error.message, codeRefused: true }
     throw error
@@ -595,6 +649,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   /** The total of the bag as it is after one of the refusals below, delivered and paid for as asked. */
   const totalNow = async (bag: CartView): Promise<number> => priceBag(await pricingLines(bag.lines), await discountChoices(bag.code?.code ?? null, customer), rules, pricedAs).totals.total
   if (!result.ok) {
+    if ('bagChanged' in result && result.bagChanged) return (await placedSinceShown(viewer, input.expected)) ?? { ok: false, message: result.message }
     if ('codeRefused' in result && result.codeRefused) {
       await dropCode(cart.id)
       const total = await totalNow(await getCart())
@@ -636,24 +691,65 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
   }
 
-  const started = await paymentProvider().start({
-    paymentId: result.payment.id,
-    orderNumber: result.order.number,
-    amount: t.total,
-    choice: paymentChoice,
-    customer: { name: input.address.fullName, email: input.email, mobile },
-    payee: { upiId: settings.contact.upiPayee, name: settings.contact.legalName },
+  const next = await startPayment(result.order, result.payment, paymentChoice, settings.contact)
+  return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next }
+}
+
+/** The same door: PIN code, flat and street alike, however they were typed. Checkout saves an address the account does not have yet. */
+function sameDoor(a: Pick<AddressSnapshot, 'pin' | 'line1' | 'line2'>, b: Pick<AddressSnapshot, 'pin' | 'line1' | 'line2'>): boolean {
+  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return a.pin === b.pin && plain(a.line1) === plain(b.line1) && plain(a.line2) === plain(b.line2)
+}
+
+/* ───────────────────────── Time to pay ───────────────────────── */
+
+/*
+ * An order keeps its items for the time set in Settings, Policies from the moment it is placed. A
+ * payment begun near the end of it would outlive the order, and money approved in the time the page
+ * shows would arrive for an order just given up: so each payment keeps the order at least as long as
+ * the customer has for it.
+ */
+/** The least time an order still waits once another payment for it is begun. */
+const PAYMENT_MINUTES = 10
+/** An approval in the last second has to reach the shop: the order waits this much longer than the customer. */
+const ANSWER_MINUTES = 2
+
+const minutesAfter = (at: Date, minutes: number) => new Date(at.getTime() + minutes * 60_000)
+
+/** `orders.payment_due_by`, or `until` when that is later. */
+const dueByAtLeast = (until: Date) => sql<Date>`greatest(${orders.paymentDueBy}, ${until.toISOString()}::timestamptz)`
+
+/**
+ * Asks the payment provider to take a payment that has just been written, and keeps its answer, unless
+ * something closed the payment meanwhile (the order was given up, or yet another payment begun).
+ */
+async function startPayment(
+  order: Pick<typeof orders.$inferSelect, 'id' | 'number' | 'email' | 'mobile' | 'shippingAddress' | 'paymentDueBy'>,
+  payment: Pick<typeof payments.$inferSelect, 'id' | 'amount'>,
+  choice: PaymentChoice,
+  contact: { upiPayee: string; legalName: string },
+): Promise<NextStep> {
+  const { providerRef, next } = await paymentProvider().start({
+    paymentId: payment.id,
+    orderNumber: order.number,
+    amount: payment.amount,
+    choice,
+    customer: { name: order.shippingAddress.fullName, email: order.email, mobile: order.mobile },
+    payee: { upiId: contact.upiPayee, name: contact.legalName },
   })
+  const expiresAt = 'expiresAt' in next ? new Date(next.expiresAt) : order.paymentDueBy
+  if ('expiresAt' in next) {
+    await db
+      .update(orders)
+      .set({ paymentDueBy: dueByAtLeast(minutesAfter(new Date(next.expiresAt), ANSWER_MINUTES)) })
+      .where(and(eq(orders.id, order.id), eq(orders.status, 'pending_payment')))
+  }
+  const event: PaymentEvent = { at: new Date().toISOString(), type: 'started', detail: next.kind }
   await db
     .update(payments)
-    .set({
-      providerRef: started.providerRef,
-      status: 'pending',
-      expiresAt: 'expiresAt' in started.next ? new Date(started.next.expiresAt) : result.order.paymentDueBy,
-      events: sql`${payments.events} || ${JSON.stringify([{ at: new Date().toISOString(), type: 'started', detail: started.next.kind }])}::jsonb`,
-    })
-    .where(eq(payments.id, result.payment.id))
-  return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: started.next }
+    .set({ providerRef, status: 'pending', expiresAt, events: sql`${payments.events} || ${JSON.stringify([event])}::jsonb` })
+    .where(and(eq(payments.id, payment.id), eq(payments.status, 'created')))
+  return next
 }
 
 /* ───────────────────────── Payment outcomes ───────────────────────── */
@@ -670,17 +766,15 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     const [order] = await tx.select().from(orders).where(eq(orders.id, ref.orderId)).for('update')
     const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for('update')
     if (!payment) return null
-    const unwanted =
-      payment.status === 'cancelled' || payment.status === 'expired'
-        ? 'Payment received after the order was cancelled'
-        : !order || order.status !== 'pending_payment'
-          ? 'Payment received for an order already paid or cancelled'
-          : null
-    if (outcome.kind === 'captured' && unwanted && payment.status !== 'captured') {
+    // Told again of a payment that is captured, or already marked for its refund.
+    if (payment.status === 'captured' || payment.events.some((e) => e.type === REFUND_DUE)) return null
+    const waiting = order?.status === 'pending_payment'
+    if (outcome.kind === 'captured' && !waiting) {
       // The money arrived after the order was released (its time ran out, or the shopper checked
       // out again), or after another attempt paid for it. Nothing is confirmed and the stock stays
       // as it is; the payment keeps its status so the shopper's pages stay consistent, and is
       // marked for a refund.
+      const unwanted = order?.placedAt ? 'Payment received for an order already placed' : 'Payment received after the order was cancelled'
       const at = new Date().toISOString()
       const late: PaymentEvent[] = [
         { at, type: 'captured', detail: outcome.detail },
@@ -694,10 +788,11 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
       console.error(`[payments] ${payment.id}: ${unwanted.toLowerCase()}; refund due`)
       return null
     }
-    // A bank may report a payment taken after first declining it; while the order waits, it counts.
-    const open = ['created', 'pending'].includes(payment.status) || (outcome.kind === 'captured' && payment.status === 'failed')
-    if (!open) return null
-    if (!order || order.status !== 'pending_payment') return null
+    if (!order || !waiting) return null
+    // While the order waits, the first money to arrive pays for it, whichever attempt brings it: one a bank
+    // declined first, or a UPI request still open in the customer's app after they chose another way here.
+    const open = ['created', 'pending'].includes(payment.status)
+    if (!open && outcome.kind !== 'captured') return null
     const event: PaymentEvent = {
       at: new Date().toISOString(),
       type: outcome.kind,
@@ -705,7 +800,8 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     }
     const events = sql`${payments.events} || ${JSON.stringify([event])}::jsonb`
     if (outcome.kind === 'captured') {
-      await tx.update(payments).set({ status: 'captured', cardLast4: outcome.cardLast4 ?? payment.cardLast4, events }).where(eq(payments.id, payment.id))
+      await tx.update(payments).set({ status: 'captured', failureReason: null, cardLast4: outcome.cardLast4 ?? payment.cardLast4, events }).where(eq(payments.id, payment.id))
+      await withdrawOpenPayments(tx, order.id)
       await tx
         .update(orders)
         .set({ status: 'confirmed', paymentStatus: 'paid', paymentMethod: payment.method, placedAt: new Date(), paymentDueBy: null })
@@ -731,8 +827,8 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
       : []
   const ordered = await via.select().from(orderLines).where(eq(orderLines.orderId, confirmed.id)).orderBy(asc(orderLines.id))
   if (cartRow[0]) {
-    // Only the lines ordered leave the bag; a line no longer available stays until it is removed (§13.4).
-    await emptyCart(cartRow[0].id, via, ordered.flatMap((l) => (l.variantId ? [l.variantId] : [])))
+    // Only what was ordered leaves the bag; a line no longer available stays until it is removed (§13.4).
+    await takeOrdered(cartRow[0].id, ordered, via)
   }
   await sendOrderConfirmation({
     email: confirmed.email,
@@ -755,6 +851,13 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
   await noticeNewOrder(cashOnDelivery ? { ...confirmed, paymentMethod: 'cod' } : confirmed, via)
 }
 
+/** What is answered when an order no longer waits for its payment: paid for or placed meanwhile (in another tab, or by a request whose answer was lost), its confirmation opens. */
+async function notWaiting(orderNumber: string): Promise<PlaceOrderResult> {
+  const order = await getOrderForViewer(orderNumber)
+  if (order?.placedAt) return placed(order.number)
+  return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
+}
+
 /**
  * Another payment method for an order waiting for its payment: a fresh payment attempt, or cash on
  * delivery, which confirms the order at once with its fee added. `expectedTotal` is what the page
@@ -764,10 +867,10 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
 export async function retryPayment(orderNumber: string, raw: unknown, expectedTotal?: unknown): Promise<PlaceOrderResult> {
   const parsed = paymentSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, message: 'Choose a payment method.' }
+  const order = await getOrderForViewer(orderNumber)
+  if (!order || order.status !== 'pending_payment') return notWaiting(orderNumber)
   const paused = await notTakingOrders()
   if (paused) return { ok: false, message: paused, notTaking: true }
-  const order = await getOrderForViewer(orderNumber)
-  if (!order || order.status !== 'pending_payment') return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
   if (order.paymentDueBy && order.paymentDueBy < new Date()) {
     await expireStaleOrders()
     return { ok: false, message: 'Your payment session has expired, so your items are no longer reserved. Please check out again.' }
@@ -775,7 +878,7 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
   const choice = parsed.data
   const settings = await getSettings()
   const rules = shopRules(settings)
-  if (await codBlocked([order.mobile, order.email, ...(await accountContacts(order.userId))])) rules.payMethods = withoutCash(rules.payMethods)
+  if (await codBlockedFor(order)) rules.payMethods = withoutCash(rules.payMethods)
   const inCash = choice.method === 'cod' ? await orderInCash(order, rules) : null
   const refusal = methodRefusal(choice.method, inCash?.totals ?? orderTotals(order, rules), order.shippingAddress.pin, rules)
   if (refusal) return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
@@ -783,7 +886,7 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
-  const payment = await retryingTransaction(async (tx) => {
+  const begun = await retryingTransaction(async (tx) => {
     const [current] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, order.id)).for('update')
     if (current?.status !== 'pending_payment') return null
     await withdrawOpenPayments(tx, order.id)
@@ -798,24 +901,16 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
         events: [{ at: new Date().toISOString(), type: 'created' }],
       })
       .returning()
-    await tx.update(orders).set({ paymentStatus: 'pending', paymentMethod: choice.method }).where(eq(orders.id, order.id))
-    return created ?? null
+    const [held] = await tx
+      .update(orders)
+      .set({ paymentStatus: 'pending', paymentMethod: choice.method, paymentDueBy: dueByAtLeast(minutesAfter(new Date(), PAYMENT_MINUTES)) })
+      .where(eq(orders.id, order.id))
+      .returning()
+    return created && held ? { payment: created, order: held } : null
   })
-  if (!payment) return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
-  const started = await paymentProvider().start({
-    paymentId: payment.id,
-    orderNumber: order.number,
-    amount: order.total,
-    choice: paymentChoice,
-    customer: { name: order.shippingAddress.fullName, email: order.email, mobile: order.mobile },
-    payee: { upiId: settings.contact.upiPayee, name: settings.contact.legalName },
-  })
-  // Still 'created' unless something closed it meanwhile (the order expired, or yet another attempt).
-  await db
-    .update(payments)
-    .set({ providerRef: started.providerRef, status: 'pending', expiresAt: 'expiresAt' in started.next ? new Date(started.next.expiresAt) : order.paymentDueBy })
-    .where(and(eq(payments.id, payment.id), eq(payments.status, 'created')))
-  return { ok: true, orderNumber: order.number, paymentId: payment.id, next: started.next }
+  if (!begun) return notWaiting(orderNumber)
+  const next = await startPayment(begun.order, begun.payment, paymentChoice, settings.contact)
+  return { ok: true, orderNumber: order.number, paymentId: begun.payment.id, next }
 }
 
 /**
@@ -872,7 +967,7 @@ async function payInCash(order: OrderView, inCash: OrderInCash, rules: ShopRules
     await dropCode(repriced?.cartId ?? null)
     return codeRefusedResult(result.message, (await orderInCash(order, rules)).totals.total)
   }
-  if (!result) return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
+  if (!result) return notWaiting(order.number)
   await confirmOrdered({ ...result.confirmed, whatsappUpdates: order.whatsappUpdates }, true)
   return { ok: true, orderNumber: order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
 }
@@ -888,7 +983,7 @@ function discountColumns(discount: AppliedDiscount | null, t: Pick<Totals, 'deli
   }
 }
 
-/** Only one payment attempt is open at a time: an earlier one (a UPI request still waiting in the app, say) is withdrawn, so approving it later cannot pay for the order twice (see applyPaymentOutcome). */
+/** Only one payment attempt is open at a time: an earlier one (a UPI request still waiting in the app, say) is withdrawn. Approved all the same, it pays for the order while that waits, and is refunded once the order has been paid for (applyPaymentOutcome). */
 export async function withdrawOpenPayments(tx: Tx, orderId: string): Promise<void> {
   await tx
     .update(payments)
@@ -910,14 +1005,14 @@ async function asksForWhatsapp(userId: string | null): Promise<boolean> {
   return Boolean(user?.consent)
 }
 
+/** The orders this browser or account placed. */
+const placedBy = (viewer: Viewer) => (viewer.userId ? or(eq(orders.userId, viewer.userId), eq(orders.sessionId, viewer.sessionId)) : eq(orders.sessionId, viewer.sessionId))
+
 /** The order if the viewer placed it (signed in, or in this browser session). Request-time. */
 export async function getOrderForViewer(number: string) {
   const viewer = await getViewer()
   if (!viewer) return null
-  const owner = viewer.userId
-    ? or(eq(orders.userId, viewer.userId), eq(orders.sessionId, viewer.sessionId))
-    : eq(orders.sessionId, viewer.sessionId)
-  const [order] = await db.select().from(orders).where(and(eq(orders.number, number), owner)).limit(1)
+  const [order] = await db.select().from(orders).where(and(eq(orders.number, number), placedBy(viewer))).limit(1)
   if (!order) return null
   const [lines, paymentRows, refundRows, shipmentRows, returnRows, [first]] = await Promise.all([
     db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id)),
@@ -938,6 +1033,24 @@ export async function getOrderForViewer(number: string) {
     // The order a replacement was sent for.
     replaces: first?.number ?? null,
   }
+}
+
+/**
+ * The number of the order a customer has placed since one that was given up unpaid, whether placing it
+ * replaced the first or the first had run out by then; null when there is none. It may wait for its own
+ * payment: /order/[number] opens that.
+ */
+export async function newerOrder(order: Pick<OrderView, 'status' | 'placedAt' | 'createdAt'>): Promise<string | null> {
+  if (order.status !== 'cancelled' || order.placedAt) return null
+  const viewer = await getViewer()
+  if (!viewer) return null
+  const [newer] = await db
+    .select({ number: orders.number })
+    .from(orders)
+    .where(and(placedBy(viewer), gt(orders.createdAt, order.createdAt), ne(orders.status, 'cancelled')))
+    .orderBy(desc(orders.createdAt))
+    .limit(1)
+  return newer?.number ?? null
 }
 
 export async function getPaymentForViewer(paymentId: string) {

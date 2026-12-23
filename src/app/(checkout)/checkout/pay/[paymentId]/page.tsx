@@ -43,9 +43,7 @@ async function PaymentContent({ params }: { params: Params }) {
   await connection()
   const [view, settings] = await Promise.all([getPaymentPage(paymentId), getSettings()])
   if (!view) notFound()
-  if (view.status === 'captured' || view.method === 'cod' || ['confirmed', 'packed', 'shipped', 'out_for_delivery', 'delivered'].includes(view.order.status)) {
-    redirect(`/order/${view.order.number}`)
-  }
+  if (view.status === 'captured' || view.method === 'cod' || view.order.placed) redirect(`/order/${view.order.number}`)
   return (
     <PaymentView
       key={view.paymentId}

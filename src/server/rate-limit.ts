@@ -9,8 +9,8 @@ import { rateLimitHits } from './db/schema'
 import { env } from './env'
 
 /**
- * Limits on how often something can be tried: sign-in codes, passwords, order tracking, Notify me,
- * the newsletter and search. Attempts are counted in the database (rate_limit_hits), so a limit
+ * Limits on how often something can be tried: sign-in codes, passwords, orders, order tracking,
+ * Notify me, the newsletter and search. Attempts are counted in the database (rate_limit_hits), so a limit
  * holds across server instances and restarts. What is counted (a mobile number, an email address,
  * a session, a network address) is stored only as an HMAC.
  *

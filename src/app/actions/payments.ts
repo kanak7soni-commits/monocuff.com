@@ -4,12 +4,17 @@ import { refresh } from 'next/cache'
 import { isUuid } from '@/lib/ids'
 import { receivedTooLate } from '@/lib/refunds'
 import { isTestPayments } from '@/server/env'
-import { applyPaymentOutcome, expireStaleOrders, getPaymentForViewer } from '@/server/orders'
+import { applyPaymentOutcome, expireStaleOrders, getPaymentForViewer, newerOrder } from '@/server/orders'
 
 export interface PaymentStatusView {
   status: 'created' | 'pending' | 'captured' | 'failed' | 'cancelled' | 'expired'
   orderNumber: string
-  orderStatus: string
+  /** The order has been placed, by this payment or another: its confirmation tells of it. */
+  placed: boolean
+  /** The order still waits for its payment, by this or another method. */
+  payable: boolean
+  /** The number of the order the customer placed since, once this one has been given up unpaid. */
+  replacedBy: string | null
   failureReason: string | null
   /** The money arrived after the order was given up, so it is refunded. */
   refundDue: boolean
@@ -27,7 +32,9 @@ export async function paymentStatusAction(paymentId: string): Promise<PaymentSta
   return {
     status: expired ? 'expired' : payment.status,
     orderNumber: order.number,
-    orderStatus: order.status,
+    placed: order.placedAt !== null,
+    payable: order.status === 'pending_payment',
+    replacedBy: await newerOrder(order),
     failureReason: payment.failureReason,
     refundDue: receivedTooLate([payment]) > 0,
     expiresAt: payment.expiresAt?.toISOString() ?? null,

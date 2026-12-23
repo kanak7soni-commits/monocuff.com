@@ -7,6 +7,7 @@ import { namesApart, type PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { pinListed } from '@/lib/delivery'
 import { formerContactsAfter } from '@/lib/former-contacts'
+import { MAX_ADDRESSES } from '@/lib/order-limits'
 import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import type { RefundPayee } from '@/lib/refunds'
 import { courierChargeOf, type CourierCharge } from '@/lib/return-terms'
@@ -29,7 +30,6 @@ import { normaliseOrderNumber, NUMBER_PROBLEM, searchLimit } from './track'
  * the session and touches only rows that belong to them; nothing takes a user id from outside.
  */
 
-export const MAX_ADDRESSES = 10
 
 type Failure = { ok: false; message: string; fieldErrors?: Record<string, string> }
 

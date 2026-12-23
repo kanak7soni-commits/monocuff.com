@@ -9,7 +9,6 @@ import {
   getAccountDetails,
   listAccountReturns,
   listAddresses,
-  MAX_ADDRESSES,
   ordersInAnotherAccount,
   paymentsForOrders,
   saveAddress,
@@ -19,6 +18,7 @@ import {
 import { listOrdersForUser } from '@/server/orders'
 import { privatePathVerdict } from '@/server/private-paths'
 import { formatWeekdayDate } from '@/lib/dates'
+import { MAX_ADDRESSES } from '@/lib/order-limits'
 import { getBookable } from '@/server/admin/return-changes'
 import { getReturnable, requestReturn, returnsCloseOn } from '@/server/returns'
 import { requireViewer, signInAs } from '@/server/session'

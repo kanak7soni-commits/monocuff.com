@@ -552,6 +552,73 @@ test.describe('checkout', () => {
     await expect(page.getByRole('heading', { name: 'This order has been replaced' })).toBeVisible()
     await expect(testPanel(page)).toHaveCount(0)
     await check(page)
+    // Its new order is named, and opens where it stands: at its payment.
+    const [newer] = await db<{ number: string; payment: string }[]>`select o.number, p.id as payment from orders o join payments p on p.order_id = o.id where p.method = 'card' order by o.created_at desc limit 1`
+    await expect(main(page).getByText(`Your new order is ${newer!.number}.`)).toBeVisible()
+    await page.getByRole('link', { name: 'View your new order' }).click()
+    await page.waitForURL(`**/checkout/pay/${newer!.payment}`)
+  })
+
+  test('a payment page left open in another tab opens the confirmation once the order is paid for', async ({ page, context }) => {
+    const drawer = await addToBag(page, 'the-pinstripe-shirt', 'XL')
+    await goToCheckout(page, drawer)
+    await fillContactAndAddress(page)
+    await main(page).getByLabel('UPI ID').fill('meera@okhdfcbank')
+    await placeButton(page).click()
+    await page.waitForURL(/\/checkout\/pay\//)
+    await testPanel(page).getByRole('button', { name: 'Decline payment' }).click()
+    const unsuccessful = { name: 'Your payment was unsuccessful' }
+    await expect(page.getByRole('heading', unsuccessful)).toBeVisible()
+
+    // Two more tabs of the same payment; the order is paid for in the second.
+    const [second, third] = [await context.newPage(), await context.newPage()]
+    for (const tab of [second, third]) {
+      await tab.goto(page.url())
+      await expect(tab.getByRole('heading', unsuccessful)).toBeVisible()
+    }
+    await expect(async () => {
+      await second.getByRole('button', { name: 'Try again' }).click()
+      await expect(second.getByRole('heading', { name: 'Approve the payment in your UPI app' })).toBeVisible({ timeout: 5_000 })
+    }).toPass()
+    await testPanel(second).getByRole('button', { name: 'Approve payment' }).click()
+    const number = await expectConfirmation(second, 'Meera')
+
+    // The first asks to try again; the third is only looked at again.
+    await page.getByRole('button', { name: 'Try again' }).click()
+    expect(await expectConfirmation(page, 'Meera')).toBe(number)
+    await third.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    expect(await expectConfirmation(third, 'Meera')).toBe(number)
+    await second.close()
+    await third.close()
+  })
+
+  test('a cash on delivery order whose answer is lost opens its confirmation when it is asked for again', async ({ page }) => {
+    const before = await stockOf('the-pinstripe-shirt', 'XL')
+    const drawer = await addToBag(page, 'the-pinstripe-shirt', 'XL')
+    await goToCheckout(page, drawer)
+    await fillContactAndAddress(page)
+    await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+
+    // The order reaches the shop, and the connection is lost before the answer comes back.
+    let lost = 0
+    await page.route(/\/checkout$/, async (route) => {
+      if (route.request().method() !== 'POST' || lost) return route.fallback()
+      lost += 1
+      await route.fetch()
+      await route.abort('connectionreset')
+    })
+    await placeButton(page).click()
+    const problem = main(page).getByRole('alert').filter({ hasText: 'The connection was lost before we could confirm your order.' })
+    await expect(problem).toBeVisible()
+    await expect(problem).toContainText('If your order has already been placed, its confirmation will open.')
+    expect(await stockOf('the-pinstripe-shirt', 'XL')).toBe(before - 1)
+    await check(page)
+
+    await placeButton(page).click()
+    const number = await expectConfirmation(page, 'Meera')
+    expect(await stockOf('the-pinstripe-shirt', 'XL')).toBe(before - 1)
+    const [placed] = await db`select count(*)::int as orders from orders o where o.session_id = (select session_id from orders where number = ${number})`
+    expect(placed!.orders).toBe(1)
   })
 
   test('a guest who creates an account from the confirmation keeps the order', async ({ page }) => {

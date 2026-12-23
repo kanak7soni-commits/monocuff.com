@@ -228,7 +228,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       >
         <PayMethodsField />
         <SettingField name="upiMaxPerTransaction" label="Maximum UPI payment" kind="rupees" />
-        <SettingField name="holdMinutes" label="Time to pay online" kind="number" unit="minutes" hint="How long items are reserved while a customer pays, 10 to 60 minutes. An order not paid for in this time is cancelled and its items return to stock." />
+        <SettingField name="holdMinutes" label="Time to pay online" kind="number" unit="minutes" hint="How long items are reserved while a customer pays, 10 to 60 minutes. An order not paid for in this time is cancelled and its items return to stock. A customer who starts another payment near the end has up to 10 minutes to complete it." />
       </Section>
 
       <Section id="policies-cod" title="Cash on delivery" description="The minimum and maximum apply to the order total, including delivery but not the cash on delivery fee.">

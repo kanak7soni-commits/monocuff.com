@@ -15,7 +15,7 @@ import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
 import type { ShopRules } from '@/lib/shop-rules'
 import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
-import { totalChangedRefusal } from '@/lib/checkout-changes'
+import { ORDER_ANSWER_LOST, totalChangedRefusal } from '@/lib/checkout-changes'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { DiscountCode } from '@/ui/DiscountCode'
@@ -337,7 +337,7 @@ export function CheckoutForm({
       deliveryMethod,
       payment: paymentInput(payment, method),
       // What this page shows, so a piece that became unavailable, or a date that moved, meanwhile is caught before anything is charged (§13.3).
-      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly })), total: totals.total, arrives: arrivesDay, returnFee: words.returnTerms.fee, returnsBy: words.returnTerms.by },
+      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly })), total: totals.total, arrives: arrivesDay, returnFee: words.returnTerms.fee, returnsBy: words.returnTerms.by, shownAt: nowIso },
     }
     startPlacing(async () => {
       // Only cash on delivery empties the bag at once (see EmptyBag).
@@ -346,7 +346,8 @@ export function CheckoutForm({
       try {
         result = await placeOrderAction(input)
       } catch {
-        result = { ok: false, message: 'We could not place your order. Please check your internet connection and try again.' }
+        // Paid online, nothing is lost: trying again replaces an order left waiting.
+        result = { ok: false, message: method === 'cod' ? ORDER_ANSWER_LOST : 'We could not place your order. Please check your internet connection and try again.' }
       }
       if (!result.ok) {
         markOrderPlaced(false)

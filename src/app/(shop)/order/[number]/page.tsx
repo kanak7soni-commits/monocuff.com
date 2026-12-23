@@ -34,7 +34,7 @@ import { outForDeliveryOn } from '@/lib/parcels'
 import { railPlan } from '@/lib/rails'
 import { istDay } from '@/lib/working-days'
 import { getAllProductSlugs, getProduct, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
-import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
+import { formatMobile, getOrderForViewer, newerOrder, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
 import { deliveredOn } from '@/server/returns'
 import { reaches } from '@/server/senders'
@@ -102,12 +102,9 @@ async function OrderContent({ params }: { params: Params }) {
   // An order staff took, or sent as a replacement, never came through checkout: its page is the account's.
   if (order.source !== 'shop') redirect(`/account/orders/${order.number}`)
   if (order.status === 'cancelled') {
-    const reason = order.placedAt
-      ? 'cancelled'
-      : order.payments.some((p) => p.failureReason === REPLACED_BY_NEW_ORDER)
-        ? 'replaced'
-        : 'expired'
-    return <NotCompleted order={order} reason={reason} />
+    const newer = await newerOrder(order)
+    const reason = order.placedAt ? 'cancelled' : newer || order.payments.some((p) => p.failureReason === REPLACED_BY_NEW_ORDER) ? 'replaced' : 'expired'
+    return <NotCompleted order={order} reason={reason} newer={newer} />
   }
   if (!PLACED.includes(order.status)) notFound()
 
@@ -515,7 +512,7 @@ async function youMayAlsoLike(order: OrderView, low: LowStock): Promise<{ produc
  * same bag again (nothing was charged and the items went back on sale; a payment received too late
  * is refunded), or it was cancelled after it was placed.
  */
-async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expired' | 'replaced' | 'cancelled' }) {
+async function NotCompleted({ order, reason, newer }: { order: OrderView; reason: 'expired' | 'replaced' | 'cancelled'; newer: string | null }) {
   const { number } = order
   const settings = await getSettings()
   const cs = settings.contact.clientServices
@@ -549,7 +546,7 @@ async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expi
           )}
         </p>
         <div className={styles.buttons}>
-          <Button href="/bag">Go to your bag</Button>
+          {newer ? <Button href={`/order/${newer}`}>View your new order</Button> : <Button href="/bag">Go to your bag</Button>}
           <Button href="/" variant="secondary">
             Continue shopping
           </Button>

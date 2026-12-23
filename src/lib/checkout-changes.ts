@@ -12,6 +12,9 @@ import type { ReturnWay } from './site/settings'
 
 const PLACE_AGAIN = 'You have not been charged. Please review your order and place it again.'
 
+/** Shown when the answer to a cash on delivery order never reached the page: it may have been placed all the same, and asking again then opens it (src/server/orders.ts). */
+export const ORDER_ANSWER_LOST = 'The connection was lost before we could confirm your order. Please try again. If your order has already been placed, its confirmation will open.'
+
 type Line = { variantId: number; quantity: number }
 
 /** True when both hold the same sizes in the same quantities, in any order. */

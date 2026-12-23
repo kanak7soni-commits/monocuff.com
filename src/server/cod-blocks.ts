@@ -1,8 +1,8 @@
 import 'server-only'
 
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { db, type Tx } from './db/client'
-import { codBlocks } from './db/schema'
+import { codBlocks, users } from './db/schema'
 
 /**
  * Customers who are not offered cash on delivery (the customer's page in the office). The choice is
@@ -13,6 +13,12 @@ export async function codBlocked(contacts: readonly (string | null | undefined)[
   if (!known.length) return false
   const [row] = await tx.select({ contact: codBlocks.contact }).from(codBlocks).where(inArray(codBlocks.contact, known)).limit(1)
   return Boolean(row)
+}
+
+/** The same for an order, or for the customer at checkout: by its own mobile number and email address, and by those of the account that places it. */
+export async function codBlockedFor(order: { userId: string | null; mobile: string | null; email: string | null }): Promise<boolean> {
+  const [account] = order.userId ? await db.select({ mobile: users.mobile, email: users.email }).from(users).where(eq(users.id, order.userId)) : []
+  return codBlocked([order.mobile, order.email, account?.mobile, account?.email])
 }
 
 export async function setCodBlocked(tx: Tx, contacts: readonly (string | null | undefined)[], blocked: boolean): Promise<void> {

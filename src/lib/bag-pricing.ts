@@ -21,7 +21,7 @@ import {
   type ShownCode,
 } from './discounts'
 import type { GstRule } from './gst'
-import type { Paise } from './money'
+import { rupees, type Paise } from './money'
 import { deliveryFeeFor, totals, type PricedLineInput, type PricingRules, type Totals, type TotalsOptions } from './pricing'
 import type { ShopRules } from './shop-rules'
 
@@ -92,6 +92,35 @@ export interface BagFigures extends DiscountWords {
   leftOutInCash: string | null
 }
 
+const wholeRupees = (amount: Paise): Paise => Math.ceil(amount / rupees(1)) * rupees(1)
+
+/**
+ * How much more really brings free delivery, from the `short` that the goods lack now. A discount is
+ * worked out again with what is added: at 10% off, a bag ₹99 short needs ₹110 more. So the bag is priced
+ * with one more item of that price, both one the discounts cover as they do the dearest item there and
+ * one they do not, and the least whole rupees are found that deliver either of them free. 0, and the bag
+ * says nothing, when nothing near it would.
+ */
+function enoughForFree(short: Paise, lines: readonly BagPricingLine[], choices: DiscountChoices, rules: Rules, options: Options): Paise {
+  const dearest = lines.reduce((top, line) => (line.unitPrice > top.unitPrice ? line : top))
+  const either = [dearest, { ...dearest, productId: -1, categoryId: -1, onSale: true }]
+  const isFree = (price: Paise) => either.every((item) => priceBag([...lines, { ...item, key: -1, unitPrice: price, quantity: 1 }], choices, rules, options).totals.deliveryFee === 0)
+  let enough = wholeRupees(short)
+  if (isFree(enough)) return enough
+  let less = enough
+  for (let doubled = 0; !isFree(enough); doubled++) {
+    if (doubled === 3) return 0
+    less = enough
+    enough *= 2
+  }
+  while (enough - less > rupees(1)) {
+    const middle = wholeRupees((less + enough) / 2)
+    if (isFree(middle)) enough = middle
+    else less = middle
+  }
+  return enough
+}
+
 /** `priceBag()` in the words of the bag and checkout. `shown` are the codes shown in the shop. */
 export function bagFigures(lines: readonly BagPricingLine[], choices: DiscountChoices & { shown: readonly CodeStanding[] }, rules: Rules, options: Options): BagFigures {
   const { applied, code, totals: priced } = priceBag(lines, choices, rules, options)
@@ -99,9 +128,9 @@ export function bagFigures(lines: readonly BagPricingLine[], choices: DiscountCh
   const saves = applied?.saves ?? 0
   // Free delivery by an offer may be nearer than the shop's own threshold: the line names the smaller amount.
   const offered = priced.deliveryFee > 0 ? freeDeliveryShort(choices.offers, lines, options.now, saves, terms) : null
-  const shortfall = offered === null ? priced.freeDeliveryShortfall : Math.min(offered, priced.freeDeliveryShortfall || offered)
+  const nearest = offered === null ? priced.freeDeliveryShortfall : Math.min(offered, priced.freeDeliveryShortfall || offered)
   return {
-    totals: { ...priced, freeDeliveryShortfall: shortfall },
+    totals: { ...priced, freeDeliveryShortfall: nearest > 0 ? enoughForFree(nearest, lines, choices, rules, options) : 0 },
     shares: applied?.byLine ?? new Map(),
     discount: applied ? { code: applied.code, label: discountRowLabel(applied), amount: applied.amount } : null,
     code,

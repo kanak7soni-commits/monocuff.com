@@ -18,9 +18,9 @@ import { receivedTooLate } from '@/lib/refunds'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import type { ShopStatus } from '@/lib/site/shop-status'
-import { codBlocked } from './cod-blocks'
+import { codBlockedFor } from './cod-blocks'
 import { orderInCash } from './order-in-cash'
-import { getPaymentForViewer, paymentProvider } from './orders'
+import { getPaymentForViewer, newerOrder, paymentProvider } from './orders'
 import { readShopStatus } from './shop-status'
 import { getSettings } from './site'
 
@@ -66,6 +66,8 @@ export interface PaymentPageView {
   codLeavesOut: string | null
   /** Why the shop is not taking orders (Settings, Shop status), or null: this payment may finish, but no other is started. */
   notTaking: ShopStatus | null
+  /** The number of the order the customer placed since, once this one has been given up unpaid; null otherwise. */
+  replacedBy: string | null
   /** "Need help?": customer care on WhatsApp (null while it is not offered) and by telephone. */
   help: { whatsappHref: string | null; phone: string; phoneHref: string }
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
@@ -74,7 +76,8 @@ export interface PaymentPageView {
   refundTime: string
   order: {
     number: string
-    status: string
+    /** It has been placed, by this payment or another: its own page tells of it from then on. */
+    placed: boolean
     /** The stock is held until then (ISO); null once paid or cancelled. */
     paymentDueBy: string | null
     /** The order is unpaid and there is still time to pay, by this or another method. */
@@ -100,7 +103,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
   // A payment recorded by staff has no page of its own: there was nothing to approve.
   if (!isPayMethod(payment.method)) return null
   const provider = paymentProvider()
-  const [settings, shop, noCash] = await Promise.all([getSettings(), readShopStatus(now), codBlocked([order.mobile, order.email])])
+  const [settings, shop, noCash, replacedBy] = await Promise.all([getSettings(), readShopStatus(now), codBlockedFor(order), newerOrder(order)])
   const payee = { upiId: settings.contact.upiPayee, name: settings.contact.legalName }
   const rules = shopRules(settings)
   const { whatsappHref, phoneHref } = derivedSettings(settings)
@@ -149,12 +152,13 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     codDiscountLabel: inCash.discountLabel,
     codLeavesOut: inCash.leftOut,
     notTaking: shop.mode === 'open' ? null : shop,
+    replacedBy,
     help: { whatsappHref, phone: settings.contact.clientServices.phone, phoneHref },
     refundWindow: settings.policies.promises.refundWindow,
     refundTime: orderMoney({ ...order, payments: [payment], refunds: order.refunds.filter((r) => r.paymentId === payment.id) }, settings.policies.promises).refundTime,
     order: {
       number: order.number,
-      status: order.status,
+      placed: order.placedAt !== null,
       paymentDueBy: order.paymentDueBy?.toISOString() ?? null,
       payable: order.status === 'pending_payment' && !orderTimeUp,
       total: order.total,

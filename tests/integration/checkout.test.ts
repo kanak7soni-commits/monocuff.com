@@ -4,7 +4,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
-import { addresses, orders, outbox, payments, products, refunds, users, variants } from '@/server/db/schema'
+import { addresses, orders, outbox, payments, products, rateLimitHits, refunds, users, variants } from '@/server/db/schema'
 import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction } from '@/app/actions/payments'
 import { addToBag, getCart } from '@/server/cart'
@@ -24,7 +24,11 @@ beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env, stdio: 'pipe' })
 })
 
-beforeEach(() => jar.clear())
+beforeEach(async () => {
+  jar.clear()
+  // Every test places its orders with one mobile number, far more in an hour than a customer may.
+  await db.delete(rateLimitHits)
+})
 
 /** A size of a product, in its first colour. */
 async function variantId(slug: string, size: string) {

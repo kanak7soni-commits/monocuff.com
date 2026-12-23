@@ -106,6 +106,35 @@ describe('what the bag says', () => {
     expect(figures([shirt(1, 849)], { offers: [freeDelivery(799)] }).totals.freeDeliveryShortfall).toBe(0)
   })
 
+  it('names an amount that really brings free delivery, with the discount worked out again', () => {
+    const more = (lines: BagPricingLine[], given: Parameters<typeof figures>[1]) => figures(lines, given).totals.freeDeliveryShortfall
+    const deliveredWith = (lines: BagPricingLine[], price: number, given: Parameters<typeof figures>[1]) => figures([...lines, shirt(99, price)], given).totals.deliveryFee === 0
+    const bag = [shirt(1, 1_000)]
+    const ten = { entered: { code: 'TEN', standing: code('TEN', percent(3, 10)) } }
+    // ₹900 after the code: ₹99 short, but a tenth comes off what is added too.
+    expect(deliveredWith(bag, 99, ten)).toBe(false)
+    expect(more(bag, ten)).toBe(rupees(110))
+    expect(deliveredWith(bag, 110, ten)).toBe(true)
+    expect(deliveredWith(bag, 109, ten)).toBe(false)
+    // A percentage up to a most: once it is reached, nothing comes off what is added.
+    const capped = { entered: { code: 'CAP', standing: code('CAP', offer(3, { type: 'percent', percent: 50, cap: rupees(200) })) } }
+    expect(more([shirt(1, 1_100)], capped)).toBe(rupees(99))
+    // The third shirt of three is free while it is the lowest priced: ₹199 more would bring nothing.
+    const third = { offers: [offer(4, { type: 'getfree', buy: 2, free: 1 })] }
+    expect(more([shirt(1, 400), shirt(2, 400)], third)).toBe(rupees(599))
+    // An item of ₹5 is not given free, for that would bring the delivery fee back.
+    expect(more([shirt(1, 500), shirt(2, 494)], third)).toBe(rupees(5))
+    // With a small fee it is, and nothing near ₹25 brings free delivery: the bag does not speak of it.
+    expect(figures([shirt(1, 487), shirt(2, 487)], third, { ...STARTING_RULES, standardFee: rupees(20) }).totals).toMatchObject({ deliveryFee: rupees(20), freeDeliveryShortfall: 0 })
+    // Never part of a rupee.
+    expect(figures([{ ...shirt(1, 0), unitPrice: 849_50 }], {}).totals.freeDeliveryShortfall).toBe(rupees(150))
+    // Free delivery by an offer, which another offer would take the place of: the shop's own threshold is what counts.
+    const either = { offers: [freeDelivery(799), percent(5, 11)] }
+    const amount = more([shirt(1, 699)], either)
+    expect(amount).toBeGreaterThan(rupees(300))
+    expect(deliveredWith([shirt(1, 699)], amount / 100, either)).toBe(true)
+  })
+
   it('offers the codes shown in the shop that save more than the bag saves now, without the one entered', () => {
     const [ten, five] = [code('TEN', percent(3, 10)), code('FIVE', percent(4, 5))]
     expect(figures([shirt(1, 1_199)], { shown: [ten, five] }).codes.map((one) => one.code)).toEqual(['TEN', 'FIVE'])

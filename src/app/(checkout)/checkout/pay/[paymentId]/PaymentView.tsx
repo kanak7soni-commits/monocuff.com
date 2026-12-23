@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode
 import { retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction, testPaymentOutcomeAction, type PaymentStatusView } from '@/app/actions/payments'
 import { formatINR } from '@/lib/money'
+import { ORDER_ANSWER_LOST } from '@/lib/checkout-changes'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { formatCountdown } from '@/lib/sign-in'
 import type { PaymentPageView } from '@/server/payment-page'
@@ -35,6 +36,9 @@ const LATE_POLL_MS = 10_000
 const LATE_POLLS = 60
 const UPI_WINDOW_SECONDS = 5 * 60
 
+/** Said when the answer never came: a payment is begun again; an order in cash on delivery may have been placed, and is then found when it is asked for again. */
+const PAYMENT_LOST = 'We could not start your payment. Please check your internet connection and try again.'
+
 type Status = PaymentStatusView['status']
 
 export interface PaymentViewProps {
@@ -49,8 +53,8 @@ export interface PaymentViewProps {
 /**
  * The live payment page. Polls paymentStatusAction every 3 seconds while the payment is open and
  * the page is visible, counts down to the provider's expiry (measured against the server's clock),
- * moves on to the confirmation once the money is in, and offers "Try again" and other payment
- * methods when an attempt fails or runs out of time.
+ * moves on to the confirmation once the order is placed, by this payment or in another tab, and offers
+ * "Try again" and other payment methods when an attempt fails or runs out of time.
  */
 export function PaymentView({ view, testMode, cardNames, netbankingBanks }: PaymentViewProps) {
   const router = useRouter()
@@ -58,6 +62,8 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
   const [failureReason, setFailureReason] = useState(view.failureReason)
   const [refundDue, setRefundDue] = useState(view.refundDue)
   const [orderPayable, setOrderPayable] = useState(view.order.payable)
+  const [placed, setPlaced] = useState(false)
+  const [replacedBy, setReplacedBy] = useState(view.replacedBy)
   const [expiresAt, setExpiresAt] = useState(view.expiresAt)
   const [choosing, setChoosing] = useState(false)
   const [choice, setChoice] = useState<PaymentState>({
@@ -83,12 +89,14 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
   const apply = useCallback(
     (result: PaymentStatusView | null) => {
       if (!result) return
-      if (result.status === 'captured' || ['confirmed', 'packed', 'shipped', 'out_for_delivery', 'delivered'].includes(result.orderStatus)) {
-        setStatus('captured')
+      if (result.placed) {
+        setPlaced(true)
+        setStatus(result.status)
         router.replace(`/order/${result.orderNumber}`)
         return
       }
-      if (result.orderStatus === 'cancelled') setOrderPayable(false)
+      setOrderPayable(result.payable)
+      setReplacedBy(result.replacedBy)
       setExpiresAt(result.expiresAt)
       setFailureReason(result.failureReason)
       setRefundDue(result.refundDue)
@@ -108,14 +116,21 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     }
   }, [apply, view.paymentId])
 
-  // Poll while the payment is open and the page is in view, and for a while after its time has run out.
+  // A page gone back to is shown as it was left (React keeps it): ask how the payment stands now.
+  const shown = useRef(false)
+  useEffect(() => {
+    if (shown.current) void poll()
+    shown.current = true
+  }, [poll])
+
+  // Poll while the payment is open and the page is in view, and for a while after its time has run out. Any other
+  // payment is asked about once each time the page comes back into view: another tab may have paid for the order.
   const late = status === 'expired' && !refundDue
   useEffect(() => {
-    if (!open && !late) return
     let timer: ReturnType<typeof setInterval> | null = null
-    let left = open ? Infinity : LATE_POLLS
+    let left = open ? Infinity : late ? LATE_POLLS : 0
     const start = () => {
-      if (timer || document.visibilityState !== 'visible') return
+      if (timer || left <= 0 || document.visibilityState !== 'visible') return
       timer = setInterval(() => {
         if (left-- > 0) void poll()
         else stop()
@@ -169,13 +184,14 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     setRetryError(null)
     startRetry(async () => {
       const result = await retryPaymentAction(view.order.number, payment, expectedTotal).catch(() => null)
-      if (!result) {
-        setRetryError({ message: 'We could not start the payment. Please try again.' })
-        return
-      }
-      if (!result.ok) {
-        setRetryError({ message: result.message, field: result.fieldErrors ? Object.keys(result.fieldErrors)[0] : undefined })
-        if (/run out|no longer/i.test(result.message)) setOrderPayable(false)
+      if (!result?.ok) {
+        setRetryError(
+          result
+            ? { message: result.message, field: result.fieldErrors ? Object.keys(result.fieldErrors)[0] : undefined }
+            : { message: expectedTotal === undefined ? PAYMENT_LOST : ORDER_ANSWER_LOST },
+        )
+        // The order may have been placed, replaced or given up meanwhile: the page then shows that.
+        await poll()
         return
       }
       if (result.next.kind === 'redirect') window.location.assign(result.next.url)
@@ -244,11 +260,27 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     </div>
   )
 
+  // Where a customer goes on from an order given up: to the one placed since (its confirmation, or its payment while that is open), or back to checkout.
+  const onward = (
+    <div className={styles.actions}>
+      {replacedBy ? (
+        <Button href={`/order/${replacedBy}`} fullWidth>
+          View your new order
+        </Button>
+      ) : (
+        <Button href="/checkout" fullWidth>
+          Return to checkout
+        </Button>
+      )}
+    </div>
+  )
+
   let panel: ReactNode
-  if (status === 'captured') {
+  if (placed || status === 'captured') {
+    const paid = status === 'captured'
     panel = (
-      <Panel headingRef={headingRef} title="Payment received">
-        <p className={styles.p}>Thank you for your payment. You will now be taken to your order confirmation.</p>
+      <Panel headingRef={headingRef} title={paid ? 'Payment received' : 'Your order has been placed'}>
+        <p className={styles.p}>Thank you for your {paid ? 'payment' : 'order'}. You will now be taken to your order confirmation.</p>
         <Link href={`/order/${view.order.number}`} className={styles.textLink}>
           View your order
         </Link>
@@ -263,27 +295,26 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
           {replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{view.order.number}</span> has been cancelled.{' '}
           {view.refunded ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method ${view.refundTime}.`}
         </p>
-        {replaced ? null : <p className={styles.p}>Your items are still in your bag. Please return to checkout to place your order again.</p>}
-        <div className={styles.actions}>
-          <Button href="/checkout" fullWidth>
-            Return to checkout
-          </Button>
-        </div>
+        {replaced || replacedBy ? null : <p className={styles.p}>Your items are still in your bag. Please return to checkout to place your order again.</p>}
+        {onward}
         {help}
       </Panel>
     )
-  } else if (!orderPayable && failureReason === REPLACED_BY_NEW_ORDER) {
+  } else if (!orderPayable && (replacedBy || failureReason === REPLACED_BY_NEW_ORDER)) {
     panel = (
       <Panel headingRef={headingRef} title="This order has been replaced">
         <p className={styles.p}>
           You have placed a new order, so this payment request has been cancelled. You have not been charged for order{' '}
-          <span className="unbroken">{view.order.number}</span>. Please continue with your new order.
+          <span className="unbroken">{view.order.number}</span>.{' '}
+          {replacedBy ? (
+            <>
+              Your new order is <span className="unbroken">{replacedBy}</span>.
+            </>
+          ) : (
+            'Please continue with your new order.'
+          )}
         </p>
-        <div className={styles.actions}>
-          <Button href="/checkout" fullWidth>
-            Return to checkout
-          </Button>
-        </div>
+        {onward}
         {help}
       </Panel>
     )
@@ -294,11 +325,7 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
           You have not been charged. Your items are no longer reserved, but they are still in your bag. Please return to checkout to
           place your order again.
         </p>
-        <div className={styles.actions}>
-          <Button href="/checkout" fullWidth>
-            Return to checkout
-          </Button>
-        </div>
+        {onward}
         {help}
       </Panel>
     )

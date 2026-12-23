@@ -211,7 +211,7 @@ const onHold = sql`${orders.heldAt} is not null`
 const comingBack = sql`exists (select 1 from ${shipments} s where s.order_id = "orders"."id" and ((s.state = 'coming_back' and "orders"."status" in ('shipped', 'out_for_delivery')) or (s.state = 'back' and "orders"."status" = 'packed')))`
 const inStages = and(not(onHold), not(comingBack))!
 
-/** Past its delivery date in India and not delivered, wherever it stands (isRunningLate in src/lib/order-status.ts, in SQL): its customer reads "Delivery delayed". */
+/** Past its delivery date in India and not delivered, wherever it stands (isRunningLate in src/lib/order-status.ts, in SQL): its customer reads "Delivery delayed", or "Out for delivery" on the day it is. */
 const runningLate = (now: Date) => and(inArray(orders.status, ['confirmed', 'packed', 'shipped', 'out_for_delivery']), lt(orders.estimatedDelivery, istDateValue(now)), not(comingBack))!
 
 /** Orders with an item matching every word typed ("oxford sky", "SF-OX-SKY-M"). */

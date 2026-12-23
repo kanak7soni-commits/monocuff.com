@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm'
 import { bagFigures, type BagFigures, type BagPricingLine, type DiscountWords } from '@/lib/bag-pricing'
 import { codeProblem, normaliseCode } from '@/lib/discounts'
 import { totals, type Totals } from '@/lib/pricing'
@@ -381,11 +381,16 @@ export async function dropCode(cartId: string | null, tx: Tx | typeof db = db): 
 }
 
 /**
- * Empties the bag after an order: the lines ordered (`variantIds`; every line when left out) and its
- * discount code. Lines of pieces no longer available were not ordered, so they stay until the
- * customer removes them (spec/SIDES.md §13.4).
+ * Takes what was ordered out of the bag, with its discount code. Pieces added while the order waited
+ * for its payment stay, one more of the same size among them, as do lines no longer available, which
+ * were not ordered, until the customer removes them (spec/SIDES.md §13.4).
  */
-export async function emptyCart(cartId: string, tx: Tx | typeof db = db, variantIds?: readonly number[]): Promise<void> {
+export async function takeOrdered(cartId: string, ordered: readonly { variantId: number | null; quantity: number }[], tx: Tx | typeof db = db): Promise<void> {
   await dropCode(cartId, tx)
-  await tx.delete(cartLines).where(variantIds ? and(eq(cartLines.cartId, cartId), inArray(cartLines.variantId, variantIds.length ? [...variantIds] : [-1])) : eq(cartLines.cartId, cartId))
+  for (const { variantId, quantity } of ordered) {
+    if (variantId === null) continue
+    const line = and(eq(cartLines.cartId, cartId), eq(cartLines.variantId, variantId))
+    await tx.delete(cartLines).where(and(line, lte(cartLines.quantity, quantity)))
+    await tx.update(cartLines).set({ quantity: sql`${cartLines.quantity} - ${quantity}` }).where(line)
+  }
 }

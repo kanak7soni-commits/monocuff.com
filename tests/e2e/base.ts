@@ -1,4 +1,5 @@
 import { expect, test as playwright, type Locator, type Page } from '@playwright/test'
+import postgres from 'postgres'
 
 /*
  * What every spec imports in place of @playwright/test: the same tools, and visits that wait for the
@@ -30,7 +31,21 @@ export async function tick(box: Locator, on = true) {
   }).toPass({ timeout: 15_000 })
 }
 
-export const test = playwright.extend<object, { visitsWait: void }>({
+const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+
+export const test = playwright.extend<{ ordersForgotten: void }, { visitsWait: void }>({
+  /**
+   * Each test places its orders with the hour's limits unused (ORDERS_AN_HOUR, src/server/orders.ts): the whole
+   * run comes from one network address, and most of its orders give one mobile number.
+   */
+  ordersForgotten: [
+    // The empty pattern tells Playwright that it asks for no other fixture.
+    async ({}, use) => {
+      await db`delete from rate_limit_hits where bucket like 'order:%'`
+      await use()
+    },
+    { auto: true },
+  ],
   visitsWait: [
     async ({ browser }, use) => {
       // Every page is of one class, whichever context opens it: its two ways of loading a page wait from here on.

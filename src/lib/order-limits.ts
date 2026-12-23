@@ -8,6 +8,9 @@ export type OrderLimits = Pick<ShopRules, 'maxPerItem' | 'maxItems' | 'minOrder'
 /** The most characters of a customer's delivery instructions: what fits a courier's label. */
 export const MAX_INSTRUCTIONS = 200
 
+/** The most addresses an account keeps: those saved in the address book, and new ones that checkout saves. */
+export const MAX_ADDRESSES = 10
+
 const items = (count: number) => (count === 1 ? '1 item' : `${count} items`)
 
 /** Refused when a line would go past the most of one item. */
