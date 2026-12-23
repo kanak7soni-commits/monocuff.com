@@ -376,6 +376,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Your account', `Until you ask us to close it. If you have not signed in or placed an order for ${f.inactiveAccountYears} years, we delete the account after giving you 48 hours’ notice.`],
           ['Orders, invoices and payment records', '8 years from the end of the financial year, as required by company and tax law'],
           ['Returns and exchanges', '3 years after the return is completed'],
+          ['Complaints and our answers', '3 years after we have answered them'],
           ['Messages with customer care', '2 years'],
           ['Reviews', 'Until you remove them or we close your account'],
           ['Marketing consent', 'Until you withdraw it. We then keep a record that you have opted out, so that we do not contact you again.'],

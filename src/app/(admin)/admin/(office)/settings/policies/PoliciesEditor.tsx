@@ -298,7 +298,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       </Section>
 
       <Section id="policies-accounts" title="Accounts" description="Shown in the privacy policy.">
-        <SettingField name="promises.inactiveAccountYears" label="Years before an inactive account is deleted" hint="Applies to accounts with no sign-in or order in that time. The customer is notified first, and the account is closed 48 hours after that message is sent. Orders and invoices are kept." kind="number" unit="years" />
+        <SettingField name="promises.inactiveAccountYears" label="Years before an inactive account is deleted" hint="Applies to accounts with no sign-in or order in that time. The customer is notified first, and the account is closed 48 hours after that message is sent. Records of orders, payments, invoices, returns and complaints are kept." kind="number" unit="years" />
       </Section>
     </SettingsForm>
   )

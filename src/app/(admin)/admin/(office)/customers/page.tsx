@@ -69,7 +69,7 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
 
       {params.erased ? (
         <Notice tone="success" title="Personal data erased." className={styles.notice}>
-          Orders and invoices are kept, as required by law.
+          Records of orders, payments, invoices, returns and complaints are kept, as required by law.
         </Notice>
       ) : null}
       {unused.accounts ? (

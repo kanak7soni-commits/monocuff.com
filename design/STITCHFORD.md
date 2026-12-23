@@ -949,7 +949,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   write to them and download a copy of their data. A consent is given only by the customer. They can also
   add an order placed without signing in to the customer's account, after checking its name, date and total
   with them.
-- **Erasing** a customer keeps orders, payments, invoices and answered complaints, as the law asks, and
+- **Erasing** a customer keeps orders, payments, invoices, returns and answered complaints, as the law asks, and
   waits for anything still open. History keeps their number and address masked. A number or address that
   another customer has too stays with them, and only messages about the erased customer's own orders and
   returns go. The contact details an account had before are kept with it and erased with it. When an erased
