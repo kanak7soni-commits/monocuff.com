@@ -641,6 +641,16 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     other language listed in the Eighth Schedule on request (the translations are to be made), and says
     the Data Protection Board accepts complaints online through its portal and app (the lawyer
     confirms the address to give).
+  - How long personal data is kept: a daily job deletes it when the policy's table says (§13.7), by the
+    periods in `src/lib/retention.ts`; a period changed on the page in the office is changed there too.
+    The policy names none for three things that go sooner: Notify me requests (90 days after the answer),
+    sign-in codes (a day after they expire) and a guest's bag and wishlist (with the browser's session,
+    90 days after it began). The lawyer says whether it should, and whether rule 8(3) of the Rules of
+    2025 (from May 2027: personal data, traffic data and logs are kept for at least a year after they are
+    processed) asks for these, and for the data of a customer who is erased, to be kept longer. A return
+    keeps, with its order, its items, reasons, amounts and the account a refund was paid to, and History
+    keeps what staff did to it, including why an item was not accepted. No job deletes orders and
+    invoices after their eight years yet.
   - Who makes the shirts: every product page declares the seller as "Manufactured and marketed
     by" at its registered office. If a contract maker makes them, enter its name and address in
     Settings, Contact and legal, Manufacturer: the pages then name it (Legal Metrology rule 6), and the
@@ -656,9 +666,12 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   for the whole of what is left when an order is cancelled after it was packed.
 - **The next invoice number.** Trial orders take invoice numbers too. Clear the sample data (Settings,
   Store details) and check the next number (Settings, Contact and legal) before the first real sale.
-- **A promise kept by hand** (no office screen does it yet): the return of an item received in an
-  exchange, within the window from the original delivery. The help page asks the customer to call or message
-  customer care; staff refund it on the order and correct the stock.
+- **Promises kept by hand** (no office screen does them yet):
+  - the return of an item received in an exchange, within the window from the original delivery. The help
+    page asks the customer to call or message customer care; staff refund it on the order and correct the
+    stock;
+  - the messages customers send by email and on WhatsApp are in customer care's mailbox and phone, not in the
+    shop: set both to delete them after two years, as the privacy policy says.
 - **Words written as plain words, not facts:** the catalogue's facts the journal's fabric guide
   repeats (the weights and the 55 to 45 blend); change them with the range. The room a shirt gives
   (5 to 9 cm, a Cuban collar shirt 9 to 13 cm, in every size) in the help page's size guide, the fit
@@ -969,6 +982,11 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **An unused account** is closed 48 hours after its notice was sent. A notice never sent closes nothing.
   An order placed without signing in, with the account's mobile number or confirmed email address, counts
   as use.
+- **Personal data that is no longer needed** is deleted each day when the privacy policy says: ended sessions
+  with a guest's bag and wishlist, old sign-in codes, messages after two years, answered complaints after
+  three, sign-ins and downloads in History after one, and Notify me requests 90 days after the answer. A
+  return completed three years ago keeps what belongs to its order's accounts and loses what identifies the
+  customer. Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
 - **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
   grievance policy gives.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is

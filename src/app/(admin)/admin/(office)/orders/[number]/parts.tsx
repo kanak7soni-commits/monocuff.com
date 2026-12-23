@@ -17,6 +17,7 @@ import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } 
 import { deliveryHeadline, isInTransit, packedOn, timelineFor } from '@/lib/order-status'
 import { outForDeliveryOn } from '@/lib/parcels'
 import { refundRouteForStaff } from '@/lib/refunds'
+import { keptFor } from '@/lib/retention'
 import { stateByCode } from '@/lib/states'
 import { isReached } from '@/lib/updates'
 import type { CustomerNote } from '@/server/admin/customers'
@@ -643,7 +644,7 @@ export function MessagesSection({
   return (
     <AdminSection
       title="Messages to the customer"
-      description={`All messages about this ${about}, newest first.`}
+      description={`Messages about this ${about}, newest first. They are kept for ${keptFor('messages')}.`}
       actions={send ? <WriteToCustomer about={about} reference={reference} email={email} mobile={mobile} subject={`Your ${about} ${reference}`} /> : null}
     >
       {messages.length ? (
@@ -665,7 +666,7 @@ export function MessagesSection({
           ))}
         </ul>
       ) : (
-        <p className={styles.muted}>No messages yet.</p>
+        <p className={styles.muted}>No messages.</p>
       )}
     </AdminSection>
   )

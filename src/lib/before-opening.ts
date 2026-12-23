@@ -226,7 +226,7 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
   emails: ({ emailsConnected }) => (emailsConnected ? null : 'Order confirmations and sign-in codes are not sent until an email service is connected.'),
   payments: ({ paymentsLive }) => (paymentsLive ? null : 'Payments are in test mode, so no money is taken. Ask a developer to connect your payment provider.'),
   address: ({ ownDomain, address }) => (ownDomain ? null : `Links in emails and search results lead to ${address}. Ask a developer to connect your own domain and enter it as SITE_URL in the hosting settings.`),
-  scheduled: ({ taskScheduled }) => (taskScheduled ? null : 'Each day it cancels unpaid orders, returns their items to stock and sends waiting emails. Ask a developer to set CRON_SECRET in the hosting settings.'),
+  scheduled: ({ taskScheduled }) => (taskScheduled ? null : 'Each day it cancels unpaid orders, returns their items to stock, sends waiting emails and deletes personal data when the privacy policy says. Ask a developer to set CRON_SECRET in the hosting settings.'),
   'second-way-in': ({ secondWayIn }) => (secondWayIn ? null : 'An owner who forgets their password needs a recovery code, or another owner, to sign in again. Create the codes and keep them in a safe place.'),
 
   'invoice-number': always('Invoices are numbered in order, from 1 on 1 April. If you have already issued invoices this financial year, continue from your last number.'),

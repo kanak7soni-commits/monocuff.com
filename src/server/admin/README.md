@@ -704,12 +704,22 @@ itself, and is guarded:
   no sign-in, visit or order (placed signed in or not) for the years in Settings, Policies are sent a notice, and erased by the
   same steps 48 hours after `outbox.sent_at` of that notice. A notice never sent closes nothing. The
   Customers page says how many accounts are due.
+- **Old personal data** (src/server/old-data.ts, run by `/api/cron/expire-orders`; the periods, and the words of
+  the privacy policy made from them, src/lib/retention.ts): customers' sessions that have ended, with the
+  guest's bag and wishlist, sign-in codes a day after they expired, messages two years after they were written,
+  complaints three years after the answer, sign-ins and downloads in History after a year
+  (`ACCESS_ACTIONS`, audit.ts: a new download joins them) and Notify me requests 90 days after they were
+  answered. A return completed three years ago keeps what belongs to its order, and loses its pickup address, the
+  comments, the reasons an item was refused or a late return accepted, the refund account and the AWB numbers:
+  its page says “No longer kept”. What still waits (a message, a complaint, a request, a return with a refund or
+  parcel to come) stays, however old. Code that reads any of these must not count on an old one being there.
 - **Sample data** (`sample-data.ts`, `settings.edit`): Settings, Store details offers to clear the
   seeded orders and customers while they exist. A sample order is known by the payment the seed gave
   it (`pay_seed_<number>`), a sample customer by mobile number and email address together.
 - **Complaints** (`complaints.ts`, src/lib/complaints.ts): recorded with a reference number (GR-0001,
   `complaint_number_seq`), acknowledged within 48 hours (`complaint-acknowledged`, with a copy) and
-  answered within one month (`complaint-answered`), as /legal/grievance promises. The answer is final.
+  answered within one month (`complaint-answered`), as /legal/grievance promises. The answer is final,
+  and three years after it the complaint is deleted.
 - **Office notices** (`office-notices.ts` for the screen, src/server/office-notices.ts for the
   messages): each address in Settings, Office notices is emailed about new orders, returns booked,
   refunds to pay and sizes an order sells out (`office-*` templates). They never carry the customer's
@@ -816,4 +826,4 @@ action ("Cancel order SF-0421").
 temporary one once); `--reset-password` for an existing account. Outside production `npm run
 db:seed` adds Priya Nair (owner, priya@…), Arjun Shah (manager) and Neha Kulkarni (assistant),
 password `stitchford-office-2026`. Expired staff sessions are deleted by the
-`/api/cron/expire-orders` job (`pruneStaffSessions`).
+`/api/cron/expire-orders` job (`pruneStaffSessions`), as customers' are (`deleteEndedSessions`).

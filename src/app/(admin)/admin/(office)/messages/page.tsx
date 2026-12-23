@@ -5,6 +5,7 @@ import { sendMessageAction, sendWaitingAction } from '@/app/actions/admin/messag
 import { SECRET_TEMPLATES, countLabel, formatStamp } from '@/lib/admin-format'
 import { CHANNEL_LABELS, MESSAGE_STATES, MESSAGE_STATE_LABELS, MESSAGE_TEMPLATES, messageName, recipientLabel, templateLabel } from '@/lib/admin-messages'
 import { oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-query'
+import { keptFor } from '@/lib/retention'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { MESSAGE_CHANNELS, MESSAGE_PAGE_SIZE, listMessages, mobilesOf, sendingStatus, sentTemplates, type MessageRow } from '@/server/admin/messages'
 import { can } from '@/server/admin/permissions'
@@ -30,15 +31,16 @@ const PATH = '/admin/messages'
 const PROVIDERS = '/admin/messages/providers'
 
 /**
- * /admin/messages: every SMS, WhatsApp message and email written to customers, newest first, with its
- * text, where it stands and a button to send it again. One-time sign-in codes are never shown.
+ * /admin/messages: every SMS, WhatsApp message and email written to customers and still kept
+ * (src/lib/retention.ts), newest first, with its text, where it stands and a button to send it again.
+ * One-time sign-in codes are never shown.
  */
 export default function MessagesPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
       <PageHeader
         title="Messages"
-        description="Messages to customers, newest first."
+        description={`Messages to customers, newest first. They are kept for ${keptFor('messages')}.`}
         actions={
           <>
             <Button href="/admin/messages/wording" variant="secondary">

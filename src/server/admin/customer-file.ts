@@ -112,7 +112,7 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
           .filter((l) => l.returnId === r.id)
           .map((l) => `${l.quantity} x ${variantTitle(l.name, l.size, l.colourName)}\n${[l.reason, l.comment].filter(Boolean).join(': ')}`)
           .join('\n'),
-        r.sentBy === 'customer' ? 'Sent by you' : addressText(r.pickupAddress),
+        r.sentBy === 'customer' ? 'Sent by you' : r.pickupAddress.fullName ? addressText(r.pickupAddress) : 'No longer kept',
         r.refundAccount ? maskedAccount(r.refundAccount) : 'None',
         statusChip('return', r.status).label,
       ]),

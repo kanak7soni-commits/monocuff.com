@@ -221,12 +221,15 @@ describe('content pages', () => {
     // The privacy policy (DPDP Rules 2025, rule 3): any language of the Eighth Schedule, and how to complain to the Board.
     expect(text('/legal/privacy')).toContain('any other language listed in the Eighth Schedule')
     expect(text('/legal/privacy')).toContain('The Board accepts complaints online')
-    // What is kept: a UPI ID or bank account for either payment back, what is said by phone, the bag and wishlist, and complaints.
+    // What is kept: a UPI ID or bank account for either payment back, what is said by phone, the bag and wishlist; and for how long, as the scheduled job deletes it.
     for (const kept of [
       'to receive a cash on delivery refund or the reimbursement of a courier charge.',
       'Messages: what you tell us by phone, and the messages you send us on WhatsApp or by email.',
       '["Saving your bag and wishlist","Bag and wishlist","Provided by you for this purpose"]',
+      '["Returns and exchanges","3 years after the return is completed"]',
       '["Complaints and our answers","3 years after we have answered them"]',
+      '["Messages with customer care","2 years"]',
+      '["Security and access logs","1 year, as required by the rules made under the Act"]',
     ])
       expect(text('/legal/privacy')).toContain(kept)
   })

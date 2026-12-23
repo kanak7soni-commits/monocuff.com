@@ -1,6 +1,7 @@
 import { pruneStaffSessions } from '@/server/admin/session'
 import { answerWaitingRequests } from '@/server/back-in-stock'
 import { env } from '@/server/env'
+import { clearOldReturns, deleteAnsweredRequests, deleteEndedSessions, deleteOldAccessEntries, deleteOldComplaints, deleteOldMessages, deleteOldSignInCodes } from '@/server/old-data'
 import { expireStaleOrders } from '@/server/orders'
 import { pruneRateLimits } from '@/server/rate-limit'
 import { sendDueMessages } from '@/server/send-messages'
@@ -14,7 +15,8 @@ import { authoriseCron, cronResponse } from '../authorise'
  * requests still waiting for a size in stock (src/server/back-in-stock.ts), tells the customers of
  * accounts not used for years and then closes them (src/server/unused-accounts.ts), forgets rate-limit
  * counts older than a day (src/server/rate-limit.ts), deletes ended staff sessions
- * (src/server/admin/session.ts), and last, as it can take longest, tries the messages that are waiting
+ * (src/server/admin/session.ts) and the personal data that is no longer needed, when the privacy policy
+ * says (src/server/old-data.ts), and last, as it can take longest, tries the messages that are waiting
  * to be sent (src/server/send-messages.ts). Each is done whatever happens to the others. Run it every
  * few minutes from a scheduler:
  *
@@ -25,9 +27,11 @@ import { authoriseCron, cronResponse } from '../authorise'
  *
  * Responds { ok: true, expired: <number of orders cancelled>, notified: <back-in-stock messages
  * written>, unusedAccounts: { noticed, closed }, pruned: <rate-limit counts deleted>, staffSessionsEnded:
- * <staff sessions deleted>, messagesSent: <messages sent>, messagesWaiting: <messages still waiting> },
- * or 500 when one of them failed. Refuses every request when CRON_SECRET is not set (503) and any
- * request without the matching bearer token (401).
+ * <staff sessions deleted>, oldData: <how many of each were deleted: { signInCodes, sessions, messages,
+ * complaints, returns (cleared of what identifies the customer), accessEntries (staff sign-ins and
+ * downloads in History), notifyRequests }>, messagesSent: <messages sent>, messagesWaiting: <messages
+ * still waiting> }, or 500 when one of them failed. Refuses every request when CRON_SECRET is not set
+ * (503) and any request without the matching bearer token (401).
  */
 export async function POST(request: Request) {
   const verdict = authoriseCron(request.headers.get('authorization'), env.CRON_SECRET)
@@ -52,9 +56,18 @@ export async function POST(request: Request) {
   const unusedAccounts = await done('closing unused accounts', () => closeUnusedAccounts())
   const pruned = await done('pruning rate limits', () => pruneRateLimits())
   const staffSessionsEnded = await done('ending staff sessions', () => pruneStaffSessions())
+  const oldData = {
+    signInCodes: await done('deleting old sign-in codes', deleteOldSignInCodes),
+    sessions: await done('deleting ended sessions', deleteEndedSessions),
+    messages: await done('deleting old messages', deleteOldMessages),
+    complaints: await done('deleting old complaints', deleteOldComplaints),
+    returns: await done('clearing old returns', clearOldReturns),
+    accessEntries: await done('deleting old sign-ins and downloads from History', deleteOldAccessEntries),
+    notifyRequests: await done('deleting answered Notify me requests', deleteAnsweredRequests),
+  }
   // What waits for a later try is tried now: on a plan with one run a day, this may be its only one.
   const messages = await done('sending messages', () => sendDueMessages({ now: true, budgetMs: 200_000 }))
-  const results = { expired, notified, unusedAccounts, pruned, staffSessionsEnded, messagesSent: messages?.sent ?? null, messagesWaiting: messages?.waiting ?? null }
+  const results = { expired, notified, unusedAccounts, pruned, staffSessionsEnded, oldData, messagesSent: messages?.sent ?? null, messagesWaiting: messages?.waiting ?? null }
   if (failed.length) return cronResponse({ ok: false, message: `The scheduled job did not finish: ${failed.join(', ')}. See the server log.`, ...results }, 500)
   return cronResponse({ ok: true, ...results })
 }
