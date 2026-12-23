@@ -21,6 +21,7 @@ import { privatePathVerdict } from '@/server/private-paths'
 import { formatWeekdayDate } from '@/lib/dates'
 import { MAX_ADDRESSES } from '@/lib/order-limits'
 import { getBookable } from '@/server/admin/return-changes'
+import { subscribe } from '@/server/newsletter'
 import { getReturnable, requestReturn, returnsCloseOn } from '@/server/returns'
 import { requireViewer, signInAs } from '@/server/session'
 import { NOT_FOUND_MESSAGE, normaliseOrderNumber, TRACK_LIMIT, trackOrder } from '@/server/track'
@@ -206,6 +207,27 @@ describe('account details', () => {
         expect(await onList(email)).toMatchObject(theirs)
         expect(await onList(next)).toMatchObject({ source: 'account', consentAt: JULY, unsubscribedAt: null })
       }
+    })
+
+    it('never ends that of an address that joins by itself after it was joined here', async () => {
+      for (const [i, [here, source]] of ([['account', 'footer'], ['account', 'checkout'], ['checkout', 'footer']] as const).entries()) {
+        const email = `pooja.${here}.${source}@example.in`
+        const joined = await customer(`+91983301004${i}`, email)
+        // From the account, or beside an order placed while signed in to it.
+        await db.insert(newsletterSubscribers).values({ email, source: here, consentAt: MAY })
+        await db.update(users).set({ marketingEmailConsentAt: MAY }).where(eq(users.email, email))
+        await subscribe(db, email, source, { theirs: source === 'checkout', now: JUNE })
+        expect(await getAccountDetails()).toMatchObject({ newsletter: true })
+        expect(await joined()).toEqual(MAY)
+        expect(await updateDetails({ newsletter: false }, JULY)).toEqual(saved({ newsletter: false }, TURNED_OFF))
+        expect(await onList(email)).toMatchObject({ source, consentAt: JUNE, unsubscribedAt: null })
+      }
+      // An address that signs in was joined by its owner already, whose day stays.
+      const signsIn = 'pooja.nair@example.in'
+      await customer('+919833010049', signsIn, true)
+      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
+      await subscribe(db, signsIn, 'footer', { now: JUNE })
+      expect(await onList(signsIn)).toMatchObject({ source: 'account', consentAt: MAY, unsubscribedAt: null })
     })
 
     it('stays for another account that joined with the same address, until that one ends it too', async () => {

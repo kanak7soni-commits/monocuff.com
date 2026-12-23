@@ -107,9 +107,7 @@ export async function addSubscriber(actor: Actor, raw: unknown): Promise<AdminRe
   if (!parsed.success) return invalid(parsed.error)
   const { email, agreed } = parsed.data
   return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)).for('update')
-    if (row && !row.unsubscribedAt) return { ok: false, message: 'Please check the details.', fieldErrors: { email: 'This address already receives the newsletter.' } }
-    await subscribe(tx, email, agreed, { theirs: true })
+    if (!(await subscribe(tx, email, agreed, { theirs: true }))) return { ok: false, message: 'Please check the details.', fieldErrors: { email: 'This address already receives the newsletter.' } }
     await recordAction(tx, actor, 'subscriber.added', 'subscriber', maskedEmail(email), { source: agreed })
     return { ok: true, message: `${email} added to the newsletter list.` }
   })

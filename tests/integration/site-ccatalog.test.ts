@@ -662,6 +662,15 @@ describe('the newsletter subscribers', () => {
     // Added again at their own request, they receive it from now.
     expect(await add({ email: 'nita@example.in', agreed: 'email' })).toMatchObject({ ok: true })
     expect(await read()).toMatchObject({ source: 'email', unsubscribedAt: null })
+    // On the list only because an account typed it, so its owner has not asked before.
+    const typed = { email: 'kiran@example.in', consentAt: people[1]!.consentAt }
+    const [account] = await db.insert(users).values({ mobile: '+919820000172', email: typed.email, marketingEmailConsentAt: typed.consentAt }).returning()
+    await db.insert(newsletterSubscribers).values({ ...typed, source: 'account' })
+    expect(await add({ email: typed.email, agreed: 'phone' })).toMatchObject({ ok: true })
+    const [added] = await db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, typed.email)).returning()
+    expect(added).toMatchObject({ source: 'phone', unsubscribedAt: null })
+    expect(added!.consentAt.getTime()).toBeGreaterThan(typed.consentAt.getTime())
+    expect(await db.delete(users).where(eq(users.id, account!.id)).returning()).toMatchObject([{ marketingEmailConsentAt: typed.consentAt }])
   })
 
   it('are answered alike by the form in the footer, which leaves an address that has unsubscribed as it is', async () => {

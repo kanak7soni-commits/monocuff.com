@@ -12,33 +12,54 @@ import { env } from './env'
  * and the unsubscribe page (/unsubscribe/<link>), which a signed link opens without signing in.
  */
 
+/** Since when an address (lower case) receives the newsletter and where that was agreed, or null when it does not. */
+async function entryOf(tx: Tx | typeof db, address: string): Promise<{ since: Date; source: string } | null> {
+  const [entry] = await tx
+    .select({ since: newsletterSubscribers.consentAt, source: newsletterSubscribers.source })
+    .from(newsletterSubscribers)
+    .where(and(eq(newsletterSubscribers.email, address), isNull(newsletterSubscribers.unsubscribedAt)))
+  return entry ?? null
+}
+
 /**
- * Adds an address to the list. One that has unsubscribed joins again, from now, only when it is known to
- * be the person's (`theirs`): the address their account signs in with, the one their order goes to, or one
- * whose owner has asked staff. Otherwise it stays unsubscribed, because anybody can type an address in the
- * footer or in an account. Answers since when the address has agreed to the newsletter, or null when it
- * does not receive it.
+ * Puts an address (lower case) on the list. One that has unsubscribed joins again, from now, only when it is
+ * known to be the person's (`theirs`): the address their account signs in with, the one their order goes to, or
+ * one whose owner has asked staff. Otherwise it stays unsubscribed, because anybody can type an address in the
+ * footer or in an account. False when nothing changes: it stays so, or receives the newsletter already.
+ */
+async function enter(tx: Tx | typeof db, address: string, source: string, { theirs, now }: { theirs: boolean; now: Date }): Promise<boolean> {
+  const entered = await tx
+    .insert(newsletterSubscribers)
+    .values({ email: address, source, consentAt: now })
+    .onConflictDoUpdate({
+      target: newsletterSubscribers.email,
+      set: { unsubscribedAt: null, consentAt: now, source },
+      setWhere: theirs ? isNotNull(newsletterSubscribers.unsubscribedAt) : sql`false`,
+    })
+    .returning({ email: newsletterSubscribers.email })
+  return entered.length > 0
+}
+
+/**
+ * An address joins by itself: in the footer, beside an order that goes to it, or through staff (`enter`). One that
+ * is on the list only because an account typed it there is its owner's from now on, and stays when that account
+ * ends the newsletter. False when nothing changes.
  */
 export async function subscribe(
   tx: Tx | typeof db,
   email: string,
   source: string,
   { theirs = false, now = new Date() }: { theirs?: boolean; now?: Date } = {},
-): Promise<Date | null> {
+): Promise<boolean> {
   const address = email.toLowerCase()
-  const joining = tx.insert(newsletterSubscribers).values({ email: address, source, consentAt: now })
-  await (theirs
-    ? joining.onConflictDoUpdate({
-        target: newsletterSubscribers.email,
-        set: { unsubscribedAt: null, consentAt: now, source },
-        setWhere: isNotNull(newsletterSubscribers.unsubscribedAt),
-      })
-    : joining.onConflictDoNothing())
-  const [receives] = await tx
-    .select({ since: newsletterSubscribers.consentAt })
-    .from(newsletterSubscribers)
-    .where(and(eq(newsletterSubscribers.email, address), isNull(newsletterSubscribers.unsubscribedAt)))
-  return receives?.since ?? null
+  if (await enter(tx, address, source, { theirs, now })) return true
+  const accounts = await tx.select().from(users).where(and(eq(sql`lower(${users.email})`, address), isNull(users.emailVerifiedAt)))
+  for (const account of accounts) {
+    if (!(await accountNewsletter(tx, account))?.theirs) continue
+    await tx.update(newsletterSubscribers).set({ source, consentAt: now }).where(and(eq(newsletterSubscribers.email, address), isNull(newsletterSubscribers.unsubscribedAt)))
+    return true
+  }
+  return false
 }
 
 /** Marks an address as unsubscribed, as its owner asked, keeping the date, and withdraws the choice in every account that has it. False when it was not on the list. */
@@ -73,11 +94,8 @@ export async function accountNewsletter(
   { email, emailVerifiedAt, marketingEmailConsentAt: agreed }: Account,
 ): Promise<{ since: Date; source: string; theirs: boolean } | null> {
   if (!email || !(emailVerifiedAt || agreed)) return null
-  const [entry] = await tx
-    .select({ since: newsletterSubscribers.consentAt, source: newsletterSubscribers.source })
-    .from(newsletterSubscribers)
-    .where(and(eq(newsletterSubscribers.email, email.toLowerCase()), isNull(newsletterSubscribers.unsubscribedAt)))
-  if (!entry || emailVerifiedAt || !agreed) return entry ? { ...entry, theirs: true } : null
+  const entry = await entryOf(tx, email.toLowerCase())
+  if (!entry || emailVerifiedAt || !agreed) return entry && { ...entry, theirs: true }
   // Joined at checkout: beside an order of theirs only when the account agreed at that moment.
   const theirs = entry.source === 'account' || (entry.source === 'checkout' && entry.since.getTime() === agreed.getTime())
   return { since: agreed, source: theirs ? entry.source : 'account', theirs }
@@ -88,10 +106,10 @@ export async function accountNewsletter(
  * account has from now on (`email`), which they or staff may have changed. A new address joins with the consent as
  * it was given. The old one leaves the list without a trace and can join again, because a change of address is no
  * wish to unsubscribe: only turning the newsletter off for the address that signs in marks it so. An address that
- * was only typed stays when it joined by itself, or when another account joined with it too.
+ * was only typed stays when it joined by itself, before or after, or when another account joined with it too.
  *
  * Answers whether the account had the newsletter and whether it has it now: not when the address has unsubscribed
- * (`subscribe` says when one joins again). When it was asked for (`on`) and is not given, nothing is changed.
+ * (`enter` says when one joins again). When it was asked for (`on`) and is not given, nothing is changed.
  */
 export async function setAccountNewsletter(
   tx: Tx,
@@ -99,16 +117,17 @@ export async function setAccountNewsletter(
   { email, on, source = 'account', now }: { email: string | null; on?: boolean; source?: 'account' | 'checkout'; now: Date },
 ): Promise<{ had: boolean; has: boolean }> {
   const signsIn = account.emailVerifiedAt !== null
-  const was = account.email?.toLowerCase()
+  const [was, is] = [account.email?.toLowerCase(), email?.toLowerCase()]
   const consent = await accountNewsletter(tx, account)
   const had = consent !== null
-  const listed =
-    email && (on ?? had)
-      ? await subscribe(tx, email, consent?.source ?? source, { theirs: on === true && (signsIn || source === 'checkout'), now: consent?.since ?? now })
-      : null
+  let listed: Date | null = null
+  if (is && (on ?? had)) {
+    await enter(tx, is, consent?.source ?? source, { theirs: on === true && (signsIn || source === 'checkout'), now: consent?.since ?? now })
+    listed = (await entryOf(tx, is))?.since ?? null
+  }
   if (on && !listed) return { had, has: false }
 
-  if (was && consent?.theirs && (!listed || email?.toLowerCase() !== was)) {
+  if (was && consent?.theirs && (!listed || is !== was)) {
     if (signsIn && on === false) await leaveNewsletter(tx, was, now)
     else {
       const [another] = await tx
