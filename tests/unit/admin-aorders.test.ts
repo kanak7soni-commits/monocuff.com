@@ -354,6 +354,7 @@ describe('a return and the order’s fees', () => {
         h(ReturnRequest, {
           orderNumber: 'SF-0420',
           lines: [line],
+          nothingLeft: 'All items in this order have been returned or have a return in progress.',
           reasons: STARTING_RETURN_REASONS,
           pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],
           address: { fullName: 'Meera Iyer', lines: ['22 Hill Road'], landmark: null, mobile: '99002 10001' },

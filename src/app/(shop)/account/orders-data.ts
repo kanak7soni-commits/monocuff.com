@@ -171,3 +171,10 @@ export function returnNotes(order: Pick<AccountOrder, 'status' | 'returns' | 're
   if (order.status === 'delivered' && !order.returnsOpen && !order.returnsByCare) notes.push('Return window closed')
   return notes
 }
+
+/** Why nothing in a delivered order can be returned while its window is open. An item not accepted goes back to the customer, so it has not been returned. */
+export function nothingToReturn(returns: readonly AccountReturn[]): string {
+  return returns.some((ret) => !ret.notWanted && ret.lines.some((l) => l.accepted === false))
+    ? 'A return has already been requested for every item in this order.'
+    : 'All items in this order have been returned or have a return in progress.'
+}

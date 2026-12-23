@@ -359,6 +359,28 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   }
 }
 
+/** A return that has ended, in one line on its order's page: what became of each item. `free` for a replacement, of which nothing is ever refunded. */
+export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolean }) {
+  const refunded = ret.lines.filter((l) => l.inReturn && !l.exchangeSize)
+  const exchanged = ret.lines.filter((l) => l.inReturn && l.exchangeSize)
+  return (
+    <>
+      Return <span className="unbroken">{ret.number}</span>:{' '}
+      {ret.status === 'closed' ? (
+        free ? 'closed.' : 'closed, with no refund due.'
+      ) : ret.status === 'refunded' ? (
+        <>
+          <Amount value={ret.refundAmount} /> refunded for {items(refunded)}
+          {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.
+        </>
+      ) : null}
+      {exchanged.length ? `${ret.status === 'exchanged' ? 'e' : ' E'}xchange completed for ${items(exchanged)}.` : null}
+      <NotAccepted ret={ret} />
+      <CourierPaid ret={ret} />
+    </>
+  )
+}
+
 const spoken = { done: 'completed', current: 'latest update', upcoming: 'to come' } as const
 
 /**

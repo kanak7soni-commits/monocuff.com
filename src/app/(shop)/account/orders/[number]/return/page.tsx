@@ -24,6 +24,7 @@ import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
+import { nothingToReturn } from '../../../orders-data'
 import { helpHref, isSwatchImage, requireAccount, shortName } from '../../../shared'
 import { ReturnRequest, type RefundRoute, type ReturnLineOption } from './ReturnRequest'
 import styles from './return.module.css'
@@ -164,6 +165,7 @@ async function ReturnContent({ params }: { params: Params }) {
         lines={[...lines]
           .sort((a, b) => Number(b.available > 0) - Number(a.available > 0))
           .map((line) => ({ ...line, note: noteFor(line, returns, order.number) }))}
+        nothingLeft={nothingToReturn(returns.filter((r) => r.orderNumber === order.number))}
         reasons={info.reasons}
         pickupDates={info.pickupDates.map((value) => ({ value, label: formatWeekdayDate(new Date(`${value}T12:00:00+05:30`)) }))}
         address={{

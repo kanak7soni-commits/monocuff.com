@@ -5,14 +5,14 @@ import { connection } from 'next/server'
 import { cache, Suspense } from 'react'
 import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { courierInSentence, usualCourier } from '@/lib/courier'
-import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
+import { formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { exceptClause, limitedOrderSentence, limitedReturnsIn, pickupClause, returnsAndExchangesPhrase, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
 import { DELIVERY_DELAYED, deliveryRow, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { customerHasInvoice, handedOverAtStall, isReplacement } from '@/lib/office-orders'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { streetLines, townAndState } from '@/lib/address'
-import { arrivalLabel, orderDiscountLabel, orderTotals, piecesInSentence } from '@/lib/order-summary'
+import { arrivalLabel, orderDiscountLabel, orderTotals } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -33,11 +33,11 @@ import { Skeleton } from '@/ui/Skeleton'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { Typeset } from '@/ui/Typeset'
 import { AccountFrame } from '../../AccountFrame'
-import { accountOrder, isActiveReturn, type AccountOrder } from '../../orders-data'
+import { accountOrder, isActiveReturn, nothingToReturn, type AccountOrder } from '../../orders-data'
 import { CancelOwnOrder } from './CancelOwnOrder'
 import { PaymentFact } from './PaymentFact'
-import { ReturnProgress } from '../../ReturnProgress'
-import { Amount, helpHref, orderCodeWords, requireAccount } from '../../shared'
+import { FinishedReturn, ReturnProgress } from '../../ReturnProgress'
+import { helpHref, orderCodeWords, requireAccount } from '../../shared'
 import shared from '../../account.module.css'
 import styles from './order.module.css'
 
@@ -155,17 +155,7 @@ async function OrderContent({ params }: { params: Params }) {
             <ul className={styles.finished}>
               {finished.map((ret) => (
                 <li key={ret.id}>
-                  Return <span className="unbroken">{ret.number}</span>:{' '}
-                  {ret.status === 'closed' ? (
-                    order.replaces ? 'closed.' : 'closed, with no refund due.'
-                  ) : ret.resolution === 'exchange' ? (
-                    <>exchange completed for {piecesInSentence(ret.lines.map((l) => l.named))}.</>
-                  ) : (
-                    <>
-                      <Amount value={ret.refundAmount} /> refunded for {piecesInSentence(ret.lines.filter((l) => l.accepted !== false && !l.exchangeSize).map((l) => l.named))}
-                      {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.
-                    </>
-                  )}
+                  <FinishedReturn ret={ret} free={Boolean(order.replaces)} />
                 </li>
               ))}
             </ul>
@@ -410,7 +400,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
     )
   }
   if (view.returnsOpen) {
-    return <p className={styles.body}>All items in this order have been returned or have a return in progress.</p>
+    return <p className={styles.body}>{nothingToReturn(view.returns)}</p>
   }
   return <p className={styles.body}>The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}. If an item has a manufacturing defect, please contact customer care.</p>
 }

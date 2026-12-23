@@ -1,11 +1,12 @@
 import { execSync } from 'node:child_process'
 import { asc, eq } from 'drizzle-orm'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar } from './setup'
 import { actor, deliver, nextAwb, packAndShip, place, setStock, variant, type Placed } from './office-orders'
-import { accountOrder, returnNotes } from '@/app/(shop)/account/orders-data'
-import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
+import { accountOrder, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
+import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { istDateValue, nextReturnStep } from '@/lib/admin-orders'
 import { formatDayMonth } from '@/lib/dates'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
@@ -22,7 +23,7 @@ import { signInAs } from '@/server/session'
 
 /*
  * What the customer reads of a return, whatever becomes of its items: its card in the account, the note under the
- * order, and the message sent when the parcel has been checked.
+ * order, its line on the order's page once it has ended, and the message sent when the parcel has been checked.
  */
 
 beforeAll(() => {
@@ -65,11 +66,15 @@ async function card(order: Placed): Promise<{ says: string; steps: string }> {
   return { says: `${words(heading!)}: ${words(body!)}`, steps: steps.join(', ') }
 }
 
-/** What the overview says of the return, under its order. */
+/** What the order's own pages say of its return: the note under it on the overview, the line once it has ended, and why nothing else can be returned. */
 async function onOrder(order: Placed) {
   return asBrowser(order.browser, async () => {
     const [returns, view] = [await listAccountReturns(), (await getOrderForViewer(order.number))!]
-    return { notes: returnNotes(await accountOrder(view, returns)).join('; ') }
+    return {
+      notes: returnNotes(await accountOrder(view, returns)).join('; '),
+      line: words(renderToStaticMarkup(createElement(FinishedReturn, { ret: returns[0]!, free: false }))),
+      nothingLeft: nothingToReturn(returns),
+    }
   })
 }
 
@@ -143,6 +148,8 @@ const oneOfTwo = (wants: Item['wants']): Item => ({ wants, booked: 2, came: 1 })
 const refused = (wants: Item['wants']): Item => ({ wants, refusal: WORN })
 
 const SENT_BACK = 'We could not accept the Linen Shirt: The collar is worn. We dispatched it back to you on [today] with Delhivery, AWB BACK123456.'
+const ALL_RETURNED = 'All items in this order have been returned or have a return in progress.'
+const ALL_ASKED = 'A return has already been requested for every item in this order.'
 
 describe('a return of which some items are missing or not accepted', () => {
   it.each<[string, Parameters<typeof story>, Partial<Awaited<ReturnType<typeof story>>>]>([
@@ -161,6 +168,7 @@ describe('a return of which some items are missing or not accepted', () => {
           steps: 'Picked up [today], Size L dispatched [today]',
         },
         notes: 'Linen Shirt exchanged; Oxford Shirt not in the return parcel',
+        line: 'Return RT-0: exchange completed for the Linen Shirt. The parcel did not contain the Oxford Shirt.',
       },
     ],
     [
@@ -179,6 +187,8 @@ describe('a return of which some items are missing or not accepted', () => {
           steps: 'Picked up [today], Return received, Sent back to you [today]',
         },
         notes: 'Linen Shirt not accepted for return; Oxford Shirt not in the return parcel',
+        line: `Return RT-0: closed, with no refund due. The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
+        nothingLeft: ALL_ASKED,
       },
     ],
     [
@@ -197,6 +207,8 @@ describe('a return of which some items are missing or not accepted', () => {
           steps: 'Picked up [today], Return received, Refund issued [today], Refund credited by [day]',
         },
         notes: 'Linen Shirt returned; Oxford Shirt not in the return parcel',
+        line: 'Return RT-0: ₹981.34 refunded for the Linen Shirt on [today]. The parcel did not contain the Oxford Shirt.',
+        nothingLeft: ALL_RETURNED,
       },
     ],
     [
@@ -215,6 +227,7 @@ describe('a return of which some items are missing or not accepted', () => {
           steps: 'Picked up [today], Return received, Refund issued [today], Refund credited by [day]',
         },
         notes: 'Linen Shirt returned; Oxford Shirt exchanged',
+        line: 'Return RT-0: ₹899.50 refunded for the Linen Shirt on [today]. Exchange completed for the Oxford Shirt. For the Linen Shirt, we received 1 item instead of 2.',
       },
     ],
     [
@@ -226,6 +239,7 @@ describe('a return of which some items are missing or not accepted', () => {
         message: 'We have received and checked your Stitchford return RT-0. The parcel did not contain the Linen Shirt in White, size M.',
         end: { says: 'Your exchange is complete: We have received the Oxford Shirt. The parcel did not contain the Linen Shirt.', steps: 'Picked up [today], Return received' },
         notes: 'Oxford Shirt exchanged; Linen Shirt not in the return parcel',
+        line: 'Return RT-0: exchange completed for the Oxford Shirt. The parcel did not contain the Linen Shirt.',
       },
     ],
     [
@@ -239,6 +253,7 @@ describe('a return of which some items are missing or not accepted', () => {
           steps: 'Picked up [today], New sizes delivered At the time of pickup',
         },
         notes: 'Linen Shirt exchanged; Oxford Shirt not in the return parcel',
+        line: 'Return RT-0: exchange completed for the Linen Shirt. The parcel did not contain the Oxford Shirt.',
       },
     ],
     [
@@ -250,6 +265,7 @@ describe('a return of which some items are missing or not accepted', () => {
           says: `Your item is on its way back to you: The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
           steps: 'Picked up [today], Return received, Sent back to you [today]',
         },
+        line: `Return RT-0: closed, with no refund due. The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
       },
     ],
     [
@@ -263,6 +279,8 @@ describe('a return of which some items are missing or not accepted', () => {
         },
         end: { says: `Your exchange is complete: We have received the Oxford Shirt. ${SENT_BACK}`, steps: 'Picked up [today], Return received, Sent back to you [today]' },
         notes: 'Oxford Shirt exchanged; Linen Shirt not accepted for return',
+        line: `Return RT-0: exchange completed for the Oxford Shirt. ${SENT_BACK}`,
+        nothingLeft: ALL_ASKED,
       },
     ],
   ])('%s', async (_, items, expected) => {

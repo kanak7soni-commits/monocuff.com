@@ -65,6 +65,8 @@ export interface RefundRoute {
 export interface ReturnRequestProps {
   orderNumber: string
   lines: ReturnLineOption[]
+  /** Said in place of the form once no item is left to return. */
+  nothingLeft: string
   reasons: ReturnReason[]
   /** Three working days: "2026-10-28" with "Wednesday 28 October". None when the customer sends the parcel (`terms.by`). */
   pickupDates: { value: string; label: string }[]
@@ -383,7 +385,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   if (open.length === 0 && !done) {
     return (
       <div className={styles.nothing}>
-        <p className={styles.lead}>All items in this order have been returned or have a return in progress.</p>
+        <p className={styles.lead}>{props.nothingLeft}</p>
         <ul className={styles.items}>
           {lines.map((line) => (
             <li key={line.orderLineId} className={`${styles.item} ${styles.itemDisabled}`}>
