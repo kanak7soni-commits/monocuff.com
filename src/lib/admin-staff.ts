@@ -21,6 +21,9 @@ export interface StaffSnapshot {
   active: boolean
 }
 
+/** What Edit staff member was opened with, sent back with it: details changed since are not written over by an old page. */
+export const staffSeen = (member: { name: string; email: string }) => `${member.name}\n${member.email}`
+
 export type StaffChange = { kind: 'role'; to: StaffRoleName } | { kind: 'deactivate' } | { kind: 'reactivate' } | { kind: 'reset' }
 
 /**

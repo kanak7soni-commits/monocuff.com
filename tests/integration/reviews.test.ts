@@ -84,7 +84,7 @@ const formOf = (fields: Record<string, unknown>) => {
 const reviewOf = async (who: Buyer) => (await db.select().from(reviews).where(and(eq(reviews.userId, who.id), eq(reviews.productId, productId))))[0]
 const publish = async (who: Buyer, role: StaffRole = 'manager') => {
   const row = await reviewOf(who)
-  return as(role, () => publishReviewAction(null, formOf({ id: row!.id, version: row!.version })))
+  return as(role, () => publishReviewAction(null, formOf({ id: row!.id, version: row!.version, status: row!.status })))
 }
 const average = async () => (await db.select({ rating: products.rating, count: products.reviewCount }).from(products).where(eq(products.id, productId)))[0]
 
@@ -218,8 +218,8 @@ describe('a review', () => {
     expect(await average()).toEqual({ rating: 50, count: 1 })
     expect(cache.tags).toContain('catalog')
     // Staff had the old words open: they never publish what they have not read.
-    const stale = await as('manager', () => publishReviewAction(null, formOf({ id: before.id, version: before.version })))
-    expect(stale).toMatchObject({ ok: false, conflict: true, message: 'The customer has changed this review since you opened it. Please reload the page and read it again.' })
+    const stale = await as('manager', () => publishReviewAction(null, formOf({ id: before.id, version: before.version, status: before.status })))
+    expect(stale).toMatchObject({ ok: false, conflict: true, message: 'The customer has changed this review since you opened it. Open the latest version to read it again.' })
     expect(await publish(meera)).toMatchObject({ ok: true })
     expect(await average()).toEqual({ rating: 35, count: 2 })
   })
@@ -228,7 +228,7 @@ describe('a review', () => {
     const zoya = await buyer('Zoya Khan')
     await write(zoya, { body: 'Call me on 98200 41873 if you want to know how it fits.' })
     const row = (await reviewOf(zoya))!
-    const reject = (reason: unknown, role: StaffRole = 'manager') => as(role, () => rejectReviewAction(null, formOf({ id: row.id, version: row.version, reason })))
+    const reject = (reason: unknown, role: StaffRole = 'manager') => as(role, () => rejectReviewAction(null, formOf({ id: row.id, version: row.version, status: row.status, reason })))
     expect(await reject('low-rating')).toMatchObject({ ok: false, fieldErrors: { reason: 'Choose a reason.' } })
     expect(await reject('personal', 'assistant')).toMatchObject({ ok: false })
     expect(await reject('personal')).toMatchObject({ ok: true })
@@ -236,13 +236,18 @@ describe('a review', () => {
     expect((await reviewableLines(zoya.id, zoya.order))[0]!.review).toEqual({ status: 'rejected', told })
     expect((await asBrowser(zoya.browser, () => getReviewForm(zoya.order, zoya.line)))!.existing).toMatchObject({ status: 'rejected', told })
     expect(await average()).toEqual({ rating: 35, count: 2 })
+    // A colleague had it open: what was decided since is said, not undone.
+    const late = await as('owner', () => publishReviewAction(null, formOf({ id: row.id, version: row.version, status: row.status })))
+    expect(late).toEqual({ ok: false, conflict: true, message: expect.stringMatching(/^At .+, Arjun Shah chose not to publish this review\. Open the latest version to see the reason\.$/) })
+    expect(await as('owner', () => publishReviewAction(null, formOf({ id: row.id, version: row.version })))).toMatchObject({ ok: false, message: 'This page is out of date. Please reload it and try again.' })
+    expect(await reviewOf(zoya)).toMatchObject({ status: 'rejected', rejection: 'personal' })
     await write(zoya, { body: 'It fits as the size chart says it will.' })
     expect(await reviewOf(zoya)).toMatchObject({ status: 'pending', rejection: null })
   })
 
   it('is taken off the shop by staff, or removed by its customer, and the average follows', async () => {
     const row = (await reviewOf(meera))!
-    expect(await as('owner', () => rejectReviewAction(null, formOf({ id: row.id, version: row.version, reason: 'request' })))).toMatchObject({ ok: true })
+    expect(await as('owner', () => rejectReviewAction(null, formOf({ id: row.id, version: row.version, status: row.status, reason: 'request' })))).toMatchObject({ ok: true })
     expect(await average()).toEqual({ rating: 50, count: 1 })
     await publish(meera)
     expect(await average()).toEqual({ rating: 35, count: 2 })

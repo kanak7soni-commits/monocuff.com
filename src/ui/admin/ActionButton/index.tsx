@@ -39,14 +39,15 @@ function Submit({ label, hiddenText, pendingLabel, variant, fullWidth }: Pick<Ac
 /**
  * A step that needs no questions and messages no customer (Mark as packed, Mark as exchanged):
  * one button in a form, so it works as soon as the page arrives. Success is confirmed with a toast
- * (the page refreshes to the next step); a refusal is announced beside the button.
+ * (the page refreshes to the next step); a refusal is announced beside the button, with a second one
+ * to open the latest version when somebody else has changed what the page shows (`conflict`).
  */
 export function ActionButton({ label, pendingLabel, action, hidden, variant = 'primary', fullWidth, hiddenText, onDone }: ActionButtonProps) {
-  const [error, setError] = useState<string | null>(null)
-  useWhenHidden(() => setError(null))
+  const [refusal, setRefusal] = useState<Extract<AdminResult, { ok: false }> | null>(null)
+  useWhenHidden(() => setRefusal(null))
 
   async function submit(form: FormData) {
-    setError(null)
+    setRefusal(null)
     let result: AdminResult
     try {
       result = await action(null, form)
@@ -57,7 +58,7 @@ export function ActionButton({ label, pendingLabel, action, hidden, variant = 'p
       if (onDone) onDone(result)
       else if (result.message) toast({ message: result.message })
     } else {
-      setError(result.message)
+      setRefusal(result)
     }
   }
 
@@ -67,11 +68,16 @@ export function ActionButton({ label, pendingLabel, action, hidden, variant = 'p
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       <Submit label={label} hiddenText={hiddenText} pendingLabel={pendingLabel} variant={variant} fullWidth={fullWidth} />
-      {error ? (
+      {refusal ? (
         <p role="alert" className={styles.alert}>
           <Icon name="alert" size={16} />
-          <span>{error}</span>
+          <span>{refusal.message}</span>
         </p>
+      ) : null}
+      {refusal?.conflict ? (
+        <Button type="button" variant="text" onClick={() => window.location.reload()}>
+          Open latest version
+        </Button>
       ) : null}
     </form>
   )

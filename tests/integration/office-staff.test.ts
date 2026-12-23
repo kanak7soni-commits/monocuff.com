@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
 import { eq } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { actor } from './office-orders'
@@ -7,7 +8,7 @@ import { recordAction } from '@/server/admin/audit'
 import { changeOwnPassword, signInStaff } from '@/server/admin/auth'
 import { exportHistory, historyPeople, listHistory } from '@/server/admin/history'
 import { createRecoveryCodes, recoverWithCode, recoveryCodesLeft } from '@/server/admin/recovery'
-import { getStaff } from '@/server/admin/session'
+import { getStaff, STAFF_COOKIE } from '@/server/admin/session'
 import { deactivateStaff, getStaffMember, reactivateStaff, signOutStaffDevice, updateStaff } from '@/server/admin/staff'
 import { db } from '@/server/db/client'
 import { rateLimitHits, staff, staffActions, staffRecoveryCodes, staffSessions } from '@/server/db/schema'
@@ -107,6 +108,14 @@ describe('a staff member’s details and devices', () => {
     expect((await signInStaff('neha.rao@stitchford.com', PASSWORD)).ok).toBe(true)
     expect(await updateStaff(priya, { id: neha.id, name: 'Neha Kulkarni', email: 'neha@stitchford.com' })).toMatchObject({ ok: true })
     expect(await updateStaff(priya, { id: neha.id, name: 'Neha Kulkarni', email: 'neha@stitchford.com' })).toMatchObject({ ok: false, message: 'No details have been changed.' })
+    // A page opened before the last change does not put the old address back.
+    const seen = `Neha Kulkarni-Rao\nneha.rao@stitchford.com`
+    expect(await updateStaff(priya, { id: neha.id, seen, name: 'Neha Rao', email: 'neha.rao@stitchford.com' })).toEqual({
+      ok: false,
+      conflict: true,
+      message: expect.stringMatching(/^Priya Nair changed these details at .+\. Open the latest version to see their changes\.$/),
+    })
+    expect((await getStaffMember(priya, neha.id))!.email).toBe('neha@stitchford.com')
     // An owner edits their own too.
     expect(await updateStaff(priya, { id: priya.id, name: 'Priya N Nair', email: PRIYA })).toMatchObject({ ok: true })
     expect(await updateStaff(priya, { id: priya.id, name: 'Priya Nair', email: PRIYA })).toMatchObject({ ok: true })
@@ -127,6 +136,20 @@ describe('a staff member’s details and devices', () => {
     expect(await signOutStaffDevice(priya, { id: neha.id, session: lost.id })).toMatchObject({ ok: false })
     expect(await asBrowser(phone, () => getStaff())).toBeNull()
     expect((await asBrowser(till, () => getStaff()))?.id).toBe(neha.id)
+  })
+})
+
+describe('a form sent once its session has ended', () => {
+  it('is answered by the form itself: the cookie is forgotten with the next page, which goes to the sign-in', async () => {
+    const { proxy } = await import('@/proxy')
+    const ask = (method: string) => proxy(new NextRequest('http://localhost:3000/admin/orders/new', { method, headers: { cookie: `${STAFF_COOKIE}=${'a'.repeat(43)}` } }))
+    // A cookie changed while an action runs has the page read again in its answer, which leaves for the sign-in: what was typed was lost.
+    const sent = await ask('POST')
+    expect(sent.headers.get('set-cookie')).toBeNull()
+    expect(sent.headers.get('location')).toBeNull()
+    const opened = await ask('GET')
+    expect(opened.headers.get('location')).toBe('http://localhost:3000/admin/sign-in?next=%2Fadmin%2Forders%2Fnew')
+    expect(opened.headers.get('set-cookie')).toContain(`${STAFF_COOKIE}=;`)
   })
 })
 

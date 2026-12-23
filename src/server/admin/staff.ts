@@ -3,13 +3,14 @@ import 'server-only'
 import { and, asc, count, desc, eq, gt, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
-import { browserName, roleWithArticle, staffChangeProblem, type StaffChange } from '@/lib/admin-staff'
+import { browserName, roleWithArticle, staffChangeProblem, staffSeen, type StaffChange } from '@/lib/admin-staff'
 import { hashPassword } from '@/lib/password'
 import { generateStaffPassword, staffEmailSchema, staffNameSchema, staffRoleSchema } from '@/lib/staff-account'
 import { db, type Tx } from '../db/client'
 import { staff, staffActions, staffRecoveryCodes, staffSessions } from '../db/schema'
 import { auditLabel, listActions, recordAction, type AuditEntry } from './audit'
 import { subjectsOf } from './audit-subjects'
+import { changedSince } from './changed-since'
 import { can, type StaffRole } from './permissions'
 import type { Actor } from './refunds'
 import { endStaffSessions, refusalFor } from './session'
@@ -180,7 +181,8 @@ const idSchema = z.string({ error: 'Choose a staff member.' }).uuid('Choose a st
 const addSchema = z.object({ name: staffNameSchema, email: staffEmailSchema, role: staffRoleSchema })
 const roleSchema = z.object({ id: idSchema, role: staffRoleSchema })
 const memberSchema = z.object({ id: idSchema })
-const detailsSchema = z.object({ id: idSchema, name: staffNameSchema, email: staffEmailSchema })
+/** `seen`: the name and address the form was opened with (staffSeen), which the office's own form always sends. */
+const detailsSchema = z.object({ id: idSchema, seen: z.string().optional(), name: staffNameSchema, email: staffEmailSchema })
 const deviceSchema = z.object({ id: idSchema, session: z.string().regex(/^[0-9a-f]{64}$/, 'Choose a device.') })
 
 /** A temporary password, returned once to the owner who asked for it. */
@@ -293,10 +295,11 @@ export async function updateStaff(actor: Actor, raw: unknown): Promise<AdminResu
   if (no) return no
   const parsed = detailsSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  const { id, name, email } = parsed.data
+  const { id, seen, name, email } = parsed.data
   try {
     return await transact(async (tx) => {
       const { target } = await lockFor(tx, actor, id)
+      if (seen !== undefined && seen !== staffSeen(target)) return changedSince(tx, 'staff', id, ['staff.updated'])
       if (target.name === name && target.email === email) return refused('No details have been changed.')
       const [other] = target.email === email ? [] : await tx.select({ name: staff.name, active: staff.active }).from(staff).where(eq(staff.email, email))
       if (other) return emailTaken(other)

@@ -5,8 +5,9 @@ import { likePattern } from '@/lib/admin-orders'
 import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminFailure } from '@/lib/admin-result'
 import type { Fit } from '@/lib/review-words'
+import { sentenceCase } from '@/lib/return-terms'
 import { rejectionReason, type RejectionReason, type ReviewStatus } from '@/lib/reviews'
-import { GONE_MESSAGE } from '@/lib/site/versions'
+import { GONE_MESSAGE, whenPhrase } from '@/lib/site/versions'
 import { db, type Tx } from '../db/client'
 import { orderLines, orders, products, reviews, staff, users } from '../db/schema'
 import { expireReviews, recountReviews } from '../reviews'
@@ -21,8 +22,8 @@ import type { Actor, SiteResult } from './site/engine'
  * (reviews.moderate); everyone in the office reads them. Nobody in the office can change a
  * customer's words, and a low rating is never a reason not to publish (E-Commerce Rules 2020).
  *
- * A decision is made on the version that was read: when the customer changes the review meanwhile,
- * it is refused and the new words are shown. Each decision writes an audit entry (entity `review`),
+ * A decision is made on the review as it was read (`ReadAs`): when the customer changes it meanwhile,
+ * or a colleague decides on it, it is refused and the latest version can be opened. Each decision writes an audit entry (entity `review`),
  * recounts the product's average and expires the pages that show it.
  */
 
@@ -175,19 +176,33 @@ function permitted(actor: Actor): AdminFailure | null {
   return can(actor.role, 'reviews.moderate') ? null : refused(refusalFor('reviews.moderate'))
 }
 
-const CHANGED = 'The customer has changed this review since you opened it. Please reload the page and read it again.'
+const CHANGED = 'The customer has changed this review since you opened it. Open the latest version to read it again.'
+
+/** The review as the page showed it: the version of its words, and whether it was waiting, published or refused. */
+export interface ReadAs {
+  version: number
+  status: ReviewStatus
+}
+
+/** The refusal for a page opened before a colleague's decision: "At 2:05 pm, Arjun Shah chose not to publish this review. …" */
+async function decidedSince(tx: Tx, row: Row): Promise<SiteResult> {
+  const [by] = row.decidedBy ? await tx.select({ name: staff.name }).from(staff).where(eq(staff.id, row.decidedBy)) : []
+  const [did, see] = row.status === 'published' ? ['published this review', 'it'] : ['chose not to publish this review', 'the reason']
+  return { ok: false, conflict: true, message: `${sentenceCase(whenPhrase(row.decidedAt ?? row.writtenAt))}, ${by?.name ?? 'another member of staff'} ${did}. Open the latest version to see ${see}.` }
+}
 
 type Row = typeof reviews.$inferSelect
 
 /** Decides on the version that was read, in one transaction with the audit entry and the product's new average. */
-async function decide(actor: Actor, id: number, version: number, next: { status: ReviewStatus; rejection: RejectionReason | null }, record: (tx: Tx, row: Row, product: string) => Promise<void>, done: string): Promise<SiteResult> {
+async function decide(actor: Actor, id: number, read: ReadAs, next: { status: ReviewStatus; rejection: RejectionReason | null }, record: (tx: Tx, row: Row, product: string) => Promise<void>, done: string): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
   const result = await db.transaction(async (tx): Promise<SiteResult & { shown?: boolean }> => {
     const [row] = await tx.select().from(reviews).where(eq(reviews.id, id)).for('update')
     if (!row) return refused(GONE_MESSAGE)
-    if (row.version !== version) return { ok: false, conflict: true, message: CHANGED }
+    if (row.version !== read.version) return { ok: false, conflict: true, message: CHANGED }
     if (row.status === next.status && row.rejection === next.rejection) return { ok: true, version: row.version, message: 'No changes to save.' }
+    if (row.status !== read.status) return decidedSince(tx, row)
     // The decision is not the customer's change, so the version they wrote stays as it is.
     await tx.update(reviews).set({ ...next, decidedAt: new Date(), decidedBy: actor.id }).where(eq(reviews.id, id))
     const [product] = await tx.select({ name: products.name }).from(products).where(eq(products.id, row.productId))
@@ -202,11 +217,11 @@ async function decide(actor: Actor, id: number, version: number, next: { status:
 }
 
 /** Publishes a review as it was read: it shows on the product's page and counts in its average at once. */
-export function publishReview(actor: Actor, id: number, version: number): Promise<SiteResult> {
+export function publishReview(actor: Actor, id: number, read: ReadAs): Promise<SiteResult> {
   return decide(
     actor,
     id,
-    version,
+    read,
     { status: 'published', rejection: null },
     (tx, row, product) => recordAction(tx, actor, 'review.published', 'review', id, { name: product, rating: row.rating }),
     'Review published.',
@@ -214,13 +229,13 @@ export function publishReview(actor: Actor, id: number, version: number): Promis
 }
 
 /** Does not publish a review, or takes a published one off the shop, for a reason its writer is told. */
-export async function rejectReview(actor: Actor, id: number, version: number, reason: unknown): Promise<SiteResult> {
+export async function rejectReview(actor: Actor, id: number, read: ReadAs, reason: unknown): Promise<SiteResult> {
   const chosen = rejectionReason(reason)
   if (!chosen) return { ok: false, message: 'Choose a reason.', fieldErrors: { reason: 'Choose a reason.' } }
   return decide(
     actor,
     id,
-    version,
+    read,
     { status: 'rejected', rejection: chosen.value },
     (tx, row, product) => recordAction(tx, actor, 'review.rejected', 'review', id, { name: product, rating: row.rating, reason: chosen.label, from: row.status }),
     'Review not published. The customer can see the reason in their account.',

@@ -2,7 +2,7 @@
 
 import { useId } from 'react'
 import { addStaffAction, changeStaffRoleAction, deactivateStaffAction, reactivateStaffAction, resetStaffPasswordAction, updateStaffAction } from '@/app/actions/admin/staff'
-import { roleWithArticle } from '@/lib/admin-staff'
+import { roleWithArticle, staffSeen } from '@/lib/admin-staff'
 import { givenName } from '@/lib/given-name'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { FormDialog } from '@/ui/admin/FormDialog'
@@ -71,7 +71,7 @@ export function EditStaffButton({ id, name, email }: { id: string; name: string;
       title="Edit staff member"
       confirmLabel="Save changes"
       pendingLabel="Saving"
-      hidden={{ id }}
+      hidden={{ id, seen: staffSeen({ name, email }) }}
       action={updateStaffAction}
       fieldNames={['name', 'email']}
     >

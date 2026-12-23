@@ -57,7 +57,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const review = await getReviewDetail(id)
   if (!review) notFound()
   const now = new Date()
-  const hidden = { id: String(review.id), version: String(review.version) }
+  const hidden = { id: String(review.id), version: String(review.version), status: review.status }
 
   return (
     <>
