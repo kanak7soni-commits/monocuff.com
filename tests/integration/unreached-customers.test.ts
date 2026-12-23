@@ -19,7 +19,7 @@ async function shopWithEmails() {
   vi.stubEnv('MESSAGE_PROVIDER', 'resend')
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('RESEND_API_URL', 'http://127.0.0.1:9')
-  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }, { trackOrder }, { deliveryCodeWords }, returnSteps, returnChanges, returnParts, site, complaints] = await Promise.all([
+  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }, { trackOrder }, { deliveryCodeWords }, returnSteps, returnChanges, returnParts, site, complaints, customers] = await Promise.all([
     import('./setup'),
     import('./office-orders'),
     import('./page-words'),
@@ -43,8 +43,9 @@ async function shopWithEmails() {
     import('@/app/(admin)/admin/(office)/returns/[number]/parts'),
     import('@/server/site'),
     import('@/server/admin/complaints'),
+    Promise.all([import('@/server/admin/customer-changes'), import('@/server/admin/customers'), import('@/server/customer-reach'), import('@/lib/updates')]).then((parts) => Object.assign({}, ...parts) as (typeof parts)[0] & (typeof parts)[1] & (typeof parts)[2] & (typeof parts)[3]),
   ])
-  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser, trackOrder, deliveryCodeWords, returns: { ...returnSteps, ...returnChanges, ...returnParts }, site, complaints }
+  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser, trackOrder, deliveryCodeWords, returns: { ...returnSteps, ...returnChanges, ...returnParts }, site, complaints, customers }
 }
 
 let shop: Awaited<ReturnType<typeof shopWithEmails>>
@@ -60,6 +61,7 @@ afterAll(() => {
 beforeEach(() => shop.jar.clear())
 
 const BY_PHONE = 'This order has no email address. Please tell the customer by phone.'
+const THEM_BY_PHONE = 'This customer has no email address. Please tell them by phone.'
 /** Every way the office says that a message goes out. */
 const PROMISED = /queued|sends? the customer|(?<!No message is )sent to the customer|dispatch message/
 
@@ -144,7 +146,7 @@ describe('an order without an email address, while only emails are sent', () => 
 
     const manager = await office.actor('manager')
     const [line] = await db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id))
-    expect(await changeItemSize(manager, { number, line: line!.id, variant: l.id, quantity: '1', restock: 'on' })).toEqual({ ok: true, message: `Size M changed to size L. ${BY_PHONE}` })
+    expect(await changeItemSize(manager, { number, line: line!.id, variant: l.id, quantity: '1', restock: 'on' })).toEqual({ ok: true, message: `Size M changed to size L for 1 of 3. ${BY_PHONE}` })
     expect(await cancelItem(manager, { number, line: line!.id, quantity: '1', reason: 'customer', restock: 'on' })).toMatchObject({ ok: true, message: expect.stringContaining(BY_PHONE) })
     expect(await correctOrder(manager, await details(number, { landmark: 'Opposite the park' }))).toEqual({ ok: true, message: `Order ${number} updated. ${BY_PHONE}` })
 
@@ -379,5 +381,29 @@ describe('an order with an email address, while only emails are sent', () => {
     expect(await correctOrder(manager, await details(number, { email, tell: 'on' }))).toMatchObject({ ok: true })
     const [address] = await office.sent(email, 'order-updated')
     expect(address!.body).toContain(`order ${number} has been updated. Updates will be sent to ${email}.`)
+  })
+})
+
+describe('a customer without an email address, while only emails are sent', () => {
+  it('is told by phone of a new number and of their erased data, and by email once they have an address', async () => {
+    const { office, db, schema, customers, site } = shop
+    const arjun = await office.actor('manager')
+    const settings = await site.getSettings()
+    const [before, after] = [office.contact(), office.contact()]
+    const [user] = await db.insert(schema.users).values({ name: 'Meera Iyer', mobile: before.mobile }).returning()
+    const edit = (over: Record<string, string>) => customers.editCustomer(arjun, { customer: user!.id, name: 'Meera Iyer', mobile: before.typed, email: '', reason: 'Asked by phone', ...over })
+    const seen = async () => (await customers.getCustomer(user!.id))!
+    const erased = async () => customers.customerTold(customers.accountReach(await seen(), settings), [], [], 'customer')
+
+    expect(customers.toldOfNewDetails(await seen(), settings)).toBe('This customer has no email address. If you add one, they are notified by email. Please tell them of a new mobile number by phone.')
+    expect(await erased()).toBe(THEM_BY_PHONE)
+    expect(await edit({ mobile: after.typed })).toEqual({ ok: true, message: `Customer updated and signed out on all devices. ${THEM_BY_PHONE}` })
+    // A new name needs no message, and an address is told itself.
+    expect(await edit({ mobile: after.typed, name: 'Meera S. Iyer' })).toEqual({ ok: true, message: 'Customer updated.' })
+    expect(await edit({ mobile: after.typed, name: 'Meera S. Iyer', email: after.email })).toEqual({ ok: true, message: 'Customer updated.' })
+    expect(await office.sent(after.email, 'email-changed')).toHaveLength(1)
+    expect(customers.toldOfNewDetails(await seen(), settings)).toBe('The customer is notified of a new mobile number or email address by email.')
+    expect(await erased()).toBe('A message is queued for the customer.')
+    expect(await edit({ mobile: before.typed, name: 'Meera S. Iyer', email: after.email })).toEqual({ ok: true, message: 'Customer updated and signed out on all devices.' })
   })
 })

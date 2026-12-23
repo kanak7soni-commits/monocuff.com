@@ -13,10 +13,10 @@ import { sentForms } from './db/schema'
  * Steps that add something each time they run (a refund, stock received, a complaint, a note, a message to
  * a customer), and must run once however often their form arrives. A form is sent again when the connection
  * was lost before the answer came back: the change has been made, and nobody has been told. Every form of the
- * office sends a key of its own, the same until it has been saved (`useSendOnce`, src/ui/admin). The key
- * is kept with the answer in the step's own transaction (`sent_forms`), so the same form gets the first
- * answer again, also when both arrive at the same moment, and nothing is done twice. A refusal keeps
- * nothing: the form is corrected and sent again with its key.
+ * office sends a key of its own, the same until it has been saved (`useSendOnce`, src/ui/admin), and so does the
+ * customer's request for a return. The key is kept with the answer in the step's own transaction (`sent_forms`),
+ * so the same form gets the first answer again, also when both arrive at the same moment, and nothing is done
+ * twice. A refusal keeps nothing: the form is corrected and sent again with its key.
  *
  * Steps that look at what they change need none of this: an order is marked as packed once, and a form that
  * was opened before someone else's change is refused (./admin/changed-since.ts).

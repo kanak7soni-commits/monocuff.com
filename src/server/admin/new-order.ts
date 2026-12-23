@@ -147,8 +147,13 @@ const newOrderSchema = z
       .regex(/^[\w./-]*$/, 'Enter the reference as issued, using letters, digits, hyphens and slashes.')
       .default(''),
     whatsappUpdates: z.boolean().default(false),
-    /** The total the form showed: another one is shown before the order is written. */
+    /** The total the form showed, and the delivery date (blank without one): another total, or a later date, is shown before the order is written. */
     expectedTotal: z.number().int(),
+    expectedArrives: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .or(z.literal(''))
+      .optional(),
   })
   .superRefine((v, ctx) => {
     if (v.source === 'replacement' && !v.replaces) ctx.addIssue({ code: 'custom', path: ['replaces'], message: `Enter the number of the original order, for example ${EXAMPLE_ORDER_NUMBER}.` })
@@ -181,9 +186,9 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
     return { ...refused('Please check the details.'), fieldErrors: missing }
   }
   const input = parsed.data
-  // What the person entered; the total follows from it and from the prices of the day.
+  // What the person entered; the total and the delivery date follow from it, the prices of the day and the time.
   const sent = { [FORM_KEY]: input.id }
-  const entered = { ...input, expectedTotal: null, address: handedOver ? null : address.data }
+  const entered = { ...input, expectedTotal: null, expectedArrives: null, address: handedOver ? null : address.data }
   const before = await firstAnswer<{ number?: string }>(sent, entered)
   if (before?.same) return before.answer
   if (before?.answer.ok) return { ...refused(`Order ${before.answer.number} had already been placed, without the changes made since. Open the order to make them there.`), number: before.answer.number }
@@ -245,9 +250,12 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
       { rules, offers, remote, stateCode: shipping.stateCode, now },
     )
     const t = figures.totals
-    if (t.total !== input.expectedTotal) {
-      return { ...refused(`A price or offer has changed. The total is now ${formatINR(t.total)}. Check the order, then place it again.`), items: chosen.map((c) => c.item) }
-    }
+    // The date was read out to the customer: the cut-off or midnight may have passed since, or the calendar been changed.
+    const moved = [
+      ...(t.total !== input.expectedTotal ? [`A price or offer has changed. The total is now ${formatINR(t.total)}.`] : []),
+      ...(!handedOver && input.expectedArrives && arrives > input.expectedArrives ? [`The order will now arrive on ${arrivalLabel(arrives)}.`] : []),
+    ]
+    if (moved.length) return { ...refused(`${moved.join(' ')} Check the order, then place it again.`), items: chosen.map((c) => c.item) }
 
     const number = await nextOrderNumber(tx)
     const [order] = await tx

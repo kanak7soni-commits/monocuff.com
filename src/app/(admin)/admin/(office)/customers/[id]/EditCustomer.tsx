@@ -6,8 +6,11 @@ import { FormDialog } from '@/ui/admin/FormDialog'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 
-/** Edit customer: the details of an account, with the reason for the change. `seen` is what the page shows of them, so that an old page never puts an old number back. */
-export function EditCustomer({ id, seen, name, mobile, email, emailSignsIn }: { id: string; seen: string; name: string; mobile: string; email: string; emailSignsIn: boolean }) {
+/**
+ * Edit customer: the details of an account, with the reason for the change. `seen` is what the page shows of them, so
+ * that an old page never puts an old number back. `told`: how the customer learns of a new number or address.
+ */
+export function EditCustomer({ id, seen, name, mobile, email, emailSignsIn, told }: { id: string; seen: string; name: string; mobile: string; email: string; emailSignsIn: boolean; told: string }) {
   const field = useId()
   return (
     <FormDialog
@@ -18,7 +21,11 @@ export function EditCustomer({ id, seen, name, mobile, email, emailSignsIn }: { 
       hidden={{ customer: id, seen }}
       action={editCustomerAction}
       fieldNames={['name', 'mobile', 'email', 'reason']}
-      intro={<p>The customer is notified of a new mobile number or email address at both the old and the new one. If they sign in with it, they are signed out on all devices. Orders already placed keep the details they were placed with.</p>}
+      intro={
+        <p>
+          {told} When a number or address they sign in with changes, they are signed out on all devices. Orders already placed keep the details they were placed with.
+        </p>
+      }
     >
       {({ errors, pending }) => (
         <>

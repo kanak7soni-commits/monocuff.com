@@ -29,10 +29,11 @@ export const isReached = (reach: Reach): boolean => reach.email || reach.mobile 
  * Whether the customer is told of a step, for staff: in the dialog before it and in the office's answer
  * after it. "A message is queued for the customer, with the reason." (`message`: what it says of note);
  * when none can reach them, that staff are to tell them by phone, or to give them `byPhone` there.
+ * `about`: what the message is about, an order, a complaint or the customer's own details.
  */
-export function customerTold(reach: Reach, message: readonly string[] = [], byPhone: readonly string[] = [], about: 'order' | 'complaint' = 'order'): string {
+export function customerTold(reach: Reach, message: readonly string[] = [], byPhone: readonly string[] = [], about: 'order' | 'complaint' | 'customer' = 'order'): string {
   if (isReached(reach)) return `A message is queued for the customer${message.length ? `, with ${listed(message, 'and')}` : ''}.`
-  return `This ${about} has no email address. ${givenByPhone('the customer', byPhone)}`
+  return `This ${about} has no email address. ${givenByPhone(about === 'customer' ? 'them' : 'the customer', byPhone)}`
 }
 
 /** The same before a refund is paid. Of an order paid in cash it may be paid in cash too, and is then not on its way anywhere. */

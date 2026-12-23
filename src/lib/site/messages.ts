@@ -316,6 +316,8 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When an order is marked as delivered.',
     details: ['orderNumber', 'deliveredOn', 'howToReturn', 'returnRequestSentence'],
     keep: ['orderNumber'],
+    // Left out of a delivery recorded once the return window has closed.
+    sometimes: ['howToReturn', 'returnRequestSentence'],
     without: 'Customers are not told that their order was delivered, nor the last day to return it. The order’s page still shows both.',
   },
   'delivery-corrected': {

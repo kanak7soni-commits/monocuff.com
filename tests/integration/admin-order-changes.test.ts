@@ -7,9 +7,11 @@ import { wordsOf } from './page-words'
 import { ChangeItem } from '@/app/(admin)/admin/(office)/returns/[number]/parts'
 import { createOrderAction, findCustomerAction, recordCourierPaymentAction, searchItemsAction } from '@/app/actions/admin/orders'
 import { auditDetail, istDateTimeValue, istDateValue } from '@/lib/admin-orders'
-import { addDays } from '@/lib/dates'
+import { addDays, formatWeekdayDate, istDay } from '@/lib/dates'
+import { deliveryOptions } from '@/lib/delivery'
 import { formatINR } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
+import { shopRules } from '@/lib/shop-rules'
 import { listActions } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
 import { cashWithCouriers, listCourierPayments, recordCourierPayment, removeCourierPayment } from '@/server/admin/courier-money'
@@ -251,6 +253,29 @@ describe('New order', () => {
     await setStock(m.id, 6)
     expect(await createOrder(arjun, { ...order, id: randomUUID() })).toMatchObject({ ok: false, fieldErrors: { lines: expect.stringContaining('Only 6 left') }, items: [{ stock: 6 }] })
     expect(await stockOf(m.id)).toBe(6)
+  })
+
+  it('shows a delivery date later than the one staff read out before placing anything', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    await setStock(m.id, 4)
+    const arjun = await actor()
+    const now = new Date()
+    const { arrives } = deliveryOptions(address.pin, address.stateCode, now, shopRules(await getSettings())).find((o) => o.method === 'standard')!
+    const order = input({ lines: [{ variantId: m.id, quantity: 1 }], mobile: contact().typed, payment: 'cash', waiveFees: true, expectedTotal: m.price })
+    // The form was opened before the cut-off or midnight, and the order is placed after it.
+    const before = { ...order, expectedArrives: istDay(addDays(arrives, -1)) }
+    expect(await createOrder(arjun, before, now)).toMatchObject({ ok: false, message: `The order will now arrive on ${formatWeekdayDate(arrives)}. Check the order, then place it again.` })
+    expect(await createOrder(arjun, { ...before, expectedTotal: 1 }, now)).toMatchObject({
+      ok: false,
+      message: `A price or offer has changed. The total is now ${formatINR(m.price)}. The order will now arrive on ${formatWeekdayDate(arrives)}. Check the order, then place it again.`,
+    })
+    expect(await stockOf(m.id)).toBe(4)
+    // Pressed again, with the date as the form then shows it.
+    const made = await createOrder(arjun, { ...order, expectedArrives: istDay(arrives) }, now)
+    expect(made).toMatchObject({ ok: true })
+    expect((await orderOf(made.ok ? made.number! : '')).estimatedDelivery).toBe(istDay(arrives))
+    // A date that has come nearer stops nobody.
+    expect(await createOrder(arjun, { ...order, id: randomUUID(), mobile: contact().typed, expectedArrives: istDay(addDays(arrives, 3)) }, now)).toMatchObject({ ok: true })
   })
 
   it('checks the PIN code and its state, and says every missing detail at once', async () => {
@@ -536,6 +561,8 @@ describe('changing the items of an order before it is dispatched', () => {
     expect(await paymentsOf(order.id)).toMatchObject([{ amount: row.total, status: 'created' }])
     expect(await refundsOf(order.id)).toEqual([])
     expect(await stockOf(m.id)).toBe(stock)
+    // One of three: the customer is told how many.
+    expect((await said(order.mobile, 'order-items-changed'))[0]).toContain('We are sorry, but we have had to cancel the Poplin Shirt in White, size M (quantity 1 of 3), as it is no longer available.')
     // On the day of delivery the customer keeps the new total ready.
     await dispatch(order.number)
     expect(await addTrackingEvent(await actor('assistant'), { number: order.number, kind: 'out_for_delivery', at: istDateTimeValue(new Date()) })).toMatchObject({ ok: true })
@@ -554,7 +581,7 @@ describe('changing the items of an order before it is dispatched', () => {
     const change = { number: order.number, line: order.lines[0]!.id, variant: String(xl.id), restock: 'on' }
     expect(await changeItemSize(await actor(), { ...change, quantity: '2' })).toMatchObject({ ok: false, fieldErrors: { variant: 'Only 1 left in size XL.' } })
     expect(await stockOf(m.id)).toBe(stock)
-    expect(await changeItemSize(await actor(), { ...change, quantity: '1' })).toMatchObject({ ok: true })
+    expect(await changeItemSize(await actor(), { ...change, quantity: '1' })).toMatchObject({ ok: true, message: expect.stringMatching(/^Size M changed to size XL for 1 of 2\. /) })
     const row = await orderOf(order.number)
     expect(row.total).toBe(order.total)
     await addsUp(order.number)
@@ -562,7 +589,11 @@ describe('changing the items of an order before it is dispatched', () => {
     expect(await stockOf(m.id)).toBe(stock + 1)
     expect(await stockOf(xl.id)).toBe(0)
     expect(await refundsOf(order.id)).toEqual([])
-    expect((await said(order.mobile, 'order-items-changed'))[0]).toContain('size XL')
+    expect((await said(order.mobile, 'order-items-changed'))[0]).toContain('You will now receive the Poplin Shirt in White in size XL instead of size M (quantity 1 of 2).')
+    // The rest of them, and a line of one, need no such words.
+    await setStock(xl.id, 1)
+    expect(await changeItemSize(await actor(), { ...change, quantity: '1' })).toMatchObject({ ok: true, message: expect.stringMatching(/^Size M changed to size XL\. /) })
+    expect((await said(order.mobile, 'order-items-changed'))[0]).toContain('in size XL instead of size M.')
     // Another product's size is not a change of size.
     const foreign = await size('the-oxford-shirt', 'White', 'M').catch(() => null)
     if (foreign) expect(await changeItemSize(await actor(), { ...change, variant: String(foreign.id), quantity: '1' })).toMatchObject({ ok: false })

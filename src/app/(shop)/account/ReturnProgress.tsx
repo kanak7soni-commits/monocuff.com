@@ -1,4 +1,4 @@
-import { formatDayMonth, formatShortDate, formatWeekdayDate } from '@/lib/dates'
+import { formatDate, formatDayMonth, formatShortDate, formatWeekdayDate } from '@/lib/dates'
 import { notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { afterReturnFee, refundCall, refundDestination as accountDestination, refundInWords, refundWithin } from '@/lib/refunds'
@@ -74,7 +74,9 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
       ? { label: 'Return booked', when: collected ? null : ret.parcel.carrier ? 'Your parcel is on its way to us' : 'Send the parcel by courier' }
       : collected
         ? { label: 'Picked up', when: collectedOn ? formatShortDate(collectedOn) : null }
-        : { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null }
+        : ret.pickupPassed
+          ? { label: 'Pickup due', when: formatDate(pickup!) }
+          : { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null }
   const inOrder = (list: Omit<Step, 'state'>[], current: number): Step[] => list.map((s, i) => ({ ...s, state: i < current ? 'done' : i === current ? 'current' : 'upcoming' }))
 
   if (ret.status === 'closed') {
@@ -138,7 +140,7 @@ function heading(ret: AccountReturn): string {
     case 'refunded':
       return 'Your refund has been issued'
     default:
-      return ret.sentBy === 'customer' ? 'Your return is booked' : 'Your pickup is booked'
+      return ret.sentBy === 'customer' || ret.pickupPassed ? 'Your return is booked' : 'Your pickup is booked'
   }
 }
 
@@ -241,6 +243,16 @@ function NotAccepted({ ret }: { ret: AccountReturn }) {
 
 const sentence = (words: string) => (/[.!?]$/.test(words.trim()) ? words.trim() : `${words.trim()}.`)
 
+/** The day of the pickup has gone, and nothing says that the courier came: what was to happen on it, and what to do if it did not. */
+function PickupPassed({ ret, what, handedOver }: { ret: AccountReturn; what: string; handedOver: string | null }) {
+  return (
+    <>
+      The courier was due to collect {what}
+      {handedOver ? ` and deliver ${handedOver}` : ''} on {formatDate(dayOf(ret.pickupDate)!)}. If your parcel has not been collected, please contact customer care and we will arrange a new pickup date.
+    </>
+  )
+}
+
 function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const to = ret.refundAccount ? accountDestination({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null }) : refundDestination(ret.paidWith, ret.refundTo, p.storeName)
   const pickup = dayOf(ret.pickupDate)
@@ -269,6 +281,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         {collectedOn ? ` on ${formatShortDate(collectedOn)}` : ''} and delivered {handedOver}.
         <NotAccepted ret={ret} />
       </>
+    ) : ret.pickupPassed ? (
+      <PickupPassed ret={ret} what={what} handedOver={handedOver} />
     ) : (
       <>
         The courier will collect {what}
@@ -362,6 +376,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
               )}{' '}
               <Typeset text={courierChargeSentence(ret.courierCharge, p.careEmail)} />
             </>
+          ) : ret.pickupPassed ? (
+            <PickupPassed ret={ret} what={what} handedOver={handedOver} />
           ) : (
             <>
               The courier will collect {what}

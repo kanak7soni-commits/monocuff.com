@@ -447,7 +447,13 @@ describe('consents, notes and writing to a customer', () => {
     const arjun = await actor('manager')
     expect(await withdrawConsent(arjun, { customer: customer.id, which: 'newsletter' })).toMatchObject({ ok: true })
     expect(await withdrawConsent(arjun, { customer: customer.id, which: 'newsletter' })).toMatchObject({ ok: false })
+    // An order placed with updates on WhatsApp, still on its way.
+    const placed = await order(customer, 'cod')
+    if (!placed.ok) throw new Error(placed.message)
+    await db.update(orders).set({ whatsappUpdates: true }).where(eq(orders.number, placed.orderNumber))
+    await db.update(users).set({ marketingWhatsappConsentAt: new Date() }).where(eq(users.id, customer.id))
     expect(await withdrawConsent(arjun, { customer: customer.id, which: 'whatsapp' })).toMatchObject({ ok: true })
+    expect((await orderOf(placed.orderNumber)).whatsappUpdates).toBe(false)
     const seen = await getCustomer(customer.id)
     expect(seen?.consents.whatsappUpdates).toBeNull()
     expect(seen?.consents.newsletter).toMatchObject({ subscribed: false, unsubscribedAt: expect.any(Date) })

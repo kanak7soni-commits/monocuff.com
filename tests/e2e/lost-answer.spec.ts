@@ -1,11 +1,11 @@
 import { expect, test, type Page } from './base'
-import { deliveredOrder, newCustomer } from './customers'
+import { deliveredOrder, newCustomer, signInCustomer } from './customers'
 import { db, main, openOffice, toast } from './office'
 
 /*
- * The connection fails as a form of the office is on its way back: the change has been made, and the
- * person has not been told. The form says that the answer was lost, the same button brings it, and
- * nothing is paid, received or placed twice.
+ * The connection fails as a form of the office, or a customer's request for a return, is on its way back:
+ * the change has been made, and the person has not been told. The form says that the answer was lost, the
+ * same button brings it, and nothing is paid, received, placed or booked twice.
  */
 
 test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'The same forms on a phone: once is enough'))
@@ -16,9 +16,9 @@ test.afterAll(async () => {
 const LOST = 'The connection was lost before your changes were confirmed. Please check your connection and try again.'
 
 /** The next form sent from this page arrives, and its answer never comes back. */
-async function loseNextAnswer(page: Page) {
+async function loseNextAnswer(page: Page, pages = '**/admin/**') {
   let lost = false
-  await page.route('**/admin/**', async (route) => {
+  await page.route(pages, async (route) => {
     const request = route.request()
     if (lost || request.method() !== 'POST' || !request.headers()['next-action']) return route.fallback()
     lost = true
@@ -105,6 +105,30 @@ test('an order corrected after its answer was lost says that it has been placed 
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(number) })).toBeVisible()
   await expect(main(page).getByText('22 Lavelle Road').first()).toBeVisible()
   expect(await placed()).toHaveLength(1)
+})
+
+test('a customer’s return whose answer was lost is booked once, and the same button brings its number', async ({ browser }) => {
+  const customer = await newCustomer()
+  const { id, number } = await deliveredOrder(customer, [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }])
+  const page = await signInCustomer(browser, customer, `/account/orders/${number}/return`)
+  const form = main(page)
+  const reason = form.getByRole('combobox', { name: 'Reason for return' })
+  await expect(async () => {
+    await reason.selectOption('Too big')
+    await expect(form.getByRole('radio', { name: /^Refund/ })).toBeChecked({ timeout: 1000 })
+  }).toPass({ timeout: 30_000 })
+  await form.getByRole('radio', { name: /^Refund/ }).check()
+  const booked = () => db<{ number: string }[]>`select number from returns where order_id = ${id}`
+  const ask = form.getByRole('button', { name: 'Request pickup' })
+  await loseNextAnswer(page, '**/account/**')
+  await ask.click()
+  await expect(form.getByRole('alert')).toHaveText('The connection was lost before we could confirm your return. Please try again.')
+  await expect.poll(async () => (await booked()).length).toBe(1)
+  await ask.click()
+  const [ret] = await booked()
+  await expect(form.getByRole('status').filter({ hasText: 'Your pickup is booked' })).toContainText(`Your return number is ${ret!.number}.`)
+  expect(await booked()).toHaveLength(1)
+  await page.context().close()
 })
 
 test('a second refund from a page opened before a colleague’s is refused, with who gave the first', async ({ page, browser }) => {

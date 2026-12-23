@@ -211,7 +211,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   key is kept with the answer in the step's own transaction. The same form then gets the first answer,
   also when both arrive at the same moment; with other contents it is refused with `conflict: true` and what had
   been saved. A refusal keeps nothing. What a step reads before its transaction would refuse the second
-  time ("already refunded"), so such a step asks `sentBefore(raw, input)` first.
+  time ("already refunded"), so such a step asks `sentBefore(raw, input)` first. The customer's own return
+  request does the same (`requestReturn`, src/server/returns.ts, with `firstAnswer`).
 - **Audit**: `recordAction(tx, staff, action, entity, entityId, detail?)` in the same transaction.
   Actions read `entity.past_tense` (`order.shipped`, `refund.issued`, `stock.adjusted`,
   `staff.role_changed`; it throws otherwise); `entityId` is what staff recognise (order or return
@@ -372,7 +373,7 @@ Track an order read the order at request time and show the new state on their ne
 | Mark as dispatched | `shipOrder` (a courier from Settings, Delivery and its AWB, or Own delivery without one; the courier's delivery code when it gives one; delivery date) | `orders.fulfil` | packed → shipped; shipment, delivery code as Settings, Delivery says (a 4-digit one made here to start with), first scans | | `order-dispatched`: AWB, the courier's tracking page or /track, GST invoice (and its link with an account); code to the mobile only |
 | Several at once | `markManyPacked`, `dispatchMany` (orders-together.ts: the two steps above for each order ticked, up to 100; each is done or refused on its own, and the refusals say why) | `orders.fulfil` | as above | | as above |
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery, as the latest update by time says (`stateAfter`); one recorded late only joins the tracking | | `out-for-delivery` on the day itself (code again), `delivery-date-changed` |
-| Mark as delivered | `markDelivered` (date and time; cash on delivery: how it was collected and how much, never more than the total) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
+| Mark as delivered | `markDelivered` (date and time; cash on delivery: how it was collected and how much, never more than the total) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return; recorded once that day has passed, it speaks of no return, and staff read that the return window has closed |
 | Cancel order | `cancelOrder` (reason, note, `restock`: the lines that go back into stock) | `orders.cancel` | confirmed or packed (a parcel back with us included) → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
 | Cancel this order (the customer) | `cancelOwnOrder`, `cancelTrackedOrder` (src/server/cancel-online.ts, while Settings, Policies allows it) | none | confirmed → cancelled | all of it, `order_cancelled`, Notify me | as Cancel order; the history says by the customer |
 | Release the items | `releaseUnpaidOrder` (Overview, Unpaid orders; the order's page) | `orders.cancel` | pending_payment → cancelled | `order_expired`, Notify me | |
@@ -395,7 +396,7 @@ Track an order read the order at request time and show the new state on their ne
 | Undo Delivered | `undoDelivered` (within a day; not after a refund recorded since the delivery, a return or the courier's payment: `deliveryStays`, which the page says in place of the button) | `orders.edit` | delivered → shipped or out_for_delivery; cash on delivery to be collected again | | `delivery-corrected`, when ticked |
 | Record the courier's payment, Remove | `recordCourierPayment`, `removeCourierPayment` (courier-money.ts) | `orders.edit` | | | |
 | Add note, Remove note | `addOrderNote`, `removeOrderNote` (its writer, or orders.edit; History keeps the reason, not the words) | `orders.note` | | | |
-| Mark as picked up | `markPickedUp` (the day it was collected, today when left out) | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
+| Mark as picked up | `markPickedUp` (the day it was collected, today when left out; refused from a page that shows other new sizes to hand over) | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
 | Book a return | `bookReturn` (items, quantity, reason, refund or size, pickup day or sent by the customer) | `returns.process`; outside the policy also `returns.cancel` and a reason | → pickup_scheduled | | `return-scheduled` |
 | Change an item | `changeReturnItem` (a refund, or another size with enough left once the return's other items have theirs; until its new size has been sent; a return without an address asks for the one to send it to) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
 | Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes; it names the day, so one that has passed is refused then |
@@ -413,7 +414,7 @@ Track an order read the order at request time and show the new state on their ne
 - **New order** (`/admin/orders/new`, new-order.ts; the sums `newOrderFigures` and the limits
   `pastLimits` in src/lib/new-order.ts, shared by the form and the server). The items are priced and
   taxed as at checkout and the server works everything out again: a price, offer or stock changed
-  since is said and nothing is placed. An amount off takes the place of a running offer, needs a
+  since is said and nothing is placed, and so is a delivery date later than the one the form showed. An amount off takes the place of a running offer, needs a
   reason and never takes the total below ₹0. Managers may pass the cash on delivery and
   items-per-order limits (the form says so), never the stock. A replacement (`?replaces=<number>`)
   has every price at ₹0, no payment and no invoice; `/admin/orders/<number>/delivery-note` prints what
@@ -523,11 +524,13 @@ Track an order read the order at request time and show the new state on their ne
   list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
   Such a payment came for an order already placed, which may still stand, or after its order was
   cancelled: `whyRefundDue` (src/lib/refunds.ts) says which wherever the office names it.
-- **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome and
-  Edit customer send back what their page showed (`seen`: `pickupSeen`, `asSeen`), which is compared under the
+- **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome,
+  Mark as picked up, Send the new size and Edit customer send back what their page showed (`seen`: `pickupSeen`,
+  `newSizesSeen`, `asSeen`), which is compared under the
   lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest
-  version), so an old page never puts an old address or mobile number back. A return's refusal says who
-  changed it and when (`changedSince`, return-changes.ts); a customer's names nobody, as customers change
+  version), so an old page never puts an old address or mobile number back, and never takes a size from stock
+  that the parcel does not hold. A return's refusal says who
+  changed it and when (`changedSince`, changed-since.ts); a customer's names nobody, as customers change
   their details in their account too.
 - **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
@@ -728,11 +731,13 @@ itself, and is guarded:
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be
   changed but not removed, and belongs to one account; changing it signs them out everywhere, and the
-  old and the new one are told. The newsletter goes along to a new address (`setAccountNewsletter`,
+  old and the new one are told (`toldOfNewDetails`, customer-reach.ts; a customer without an email address, while no
+  SMS are sent, is told by phone, and the dialogs and answers say so). The newsletter goes along to a new address (`setAccountNewsletter`,
   src/server/newsletter.ts); the answer says when that one has unsubscribed. No cash on delivery
   (`cod_blocks`, by contact; src/server/cod-blocks.ts tells checkout): stopped for the number and address
   they use now, and lifted from every contact it was put on and every other that is theirs alone
-  (`codContacts`, which the page reads too). Withdrawing a consent, notes (`orders.note`; shown on their
+  (`codContacts`, which the page reads too). Withdrawing a consent (updates on WhatsApp end for the orders
+  still on their way as well: `stopWhatsappOnOrders`, src/server/order-updates.ts, as they do in the account), notes (`orders.note`; shown on their
   orders too).
   `customerFile` is a copy of their data as one page. **Erasing** has one way, src/server/customer-data.ts:
   `customerPerson` (everything that is theirs), `stillNeeded` (an order, return, refund, parcel or complaint

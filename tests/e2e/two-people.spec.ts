@@ -150,7 +150,7 @@ test('an order is not packed from a page opened before its item was changed', as
     await expect(main(page).getByText(/^Arjun .+ changed this order .+ Open the latest version to see their changes\.$/)).toBeVisible()
     expect(await status()).toBe('confirmed')
     await main(page).getByRole('button', { name: 'Open latest version' }).click()
-    await expect(main(page).getByText(/Size L/).first()).toBeVisible()
+    await expect(main(page).getByText(/size L\b/i).first()).toBeVisible()
     await page.waitForLoadState('networkidle')
     await pack.click()
     await expect.poll(status).toBe('packed')

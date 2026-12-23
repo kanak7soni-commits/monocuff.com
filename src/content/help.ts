@@ -233,7 +233,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Some items cannot be returned, or can only be exchanged for another size. This is stated on the product page, in your bag and at checkout, before you place your order. You can still return these items if they are faulty, delivered late or not what you ordered.',
+        text: `Some items ${f.limitedReturns}. This is stated on the product page, in your bag and at checkout, before you place your order. You can still return these items if they are faulty, delivered late or not what you ordered.`,
         offered: 'returnLimits',
       },
       {
@@ -421,7 +421,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Can every item be returned?',
-            answer: 'Most items can. Some cannot be returned, or can only be exchanged for another size, which is stated on the product page, in your bag and at checkout. You can still return these items if they are faulty, delivered late or not what you ordered.',
+            answer: `Most items can. Some ${f.limitedReturns}, which is stated on the product page, in your bag and at checkout. You can still return these items if they are faulty, delivered late or not what you ordered.`,
             offered: 'returnLimits',
           },
         ],

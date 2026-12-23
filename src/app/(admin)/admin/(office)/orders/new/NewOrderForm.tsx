@@ -184,6 +184,7 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
     <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.grid}>
       <input ref={linesField} type="hidden" name="lines" value={JSON.stringify(lines.map((l) => ({ variantId: l.item.variantId, quantity: l.quantity })))} />
       <input type="hidden" name="expectedTotal" value={t.total} />
+      <input type="hidden" name="expectedArrives" value={(handedOver ? null : choices.delivery === 'express' ? express?.day : place?.standardDay) ?? ''} />
       <div className={styles.main}>
         {first ? (
           <>

@@ -141,8 +141,9 @@ for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a li
 `{{cashOnDeliveryListed}}` for a list of payment methods, and beside it `{{cardsListed}}`, "Credit and
 debit cards: RuPay, Visa, Mastercard and American Express"; and `{{missedDelivery}}`, what happens when no one
 receives the parcel, which speaks of another attempt only while the courier makes one; and `{{refundPlace}}`, "your
-original payment method", or "a UPI ID or bank account in your name" while cash on delivery is the only way to pay), so
-words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". A number is a
+original payment method", or "a UPI ID or bank account in your name" while cash on delivery is the only way to pay; and
+`{{limitedReturns}}`, what is said of the items sold on other return terms, which speaks of an exchange only while the
+shop offers exchanges), so words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". A number is a
 fact by itself, and the words after it give its unit in the plural ("{{returnCheckDays}} working
 days"): `withFacts` reads the unit in the singular while the number is 1. A fact written for the middle of a
 sentence (`phrase`: the opening hours, the reply times, the pickup hours) takes a capital where it opens one.

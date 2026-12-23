@@ -36,7 +36,7 @@ import {
   sendNewSize,
   sizesInStock,
 } from '@/server/admin/return-changes'
-import { accountMark, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, refundReturn, returnQueueCounts } from '@/server/admin/returns'
+import { accountMark, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, newSizesSeen, refundReturn, returnQueueCounts } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { addToBag, getCart } from '@/server/cart'
 import { db } from '@/server/db/client'
@@ -418,6 +418,8 @@ describe('changing a return', () => {
     const day = (await getBookable(order.number))!.pickupDates[5]!
     expect(await changePickup(neha, { ...same, pickupDate: '2020-01-01' })).toMatchObject({ ok: false, fieldErrors: { pickupDate: expect.any(String) } })
     expect(await changePickup(neha, { ...same, pin: '000000' })).toMatchObject({ ok: false, fieldErrors: { pin: expect.any(String) } })
+    // The customer reads the address in a message: a link in it would be the shop's own.
+    expect(await changePickup(neha, { ...same, fullName: 'Visit www.win.example.com' })).toMatchObject({ ok: false, fieldErrors: { fullName: 'Enter the name without a web or email address.' } })
     expect(await changePickup(neha, { ...same, pickupDate: day, line1: '9 Hill Road', line2: 'Bandra West', city: 'Mumbai', pin: '400050' })).toMatchObject({ ok: true })
     expect(await retOf(number)).toMatchObject({ pickupDate: day, awb: 'PKP123456', pickupAddress: { line1: '9 Hill Road', stateCode: '27', stateName: 'Maharashtra' } })
     expect((await sent(order.email, 'return-pickup-changed'))[0]!.body).toContain('from Meera Iyer, 9 Hill Road, Bandra West, Mumbai 400050.')
@@ -517,6 +519,44 @@ describe('changing a return', () => {
       expect(await retOf(number)).toMatchObject({ status: 'exchanged', exchangeCarrier: 'Delhivery', exchangeSentOn: today })
       expect((await sent(order.email, 'return-new-size-sent'))[0]!.body).toMatch(/We have dispatched size L for your Stitchford exchange RT-\d+ with Delhivery/)
       expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false })
+    } finally {
+      await savePolicies({ exchangeHandover: 'pickup' })
+    }
+  })
+
+  it('takes from stock only the new sizes that the page showed, at the pickup and in a parcel of their own', async () => {
+    const [m, l, xl] = [await linen('M'), await linen('L'), await linen('XL')]
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    /** What the dialogs of a page opened now send back. */
+    const opened = async (number: string) => ({ number, seen: newSizesSeen(await retOf(number), await linesOf(number)) })
+    const change = async (number: string, outcome: string) => expect(await changeReturnItem(arjun, { number, lineId: (await linesOf(number))[0]!.id, outcome })).toMatchObject({ ok: true })
+    const changed = { ok: false, conflict: true, message: expect.stringMatching(/^Arjun Shah changed this return at \d.*\. Open the latest version to see their changes\.$/) }
+
+    // Handed over by the courier. Meanwhile the customer asked Arjun for size XL.
+    const first = await delivered([{ id: m.id }])
+    for (const size of [l, xl]) await setStock(size.id, 5)
+    const picked = await returned(first, 'Too small', 'L')
+    const page = await opened(picked)
+    await change(picked, 'XL')
+    expect(await markPickedUp(neha, page)).toEqual(changed)
+    expect([await stockOf(l.id), await stockOf(xl.id), (await retOf(picked)).status]).toEqual([5, 5, 'pickup_scheduled'])
+    expect(await markPickedUp(neha, await opened(picked))).toMatchObject({ ok: true })
+    expect([await stockOf(l.id), await stockOf(xl.id)]).toEqual([5, 4])
+
+    // Sent on its own: packed from a page that still showed the first size.
+    await savePolicies({ exchangeHandover: 'after' })
+    try {
+      const second = await delivered([{ id: m.id }])
+      for (const size of [l, xl]) await setStock(size.id, 5)
+      const number = await returned(second, 'Too small', 'L')
+      expect(await markPickedUp(neha, await opened(number))).toMatchObject({ ok: true })
+      const parcel = { ...(await opened(number)), carrier: 'Delhivery', awb: nextAwb(), sentOn: today }
+      await change(number, 'XL')
+      expect(await sendNewSize(neha, parcel)).toEqual(changed)
+      expect([await stockOf(l.id), await stockOf(xl.id), (await retOf(number)).exchangeSentOn]).toEqual([5, 5, null])
+      expect(await sendNewSize(neha, { ...parcel, ...(await opened(number)) })).toMatchObject({ ok: true })
+      expect([await stockOf(l.id), await stockOf(xl.id)]).toEqual([5, 4])
     } finally {
       await savePolicies({ exchangeHandover: 'pickup' })
     }

@@ -1,7 +1,7 @@
 import 'server-only'
 
-import { eq } from 'drizzle-orm'
-import { db } from './db/client'
+import { and, eq, notInArray } from 'drizzle-orm'
+import { db, type Tx } from './db/client'
 import { orders } from './db/schema'
 import { getOrderForViewer } from './orders'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
@@ -27,4 +27,12 @@ export async function setOrderWhatsappUpdates(
   }
   await db.update(orders).set({ whatsappUpdates: enabled }).where(eq(orders.id, order.id))
   return { ok: true, whatsappUpdates: enabled }
+}
+
+/** Updates on WhatsApp withdrawn for an account, by the customer or by staff at their request: an order keeps the choice made with it, so those still on their way follow. */
+export async function stopWhatsappOnOrders(tx: Tx, userId: string): Promise<void> {
+  await tx
+    .update(orders)
+    .set({ whatsappUpdates: false })
+    .where(and(eq(orders.userId, userId), eq(orders.whatsappUpdates, true), notInArray(orders.status, ['delivered', 'cancelled'])))
 }

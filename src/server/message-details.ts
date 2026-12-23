@@ -495,8 +495,8 @@ export interface Delivered {
   orderNumber: string
   /** "Thursday 29 October" */
   deliveredOn: string
-  /** The last day to return: "Saturday 28 November". */
-  returnUntil: string
+  /** The last day to return: "Saturday 28 November"; null once it has gone, for a delivery recorded late. */
+  returnUntil: string | null
   returns: OrderReturns
   hasAccount: boolean
 }
@@ -506,8 +506,8 @@ export const orderDelivered = (s: SiteSettings, input: Delivered): Written => ({
   details: {
     orderNumber: input.orderNumber,
     deliveredOn: input.deliveredOn,
-    howToReturn: sizeHelp(s, input.returnUntil, input.returns),
-    returnRequestSentence: requestSentence(s, input),
+    howToReturn: input.returnUntil ? sizeHelp(s, input.returnUntil, input.returns) : '',
+    returnRequestSentence: input.returnUntil ? requestSentence(s, input) : '',
   },
 })
 

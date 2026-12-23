@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { enoughLeft, heldExchangeSize, misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
+import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { formatINR } from '@/lib/money'
 import { onlyLeft } from '@/lib/product-display'
 import { feesBeside, refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
@@ -380,6 +381,8 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const [noneChosen, setNoneChosen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  // The same however often it is sent, so that a request whose answer was lost is booked once (src/server/once.ts).
+  const formKey = useRef<string | null>(null)
   const focus = useFocusOnceDrawn()
   const [done, setDone] = useState<Done | null>(null)
   const doneRef = useRef<HTMLDivElement>(null)
@@ -544,8 +547,10 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
     }
 
     setPending(true)
+    formKey.current ??= newFormKey()
     try {
       const result = await requestReturnAction({
+        [FORM_KEY]: formKey.current,
         orderNumber: props.orderNumber,
         lines: rows.map(({ line, choice }) => ({
           orderLineId: line.orderLineId,
@@ -570,7 +575,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       if (firstOfAccount) focusSoon(firstOfAccount)
       else setFormError(result.message)
     } catch {
-      setFormError(`We could not book your ${sent ? 'return' : 'pickup'}. Please try again.`)
+      setFormError('The connection was lost before we could confirm your return. Please try again.')
     } finally {
       setPending(false)
     }

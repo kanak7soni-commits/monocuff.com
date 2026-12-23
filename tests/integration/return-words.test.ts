@@ -17,7 +17,7 @@ import OrderPage from '@/app/(shop)/account/orders/[number]/page'
 import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { istDateTimeValue, istDateValue, nextReturnStep } from '@/lib/admin-orders'
-import { formatDayMonth } from '@/lib/dates'
+import { addDays, formatDate, formatDayMonth } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
@@ -30,7 +30,7 @@ import { bookReturn, changeReturnItem, closeReturn, getBookable, sendBackRefused
 import { cancelReturn, getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { orderLines, outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
+import { orderLines, outbox, products, rateLimitHits, returns, users, variants } from '@/server/db/schema'
 import { getOrderForViewer } from '@/server/orders'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { signInAs } from '@/server/session'
@@ -546,6 +546,37 @@ describe('a return of an order with less left to refund than its items came to',
     await check(second, [came('refund')])
     await finish(second)
     expect((await told(order))['return-refunded']).toContain('We have refunded ₹799 for your Stitchford return RT-0')
+  })
+
+  it('promises no return in the message of a delivery recorded after its window has closed', async () => {
+    const neha = await actor('assistant')
+    const order = await place([await variant('the-linen-shirt', 'White', 'M')])
+    await packAndShip(order.number, nextAwb())
+    const today = new Date()
+    const closed = addDays(today, 15)
+    const recorded = await markDelivered(neha, { number: order.number, at: istDateTimeValue(today) }, addDays(today, 16))
+    expect(done(recorded).message).toBe(`Order ${order.number} marked as delivered. Its return window closed on ${formatDate(closed, addDays(today, 16))}. A message is queued for the customer.`)
+    expect((await told(order))['order-delivered']).toMatch(new RegExp(`^Your Stitchford order ${order.number} was delivered on [A-Z][a-z]+ \\[today\\]\\.$`))
+  })
+
+  it('says that a pickup was due once its day has gone, and what to do if the courier did not come', async () => {
+    const yesterday = addDays(new Date(), -1)
+    const missed = async (number: string) => db.update(returns).set({ pickupDate: istDateValue(yesterday) }).where(eq(returns.number, number))
+    const due = `Pickup due ${formatDate(yesterday)}`
+    const call = 'If your parcel has not been collected, please contact customer care and we will arrange a new pickup date.'
+    const refund = await request([came('refund'), came('refund')], {})
+    expect((await card(refund.order)).says).toMatch(/^Your pickup is booked: The courier will collect the Linen Shirt and the Oxford Shirt on \[day\], between 10 am and 6 pm\. We check returns/)
+    await missed(refund.number)
+    expect(await card(refund.order)).toEqual({
+      says: `Your return is booked: The courier was due to collect the Linen Shirt and the Oxford Shirt on [day]. ${call} We check returns within 2 working days of receiving them, and will then refund ₹1,799 to your card ending 1111.`,
+      steps: expect.stringContaining(`${due}, Return received`),
+    })
+
+    const exchange = await request([came('exchange'), came('exchange')], { exchangeHandover: 'pickup' })
+    await missed(exchange.number)
+    expect((await card(exchange.order)).says).toBe(`Your exchange is booked: The courier was due to collect the Linen Shirt and the Oxford Shirt and deliver your new sizes on [day]. ${call}`)
+    // What was booked is said without the day where the items are listed.
+    expect(await page(exchange.order, ReturnPage)).toContain('Return RT-0 booked. Track your return')
   })
 
   it('promises no refund once all that was paid has been refunded', async () => {

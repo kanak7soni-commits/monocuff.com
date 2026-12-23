@@ -29,6 +29,7 @@ import {
   type ReturnStep,
 } from '@/lib/admin-orders'
 import { countLabel } from '@/lib/admin-format'
+import { asSeen } from '@/lib/admin-products'
 import { dateParam, oneOf, pageWindow, param, sortParam, type SearchParamsRecord, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
@@ -47,7 +48,8 @@ import { deliveredOn, paidForReturned, parcelToSend, recountReturns, returnsClos
 import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
-import { fieldProblem, returnToldAfter, tellByPhone } from './order-step'
+import { changedSince } from './changed-since'
+import { fieldProblem, returnToldAfter, seenField, tellByPhone } from './order-step'
 import { can, type Permission } from './permissions'
 import { amountField, listRefunds, paymentRefundDue, paymentTook, recordAndPay, referenceField, refundRouteFields, refundsBack, type Actor, type RefundView } from './refunds'
 import { refusalFor } from './session'
@@ -570,10 +572,21 @@ export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: 
   return taken
 }
 
+/**
+ * What Mark as picked up and the new size's dispatch were opened with, as the page sends it back (`seen`): when
+ * the new sizes are handed over, and which size, for how many, of each item. Those are what leave stock.
+ */
+export function newSizesSeen({ exchangeAt }: Pick<ReturnRow, 'exchangeAt'>, lines: readonly Pick<ReturnLineView, 'id' | 'exchangeSize' | 'quantity' | 'receivedQuantity' | 'accepted'>[]): string {
+  const exchanges = lines.filter((l) => l.exchangeSize && inReturn(l)).sort((a, b) => a.id - b.id)
+  return asSeen(exchangeAt, ...exchanges.flatMap((l) => [l.id, l.exchangeSize, l.receivedQuantity ?? l.quantity]))
+}
+
 /* ───────────────────────── Mark picked up ───────────────────────── */
 
 const pickSchema = z.object({
   number: returnNumber,
+  /** newSizesSeen */
+  seen: seenField,
   /** The day it was collected, which the customer reads in their account; today when left out. */
   collectedOn: z
     .string()
@@ -585,8 +598,9 @@ const pickSchema = z.object({
 /**
  * Mark picked up: the courier has collected the return, today or on an earlier day. Exchange sizes are
  * handed over at the same visit, so they leave stock now (a size that has sold out meanwhile is refused,
- * and nothing changes), unless the return says they are sent afterwards. The customer is told what
- * happens next. Needs returns.process.
+ * and nothing changes), unless the return says they are sent afterwards. Refused from a page that showed
+ * other sizes (`seen`), for staff to check what was handed over. The customer is told what happens next.
+ * Needs returns.process.
  */
 export async function markPickedUp(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -607,6 +621,8 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
     if (daysBetween(istDateValue(ret.createdAt), collectedOn) < 0) return fieldProblem('collectedOn', 'Enter a date after the return was booked.')
 
     const lines = await linesOf(tx, ret.id)
+    const { seen } = parsed.data
+    if (seen !== undefined && seen !== newSizesSeen(ret, lines.map(({ line }) => line))) return changedSince(tx, 'return', ret.number, ['return.item_changed', 'return.pickup_changed', 'return.sent_by_customer'])
     // Handed over at the same visit, or sent on their own once this parcel has been collected.
     const handed = ret.exchangeAt === 'pickup' ? await takeNewSizes(tx, actor, ret, lines) : []
 

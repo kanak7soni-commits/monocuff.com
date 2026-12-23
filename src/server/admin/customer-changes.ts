@@ -8,15 +8,19 @@ import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { formerContactsAfter } from '@/lib/former-contacts'
+import { customerTold, isReached } from '@/lib/updates'
 import { normaliseMobile } from '../auth'
 import { codBlocked, offerCod, stopCod } from '../cod-blocks'
 import { customerPerson, eraseCustomer, guestOrdersOf, guestOrdersOfAccounts, stillNeeded, whoseNumber, type CustomerPerson } from '../customer-data'
+import { customerReach } from '../customer-reach'
 import type { Tx } from '../db/client'
 import { customerNotes, orders, otpChallenges, sessions, users } from '../db/schema'
 import { sendEmailChanged, sendMobileChanged } from '../messages'
 import { leaveNewsletter, setAccountNewsletter } from '../newsletter'
 import { transactOnce } from '../once'
+import { stopWhatsappOnOrders } from '../order-updates'
 import { expireReviews } from '../reviews'
+import { getSettings } from '../site'
 import { normaliseOrderNumber } from '../track'
 import { recordAction } from './audit'
 import { can, type Permission } from './permissions'
@@ -89,7 +93,8 @@ const beside = (field: string, message: string) => new Refusal({ ok: false, mess
  * History. What the customer signs in with (the mobile number; the email address once a code sent to it
  * was confirmed) can be changed but not removed, and belongs to one account; an address that only
  * receives messages may be given on several. Changing either signs the customer out everywhere, and
- * they are told at the old and the new one. What they had before is kept with the account, and erased with it.
+ * they are told at the old and the new one, or staff that they are to tell them by phone when no message about
+ * a new number can reach them. What they had before is kept with the account, and erased with it.
  * Refused when the details have changed since the page was opened (`seen`), by a colleague or by the
  * customer in their account: an old page would put the old number back.
  */
@@ -144,7 +149,9 @@ export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminRes
     }
     const newsletter = changed.email ? await setAccountNewsletter(tx, user!, { email, now }) : null
     await recordAction(tx, actor, 'customer.updated', 'customer', user!.id, { changed: Object.entries(changed).filter(([, yes]) => yes).map(([field]) => field), reason })
-    const updated = signedOut ? 'Customer updated and signed out on all devices.' : 'Customer updated.'
+    const reach = customerReach({ email: email ?? '', whatsapp: false }, await getSettings())
+    const byPhone = changed.mobile && !isReached(reach) ? ` ${customerTold(reach, [], [], 'customer')}` : ''
+    const updated = `${signedOut ? 'Customer updated and signed out on all devices.' : 'Customer updated.'}${byPhone}`
     const ended = email && newsletter?.had && !newsletter.has
     return {
       ok: true,
@@ -179,7 +186,7 @@ export async function setCustomerCod(actor: Actor, raw: unknown): Promise<AdminR
 
 const consentSchema = z.object({ customer, which: z.enum(['newsletter', 'whatsapp']) })
 
-/** Withdraws a consent at the customer's request (customers.edit). One is given only by the customer. */
+/** Withdraws a consent at the customer's request (customers.edit): updates on WhatsApp end for the orders still on their way too. One is given only by the customer. */
 export async function withdrawConsent(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'customers.edit')
   if (no) return no
@@ -190,7 +197,10 @@ export async function withdrawConsent(actor: Actor, raw: unknown): Promise<Admin
     const person = await find(tx, parsed.data.customer)
     if (which === 'newsletter') {
       if (!person.email || !(await leaveNewsletter(tx, person.email))) return refused('This customer is not subscribed to the newsletter.')
-    } else if (person.userId) await tx.update(users).set({ marketingWhatsappConsentAt: null }).where(eq(users.id, person.userId))
+    } else if (person.userId) {
+      await tx.update(users).set({ marketingWhatsappConsentAt: null }).where(eq(users.id, person.userId))
+      await stopWhatsappOnOrders(tx, person.userId)
+    }
     await recordAction(tx, actor, 'customer.consent_withdrawn', 'customer', entityOf(person), { which })
     return { ok: true, message: which === 'newsletter' ? 'Unsubscribed from the newsletter.' : 'WhatsApp updates stopped.' }
   })

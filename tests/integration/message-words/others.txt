@@ -301,6 +301,20 @@ We have received your complaint to Stitchford. Your reference number is CN-0007.
 
 (nothing)
 
+════ complaint acknowledged after its answer was due
+
+── complaint-acknowledged, email to ananya.rao@gmail.com
+Subject: We have received your complaint CN-0007
+
+We have received your complaint to Stitchford. Your reference number is CN-0007. To check its status, please contact us and quote this number.
+
+Your complaint, as we recorded it:
+The parcel arrived open.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
 ════ complaint answered, by email
 
 ── complaint-answered, email to ananya.rao@gmail.com

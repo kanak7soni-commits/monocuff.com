@@ -23,6 +23,7 @@ import { recordAction } from './admin/audit'
 import { sendReturnScheduled } from './messages'
 import { noticeReturnBooked } from './office-notices'
 import { exchangeOffered } from './off-shop'
+import { firstAnswer, transactOnce } from './once'
 import { getOrderForViewer, type OrderView } from './orders'
 import { getSignedInUser } from './session'
 import { getSettings } from './site'
@@ -285,12 +286,19 @@ export type ReturnResult = { ok: true; returnNumber: string; pickup: string | nu
 
 const GONE = 'One of the items can no longer be returned. Please reload the page and try again.'
 
+/**
+ * The customer's own request, booked at once. The form has a key (src/lib/form-key.ts): sent again because the
+ * connection was lost, it gets the answer it missed, and nothing is booked twice.
+ */
 export async function requestReturn(raw: unknown, now = new Date()): Promise<ReturnResult> {
   const parsed = requestSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Please check your return details and try again.', ...accountErrors(parsed.error.issues.filter((i) => i.path[0] === 'refundAccount'), 1) }
   const input = parsed.data
   const info = await getReturnable(input.orderNumber, now)
   if (!info) return { ok: false, message: 'We could not find this order. Please reload the page and try again.' }
+  const first = await firstAnswer<Omit<Extract<ReturnResult, { ok: true }>, 'ok'>>(raw, input)
+  if (first?.same) return first.answer
+  if (first?.answer.ok) return { ok: false, message: `Your return ${first.answer.returnNumber} has already been booked as you first requested it. To change it, please contact customer care.` }
   const { closesOn } = info
   if (!closesOn) return { ok: false, message: `Order ${input.orderNumber} has not been delivered, so a return cannot be requested.` }
   if (!info.open) return { ok: false, message: `The ${info.terms.days}-day return window for this order has closed. If an item has a manufacturing defect, please contact customer care.` }
@@ -313,31 +321,34 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
 
   // Asked for only when the refund cannot go back the way the customer paid.
   const refundAccount = info.needsAccount && input.refundAccount && chosen.some((l) => !l.exchangeSize) ? payeeOf(input.refundAccount) : null
-  const booked = await db.transaction((tx) =>
-    insertReturn(tx, { ...info.order, closesOn }, chosen, {
+  return transactOnce(raw, input, async (tx): Promise<ReturnResult> => {
+    const booked = await insertReturn(tx, { ...info.order, closesOn }, chosen, {
       refundAccount,
       pickupDate,
       pickupAddress: info.order.shippingAddress,
       sentBy: info.terms.by,
       exchangeAt: info.exchangeAt,
-    }),
-  )
-  if (!booked.ok) return booked
-  const { ret } = booked
-  const pickup = pickupDate && formatWeekdayDate(new Date(`${pickupDate}T12:00:00+05:30`))
-  await sendReturnScheduled({
-    mobile: info.order.mobile,
-    email: info.order.email,
-    returnNumber: ret.number,
-    refundAmount: ret.refundAmount,
-    returnFee: ret.fee,
-    pickup,
-    courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },
-    newSizes: exchangedOf(chosen),
-    exchangeOnly: chosen.every((l) => l.exchangeSize),
-    exchangeAt: info.exchangeAt,
+    })
+    if (!booked.ok) return booked
+    const { ret } = booked
+    const pickup = pickupDate && formatWeekdayDate(new Date(`${pickupDate}T12:00:00+05:30`))
+    await sendReturnScheduled(
+      {
+        mobile: info.order.mobile,
+        email: info.order.email,
+        returnNumber: ret.number,
+        refundAmount: ret.refundAmount,
+        returnFee: ret.fee,
+        pickup,
+        courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },
+        newSizes: exchangedOf(chosen),
+        exchangeOnly: chosen.every((l) => l.exchangeSize),
+        exchangeAt: info.exchangeAt,
+      },
+      tx,
+    )
+    return { ok: true, returnNumber: ret.number, pickup }
   })
-  return { ok: true, returnNumber: ret.number, pickup }
 }
 
 /** Why an item sold on other terms is not taken back as asked. */

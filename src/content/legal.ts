@@ -161,7 +161,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Some items cannot be returned, or can only be exchanged for another size. This is stated on the product page, in your bag and at checkout, before you place your order. You can still return these items if they are faulty, delivered late or not what you ordered.',
+        text: `Some items ${f.limitedReturns}. This is stated on the product page, in your bag and at checkout, before you place your order. You can still return these items if they are faulty, delivered late or not what you ordered.`,
         offered: 'returnLimits',
       },
       {

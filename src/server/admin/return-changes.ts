@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   canCancelReturn,
@@ -37,10 +37,9 @@ import { maskedAccount } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, itemChoices, sentenceCase, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { forNewSize, newSizesHave, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import type { PoliciesSettings, SiteSettings } from '@/lib/site/settings'
-import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
-import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, staff, staffActions, variants, type AddressSnapshot } from '../db/schema'
+import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, variants, type AddressSnapshot } from '../db/schema'
 import {
   sendCustomerSends,
   sendPickupChanged,
@@ -51,16 +50,17 @@ import {
 } from '../messages'
 import { exchangeOffered } from '../off-shop'
 import { sentBefore, transactOnce } from '../once'
-import { addressSchema, snapshot } from '../orders'
+import { addressSchema, MOBILE_PROBLEM, snapshot } from '../orders'
 import { lookupPinCode, type PinCodeInfo } from '../pincode'
 import { deliveredOn, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
+import { changedSince } from './changed-since'
 import { checkDestination } from './order-address'
 import { can, type StaffRole } from './permissions'
-import { returnToldAfter } from './order-step'
+import { returnToldAfter, seenField } from './order-step'
 import type { Actor } from './refunds'
-import { allExchanged, denied, exchangeStockFor, linesOf, lockReturn, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
+import { allExchanged, denied, exchangeStockFor, linesOf, lockReturn, newSizesSeen, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
 import { transact } from './tx'
 
 /*
@@ -92,26 +92,6 @@ async function refundWaiting(tx: Tx, returnId: string): Promise<boolean> {
   return Boolean(row)
 }
 
-/** What a form's page showed when it was opened (`asSeen`), sent back with it: a page of the office always sends it. */
-const seenField = z.string().optional()
-
-/**
- * The refusal for a form opened before a change it would undo: who made that change, and when, from the
- * return's history. `steps` are the ones it may have been. The dialog shows it with a button that opens
- * the latest version (ConfirmDialog).
- */
-async function changedSince(tx: Tx, ret: ReturnRow, steps: readonly string[]): Promise<AdminResult> {
-  const [last] = await tx
-    .select({ name: staff.name, at: staffActions.createdAt })
-    .from(staffActions)
-    .innerJoin(staff, eq(staff.id, staffActions.staffId))
-    .where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, ret.number), inArray(staffActions.action, [...steps])))
-    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
-    .limit(1)
-  const who = last ? `${last.name} changed this return ${whenPhrase(last.at)}` : 'This return has been changed since you opened it'
-  return { ok: false, conflict: true, message: `${who}. Open the latest version to see ${last ? 'their' : 'the'} changes.` }
-}
-
 /* ───────────────────────── A parcel's courier and tracking number ───────────────────────── */
 
 const awbField = z
@@ -141,14 +121,15 @@ const ourParcel = z
 /** Whether an address says where: a sale handed over at a stall, and a return of one that the customer sends, keep a name and a mobile number alone. */
 export const hasAddress = (address: Pick<AddressSnapshot, 'line1'>) => Boolean(address.line1)
 
-/** An address as the dialogs of a return take it: Change pickup, and Change outcome while the return has none. */
+/** An address as the dialogs of a return take it: Change pickup, and Change outcome while the return has none. The customer reads it in a message, so its lines are those of an order's address (no link, no line break). */
+const ofOrder = addressSchema.shape
 const addressFields = {
-  fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
-  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
-  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120, 'Use 120 characters or fewer.'),
-  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120, 'Use 120 characters or fewer.'),
-  landmark: z.string().trim().max(120, 'Use 120 characters or fewer.').optional().transform((v) => v || null),
-  city: z.string().trim().min(2, 'Enter the city.').max(60, 'Use 60 characters or fewer.'),
+  fullName: ofOrder.fullName,
+  mobile: z.string().refine((m) => !!normaliseMobile(m), MOBILE_PROBLEM),
+  line1: ofOrder.line1,
+  line2: ofOrder.line2,
+  landmark: ofOrder.landmark.transform((v) => v || null),
+  city: ofOrder.city,
   pin: z.string().refine((pin) => isPinCode(pin.replace(/\s/g, '')), 'Enter a 6-digit PIN code, for example 400050.'),
 }
 const addressTyped = z.object(addressFields)
@@ -478,7 +459,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     if (!line) return refused('The items in this return have changed. Please reload the page and try again.')
     const { ordered } = line
     if (!canChangeItem(ret, line)) return refused(`${returnIs(ret)}, so this item can no longer be changed.`)
-    if (input.seen !== undefined && input.seen !== itemSeen(ret, line)) return changedSince(tx, ret, ['return.item_changed', 'return.pickup_changed'])
+    if (input.seen !== undefined && input.seen !== itemSeen(ret, line)) return changedSince(tx, 'return', ret.number, ['return.item_changed', 'return.pickup_changed'])
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it before changing an item.')
     const size = input.outcome === 'refund' ? null : input.outcome
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
@@ -565,7 +546,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so the pickup can no longer be changed.`)
-    if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, ret, PICKUP_STEPS)
+    if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, 'return', ret.number, PICKUP_STEPS)
     if (input.pickupDate !== ret.pickupDate && !staffPickupDates(settings, now).pickupDates.includes(input.pickupDate)) return check({ pickupDate: 'Choose a day on which the courier collects.' })
     const address = addressAt(input, pin)
     const old = ret.pickupAddress
@@ -616,7 +597,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so this can no longer be changed.`)
-    if (seen !== undefined && seen !== pickupSeen(ret)) return changedSince(tx, ret, PICKUP_STEPS)
+    if (seen !== undefined && seen !== pickupSeen(ret)) return changedSince(tx, 'return', ret.number, PICKUP_STEPS)
     if (ret.sentBy === 'customer' && carrier === ret.carrier && awb === ret.awb) return refused('Nothing has been changed.')
     await tx.update(returns).set({ sentBy: 'customer', status: 'pickup_scheduled', pickupDate: null, carrier, awb, exchangeAt: 'after' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_by_customer', 'return', ret.number, { order: order.number, carrier, awb })
@@ -629,12 +610,13 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
 
 /* ───────────────────────── Parcels to the customer ───────────────────────── */
 
-const newSizeSchema = ourParcel.and(z.object({ sentOn: z.string().trim().refine((v) => istDayStart(v) !== null, 'Enter the date it was sent.') }))
+const newSizeSchema = ourParcel.and(z.object({ seen: seenField, sentOn: z.string().trim().refine((v) => istDayStart(v) !== null, 'Enter the date it was sent.') }))
 
 /**
  * Send the new size: an exchange's new sizes leave stock and go out in a parcel of their own, once
  * the old item has been collected or received. The customer is sent the tracking details. A return
- * already received, with nothing else due, is then exchanged. Needs returns.process.
+ * already received, with nothing else due, is then exchanged. Refused from a page that showed other
+ * sizes (`seen`): the parcel was packed from it. Needs returns.process.
  */
 export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -659,6 +641,7 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     if (!newSizesToSend(facts)) {
       return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its ${newSizes} cannot be sent.` : `Return ${ret.number} has no ${newSizes} to send.`)
     }
+    if (input.seen !== undefined && input.seen !== newSizesSeen(ret, facts.lines)) return changedSince(tx, 'return', ret.number, ['return.item_changed', 'return.received', ...PICKUP_STEPS])
     if (daysBetween(istDateValue(ret.createdAt), input.sentOn) < 0) return check({ sentOn: 'Enter a date after the return was booked.' })
     const sizes = await takeNewSizes(tx, actor, ret, lines)
     const sent = { exchangeCarrier: input.carrier, exchangeAwb: awb, exchangeSentOn: input.sentOn }

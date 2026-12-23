@@ -248,6 +248,9 @@ async function changeableLine(tx: Tx, number: string, lineId: number, seen: stri
   return { ok: true, order, lines, line }
 }
 
+/** " (quantity 1 of 2)": how many of an item are cancelled or changed, when the order has more than one of it. */
+const howMany = (quantity: number, line: Pick<LineRow, 'quantity'>) => (line.quantity > 1 ? ` (quantity ${quantity}${quantity < line.quantity ? ` of ${line.quantity}` : ''})` : '')
+
 /** Writes the order's figures again over its lines as they are now, and puts a packed order back in To pack. */
 async function refigure(tx: Tx, order: OrderRow, lines: readonly Pick<LineRow, 'quantity' | 'unitPrice' | 'discount' | 'gstRate' | 'tax'>[]): Promise<Paise> {
   const figures = orderFigures(lines, order, { seller: orderSeller(order).stateCode, placeOfSupply: order.placeOfSupply })
@@ -311,8 +314,8 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
       totalWas: order.total,
       ...(back ? { refund: back.amount } : {}),
     })
-    const what = `${input.quantity > 1 ? `${input.quantity} of ` : ''}${item.replace(/^The /, 'the ')}`
-    const because = input.reason === 'customer' ? ' at your request' : input.reason === 'unavailable' ? `, as ${input.quantity > 1 ? 'they are' : 'it is'} no longer available` : ''
+    const what = `${item.replace(/^The /, 'the ')}${howMany(input.quantity, line)}`
+    const because = input.reason === 'customer' ? ' at your request' : input.reason === 'unavailable' ? ', as it is no longer available' : ''
     const to = await recipientOf(order, tx)
     await sendOrderItemsChanged(
       {
@@ -412,14 +415,14 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
     await sendOrderItemsChanged(
       {
         ...to,
-        change: `You will now receive ${input.quantity > 1 ? `${input.quantity} of ` : ''}${product.replace(/^The /, 'the ')} in size ${next.size} instead of size ${line.size}.`,
+        change: `You will now receive ${product.replace(/^The /, 'the ')} in size ${next.size} instead of size ${line.size}${howMany(input.quantity, line)}.`,
         total: null,
         refund: null,
         cashOnDelivery: order.paymentMethod === 'cod',
       },
       tx,
     )
-    return { ok: true, message: `Size ${line.size} changed to size ${next.size}.${packAgain(order)} ${await toldAfter(to)}` }
+    return { ok: true, message: `Size ${line.size} changed to size ${next.size}${kept ? ` for ${input.quantity} of ${line.quantity}` : ''}.${packAgain(order)} ${await toldAfter(to)}` }
   })
 }
 

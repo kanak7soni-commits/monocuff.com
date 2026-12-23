@@ -40,7 +40,7 @@ import { eachNewSize, forNewSize, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { hasAddress, itemSeen, pickupSeen } from '@/server/admin/return-changes'
-import { accountMark, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
+import { accountMark, newSizesSeen, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
 import { returnReach } from '@/server/customer-reach'
 import { staffPickupDates } from '@/server/returns'
@@ -61,6 +61,12 @@ function parcelFields(settings: SiteSettings): ConfirmField[] {
     { name: 'carrier', label: 'Courier', kind: 'select', options: names.map((c) => ({ value: c, label: c })), defaultValue: names[0] },
     { name: 'awb', label: 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
   ]
+}
+
+/** ", quantity 2": how many of an item came, for what is packed from the dialog. */
+const howMany = (line: ReturnLineView) => {
+  const quantity = line.receivedQuantity ?? line.quantity
+  return quantity > 1 ? `, quantity ${quantity}` : ''
 }
 
 /** Where the courier collects from, or the new size is sent, with what the return has of it. */
@@ -109,7 +115,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   const reimbursed = courierCharge.fault || courierCharge.cap > 0
   const notAccepted = lines
     .filter((l) => l.accepted === false)
-    .map((l) => lineTitle(l))
+    .map((l) => `${lineTitle(l)}${howMany(l)}`)
     .join('; ')
   return (
     <>
@@ -119,7 +125,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           title={`Mark return ${n} as picked up?`}
           confirmLabel={`Mark return ${n} as picked up`}
           pendingLabel="Saving"
-          hidden={{ number: n }}
+          hidden={{ number: n, seen: newSizesSeen(ret, lines) }}
           action={markPickedUpAction}
           fields={[{ name: 'collectedOn', label: 'Date collected', kind: 'date', defaultValue: istDateValue(now), hint: order.userId ? 'The customer sees this date in their account.' : undefined }]}
         >
@@ -153,14 +159,14 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           title={`Send the ${newSizes}`}
           confirmLabel={`Mark the ${newSizes} as sent`}
           pendingLabel="Saving"
-          hidden={{ number: n }}
+          hidden={{ number: n, seen: newSizesSeen(ret, lines) }}
           action={sendNewSizeAction}
           fields={[...parcelFields(settings), { name: 'sentOn', label: 'Date sent', kind: 'date', defaultValue: istDateValue(now) }]}
         >
           <p>
             {exchanges
               .filter(inReturn)
-              .map((l) => `${l.name}${l.exchangeSize === ONE_SIZE ? '' : `, size ${l.exchangeSize}`}`)
+              .map((l) => `${l.name}${l.exchangeSize === ONE_SIZE ? '' : `, size ${l.exchangeSize}`}${howMany(l)}`)
               .join('; ')}
             . The stock is deducted. {customerTold(reach, ['the tracking details'], ['the tracking details'])}
           </p>
@@ -324,7 +330,8 @@ export function ChangeItem({ line, options, detail, settings }: { line: ReturnLi
       fields={[{ name: 'outcome', label: 'Outcome', kind: 'select', options }, ...(toSend ? addressFields(ret.pickupAddress) : [])]}
     >
       <p>
-        {lineTitle(line)}. {customerTold(returnReach(detail.order, settings))}
+        {lineTitle(line)}
+        {howMany(line)}. {customerTold(returnReach(detail.order, settings))}
         {ret.status === 'refunded' ? ' The refund already paid does not change. If you change this item to a refund, only the amount for this item is due.' : ''}
       </p>
       {toSend ? <p>This order was handed over at a stall, so it has no address. Enter the delivery address for the {toSend}.</p> : null}

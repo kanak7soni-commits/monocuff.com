@@ -24,7 +24,7 @@ import { countLabel } from '@/lib/admin-format'
 import { dateParam, oneOf, pageWindow, param, sortParam, type SearchParamsRecord, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
-import { addDays, formatFullDate, formatWeekdayDate } from '@/lib/dates'
+import { addDays, endOfDay, formatDate, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
@@ -794,7 +794,8 @@ const deliveredSchema = z.object({
 
 /**
  * Mark delivered, with the day and time the courier gave. Cash on delivery is then collected, in
- * cash or by UPI, so the order is paid; the payment holds what was collected. The customer is told, with the last day to return. Needs orders.fulfil.
+ * cash or by UPI, so the order is paid; the payment holds what was collected. The customer is told, with the last day
+ * to return unless it has gone by the time the delivery is recorded. Needs orders.fulfil.
  */
 export async function markDelivered(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
@@ -839,12 +840,13 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivered', 'order', order.number, { at: at.toISOString(), ...(cash ? { cashCollected: amount, collectedAs: how } : {}) })
     const to = await recipientOf(order, tx)
+    // The window promised with the order (orderReturnDays: the starting one for an order placed before it was kept).
+    const closes = endOfDay(addDays(at, orderReturnDays(order)))
     const told = await sendOrderDelivered(
       {
         ...to,
         deliveredOn: formatWeekdayDate(at),
-        // The window promised with the order (orderReturnDays: the starting one for an order placed before it was kept).
-        returnUntil: formatWeekdayDate(addDays(at, orderReturnDays(order))),
+        returnUntil: closes > now ? formatWeekdayDate(closes) : null,
         hasAccount: returnsFromAccount(order),
         returns: {
           limited: limitedReturnsIn(await tx.select({ noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, order.id))),
@@ -856,7 +858,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
     )
     return {
       ok: true,
-      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(amount)} collected ${collectedPhrase(how)}` : ''}.${told ? ` ${await toldAfter(to)}` : ''}`,
+      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(amount)} collected ${collectedPhrase(how)}` : ''}.${closes > now ? '' : ` Its return window closed on ${formatDate(closes, now)}.`}${told ? ` ${await toldAfter(to)}` : ''}`,
     }
   })
 }

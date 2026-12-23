@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
@@ -19,6 +20,7 @@ import {
 import { listOrdersForUser } from '@/server/orders'
 import { privatePathVerdict } from '@/server/private-paths'
 import { formatWeekdayDate } from '@/lib/dates'
+import { FORM_KEY } from '@/lib/form-key'
 import { MAX_ADDRESSES } from '@/lib/order-limits'
 import { getBookable } from '@/server/admin/return-changes'
 import { subscribe } from '@/server/newsletter'
@@ -99,6 +101,22 @@ describe('account details', () => {
 
     // Put the seeded details back for the tests that follow.
     expect((await updateDetails({ name: 'Ananya Rao', email: 'ananya.rao@gmail.com' })).ok).toBe(true)
+  })
+
+  it('ends updates on WhatsApp for the orders still on their way, and leaves the delivered ones as they were', async () => {
+    await signIn(ANANYA)
+    const mine = await db.select({ id: orders.id, status: orders.status, whatsapp: orders.whatsappUpdates }).from(orders).where(eq(orders.userId, await userId(ANANYA)))
+    const [onItsWay, delivered] = [mine.find((o) => o.status === 'shipped' || o.status === 'out_for_delivery')!, mine.find((o) => o.status === 'delivered')!]
+    const both = inArray(orders.id, [onItsWay.id, delivered.id])
+    await db.update(orders).set({ whatsappUpdates: true }).where(both)
+    expect((await updateDetails({ whatsappUpdates: true })).ok).toBe(true)
+    // Another choice changes nothing of it.
+    expect((await updateDetails({ name: 'Ananya Rao' })).ok).toBe(true)
+    const kept = async () => Object.fromEntries((await db.select().from(orders).where(both)).map((o) => [o.id, o.whatsappUpdates]))
+    expect(await kept()).toEqual({ [onItsWay.id]: true, [delivered.id]: true })
+    expect((await updateDetails({ whatsappUpdates: false })).ok).toBe(true)
+    expect(await kept()).toEqual({ [onItsWay.id]: false, [delivered.id]: true })
+    for (const o of mine) await db.update(orders).set({ whatsappUpdates: o.whatsapp }).where(eq(orders.id, o.id))
   })
 
   it('neither shows nor ends the newsletter of an address that was only typed here', async () => {
@@ -310,6 +328,17 @@ describe('saved addresses', () => {
       expect(removed.addresses).toHaveLength(1)
       expect(removed.addresses[0]).toMatchObject({ pin: '400050', isDefault: true })
     }
+  })
+
+  it('adds an address sent again after the connection was lost once', async () => {
+    await signIn(ANANYA)
+    const added = await saveAddress(officeAddress)
+    const again = await saveAddress({ ...officeAddress, fullName: ` ${officeAddress.fullName}`, makeDefault: true })
+    if (!added.ok || !again.ok) throw new Error('not saved')
+    expect(again.savedId).toBe(added.savedId)
+    expect(again.addresses).toHaveLength(2)
+    expect(again.addresses.find((a) => a.isDefault)?.id).toBe(added.savedId)
+    expect((await deleteAddress(added.savedId!)).ok).toBe(true)
   })
 
   it('checks the PIN code against the state, and every field', async () => {
@@ -613,6 +642,33 @@ describe('return requests', () => {
     const kept = info.lines.find((l) => l.name === 'The Seersucker Shirt')!
     const request = { orderNumber: 'SF-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info.pickupDates[0], refundTo: 'original' }
     expect(await requestReturn(request, midnight)).toMatchObject({ ok: false, message: expect.stringContaining('return window for this order has closed') })
+  })
+
+  it('books a request sent again after its answer was lost once, and gives the answer again', async () => {
+    await signIn(ANANYA)
+    const info = (await getReturnable('SF-0371', sf0371Open))!
+    const line = info.lines.find((l) => l.name === 'The Seersucker Shirt')!
+    const request = { [FORM_KEY]: randomUUID(), orderNumber: 'SF-0371', lines: [{ orderLineId: line.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info.pickupDates[0], refundTo: 'original' }
+    const told = () => db.$count(outbox, eq(outbox.template, 'return-scheduled'))
+    const booked = () => db.$count(returns, eq(returns.orderId, info.order.id))
+    const before = [await booked(), await told()]
+    // Pressed twice at the same moment, and once more later.
+    const [first, second] = await Promise.all([requestReturn(request, sf0371Open), requestReturn(request, sf0371Open)])
+    if (!first.ok) throw new Error(first.message)
+    expect(second).toMatchObject({ ok: true, returnNumber: first.returnNumber, pickup: first.pickup })
+    expect(await requestReturn(request, sf0371Open)).toMatchObject({ ok: true, returnNumber: first.returnNumber, pickup: first.pickup })
+    // Changed in between: what was booked stays, and the customer reads so.
+    expect(await requestReturn({ ...request, pickupDate: info.pickupDates[1] }, sf0371Open)).toEqual({
+      ok: false,
+      message: `Your return ${first.returnNumber} has already been booked as you first requested it. To change it, please contact customer care.`,
+    })
+    // One return, and one email and one SMS about it.
+    expect([await booked(), await told()]).toEqual([before[0]! + 1, before[1]! + 2])
+
+    // The key is no way to read somebody else's return.
+    await signIn(KABIR)
+    expect(await requestReturn(request, sf0371Open)).toEqual({ ok: false, message: 'We could not find this order. Please reload the page and try again.' })
+    await db.delete(returns).where(eq(returns.number, first.returnNumber))
   })
 
   it('gives a cancelled return’s items back, to be returned again', async () => {

@@ -282,6 +282,13 @@ describe('the refund times written pages state', () => {
   })
 })
 
+describe('the items sold on other return terms', () => {
+  it('can be exchanged only while exchanges are offered', () => {
+    expect(factValues(startingSettings).limitedReturns).toBe('cannot be returned, or can only be exchanged for another size')
+    expect(factValues(settingsWith({ policies: { exchangesOn: false } })).limitedReturns).toBe('cannot be returned')
+  })
+})
+
 describe('the store’s details everywhere', () => {
   it('names the store, its company and its courier as set', () => {
     const settings = settingsWith({ store: { name: 'Loom & Co' }, contact: { legalName: 'Loom and Company LLP', gstin: '29ABCDE1234F1Z5' } })

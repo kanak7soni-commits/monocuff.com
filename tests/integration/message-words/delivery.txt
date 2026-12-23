@@ -884,6 +884,21 @@ If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monda
 
 Stitchford customer care
 
+════ delivered, recorded once the return window had closed
+
+── order-delivered, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 has been delivered
+
+Your Stitchford order SF-0418 was delivered on Thursday 29 October.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-delivered, sms to +919820041873
+
+Your Stitchford order SF-0418 was delivered on Thursday 29 October.
+
 ════ delivered, a return fee, by SMS too
 
 ── order-delivered, email to ananya.rao@gmail.com

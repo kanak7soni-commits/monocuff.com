@@ -68,8 +68,8 @@ return has a fee), `'returnLimits'` (while an item in the shop cannot be returne
 reviews: the terms' section about them; the privacy policy always speaks of them, as the office keeps those written).
 
 **Returns.** Never write "free returns" or "returns and exchanges" by hand: `f.returnsPromise`, `f.returnsPhrase`,
-`f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns` and `f.doorstepPickup` follow the fee, the days,
-whether exchanges are offered and how items are returned. ", with doorstep pickup" may be written by hand after them:
+`f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns`, `f.limitedReturns` (what is said of the items sold on
+other terms) and `f.doorstepPickup` follow the fee, the days, whether exchanges are offered and how items are returned. ", with doorstep pickup" may be written by hand after them:
 while customers send their returns, the shop leaves it out, as it leaves out any other sentence about doorstep pickup
 (src/lib/site/pickup.ts). What a customer pays the courier, and what is reimbursed, is `f.courierCharge`.
 Where a refund is made is `f.refundPlace` ("your original payment method"; "a UPI ID or bank account in your name" while

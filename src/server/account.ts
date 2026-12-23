@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { inReturn, itemsOfRefund, itemsRefunded, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import { namesApart, type PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
+import { istDay } from '@/lib/dates'
 import { pinListed } from '@/lib/delivery'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { MAX_ADDRESSES } from '@/lib/order-limits'
@@ -17,6 +18,7 @@ import { guestOrdersOf } from './customer-data'
 import { db } from './db/client'
 import { addresses, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { accountNewsletter, setAccountNewsletter } from './newsletter'
+import { stopWhatsappOnOrders } from './order-updates'
 import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, typedLine } from './orders'
 import { lookupPinCode } from './pincode'
 import { reaches } from './senders'
@@ -100,7 +102,8 @@ export type DetailsResult = { ok: true; details: AccountDetails; notice?: string
 
 /**
  * Changes any of the name, email address, WhatsApp updates and the newsletter. Fields left out are
- * kept. Consent is recorded with the time it was given (DPDP Act 2023) and withdrawn as easily.
+ * kept. Consent is recorded with the time it was given (DPDP Act 2023) and withdrawn as easily: updates on
+ * WhatsApp end for the orders still on their way too.
  */
 export async function updateDetails(raw: unknown, now = new Date()): Promise<DetailsResult> {
   const user = await getSignedInUser()
@@ -149,6 +152,7 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
       })
       .where(eq(users.id, user.id))
       .returning()
+    if (input.whatsappUpdates === false) await stopWhatsappOnOrders(tx, user.id)
     return { ok: true, user: row!, notice: had && !has ? ended : undefined }
   })
   return saved.ok ? { ok: true, details: await detailsOf(saved.user), notice: saved.notice } : saved
@@ -267,7 +271,10 @@ const savedAddressSchema = addressSchema.extend({
 export type AddressInput = z.input<typeof savedAddressSchema>
 export type AddressesResult = { ok: true; addresses: SavedAddress[]; savedId?: string } | Failure
 
-/** Adds an address, or changes one of the customer's own (`id`). The first address is the default. */
+/**
+ * Adds an address, or changes one of the customer's own (`id`). The first address is the default. One saved already,
+ * as when the form is sent again after the connection was lost, is not added twice.
+ */
 export async function saveAddress(raw: unknown): Promise<AddressesResult> {
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
@@ -284,12 +291,6 @@ export async function saveAddress(raw: unknown): Promise<AddressesResult> {
   const { delivery } = await getSettings()
   if (pinListed(pinInfo.pin, delivery.notServed)) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { pin: delivery.notServedMessage } }
 
-  const existing = await ownAddresses(user.id)
-  if (input.id && !existing.some((a) => a.id === input.id)) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }
-  if (!input.id && existing.length >= MAX_ADDRESSES) {
-    return { ok: false, message: `You can save up to ${MAX_ADDRESSES} addresses. To add another, please delete one you no longer use.` }
-  }
-
   const values = {
     fullName: input.fullName,
     mobile: normaliseMobile(input.mobile)!,
@@ -300,17 +301,23 @@ export async function saveAddress(raw: unknown): Promise<AddressesResult> {
     city: input.city,
     stateCode: input.stateCode,
   }
+  const existing = await ownAddresses(user.id)
+  if (input.id && !existing.some((a) => a.id === input.id)) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }
+  const id = input.id ?? existing.find((a) => (Object.keys(values) as (keyof typeof values)[]).every((field) => a[field] === values[field]))?.id
+  if (!id && existing.length >= MAX_ADDRESSES) {
+    return { ok: false, message: `You can save up to ${MAX_ADDRESSES} addresses. To add another, please delete one you no longer use.` }
+  }
   // The only address is always the default; otherwise the customer chooses.
-  const makeDefault = existing.length === 0 || (Boolean(input.id) && existing.length === 1) || Boolean(input.makeDefault)
+  const makeDefault = existing.length === 0 || (Boolean(id) && existing.length === 1) || Boolean(input.makeDefault)
 
   const savedId = await db.transaction(async (tx) => {
     if (makeDefault) await tx.update(addresses).set({ isDefault: false }).where(eq(addresses.userId, user.id))
-    if (input.id) {
+    if (id) {
       await tx
         .update(addresses)
         .set({ ...values, ...(makeDefault ? { isDefault: true } : {}) })
-        .where(and(eq(addresses.id, input.id), eq(addresses.userId, user.id)))
-      return input.id
+        .where(and(eq(addresses.id, id), eq(addresses.userId, user.id)))
+      return id
     }
     const [row] = await tx
       .insert(addresses)
@@ -408,6 +415,8 @@ export interface AccountReturn {
   refundedInCash: boolean
   /** The day the pickup is booked for, "2026-10-20". */
   pickupDate: string | null
+  /** That day has gone, and no one has recorded that the courier came. */
+  pickupPassed: boolean
   /** The day the courier collected it, once it has (null when it is not known). */
   collectedOn: string | null
   /** Sent by the customer with their own courier, rather than collected. */
@@ -515,6 +524,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       refundedAt: ret.status === 'refunded' ? ret.refundedAt : null,
       refundedInCash: last ? refundedInCash(last.method, paid.get(ret.orderId)?.method) : false,
       pickupDate: ret.pickupDate,
+      pickupPassed: ret.sentBy === 'pickup' && (ret.status === 'requested' || ret.status === 'pickup_scheduled') && ret.pickupDate !== null && ret.pickupDate < istDay(),
       collectedOn: ret.collectedOn,
       sentBy: ret.sentBy,
       courierCharge: courierChargeOf(courierCap, facts.lines, policies),

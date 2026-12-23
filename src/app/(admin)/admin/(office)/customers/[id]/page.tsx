@@ -11,10 +11,12 @@ import { hrefWith } from '@/lib/admin-query'
 import { formatFullDate } from '@/lib/dates'
 import { orderSourceLabel } from '@/lib/office-orders'
 import { offersWhatsapp } from '@/lib/site/settings'
+import { customerTold, isReached } from '@/lib/updates'
 import { formatMobile } from '@/server/auth'
 import { getCustomer, newsletterSource, sharesEmail, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { accountReach, toldOfNewDetails } from '@/server/customer-reach'
 import { sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -83,6 +85,8 @@ async function CustomerOffice({ params }: { params: Params }) {
   const whatsapp = offersWhatsapp(settings)
   const canEdit = can(staff.role, 'customers.edit')
   const emailShared = canEdit && (await sharesEmail(customer))
+  // The last message, once their data is erased, goes to the address or number they had.
+  const reach = accountReach({ ...customer, emailSignsIn: customer.emailSignsIn || guest }, settings)
 
   return (
     <>
@@ -98,7 +102,7 @@ async function CustomerOffice({ params }: { params: Params }) {
         actions={
           <>
             <WriteToCustomer about="customer" reference={customer.id} email={customer.email} mobile={whatsapp ? customer.mobile : null} subject="" />
-            {canEdit && !guest ? <EditCustomer id={customer.id} seen={asSeen(customer.name, customer.mobile, customer.email)} name={customer.name ?? ''} mobile={customer.mobile ? formatMobile(customer.mobile).replace(/^\+91 /, '') : ''} email={customer.email ?? ''} emailSignsIn={customer.emailSignsIn} /> : null}
+            {canEdit && !guest ? <EditCustomer id={customer.id} seen={asSeen(customer.name, customer.mobile, customer.email)} name={customer.name ?? ''} mobile={customer.mobile ? formatMobile(customer.mobile).replace(/^\+91 /, '') : ''} email={customer.email ?? ''} emailSignsIn={customer.emailSignsIn} told={toldOfNewDetails(customer, settings)} /> : null}
           </>
         }
         description={`${guest ? 'First ordered' : 'Customer since'} ${formatFullDate(customer.joinedAt)}. ${countLabel(customer.totals.orders, 'order')}${
@@ -174,7 +178,9 @@ async function CustomerOffice({ params }: { params: Params }) {
                     Orders, payments, invoices, returns and answered complaints are kept, as required by law. This cannot be undone.
                   </p>
                   {emailShared ? <p>Another customer also uses {customer.email}. The newsletter subscription, Notify me requests and messages for this address are kept, except messages about this customer’s orders and returns.</p> : null}
-                  <p>The customer is sent a confirmation. If an order is returned later, the messages about it are removed 48 hours after the return is complete.</p>
+                  <p>
+                    {isReached(reach) ? 'The customer is sent a confirmation.' : customerTold(reach, [], [], 'customer')} If an order is returned later, the messages about it are removed 48 hours after the return is complete.
+                  </p>
                 </ConfirmDialog>
               </div>
             </AdminSection>
