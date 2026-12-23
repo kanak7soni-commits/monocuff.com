@@ -171,7 +171,7 @@ export function listConditions(filter: ReturnFilter): SQL | undefined {
 }
 
 /** When a return was marked as received, from the history. */
-const receivedAt = sql<string | null>`(select max(a.created_at) from staff_actions a where a.action = 'return.received' and a.entity_id = "returns"."number")`
+const receivedAt = sql<string | null>`(select max(a.created_at) from staff_actions a where a.entity = 'return' and a.entity_id = "returns"."number" and a.action = 'return.received')`
 
 /** One page of returns, newest first unless sorted otherwise, and how many match. */
 export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: ReturnListRow[]; total: number }> {
