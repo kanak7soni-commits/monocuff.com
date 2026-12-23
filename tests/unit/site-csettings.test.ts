@@ -155,6 +155,35 @@ describe('the seller’s GST state follows the GSTIN', () => {
     expect(withFacts('{{phone}}, {{hours}}', values)).toBe(`${startingSettings.contact.clientServices.phone}, every day, 9 am to 8 pm IST`)
   })
 
+  it('keeps the reply times, pickup hours and refund times for the middle of a sentence, however they are typed', () => {
+    const promisesFrom = (typed: Partial<SiteSettings['policies']['promises']>) => {
+      const { policies } = startingSettings
+      return policiesSettingsSchema.parse({ ...policies, promises: { ...policies.promises, ...typed } }).promises
+    }
+    const typed = {
+      whatsappReply: 'Within one hour',
+      emailReply: 'Within 1 working day.',
+      pickupHours: 'Between 10 am and 6 pm',
+      refundWindow: 'Within 5 to 7 working days',
+      fastRefundWindow: 'up to 3 working days',
+    }
+    const promises = promisesFrom(typed)
+    expect(promises).toMatchObject({
+      whatsappReply: 'within one hour',
+      emailReply: 'within 1 working day',
+      pickupHours: 'between 10 am and 6 pm',
+      refundWindow: '5 to 7 working days',
+      fastRefundWindow: '3 working days',
+    })
+    const values = factValues(settingsWith({ policies: { promises } }))
+    expect(withFacts('We reply {{whatsappReply}}. Refunds arrive within {{refundWindow}}.', values)).toBe('We reply within one hour. Refunds arrive within 5 to 7 working days.')
+    // Where they open a sentence, with a capital.
+    expect(withFacts('{{emailReply}}, you will have our answer.', values)).toBe('Within 1 working day, you will have our answer.')
+    // Written for it already, or starting with a name: as typed.
+    for (const pickupHours of ['between 10 a.m. and 6 p.m.', 'Monday to Friday, 10 am to 6 pm']) expect(promisesFrom({ pickupHours })).toMatchObject({ pickupHours })
+    expect(promisesFrom({})).toEqual(startingSettings.policies.promises)
+  })
+
   it('charges CGST and SGST within the seller’s state, IGST elsewhere', () => {
     const karnataka = shopRules(settingsWith({ contact: { gstin: '29ABCDE1234F1Z5' } }))
     const line = [{ unitPrice: 42_500_00, quantity: 1, gstRule: apparel }]

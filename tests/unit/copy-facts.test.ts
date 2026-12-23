@@ -257,6 +257,18 @@ describe('a number from Settings in words, when it is 1 and when it is more', ()
     }
   })
 
+  it('names the days the shop works and delivers, however many there are', () => {
+    const days = (weekdays: number[]) => pages({ ...startingSettings, delivery: { ...delivery, dispatchDays: weekdays, courierDays: weekdays } })
+    for (const [weekdays, words] of [
+      [[3], 'Wednesdays'],
+      [[2, 4], 'Tuesday and Thursday'],
+      [[1, 2, 3, 4, 5, 6], 'Monday to Saturday'],
+    ] as const) {
+      expect(days([...weekdays])).toContain(`Our working days are ${words}, except holidays.`)
+      expect(days([...weekdays])).toContain(`Our delivery days are ${words}, except holidays, and the delivery date shown for your PIN code allows for this.`)
+    }
+  })
+
   it('says the unit of the delivery times once, and again where one day and several stand together', () => {
     const times = (metro: number, sameState: number, rest: number) => factValues(counting(2, { metro, sameState, rest, remote: 9 })).standardTimes
     expect(times(3, 3, 5)).toBe('3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India')

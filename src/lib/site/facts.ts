@@ -24,7 +24,7 @@ import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
 import { returnAddress } from './parcels'
 import { withoutPickup } from './pickup'
-import { hoursInSentence, offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
+import { midSentence, offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
 import { withoutWhatsapp } from './whatsapp'
 import { startingSettings } from './starting-settings'
 
@@ -169,7 +169,7 @@ export const FACTS = [
   { name: 'whatsappHref', label: 'WhatsApp link address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', whatsapp: true, compute: (s) => whatsappHref(whatsappNumber(s.contact)) },
   { name: 'email', label: 'Email address', description: 'The customer care email address, as text.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
   { name: 'emailLink', label: 'Email link', description: 'The customer care email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
-  { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', phrase: true, compute: (s) => hoursInSentence(s.contact.clientServices.hours) },
+  { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', phrase: true, compute: (s) => midSentence(s.contact.clientServices.hours) },
   { name: 'grievanceName', label: 'Grievance Officer', description: 'The Grievance Officer’s name.', group: 'Contact', compute: (s) => s.contact.grievanceOfficer.name },
   { name: 'grievanceEmailLink', label: 'Grievance Officer’s email link', description: 'The Grievance Officer’s email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.grievanceOfficer.email) },
   { name: 'grievancePhoneLink', label: 'Grievance Officer’s telephone link', description: 'The Grievance Officer’s telephone number, as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.grievanceOfficer.phone}](${telHref(s.contact.grievanceOfficer.phone)})` },
@@ -266,11 +266,11 @@ export const FACTS = [
   { name: 'fastRefundWindow', label: 'Refund time to UPI', description: 'How long a refund by UPI takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
   { name: 'refundTimes', label: 'Refund times by payment method', description: 'Both refund times, to complete “The refund reaches you …”, for example “within 3 working days for UPI and within 5 to 7 working days for cards and net banking”. When both are the same, the time is given once.', group: 'Service promises', phrase: true, compute: (s) => refundTimes(s.policies.promises).join(' and ') },
   { name: 'codRefundTimes', label: 'Refund times for cash on delivery', description: 'How soon a refund for a cash on delivery order arrives, to start a sentence, for example “Within 3 working days to a UPI ID, or within 5 to 7 working days to a bank account”.', group: 'Service promises', compute: codRefundTimes },
-  { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', whatsapp: true, compute: (s) => s.policies.promises.whatsappReply },
-  { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
+  { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', whatsapp: true, phrase: true, compute: (s) => s.policies.promises.whatsappReply },
+  { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', phrase: true, compute: (s) => s.policies.promises.emailReply },
 
   { name: 'pickupDates', label: 'Pickup dates', description: 'The dates customers can choose from, for example “the next three working days”.', group: 'Service promises', pickup: true, compute: pickupDates },
-  { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', pickup: true, compute: (s) => s.policies.promises.pickupHours },
+  { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', pickup: true, phrase: true, compute: (s) => s.policies.promises.pickupHours },
   { name: 'selfShipCap', label: 'Courier charge reimbursed', description: 'The maximum amount we reimburse when a customer sends a return by courier, for example ₹500.', group: 'Service promises', compute: (s) => formatINR(s.policies.promises.selfShipCap) },
   { name: 'damageReportHours', label: 'Hours to report damage', description: 'The number of hours after delivery within which a damaged, faulty or incorrect item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },
   { name: 'faultMonths', label: 'Months defects are covered', description: 'The number of months after delivery during which an item with a manufacturing defect is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },

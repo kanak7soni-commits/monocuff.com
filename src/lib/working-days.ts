@@ -75,7 +75,7 @@ export function workingDaysLeft(now: Date, day: Date, whose: DaysOf, calendar: W
 
 /* ───────────────────────── In words ───────────────────────── */
 
-/** "Monday to Saturday", "Monday to Friday and Sunday", "Tuesday, Thursday and Saturday". */
+/** "Monday to Saturday", "Monday to Friday and Sunday", "Tuesday, Thursday and Saturday", and one day alone as "Wednesdays", to complete "Our working days are …". */
 export function weekdaysPhrase(days: readonly number[]): string {
   const runs: number[][] = []
   for (const day of WEEK) {
@@ -85,6 +85,7 @@ export function weekdaysPhrase(days: readonly number[]): string {
     else runs.push([day])
   }
   const words = runs.flatMap((run) => (run.length > 2 ? [`${WEEKDAYS[run[0]!]} to ${WEEKDAYS[run.at(-1)!]}`] : run.map((day) => WEEKDAYS[day]!)))
+  if (days.length === 1) return `${words[0]}s`
   return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 }
 

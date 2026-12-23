@@ -61,7 +61,8 @@ describe('working days', () => {
     expect(weekdaysPhrase(MONDAY_TO_SATURDAY)).toBe('Monday to Saturday')
     expect(weekdaysPhrase([0, 1, 2, 3, 4, 5])).toBe('Monday to Friday and Sunday')
     expect(weekdaysPhrase([2, 4])).toBe('Tuesday and Thursday')
-    expect(weekdaysPhrase([3])).toBe('Wednesday')
+    // One day alone, of every week: "Our working days are Wednesdays".
+    expect(weekdaysPhrase([3])).toBe('Wednesdays')
     expect(dispatchPhrase({ prepareDays: 1, dispatchCutoffHour: 12 })).toBe('on the next working day')
     expect(dispatchPhrase({ prepareDays: 3, dispatchCutoffHour: 12 })).toBe('within 3 working days')
     expect(dispatchPhrase({ prepareDays: 0, dispatchCutoffHour: 14 })).toBe('on the same working day if placed before 2 pm, or on the next working day')

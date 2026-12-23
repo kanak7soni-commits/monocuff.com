@@ -138,7 +138,11 @@ for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a li
 debit cards: RuPay, Visa, Mastercard and American Express"), so
 words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". A number is a
 fact by itself, and the words after it give its unit in the plural ("{{returnCheckDays}} working
-days"): `withFacts` reads the unit in the singular while the number is 1. `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
+days"): `withFacts` reads the unit in the singular while the number is 1. A fact written for the middle of a
+sentence (`phrase`: the opening hours, the reply times, the pickup hours) takes a capital where it opens one.
+The reply times, pickup hours and refund times are kept so by their schema (`midSentence`), however they are
+typed: "Within one hour." is read as "We reply within one hour."
+`unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
 finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
 `FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the
 checked telephone and WhatsApp numbers), and an email fact straight after `mailto:` (`mailto:{{email}}`);

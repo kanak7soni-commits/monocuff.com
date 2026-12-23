@@ -133,7 +133,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Delivery times', id: 'times' },
       {
         type: 'p',
-        text: `Delivery times are in working days, counted from the day your order is dispatched. Deliveries are made ${f.courierDays}, except holidays, and the delivery date shown for your PIN code allows for this.`,
+        text: `Delivery times are in working days, counted from the day your order is dispatched. Our delivery days are ${f.courierDays}, except holidays, and the delivery date shown for your PIN code allows for this.`,
       },
       {
         type: 'table',
