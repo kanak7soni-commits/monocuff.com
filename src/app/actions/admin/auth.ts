@@ -55,8 +55,9 @@ export async function changePasswordAction(_previous: ChangePasswordState | null
   const result = await changeOwnPassword(current, chosen)
   if (result.ok) {
     // The office's pages this browser prefetched while the password was temporary are redirects to
-    // this page: drop them, so "Continue to the office" opens the office.
-    revalidatePath('/admin', 'layout')
+    // this page: drop them, so "Continue to the office" opens the office. The path names the folders, the
+    // group in brackets with them: without it no layout is found.
+    revalidatePath('/(admin)/admin', 'layout')
     return { ok: true }
   }
   const errors = result.fieldErrors
