@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, ne, not, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, ne, not, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { laterArrivalLine, laterArrivalRefusal, returnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
@@ -54,7 +54,7 @@ import { noticeNewOrder, noticeRefundDue } from './office-notices'
 import { subscribe } from './newsletter'
 import { categoryShown, variantOffered } from './off-shop'
 import { lookupPinCode } from './pincode'
-import { clientAddress, takeRate, waitPhrase, type RateRule } from './rate-limit'
+import { clientAddress, releaseRate, takeRate, waitPhrase, type RateRule } from './rate-limit'
 import { sendsOnWhatsapp } from './senders/updates'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { orderInCash, type OrderInCash } from './order-in-cash'
@@ -450,7 +450,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     return { ok: false, message: 'Enter your UPI ID.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   }
 
-  const allowed = await takeRate(await orderRules(viewer, mobile), now)
+  const limits = await orderRules(viewer, mobile)
+  const allowed = await takeRate(limits, now)
   if (!allowed.ok) return { ok: false, message: `Too many orders have been placed in a short time. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
 
   const shipping = snapshot(input.address, mobile)
@@ -649,6 +650,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   /** The total of the bag as it is after one of the refusals below, delivered and paid for as asked. */
   const totalNow = async (bag: CartView): Promise<number> => priceBag(await pricingLines(bag.lines), await discountChoices(bag.code?.code ?? null, customer), rules, pricedAs).totals.total
   if (!result.ok) {
+    await releaseRate(limits, now)
     if ('bagChanged' in result && result.bagChanged) return (await placedSinceShown(viewer, input.expected)) ?? { ok: false, message: result.message }
     if ('codeRefused' in result && result.codeRefused) {
       await dropCode(cart.id)
@@ -697,7 +699,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
 /** The same door: PIN code, flat and street alike, however they were typed. Checkout saves an address the account does not have yet. */
 function sameDoor(a: Pick<AddressSnapshot, 'pin' | 'line1' | 'line2'>, b: Pick<AddressSnapshot, 'pin' | 'line1' | 'line2'>): boolean {
-  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
   return a.pin === b.pin && plain(a.line1) === plain(b.line1) && plain(a.line2) === plain(b.line2)
 }
 
@@ -1035,8 +1037,11 @@ export async function getOrderForViewer(number: string) {
   }
 }
 
+/** An order placed longer after than this has nothing to do with the one given up. */
+const NEWER_WITHIN = 24 * 60 * 60_000
+
 /**
- * The number of the order a customer has placed since one that was given up unpaid, whether placing it
+ * The number of the next order a customer placed after one that was given up unpaid, whether placing it
  * replaced the first or the first had run out by then; null when there is none. It may wait for its own
  * payment: /order/[number] opens that.
  */
@@ -1047,8 +1052,16 @@ export async function newerOrder(order: Pick<OrderView, 'status' | 'placedAt' | 
   const [newer] = await db
     .select({ number: orders.number })
     .from(orders)
-    .where(and(placedBy(viewer), gt(orders.createdAt, order.createdAt), ne(orders.status, 'cancelled')))
-    .orderBy(desc(orders.createdAt))
+    .where(
+      and(
+        placedBy(viewer),
+        eq(orders.source, 'shop'),
+        gt(orders.createdAt, order.createdAt),
+        lt(orders.createdAt, new Date(order.createdAt.getTime() + NEWER_WITHIN)),
+        ne(orders.status, 'cancelled'),
+      ),
+    )
+    .orderBy(asc(orders.createdAt))
     .limit(1)
   return newer?.number ?? null
 }

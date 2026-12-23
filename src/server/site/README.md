@@ -522,7 +522,10 @@ Please review it and place your order again.") or the total worked out now diffe
 changed in the office while checkout was open: "Your total is now ₹20,000. You have not been charged.
 Please review your order and place it again.", `totalChangedRefusal` in src/lib/checkout-changes.ts),
 nothing is reserved or charged; the result carries `changed: { total, lines? }`, `placeOrderAction`
-refreshes the page, and checkout shows the new total on Pay. Each new order records the seller (`orders.seller`:
+refreshes the page, and checkout shows the new total on Pay. `expected.shownAt` is when the page was drawn: when
+the bag has changed or is empty and this customer has placed an order of exactly those lines since then (the
+answer to a cash on delivery order was lost, or another tab placed it), the answer is that order, and its
+confirmation opens (`placedSinceShown`). Each new order records the seller (`orders.seller`:
 legal name, address, GSTIN and its state, from Contact and legal; migration
 drizzle/0006_order_seller.sql) and its return window in days, its return fee and how its items come back
 (`orders.return_days`, `return_fee` and `return_courier_cap`: the most repaid of the customer's courier charge,

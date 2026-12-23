@@ -449,7 +449,8 @@ another category.
   confirmed with the owner's accountant (DESIGN.md §17).
 - `src/lib/pricing.ts` stays the single source of every total: goods, discount, delivery fee, COD
   fee (only when COD is chosen), GST, total; payment choices follow the total after discount.
-- The bag and checkout show the free-delivery progress line: "Add ₹150 more for free delivery."
+- The bag and checkout show the free-delivery progress line: "Add ₹150 more for free delivery." The
+  amount counts what a running discount takes off the item added, so it always brings free delivery.
 - The new settings have defaults, so stored documents without them still parse.
 - An order keeps its fees, the GST inside each and its total from the moment it is placed: a fee
   changed later applies to new orders only. The payment asks for the order's total. Choosing cash on
@@ -768,8 +769,14 @@ rules below are the ones a builder must keep; the screens' own words say the res
   the customer: none (to start with), a customer's first, or all. The order's page and its confirmation
   then say that the shop may call. Releasing the order is the confirmation; the promised dates do not
   change, and orders taken by staff are not held.
-- **Unpaid orders** hold their items for 10 to 60 minutes, as set. Overdue ones give them back when
-  stock is read, and from the Overview.
+- **Unpaid orders** hold their items for 10 to 60 minutes, as set, and for at least 10 minutes from the
+  last payment begun, so an order never ends before the payment made for it. Overdue ones give them back
+  when stock is read, and from the Overview. The first money to arrive while an order waits pays for it,
+  whichever attempt brings it; what arrives after that is marked for a refund. Paid for in another tab,
+  an order opens from every payment page left open, and one given up names the order placed since.
+- **Limits.** An hour takes at most 10 orders from one customer, 10 for one mobile number and 100 from one
+  network (`ORDERS_AN_HOUR`, src/server/orders.ts): stock is held, and messages are sent, as soon as an
+  order is placed.
 - **Working days.** The weekdays of dispatch and of the courier, the days an order takes to prepare
   (one to start with; none means the same day before a cut-off hour) and named holidays. Every date
   customers read is counted in them (`src/lib/working-days.ts`): dispatch, delivery and return pickups.

@@ -119,6 +119,10 @@ describe('a payment page left open in another tab', () => {
     await applyPaymentOutcome(again.paymentId!, { kind: 'captured' })
     expect(await getPaymentPage(first.paymentId)).toMatchObject({ replacedBy: again.orderNumber, order: { payable: false, placed: false } })
     expect(await retryPayment(first.number, { method: 'card' })).toEqual({ ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' })
+    // An order of another day has nothing to do with it.
+    await db.update(orders).set({ createdAt: sql`${orders.createdAt} + interval '3 days'` }).where(eq(orders.number, again.orderNumber))
+    expect(await getPaymentPage(first.paymentId)).toMatchObject({ replacedBy: null, order: { payable: false } })
+    await db.update(orders).set({ createdAt: sql`${orders.createdAt} - interval '3 days'` }).where(eq(orders.number, again.orderNumber))
     // A later order of another customer is not theirs, nor is one that was given up too.
     const [row] = await db.update(orders).set({ status: 'cancelled', placedAt: null }).where(eq(orders.number, again.orderNumber)).returning()
     expect(row!.sessionId).toBe((await orderRow(first.number)).sessionId)
@@ -357,6 +361,13 @@ describe('how many orders are taken in an hour', () => {
   it('counts only orders that would have been placed', async () => {
     for (let i = 0; i < ORDERS_AN_HOUR.customer + 2; i++) expect(await press({ address: { ...address, pin: '999999' } })).toMatchObject({ ok: false })
     expect((await press()).ok).toBe(true)
+    expect(await db.$count(rateLimitHits, eq(rateLimitHits.bucket, 'order:customer'))).toBe(1)
+    // Two presses at once take one order, and one of its hour's orders.
+    const shirt = await variant('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const answers = await Promise.all([placeOrder(checkout({ method: 'cod' })), placeOrder(checkout({ method: 'cod' }, { note: 'again' }))])
+    expect(answers.filter((answer) => answer.ok)).toHaveLength(1)
+    expect(await db.$count(rateLimitHits, eq(rateLimitHits.bucket, 'order:customer'))).toBe(2)
   })
 })
 
