@@ -9,12 +9,14 @@ import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock
 import ReturnPage from '@/app/(admin)/admin/(office)/returns/[number]/page'
 import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { POST } from '@/app/api/cron/expire-orders/route'
+import { guestRef } from '@/lib/admin-customers'
 import { istDateTimeValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
 import { listAccountReturns } from '@/server/account'
 import { recordAction } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
 import { addComplaintNote, answerComplaint, getComplaint, recordComplaint } from '@/server/admin/complaints'
+import { eraseByStaff } from '@/server/admin/customer-changes'
 import { customerFile } from '@/server/admin/customer-file'
 import { listHistory } from '@/server/admin/history'
 import { exportReturns } from '@/server/admin/order-export'
@@ -329,6 +331,18 @@ describe('returns', () => {
 
     expect(await retOf(number)).toEqual(cleared)
     expect(await job()).toEqual(NOTHING)
+  })
+
+  it('are cleared by the day they were completed, not by the day their customer was erased', async () => {
+    const { order, number } = await completed({}, within('3 years'))
+    const { updatedAt, refundAccount } = await retOf(number)
+    expect(refundAccount).toMatchObject({ upiId: 'meera@okicici' })
+    expect(await eraseByStaff(await actor('owner'), { customer: guestRef(order.mobile) })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ refundAccount: null, updatedAt, pickupAddress: { fullName: 'Meera Iyer' } })
+    expect(await job()).toEqual(NOTHING)
+    await db.update(returns).set({ updatedAt: sql`${returns.updatedAt} - interval '2 hours'` }).where(eq(returns.number, number))
+    expect(await job()).toEqual({ ...NOTHING, returns: 1 })
+    expect((await retOf(number)).pickupAddress.fullName).toBe('')
   })
 
   it('still read well in the office, in the customer’s file and on the customer’s own page', async () => {
