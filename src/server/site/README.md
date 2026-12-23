@@ -647,12 +647,14 @@ facts menu leaves the express facts out, and the copy checks refuse words that u
 (the checks are given `expressOn`), so no page can be saved, published or restored promising
 express (STITCHFORD.md §5).
 
-Two policies that contradict each other in what customers read are refused on saving and on restoring, beside
-the field to change (`policiesProblems`, src/lib/site/settings.ts, asked by `documentRefusal`): more days to check
-a return than its refund is promised in (both are counted from the day the item is received), and a minimum
+Policies that contradict themselves or each other in what customers read are refused on saving and on restoring,
+beside the field to change (`policiesProblems`, src/lib/site/settings.ts, asked by `documentRefusal`): a refund
+time of no days, or one that does not run from the shorter time to the longer; more days to check
+a return than its refund is promised in (both are counted from the day the item is received); and a minimum
 order above the most a payment method on offer takes. They are not part of the schema, which falls
 back to the starting content for a whole document: a shop that stored one before keeps its settings
-until Policies is saved again.
+until Policies is saved again. The schema puts right what it can: "1 working days", typed or stored, is read
+as "1 working day".
 
 **The forms.** `SettingsForm` (settings/_form) holds every value as text named by its path in the
 document (`returnDays`, `promises.refundWindow`, `standardDays.metro`), so a problem the schema

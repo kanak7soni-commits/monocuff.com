@@ -26,7 +26,7 @@ import { contentPages, contentRevisions, orders, outbox, products, rateLimitHits
 import { checkPinAction } from '@/app/actions/checkout'
 import { placeOrder, retryPayment } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
-import { getSettings, getShopRules, menusOnShop } from '@/server/site'
+import { getPage, getSettings, getShopRules, menusOnShop } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 
 /*
@@ -326,6 +326,30 @@ describe('the checks before saving', () => {
     const restored = await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.policies', version: String(latest.info.version), revision: String(revision!.id) })))
     expect(restored).toMatchObject({ ok: false, message: `This version cannot be restored. ${checkTime} The shop has not changed.` })
     expect((await getSettings()).policies.returnDays).toBe(30)
+  })
+
+  it('puts a refund time in working days right, one stored before too, and refuses one of no days or that runs backwards', async () => {
+    const times = async () => (await getSettings()).policies.promises
+    expect((await saveSettings('owner', 'policies', { 'promises.returnCheckDays': '1', 'promises.fastRefundWindow': '1 working days', 'promises.refundWindow': '5 to 7 working day' })).ok).toBe(true)
+    const { value } = await readDocument('settings.policies')
+    expect(value.promises).toMatchObject({ fastRefundWindow: '1 working day', refundWindow: '5 to 7 working days' })
+    const refunds = JSON.stringify((await getPage('/help/returns'))!.blocks)
+    expect(refunds).toContain('Within 1 working day to a UPI ID')
+    expect(refunds).not.toContain('1 working days')
+
+    // Saved as it was typed, before it was put right: read right, and right again in the office.
+    await db.update(siteDocuments).set({ published: { ...value, promises: { ...value.promises, fastRefundWindow: '1 working days' } } }).where(eq(siteDocuments.key, 'settings.policies'))
+    expect(await times()).toMatchObject({ fastRefundWindow: '1 working day' })
+    expect((await fieldsOf('policies')).fields).toMatchObject({ 'promises.fastRefundWindow': '1 working day' })
+
+    const noDays = 'Enter at least 1 working day for the refund time to UPI.'
+    expect(await saveSettings('owner', 'policies', { 'promises.fastRefundWindow': '0 working days' })).toMatchObject({ ok: false, message: `${noDays} Your changes have not been saved.`, fieldErrors: { 'promises.fastRefundWindow': noDays } })
+    const backwards = 'Enter the refund time to cards and banks from the shorter time to the longer, for example 5 to 7 working days.'
+    expect(await saveSettings('owner', 'policies', { 'promises.refundWindow': '10 to 7 working days' })).toMatchObject({ ok: false, fieldErrors: { 'promises.refundWindow': backwards } })
+    // Stored before it was refused: the shop keeps every other value of the document.
+    const older = { ...value, returnDays: 21, promises: { ...value.promises, refundWindow: '10 to 7 working days' } }
+    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.policies'))
+    expect((await getSettings()).policies).toMatchObject({ returnDays: 21, promises: { refundWindow: '10 to 7 working days' } })
   })
 
   it('checks every link in the menus and refuses an unknown fact', async () => {

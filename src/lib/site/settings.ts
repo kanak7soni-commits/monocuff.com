@@ -16,7 +16,7 @@ import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
 import { formatINR } from '@/lib/money'
 import { ALL_PAY_METHODS, methodLimits, offeredMethods, PAY_METHOD_LABELS, PAY_METHODS } from '@/lib/pay-methods'
-import { windowDays } from '@/lib/refunds'
+import { windowDays, windowRange } from '@/lib/refunds'
 import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
@@ -349,11 +349,14 @@ export function midSentence(words: string): string {
 /** A line that customers always read in the middle of a sentence. */
 const phrase = (what: string, max: number) => line(what, max).transform(midSentence)
 
-/** A time in working days, ending with its longest number: "5 to 7 working days", "3 working days". Sentences say "within" before it. */
-const workingDays = (what: string, example: string) =>
-  line(what, 40)
-    .refine((value) => /(\d+) working days?$/.test(value), `End ${what} with a number of working days, for example ${example}.`)
-    .transform((value) => midSentence(value).replace(/^(within|in|up to) /, ''))
+/** The refund times, each with what the office calls it. */
+const REFUND_TIMES = { refundWindow: 'the refund time to cards and banks', fastRefundWindow: 'the refund time to UPI' } as const
+
+/** A time in working days, ending with its longest number: "5 to 7 working days", "1 working day". Sentences say "within" before it. */
+const refundTime = (name: keyof typeof REFUND_TIMES, example: string) =>
+  line(REFUND_TIMES[name], 40)
+    .refine((value) => /(\d+) working days?$/.test(value), `End ${REFUND_TIMES[name]} with a number of working days, for example ${example}.`)
+    .transform((value) => midSentence(value).replace(/^(within|in|up to) /, '').replace(/days?$/, windowRange(value).join() === '1' ? 'day' : 'days'))
 
 /*
  * The policies and promises are plain objects: a key they no longer have is dropped when a stored
@@ -366,9 +369,9 @@ const workingDays = (what: string, example: string) =>
 export const promisesSchema = z.object({
   returnCheckDays: count('the days to check a return', 1, 30),
   /** "5 to 7 working days": refunds are dated by its last number (src/lib/refunds.ts windowDays). */
-  refundWindow: workingDays('the refund time to cards and banks', '5 to 7 working days'),
+  refundWindow: refundTime('refundWindow', '5 to 7 working days'),
   /** "3 working days" */
-  fastRefundWindow: workingDays('the refund time to UPI', '3 working days'),
+  fastRefundWindow: refundTime('fastRefundWindow', '3 working days'),
   /** "within the hour during opening times" */
   whatsappReply: phrase('the WhatsApp reply time', 80),
   /** "between 10 am and 6 pm" */
@@ -568,20 +571,26 @@ export const policiesSettingsSchema = z.preprocess(
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
 
 /**
- * Policies that contradict each other in what customers read, by the field to change: a return
+ * Policies that contradict themselves or each other in what customers read, by the field to change: a refund
+ * time of no days, or one that does not run from the shorter time to the longer; a return
  * checked after its refund is promised to have arrived (both are counted from the day the item is
- * received), and a minimum order above the most a payment method on offer takes. The office refuses
+ * received); and a minimum order above the most a payment method on offer takes. The office refuses
  * them when the document is saved or restored (src/server/admin/site/documents.ts). They are not part
  * of the schema, which the shop reads with, so a shop that has already stored one keeps its settings.
  */
 export function policiesProblems(policies: PoliciesSettings): Record<string, string> {
   const problems: Record<string, string> = {}
   const { returnCheckDays, refundWindow, fastRefundWindow } = policies.promises
-  const [to, refundTime] = windowDays(fastRefundWindow) <= windowDays(refundWindow) ? ['UPI', fastRefundWindow] : ['cards and banks', refundWindow]
-  const longest = windowDays(refundTime)
-  if (returnCheckDays > longest) {
+  for (const name of ['refundWindow', 'fastRefundWindow'] as const) {
+    const days = windowRange(policies.promises[name])
+    if (days.includes(0)) problems[`promises.${name}`] = `Enter at least 1 working day for ${REFUND_TIMES[name]}.`
+    else if (days.length > 1 && days[0]! >= days[1]!) problems[`promises.${name}`] = `Enter ${REFUND_TIMES[name]} from the shorter time to the longer, for example 5 to 7 working days.`
+  }
+  const [to, soonest] = windowDays(fastRefundWindow) <= windowDays(refundWindow) ? ['UPI', fastRefundWindow] : ['cards and banks', refundWindow]
+  const longest = windowDays(soonest)
+  if (returnCheckDays > longest && !Object.keys(problems).length) {
     problems['promises.returnCheckDays'] =
-      `Refunds to ${to} are promised within ${refundTime} of receiving the item, and this includes checking it. Enter ${longest === 1 ? '1' : `${longest} or fewer`}, or increase the refund time.`
+      `Refunds to ${to} are promised within ${soonest} of receiving the item, and this includes checking it. Enter ${longest === 1 ? '1' : `${longest} or fewer`}, or increase the refund time.`
   }
   const limits = methodLimits(policies)
   const outOfReach = offeredMethods(policies).find((method) => (limits[method] ?? Infinity) < policies.minOrder)

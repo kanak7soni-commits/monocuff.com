@@ -143,11 +143,16 @@ export function timingTogether(timings: readonly RefundTiming[]): RefundTiming |
   return timings.every((t) => t === timings[0]) ? (timings[0] ?? null) : 'either'
 }
 
+/** The days a window names, as it names them: "3 working days" → [3], "5 to 7 working days" → [5, 7]. */
+export function windowRange(phrase: string): number[] {
+  const found = /(?:(\d+)\s*(?:to|or|[-–—])\s*)?(\d+) working days?$/.exec(phrase.trim())
+  if (!found) throw new Error(`Not a window in working days: "${phrase}"`)
+  return found.slice(1).filter(Boolean).map(Number)
+}
+
 /** The longest a window can take, in working days: "5 to 7 working days" → 7. */
 export function windowDays(phrase: string): number {
-  const days = /(\d+) working days?$/.exec(phrase.trim())?.[1]
-  if (!days) throw new Error(`Not a window in working days: "${phrase}"`)
-  return Number(days)
+  return windowRange(phrase).at(-1)!
 }
 
 /** The banks' working days, Monday to Saturday: a refund on its way does not wait for the shop's dispatch days or holidays. */
