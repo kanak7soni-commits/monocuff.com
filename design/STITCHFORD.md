@@ -829,7 +829,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **One size** is only for a product with a single size. Indian sizes come from the live size charts;
   a placed order keeps the label it was placed with.
 - **Search** matches the name, fabric line, summary, colours, fabric, category and search words
-  together, so "white shirt" finds white shirts.
+  together, so "white shirt" finds white shirts. Capitals and accents make no difference ("écru" finds
+  Ecru, and "ecru" a colour named Écru), and a sign such as % is looked for as it is typed.
 - **Colours and sizes** can be hidden from the shop, one by one or in one step across the product,
   and shown again: a hidden one is not sold, counted, filtered or searched. One never sold and without
   stock can be deleted. A colour may be listed under another name in the colour filter. A new colour starts
@@ -995,7 +996,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   price of the 30 days before the sale (§5).
 - **Filters.** Any filter can be turned off, and each collection has a default sort order. Price ranges are
   two to four round bands worked out from the collection's prices, colours are grouped by the family
-  the owner gives them, and a filter with one choice is not shown.
+  the owner gives them, and a filter with one choice is not shown. An address may name a size or a colour
+  in any capitals (`?size=m`).
 - **The colour asked for.** A list filtered by colour shows each product in that colour, and a list
   filtered by size shows it in a colour that comes in the size; a search for a colour ("blue shirt") does
   the same, and also finds a colour by its family. The product page then opens in that colour, which its

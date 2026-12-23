@@ -1,8 +1,9 @@
 import 'server-only'
 
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import { showsSoldOutLast } from '@/content/collections'
+import { likePattern } from '@/lib/admin-orders'
 import { soldOutAfter } from '@/lib/listing'
 import type { Paise } from '@/lib/money'
 import { productHref } from '@/lib/product-address'
@@ -611,6 +612,9 @@ async function fabricsIn(state: ShopState) {
 /** The colours of a product that a search reads (`pc`): those offered, as `colourOffered` (./off-shop.ts) has it. */
 const searchedColours = sql`${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden and exists (select 1 from ${variants} ov where ov.colour_id = pc.id and not ov.hidden and not ov.size_hidden)`
 
+/** The words of a column without their accents, as `withoutAccents` (src/lib/slugify.ts) has the words of a search. */
+const unaccented = (text: SQLWrapper) => sql`regexp_replace(normalize(${text}, NFD), '[\\u0300-\\u036f]', '', 'g')`
+
 /**
  * What a search's words are matched against together (SIDES.md §8.1): a piece's name, fabric line
  * and summary, its colours and the families the colour filter lists them under ("blue" finds Sky filed
@@ -621,36 +625,41 @@ const searchedColours = sql`${productColours} pc where pc.product_id = ${product
  */
 function searchVectors(scope: ShopScope): { all: SQL; names: SQL } {
   const category = (column: SQL) => sql`coalesce((select ${column} from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')`
-  const names = scope.only ? sql`(${products.search} || to_tsvector('english', ${category(sql`c.name`)}))` : sql`${products.search}`
+  const vector = (words: SQL) => sql`to_tsvector('english', ${unaccented(words)})`
+  // The vector kept with a piece has its words as they are written: it serves while none of them has an accent.
+  const written = sql`concat_ws(' ', ${products.name}, ${products.fabricLine}, ${products.summary})`
+  const own = sql`(case when ${unaccented(written)} = ${written} then ${products.search} else ${vector(written)} end)`
+  const names = scope.only ? sql`(${own} || ${vector(category(sql`c.name`))})` : own
   const colours = sql`(select string_agg(concat_ws(' ', pc.name, pc.family), ' ') from ${searchedColours})`
   const fabric = sql`(select f.name from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')})`
   const words = sql`concat_ws(' ', ${colours}, ${fabric}, ${products.searchWords}, ${scope.only ? category(sql`c.search_words`) : sql`''`})`
-  return { all: sql`(${names} || to_tsvector('english', ${words}))`, names }
+  return { all: sql`(${names} || ${vector(words)})`, names }
 }
 
 /**
  * The products a search finds, and the order they come in: every word together, or the phrase as
- * typed in a name, a fabric, a colour or the search words. The one rule for the search dialog, the
- * results page and their count (countSearchResults in listing.ts).
+ * typed in a name, a fabric, a colour or the search words. Accents make no difference on either side: `q` is
+ * without them, as `searchTerms` leaves it. The one rule for the search dialog, the results page and their
+ * count (countSearchResults in listing.ts).
  */
 export function searchFor(q: string, scope: ShopScope): { where: SQL; order: SQL[] } {
   const tsQuery = sql`websearch_to_tsquery('english', ${q})`
-  const like = `%${q.replace(/[%_]/g, '')}%`
+  const holds = (text: SQLWrapper) => sql`${unaccented(text)} ilike ${likePattern(q)}`
   const { all, names } = searchVectors(scope)
   const where = and(
     sellableWhere(scope),
     or(
       sql`${all} @@ ${tsQuery}`,
-      ilike(products.name, like),
-      ilike(products.fabricLine, like),
-      ilike(products.searchWords, like),
-      sql`exists (select 1 from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')} and f.name ilike ${like})`,
-      sql`exists (select 1 from ${searchedColours} and (pc.name ilike ${like} or pc.family ilike ${like}))`,
+      holds(products.name),
+      holds(products.fabricLine),
+      holds(products.searchWords),
+      sql`exists (select 1 from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')} and ${holds(sql`f.name`)})`,
+      sql`exists (select 1 from ${searchedColours} and (${holds(sql`pc.name`)} or ${holds(sql`pc.family`)}))`,
     ),
   )!
   // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear
   // with denim"), then the closest matches in their names, fabric lines, summaries and category, then in all their words.
-  return { where, order: [sql`${products.name} ilike ${like} desc`, sql`ts_rank(${names}, ${tsQuery}) desc`, sql`ts_rank(${all}, ${tsQuery}) desc`, asc(products.sort)] }
+  return { where, order: [sql`${holds(products.name)} desc`, sql`ts_rank(${names}, ${tsQuery}) desc`, sql`ts_rank(${all}, ${tsQuery}) desc`, asc(products.sort)] }
 }
 
 /**

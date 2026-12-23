@@ -203,6 +203,12 @@ describe('words that name a side in a search (searchTerms, §8.1)', () => {
     expect(searchTerms('  men  ', both)).toEqual({ text: 'men', everything: false })
   })
 
+  it('leaves the accents out, and any other sign as it is typed', () => {
+    expect(searchTerms('Écru shirts', both).text).toBe('Ecru shirts')
+    expect(searchTerms('men’s piqué', men).text).toBe('pique')
+    expect(searchTerms('100% नीला_\\', men).text).toBe('100% नीला_\\')
+  })
+
   it('drops the open side’s words, in any case and with either apostrophe', () => {
     expect(searchTerms("women's shirts", women)).toEqual({ text: 'shirts', everything: false })
     expect(searchTerms('Women’s Shirts', women)).toEqual({ text: 'Shirts', everything: false })

@@ -13,7 +13,7 @@ import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
-import { matchesSearch, searchWords } from '@/lib/search-words'
+import { matchesSearch, searchedWords, searchWords } from '@/lib/search-words'
 import { searchTerms, scopeForState } from '@/lib/sides'
 import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
@@ -693,17 +693,9 @@ function resultCount(n: number): string {
   return n === 1 ? '1 result' : `${n} results`
 }
 
-function escapeRegExp(text: string) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 /** Marks the words of the query in a line of text, as on the Search board. */
 function highlight(text: string, words: string[]): ReactNode {
-  const usable = words.filter((w) => w.length >= 3)
-  if (!usable.length) return text
-  const pattern = new RegExp(`(${usable.map(escapeRegExp).join('|')})`, 'gi')
-  const parts = text.split(pattern)
-  return parts.map((part, index) =>
+  return searchedWords(text, words).map((part, index) =>
     index % 2 === 1 ? (
       <mark key={index} className={styles.mark}>
         {part}

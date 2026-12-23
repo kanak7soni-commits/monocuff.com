@@ -23,6 +23,7 @@
 import type { OneSideWording, ShopState, Side } from '@/content/types'
 import type { SidesSettings } from '@/lib/site/settings'
 import { withTShirts } from './search-words'
+import { withoutAccents } from './slugify'
 
 export type { OneSideWording, ShopState, Side }
 
@@ -215,10 +216,11 @@ const normaliseWord = (word: string) =>
  * What a search looks for (§8.1). With both sides open: the query as typed. With one side open, the
  * open side's own words are dropped ("Men’s linen" looks for "linen" in a men's shop); a query
  * made only of them (`everything`) lists every piece on sale. The closed side's words stay, so
- * "women’s shirts" in a men's shop finds nothing. A T-shirt is looked for as the shop writes it, however it is typed.
+ * "women’s shirts" in a men's shop finds nothing. A T-shirt is looked for as the shop writes it, however it is typed,
+ * and every word without its accents, as the shop's own words are read.
  */
 export function searchTerms(query: string, scope: ShopScope): { text: string; everything: boolean } {
-  const text = withTShirts(query.trim())
+  const text = withTShirts(withoutAccents(query.trim()))
   if (!scope.only) return { text, everything: false }
   const own = new Set(SIDE_WORDS[scope.only])
   const words = text.split(/\s+/).filter(Boolean)

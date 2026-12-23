@@ -1217,7 +1217,9 @@ shirts" finds what "shirts" finds, and a query with no other word lists every pr
 The women's words are kept, so "women's shirts" finds nothing and the page offers the newest products
 instead. A product is found by its name, fabric line, summary, colours, fabric, its category's name,
 and the Search words staff may add to it and to its category, all matched together (`searchFor` in
-src/server/catalog.ts, which the dialog, the results page and their count share).
+src/server/catalog.ts, which the dialog, the results page and their count share). Accents are left out on
+both sides, of what is typed by `searchTerms` and of the shop's words in the query itself, and `%`, `_` and
+`\` are looked for as they are typed.
 
 **Written words.** The store's description and title, `{{sidesPhrase}}` ("men") and
 `{{clothingPhrase}}` ("men's clothing"), a fabric's "Used for" and the home page's words are the

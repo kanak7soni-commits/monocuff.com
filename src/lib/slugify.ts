@@ -1,8 +1,9 @@
+/** A text without the accents on its letters: "Écru" → "Ecru". */
+export const withoutAccents = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
 /** What the two rules below share: "Écru & sand" → "ecru  and  sand". */
 const plain = (text: string): string =>
-  text
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+  withoutAccents(text.normalize('NFKD'))
     .toLowerCase()
     .replace(/&/g, ' and ')
 

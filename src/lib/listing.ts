@@ -589,14 +589,22 @@ export interface ListingResult {
   pageCount: number
 }
 
+/** The sizes an address asks for as the collection writes them, whatever their capitals ("m" is M), each once. */
+function sizesAsWritten(items: readonly ListingItem[], asked: readonly string[]): string[] {
+  const sizes = new Set(items.flatMap((item) => item.variants.map((v) => v.size)))
+  const written = new Map([...sizes].map((size) => [size.toLowerCase(), size]))
+  return [...new Set(asked.map((size) => (sizes.has(size) ? size : (written.get(size.toLowerCase()) ?? size))))]
+}
+
 /** Filters, counts, sorts and pages a collection, sold-out items last where it has them so; `chart` orders and notes the sizes (sizeOrder). */
 export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery, collection: OrderedCollection, chart?: ChartSizes): ListingResult {
   const { kind } = collection
   const opening = openingOrder(collection)
-  const firstPass = buildFacets(items, rawQuery, kind, chart)
-  const found = knownValues(rawQuery, firstPass)
+  const asked = { ...rawQuery, sizes: sizesAsWritten(items, rawQuery.sizes) }
+  const firstPass = buildFacets(items, asked, kind, chart)
+  const found = knownValues(asked, firstPass)
   const known: ListingQuery = found.sort === opening ? { ...found, sort: 'recommended' } : found
-  const facets = sameFilters(known, rawQuery) ? firstPass : buildFacets(items, known, kind, chart)
+  const facets = sameFilters(known, asked) ? firstPass : buildFacets(items, known, kind, chart)
   const sorted = sortItems(
     items.filter((item) => matchesQuery(item, known)),
     known.sort !== 'recommended' ? known.sort : opening === 'shop' ? 'recommended' : opening,
