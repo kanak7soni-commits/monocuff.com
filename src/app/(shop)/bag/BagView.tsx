@@ -88,6 +88,7 @@ export function BagView({ initialCart, wishlist, placed }: { initialCart: CartVi
             discountLabel={shown.discount?.label}
             deliveryLabel={delivery.label}
             freeDeliveryProgress
+            freeDeliveryEnds={shown.freeDeliveryEnds}
             offerProgress={shown.nextOffer}
             note={shown.discount?.ends}
             footer={<DiscountCode id="bag-page" code={shown.code} codes={shown.codes} onCart={setCart} />}

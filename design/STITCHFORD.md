@@ -515,8 +515,9 @@ category's page off and keep its products on sale, move them to another category
   before it is used: under it on the product page and among the codes in the bag, and once a code is
   entered and applies, after what it gives ("10% off your first order, up to ₹200. Valid until Saturday
   26 December. One use per customer."). An end within a day
-  says its time. While an offer applies, its end is under the total. Messages, the order and the invoice
-  keep the short label.
+  says its time. While an offer applies, its end is under the total; the lines that say what more in the bag
+  would bring, free delivery included, end with it ("Add ₹100 more for free delivery. Offer valid until
+  Friday 25 December."). Messages, the order and the invoice keep the short label.
 
 **Rules**
 - One discount per order: the larger saving of the best eligible offer and the entered code, being what

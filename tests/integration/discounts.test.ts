@@ -14,6 +14,7 @@ import type { StaffRole } from '@/server/admin/permissions'
 import { getReturnDetail } from '@/server/admin/returns'
 import { removeCategory } from '@/server/admin/site/categories'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
+import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
 import { categories, discounts, orderLines, orders, outbox, payments, products, rateLimitHits, returnLines, returns, shipments, staff, staffActions, users, variants } from '@/server/db/schema'
 import { getProductOffers } from '@/server/discounts'
@@ -21,6 +22,7 @@ import { applyPaymentOutcome, placeOrder } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { signInAs } from '@/server/session'
+import { getShopRules } from '@/server/site'
 
 /*
  * Discount codes and offers (STITCHFORD.md §6) against a real database: the bag, the order placed
@@ -210,6 +212,23 @@ describe('the bag', () => {
       expect(await getCart()).toMatchObject({ discount: { label: 'Any 2 shirts for ₹1,799', ends: `Offer valid until ${formatDate(lastDay)}.` }, nextOffer: null })
     } finally {
       await db.update(discounts).set({ endsAt: null }).where(eq(discounts.id, offer!.id))
+    }
+  })
+
+  it('tells how near free delivery by an offer is with its last day, in the bag and at checkout', async () => {
+    const lastDay = addDays(new Date(), 3)
+    const endsAt = new Date(new Date(`${istDay(lastDay)}T00:00:00+05:30`).getTime() + 86_400_000)
+    const poplin = await item('the-poplin-shirt')
+    const [free] = await db.insert(discounts).values({ kind: 'offer', rule: { type: 'delivery' }, goods: 'items', minimumGoods: poplin.price + rupees(40), endsAt }).returning()
+    try {
+      await addToBag(poplin.id)
+      const ends = `Offer valid until ${formatDate(lastDay)}.`
+      const cart = await getCart()
+      expect(cart).toMatchObject({ totals: { deliveryFee: rupees(79), freeDeliveryShortfall: rupees(40) }, freeDeliveryEnds: ends })
+      const { standard } = await getDeliveryTotals(cart, await getShopRules())
+      expect(standard).toMatchObject({ online: { freeDeliveryShortfall: rupees(40) }, words: { online: { freeDeliveryEnds: ends }, cod: { freeDeliveryEnds: ends } } })
+    } finally {
+      await db.delete(discounts).where(eq(discounts.id, free!.id))
     }
   })
 })

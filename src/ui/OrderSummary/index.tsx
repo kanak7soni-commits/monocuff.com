@@ -53,6 +53,8 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
    * goods are below the threshold, in a polite live region (the bag, its drawer and checkout).
    */
   freeDeliveryProgress?: boolean
+  /** After that sentence, until when the offer that would make it free is valid ("Offer valid until Saturday 26 December."). */
+  freeDeliveryEnds?: string | null
   /** What one or two more items would save ("Add 1 more to get any 2 shirts for ₹1,799."), in the same kind of live region; null or empty when nothing would. Leave out where the bag is not open to change. */
   offerProgress?: string | null
   /** Under the totals, inside the panel. */
@@ -95,6 +97,7 @@ export function OrderSummary<L extends SummaryLine>({
   editable = false,
   renderLine,
   freeDeliveryProgress = false,
+  freeDeliveryEnds,
   offerProgress,
   footer,
   note,
@@ -180,7 +183,7 @@ export function OrderSummary<L extends SummaryLine>({
         <p className={styles.progress} aria-live="polite" aria-atomic="true">
           {totals.freeDeliveryShortfall > 0 ? (
             <>
-              Add <Price amount={totals.freeDeliveryShortfall} size="sm" className={styles.inline} /> more for free delivery.
+              Add <Price amount={totals.freeDeliveryShortfall} size="sm" className={styles.inline} /> more for free delivery.{freeDeliveryEnds ? ` ${freeDeliveryEnds}` : null}
             </>
           ) : totals.itemCount > 0 && totals.deliveryFee === 0 ? (
             <span className="visually-hidden">Your order qualifies for free delivery.</span>
