@@ -27,10 +27,15 @@ export interface SaleProduct {
   price: Paise
   onSale: boolean
   priorPrice: Paise | null
-  /** When the sale it is in ends by itself. */
+  /** When the sale it is in ends by itself (`saleEnd`). */
   endsAt: Date | null
   /** Every price it was offered at. */
   history: readonly OfferedPrice[]
+}
+
+/** When the sale a product is in ends by itself, or null. A product keeps one end (products.sale_ends_at): while a sale is to come it is that sale's, as only a sale without an end can have another to come. */
+export function saleEnd(product: { saleStartsAt: Date | null; saleEndsAt: Date | null }): Date | null {
+  return product.saleStartsAt ? null : product.saleEndsAt
 }
 
 /** Why the sale cannot be set on a product, or null. `startsAt` is null for a sale that starts now. */

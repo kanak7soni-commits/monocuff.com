@@ -7,7 +7,7 @@ import type { ProductOutcome } from '@/lib/admin-result'
 import type { GstRule } from '@/lib/gst'
 import { formatINR, type Paise } from '@/lib/money'
 import type { OfferedPrice } from '@/lib/prior-price'
-import { salePriceOf, saleProblem, type SaleInput, type SaleProduct } from '@/lib/sale'
+import { saleEnd, salePriceOf, saleProblem, type SaleInput, type SaleProduct } from '@/lib/sale'
 import { db } from '../db/client'
 import { categories, products } from '../db/schema'
 import { recordedPrices, recordPrice } from '../price-history'
@@ -42,7 +42,7 @@ export async function setSale(staff: Staff, slugs: readonly string[], { offer, s
       if (!can(staff.role, 'products.price')) return { name, ok: false, message: MAY_NOT }
       const before = officePrices(product)
       const salePrice = salePriceOf(before.price, offer)
-      const problem = saleProblem({ regular: before.price, onSale: before.salePrice !== null, endsAt: product.saleEndsAt }, salePrice, startsAt)
+      const problem = saleProblem({ regular: before.price, onSale: before.salePrice !== null, endsAt: saleEnd(product) }, salePrice, startsAt)
       if (problem) return { name, ok: false, message: problem }
       const dates = discountDates({ startsAt, endsAt }, new Date())
       if (startsAt) {
@@ -135,7 +135,7 @@ export async function saleCandidates(slugs: readonly string[]): Promise<SaleCand
         price: salePrice ?? price,
         onSale: salePrice !== null,
         priorPrice: row.priorPrice,
-        endsAt: row.saleStartsAt ? null : row.saleEndsAt,
+        endsAt: saleEnd(row),
         next: row.nextSalePrice !== null && row.saleStartsAt ? { price: row.nextSalePrice, startsAt: row.saleStartsAt } : null,
         gstRule: row.gstRule,
         history: (await recordedPrices(db, row.id)).map(({ price, from, until }) => ({ price, from, until })),
@@ -169,6 +169,6 @@ export async function listSales(): Promise<SaleRow[]> {
   return rows.map(({ product, categoryHidden }) => {
     const { price, salePrice } = officePrices(product)
     const next = product.nextSalePrice !== null && product.saleStartsAt ? { price: product.nextSalePrice, startsAt: product.saleStartsAt, endsAt: product.saleEndsAt } : null
-    return { slug: product.slug, name: product.name, status: product.status, categoryHidden, regular: price, salePrice, priorPrice: product.priorPrice, next, endsAt: next ? null : product.saleEndsAt }
+    return { slug: product.slug, name: product.name, status: product.status, categoryHidden, regular: price, salePrice, priorPrice: product.priorPrice, next, endsAt: saleEnd(product) }
   })
 }

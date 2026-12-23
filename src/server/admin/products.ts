@@ -32,6 +32,7 @@ import { compositionProblem } from '@/lib/composition'
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
+import { saleEnd } from '@/lib/sale'
 import type { SwatchesUsed } from '@/lib/colours'
 import { NOT_THERE } from '@/lib/site/copy-checks'
 import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
@@ -403,7 +404,7 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     priorPrice: p.status === 'active' && !row.category.hidden ? p.priorPrice : (reductionOnPublish(priceStateOf(p), recorded, now)?.priorPrice ?? null),
     lowestRecentPrice: lowestPriceBefore(recorded, now),
     nextSale: p.nextSalePrice !== null && p.saleStartsAt ? { price: p.nextSalePrice, startsAt: p.saleStartsAt, endsAt: p.saleEndsAt } : null,
-    saleEndsAt: p.saleStartsAt ? null : p.saleEndsAt,
+    saleEndsAt: saleEnd(p),
     recordedPrices: recorded.reverse(),
     gstRule: p.gstRule,
     hsn: p.hsn,

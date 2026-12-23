@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NEW_SALE, readSale, saleOutcome, salePriceOf, saleProblem, type SaleProduct } from '@/lib/sale'
+import { NEW_SALE, readSale, saleEnd, saleOutcome, salePriceOf, saleProblem, type SaleProduct } from '@/lib/sale'
 
 const DAY = 86_400_000
 const now = new Date('2026-12-01T06:00:00Z')
@@ -22,6 +22,13 @@ describe('a sale on several products', () => {
     const running = { ...product, onSale: true, endsAt: new Date(now.getTime() + DAY) }
     expect(saleProblem(running, 799_00, new Date(now.getTime() + 2 * DAY))).toContain('End that sale first')
     expect(saleProblem(running, 799_00, null)).toBeNull()
+  })
+
+  it('knows whose end a product keeps: the sale it is in, or the one to come', () => {
+    const [starts, ends] = [new Date(now.getTime() + DAY), new Date(now.getTime() + 2 * DAY)]
+    expect(saleEnd({ saleStartsAt: null, saleEndsAt: ends })).toBe(ends)
+    expect(saleEnd({ saleStartsAt: null, saleEndsAt: null })).toBeNull()
+    expect(saleEnd({ saleStartsAt: starts, saleEndsAt: ends })).toBeNull()
   })
 
   it('judges the “was” price at the moment the sale starts', () => {
