@@ -374,7 +374,7 @@ test.describe('bag', () => {
       await expect(checkout).toHaveCount(0)
       await page.goto('/checkout')
       await expect(page.getByText(sentence)).toBeVisible()
-      await page.getByRole('link', { name: 'Back to bag' }).click()
+      await page.getByRole('main').getByRole('link', { name: 'Back to bag' }).click()
       await page.getByRole('button', { name: 'Remove the Oxford Shirt in Sky' }).click()
       await expect(checkout).toBeVisible()
     } finally {
