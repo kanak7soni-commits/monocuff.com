@@ -3,8 +3,9 @@ import { db, main, openOffice, toast } from './office'
 
 /*
  * Two members of staff at one screen (the owner here, the manager beside them): what one has saved
- * is never written over unseen by the other, a form nobody has typed in follows it, and a count that
- * an order has overtaken can be made again without reloading the page.
+ * is never written over unseen by the other, a form nobody has typed in follows it, a count that an
+ * order has overtaken can be made again without reloading the page, and an order being taken by
+ * telephone outlasts a sign-out and an offer that ends.
  */
 
 test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'The same forms on a phone: once is enough'))
@@ -122,5 +123,60 @@ test('a count an order has overtaken is refused with the stock now, and is taken
   } finally {
     await at(size!.stock)
     await db`delete from stock_movements where variant_id = ${size!.id} and reason = 'correction' and created_at > now() - interval '10 minutes'`
+  }
+})
+
+test('an order typed in while its taker is signed out and an offer ends is placed all the same, at the total shown', async ({ page, browser }) => {
+  const [offer] = await db<{ id: number }[]>`select id from discounts where kind = 'offer' and active order by id limit 1`
+  const owner = await (await browser.newContext()).newPage()
+  await openOffice(owner, `/admin/discounts/${offer!.id}`)
+  await openOffice(page, '/admin/orders/new', 'manager')
+  const form = main(page)
+  const total = form.getByRole('region', { name: 'Order summary' }).getByText(/^₹/).last()
+  try {
+    await form.getByRole('button', { name: 'Add item' }).click()
+    const items = page.getByRole('dialog', { name: 'Add items' })
+    await items.getByLabel('Search items').fill('Oxford Shirt White')
+    const sizes = items.getByRole('list', { name: 'Sizes of the Oxford Shirt, White' }).getByRole('button', { name: /in stock$/ })
+    await sizes.nth(0).click()
+    await sizes.nth(1).click()
+    await items.getByRole('button', { name: 'Continue with 2 items' }).click()
+    await form.getByLabel('Mobile number').fill(`98118 ${String(Date.now()).slice(-5)}`)
+    await expect(form.getByText('New customer.')).toBeVisible()
+    await form.getByLabel('Full name').fill('Kavya Menon')
+    await form.getByLabel('PIN code').fill('560001')
+    await expect(form.getByRole('radio', { name: 'Standard delivery' })).toBeChecked()
+    await form.getByLabel('Flat, house no., building').fill('22 Lavelle Road')
+    await form.getByLabel('Street, area, locality').fill('Ashok Nagar')
+    const withOffer = await total.innerText()
+
+    // Signed out elsewhere: the form says so and keeps every word. Signed in again in another tab, it goes on.
+    await db`delete from staff_sessions where staff_id = (select id from staff where email = 'arjun@stitchford.com')`
+    const place = form.getByRole('button', { name: 'Place order' })
+    await place.click()
+    await expect(form.getByRole('alert').filter({ hasText: 'You have been signed out. Please sign in again.' })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/orders\/new$/)
+    await expect(form.getByLabel('Street, area, locality')).toHaveValue('Ashok Nagar')
+    const tab = await page.context().newPage()
+    await openOffice(tab, '/admin', 'manager')
+    await tab.close()
+
+    // The offer ends: the first press shows what the order comes to now, the second places it.
+    await main(owner).getByRole('button', { name: 'Pause' }).click()
+    await expect(main(owner).getByRole('button', { name: 'Resume' })).toBeVisible()
+    await place.click()
+    const refused = form.getByRole('alert').filter({ hasText: 'A price or offer has changed. The total is now' })
+    await expect(refused).toBeVisible()
+    await expect(total).not.toHaveText(withOffer)
+    await expect(refused).toContainText(`The total is now ${await total.innerText()}.`)
+    await place.click()
+    await expect(page).toHaveURL(/\/admin\/orders\/SF-\d+$/)
+    await expect(page.getByRole('heading', { level: 1, name: /SF-\d+/ })).toBeVisible()
+  } finally {
+    await openOffice(owner, `/admin/discounts/${offer!.id}`)
+    const resume = main(owner).getByRole('button', { name: 'Resume' })
+    if (await resume.isVisible()) await resume.click()
+    await expect(main(owner).getByRole('button', { name: 'Pause' })).toBeVisible()
+    await owner.context().close()
   }
 })

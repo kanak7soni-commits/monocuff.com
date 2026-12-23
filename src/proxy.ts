@@ -411,8 +411,10 @@ async function adminResponse(request: NextRequest): Promise<NextResponse> {
   }
   const response = goTo && isAdminPath(goTo.split('?')[0]!) ? NextResponse.redirect(new URL(goTo, request.url), 307) : NextResponse.next()
   if (token && session?.found?.touched && session.options) response.cookies.set(store.storageKeys.staff, token, session.options)
-  // A cookie whose session has ended (expired, signed out elsewhere, deactivated) is forgotten.
-  if (token && session && !session.found) response.cookies.delete(store.storageKeys.staff)
+  // A cookie whose session has ended (expired, signed out elsewhere, deactivated) is forgotten with the
+  // next page. Not with a form being sent: a cookie changed there has the page read again in the answer,
+  // which leaves for the sign-in, and what was typed is lost. The form says it itself (authorizeStaff).
+  if (pageLoad && token && session && !session.found) response.cookies.delete(store.storageKeys.staff)
   response.headers.set('X-Robots-Tag', 'noindex, nofollow')
   return response
 }

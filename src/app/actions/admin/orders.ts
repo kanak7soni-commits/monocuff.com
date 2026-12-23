@@ -265,8 +265,15 @@ export async function searchItemsAction(typed: string): Promise<({ ok: true } & 
   }
 }
 
-/** Place the order New order shows (orders.edit). */
-export async function createOrderAction(_previous: NewOrderResult | null, form: FormData): Promise<NewOrderResult> {
+/** What New order is told, a refusal with what is known of its PIN code now. */
+export type NewOrderAnswer = NewOrderResult & { place?: PinCheckResult }
+
+/**
+ * Place the order New order shows (orders.edit). Refused, the form is given what the next try is counted with: the
+ * shop's rules, its offers and the time (the page, read again) and the delivery to its PIN code. With those it was
+ * opened with, a total that has changed since would be refused every time.
+ */
+export async function createOrderAction(_previous: NewOrderAnswer | null, form: FormData): Promise<NewOrderAnswer> {
   const access = await authorizeStaff('orders.edit')
   if (!access.ok) return access
   const f = fieldsOf(form)
@@ -282,10 +289,12 @@ export async function createOrderAction(_previous: NewOrderResult | null, form: 
       expectedTotal: Number(f.expectedTotal),
       address: { fullName, pin, line1, line2, landmark, city, stateCode },
     })
-    if (result.ok) {
-      revalidateTag('stock', 'max')
-      refresh()
+    refresh()
+    if (!result.ok) {
+      const place = f.pin ? await checkPinAction(f.pin) : null
+      return place?.ok ? { ...result, place } : result
     }
+    revalidateTag('stock', 'max')
     return result
   } catch (error) {
     console.error('[admin/orders] a new order failed', error)

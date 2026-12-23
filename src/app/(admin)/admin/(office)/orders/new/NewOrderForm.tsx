@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
-import { createOrderAction, findCustomerAction } from '@/app/actions/admin/orders'
+import { createOrderAction, findCustomerAction, type NewOrderAnswer } from '@/app/actions/admin/orders'
 import type { PinCheckResult } from '@/app/actions/checkout'
 import { countLabel } from '@/lib/admin-format'
 import type { Discount } from '@/lib/discounts'
@@ -12,7 +12,7 @@ import { customerFields, newOrderFigures, pastLimits, type CustomerFields, type 
 import { needsReference, OFFICE_PAYMENTS, ORDER_SOURCES } from '@/lib/office-orders'
 import { parseRupees } from '@/lib/refunds'
 import type { ShopRules } from '@/lib/shop-rules'
-import type { NewOrderResult, replacementStart } from '@/server/admin/new-order'
+import type { replacementStart } from '@/server/admin/new-order'
 import type { OfficeItem } from '@/server/admin/order-items'
 import { fieldsFilled, FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -35,6 +35,8 @@ import styles from './new-order.module.css'
 export interface NewOrderFormProps {
   rules: ShopRules
   offers: readonly Discount[]
+  /** When the two were read: with the page, and again whenever the order is refused. */
+  now: Date
   /** Whether the shop’s messages reach a mobile number, and whether order updates go out on WhatsApp (src/server/senders/updates.ts). */
   toMobile: boolean
   whatsapp: boolean
@@ -58,7 +60,7 @@ const addressOf = (from: Partial<Record<keyof AddressValue, string | null>>): Ad
  * An order staff take: how it came, the items, the customer, the delivery, a discount and the payment,
  * with the total beside them as the customer will pay it. The server works everything out again.
  */
-export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused, place: startingPlace }: NewOrderFormProps) {
+export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, refused, place: startingPlace }: NewOrderFormProps) {
   const router = useRouter()
   const [source, setSource] = useState<OfficeSource>(first || refused ? 'replacement' : 'phone')
   const [lines, setLines] = useState<Line[]>(first?.lines ?? [])
@@ -91,18 +93,17 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
   const express = place?.express
   const choices: NewOrderChoices = { source, delivery: express && delivery === 'express' ? 'express' : 'standard', handedOver, waiveFees, payment: paidBy, amountOff: amountOff.trim() ? (parseRupees(amountOff) ?? 0) : null }
   const priced = lines.map(({ item, quantity }) => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, productId: item.productId, categoryId: item.categoryId, onSale: item.onSale }))
-  // Seen once per page: an offer that starts or ends while the form is open is told by the server.
-  const [now] = useState(() => new Date())
   const figures = newOrderFigures(priced, choices, { rules, offers, remote: Boolean(place?.remote) && !handedOver, stateCode: place?.stateCode, now })
   const t = figures.totals
   const past = pastLimits(figures, lines, choices, rules)
   const inOrder = new Map(lines.map((l) => [l.item.variantId, l.quantity]))
 
-  const form = useAdminForm<NewOrderResult>(
+  const form = useAdminForm<NewOrderAnswer>(
     async (previous, data) => {
       id.current ??= crypto.randomUUID()
       data.set('id', id.current)
       const result = await createOrderAction(previous, data)
+      if (!result.ok && result.place) setPlace(result.place)
       // Prices and stock as they are now, when either changed while the form was open.
       if (!result.ok && result.items) {
         const latest = new Map(result.items.map((item) => [item.variantId, item]))

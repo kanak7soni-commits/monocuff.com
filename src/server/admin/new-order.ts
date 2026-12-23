@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, desc, eq, isNotNull } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AdminFailure, AdminResult } from '@/lib/admin-result'
 import { invalid, refused } from '@/lib/admin-result'
@@ -78,7 +78,12 @@ async function accountOf(contact: { mobile: string; email: string }, reader: Tx 
   return byEmail ?? null
 }
 
-/** The account with a mobile number and its address, or the details of the last order placed with it; null for a new customer. */
+/**
+ * The account with a mobile number and its address, or the details of the last order placed with it; null for a
+ * new customer. An account found only by that order's email address may be somebody else's (a relative's): the
+ * order goes to it, and the name and address stay those given with the number. An order whose customer had their
+ * personal data erased is nobody's.
+ */
 export async function findCustomer(actor: Actor, raw: unknown): Promise<{ ok: true; customer: FoundCustomer | null } | { ok: false; message: string }> {
   const no = denied(actor, 'orders.edit')
   if (no) return no
@@ -87,11 +92,12 @@ export async function findCustomer(actor: Actor, raw: unknown): Promise<{ ok: tr
   const placed = await db
     .select({ address: orders.shippingAddress, email: orders.email })
     .from(orders)
-    .where(and(eq(orders.mobile, mobile), isNotNull(orders.placedAt)))
+    .where(and(eq(orders.mobile, mobile), isNotNull(orders.placedAt), isNull(orders.customerErasedAt)))
     .orderBy(desc(orders.placedAt))
   const email = placed.find((o) => o.email)?.email ?? ''
   const user = await accountOf({ mobile, email })
-  const [saved] = user ? await db.select().from(addresses).where(eq(addresses.userId, user.id)).orderBy(desc(addresses.isDefault), desc(addresses.id)).limit(1) : []
+  const theirs = user?.mobile === mobile ? user : null
+  const [saved] = theirs ? await db.select().from(addresses).where(eq(addresses.userId, theirs.id)).orderBy(desc(addresses.isDefault), desc(addresses.id)).limit(1) : []
   const last = placed.find((o) => o.address.line1)
   if (!user && !placed.length) return { ok: true, customer: null }
   const address = saved ?? last?.address ?? null
@@ -100,7 +106,7 @@ export async function findCustomer(actor: Actor, raw: unknown): Promise<{ ok: tr
     customer: {
       hasAccount: Boolean(user),
       orders: placed.length,
-      name: user?.name ?? placed[0]?.address.fullName ?? '',
+      name: theirs?.name ?? placed[0]?.address.fullName ?? '',
       email: user?.email ?? email,
       noCashOnDelivery: await codBlocked([mobile, email, user?.mobile, user?.email]),
       address: address && { pin: address.pin, line1: address.line1, line2: address.line2, landmark: address.landmark ?? '', city: address.city, stateCode: address.stateCode },

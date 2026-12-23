@@ -43,6 +43,7 @@ async function Screen({ searchParams }: { searchParams: Promise<SearchParamsReco
         key={replaces ?? 'new'}
         rules={shopRules(settings)}
         offers={offers}
+        now={new Date()}
         toMobile={byMobile(settings, false) !== null}
         whatsapp={sendsOnWhatsapp(settings)}
         first={first}

@@ -373,6 +373,17 @@ describe('New order', () => {
     const arjun = await actor()
     expect(await findCustomer(arjun, before.typed)).toMatchObject({ ok: true, customer: { hasAccount: false, orders: 1, name: 'Meera Iyer', email: before.email, address: { pin: '560001' } } })
     expect(await findCustomer(arjun, '90000 00001')).toEqual({ ok: true, customer: null })
+    // Placed with the email address of somebody who has an account: that account gets the order, and nobody their name or address.
+    const [ananya] = await db.select().from(users).where(eq(users.email, 'ananya.rao@gmail.com'))
+    await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, ananya!.id))
+    await db.update(orders).set({ email: ananya!.email! }).where(eq(orders.id, before.id))
+    expect(await findCustomer(arjun, before.typed)).toMatchObject({ ok: true, customer: { hasAccount: true, orders: 1, name: 'Meera Iyer', email: ananya!.email, address: { pin: '560001', line1: address.line1 } } })
+    expect(await findCustomer(arjun, ananya!.mobile)).toMatchObject({ ok: true, customer: { hasAccount: true, name: ananya!.name } })
+    // Once their personal data is erased, the order is nobody's.
+    await db.update(orders).set({ customerErasedAt: new Date() }).where(eq(orders.id, before.id))
+    expect(await findCustomer(arjun, before.typed)).toEqual({ ok: true, customer: null })
+    await db.update(orders).set({ customerErasedAt: null, email: before.email }).where(eq(orders.id, before.id))
+    await db.update(users).set({ emailVerifiedAt: ananya!.emailVerifiedAt }).where(eq(users.id, ananya!.id))
     const { items: found, more } = await searchItems('poplin white')
     expect(found.some((i) => i.variantId === m.id)).toBe(true)
     expect(found.every((i) => i.sellable)).toBe(true)
