@@ -1066,6 +1066,25 @@ export async function newerOrder(order: Pick<OrderView, 'status' | 'placedAt' | 
   return newer?.number ?? null
 }
 
+/** How long after an order the empty bag still names it. */
+const JUST_PLACED = 60 * 60_000
+
+/**
+ * The number of the order a customer placed within the last hour, for a bag with nothing in it: the answer to
+ * "Place order" may have been lost on its way, and checkout opened again then leads there. Null when there is none.
+ */
+export async function orderJustPlaced(): Promise<string | null> {
+  const viewer = await getViewer()
+  if (!viewer) return null
+  const [placed] = await db
+    .select({ number: orders.number })
+    .from(orders)
+    .where(and(placedBy(viewer), eq(orders.source, 'shop'), gt(orders.placedAt, new Date(Date.now() - JUST_PLACED)), ne(orders.status, 'cancelled')))
+    .orderBy(desc(orders.placedAt))
+    .limit(1)
+  return placed?.number ?? null
+}
+
 export async function getPaymentForViewer(paymentId: string) {
   if (!/^[0-9a-f-]{36}$/.test(paymentId)) return null
   const [payment] = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1)

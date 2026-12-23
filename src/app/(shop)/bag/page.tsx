@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { getCart } from '@/server/cart'
+import { orderJustPlaced } from '@/server/orders'
 import { getWishlistView } from '@/server/shopper'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { BagView, type BagWishlistItem } from './BagView'
@@ -36,7 +37,7 @@ export default async function BagPage() {
   const [cart, wishlist] = await Promise.all([getCart(), wishlistForBag()])
   return (
     <div className={styles.page}>
-      <BagView initialCart={cart} wishlist={wishlist} />
+      <BagView initialCart={cart} wishlist={wishlist} placed={cart.lines.length ? null : await orderJustPlaced()} />
     </div>
   )
 }

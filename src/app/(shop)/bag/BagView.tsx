@@ -31,8 +31,8 @@ export interface BagWishlistItem {
   soldOut: boolean
 }
 
-/** The editable bag page: items, the order summary and checkout, then the wishlist. */
-export function BagView({ initialCart, wishlist }: { initialCart: CartView; wishlist: BagWishlistItem[] }) {
+/** The editable bag page: items, the order summary and checkout, then the wishlist. `placed` is the number of an order just placed, named while the bag is empty. */
+export function BagView({ initialCart, wishlist, placed }: { initialCart: CartView; wishlist: BagWishlistItem[]; placed: string | null }) {
   const [cart, setCart] = useState(initialCart)
   // A fresh bag from the server (after any action's refresh) replaces the one shown.
   const [fromServer, setFromServer] = useState(initialCart)
@@ -56,7 +56,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
         </h1>
 
         <div className={styles.notices}>
-          <BagNotice editor={editor} />
+          <BagNotice editor={editor} placed={hasItems ? null : placed} />
         </div>
 
         {hasItems ? (

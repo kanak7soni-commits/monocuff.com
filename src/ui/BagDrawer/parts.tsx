@@ -202,7 +202,8 @@ export function useBagDelivery(active: boolean): BagDelivery {
   return delivery
 }
 
-export function BagNotice({ editor }: { editor: BagEditor }) {
+/** What has just been done to the bag, or could not be. `placed` is the number of an order just placed, named while nothing else is. */
+export function BagNotice({ editor, placed = null }: { editor: BagEditor; placed?: string | null }) {
   const { notice, error, noticeRef } = editor
   return (
     <>
@@ -231,11 +232,19 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
             </Link>
           ) : null}
         </div>
+      ) : placed ? (
+        <div className={styles.notice}>
+          <span>
+            Your order <span className="unbroken">{placed}</span> has been placed.
+          </span>
+          <Link href={`/order/${placed}`} className={styles.noticeAction}>
+            View order
+          </Link>
+        </div>
       ) : null}
     </>
   )
 }
-
 
 /**
  * The way to checkout. In its place: the shop's message while it is not taking orders (Settings, Shop

@@ -619,6 +619,14 @@ test.describe('checkout', () => {
     expect(await stockOf('the-pinstripe-shirt', 'XL')).toBe(before - 1)
     const [placed] = await db`select count(*)::int as orders from orders o where o.session_id = (select session_id from orders where number = ${number})`
     expect(placed!.orders).toBe(1)
+
+    // Checkout opened again instead leads to the bag, with nothing in it, which names the order.
+    await page.goto('/checkout')
+    await page.waitForURL(/\/bag$/)
+    await expect(main(page).getByText(`Your order ${number} has been placed.`)).toBeVisible()
+    await check(page)
+    await main(page).getByRole('link', { name: 'View order' }).click()
+    expect(await expectConfirmation(page, 'Meera')).toBe(number)
   })
 
   test('a guest who creates an account from the confirmation keeps the order', async ({ page }) => {

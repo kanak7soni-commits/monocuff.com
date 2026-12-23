@@ -9,7 +9,7 @@ import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { codBlocked, setCodBlocked } from '@/server/cod-blocks'
 import { db } from '@/server/db/client'
 import { addresses, codBlocks, orderLines, orders, payments, products, rateLimitHits, users, variants } from '@/server/db/schema'
-import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, ORDERS_AN_HOUR, placeOrder, retryPayment, REFUND_DUE } from '@/server/orders'
+import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, orderJustPlaced, ORDERS_AN_HOUR, placeOrder, retryPayment, REFUND_DUE } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
 import { signInAs } from '@/server/session'
 
@@ -286,6 +286,26 @@ describe('an order whose answer was lost', () => {
     expect(await placeOrder(checkout({ method: 'cod' }, shown(lines, 1_248_00, new Date(Date.now() - 60_000))))).toEqual({ ok: false, message: 'Your bag is empty.' })
     for (const [key, value] of theirs) jar.set(key, value)
     expect(await placeOrder(checkout({ method: 'cod' }, shown([{ variantId: shirt.id, quantity: 2 }], 1_848_00, new Date(Date.now() - 60_000))))).toEqual({ ok: false, message: 'Your bag is empty.' })
+  })
+
+  it('is named by the empty bag for an hour, once it has been placed', async () => {
+    expect(await orderJustPlaced()).toBeNull()
+    // Waiting for its payment, it keeps the bag; paid for, it has emptied it.
+    const online = await order(UPI)
+    expect(await orderJustPlaced()).toBeNull()
+    await applyPaymentOutcome(online.paymentId, { kind: 'captured' })
+    expect(await orderJustPlaced()).toBe(online.number)
+    const cash = await order({ method: 'cod' }, { slug: 'the-linen-shirt', size: 'M' })
+    expect(await orderJustPlaced()).toBe(cash.number)
+    // Not one cancelled since, one of another customer or one of earlier in the day.
+    await db.update(orders).set({ status: 'cancelled' }).where(eq(orders.number, cash.number))
+    expect(await orderJustPlaced()).toBe(online.number)
+    const mine = new Map(jar)
+    jar.clear()
+    expect(await orderJustPlaced()).toBeNull()
+    for (const [key, value] of mine) jar.set(key, value)
+    await db.update(orders).set({ placedAt: minutesFromNow(-61) }).where(eq(orders.number, online.number))
+    expect(await orderJustPlaced()).toBeNull()
   })
 })
 
