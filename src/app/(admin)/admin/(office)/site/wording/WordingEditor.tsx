@@ -7,7 +7,7 @@ import { wordingFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { LinkChoice } from '@/lib/site/links'
 import type { HistoryRow } from '@/lib/site/versions'
-import { WORDING_LIMITS, WORDING_PARTS, type WordingPart, type WordingSettings } from '@/lib/site/wording'
+import { WORDING_LIMITS, WORDING_PARTS, wordingLabel, wordingText, type WordingPart, type WordingSettings } from '@/lib/site/wording'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
@@ -29,10 +29,11 @@ const KEY = 'settings.words'
 /** "Page not found, link 2: address", for the house-style notes. */
 function labelFor(path: string): string {
   const [part, field, index, last] = path.split('.')
-  const title = WORDING_PARTS.find((p) => p.key === part)?.title ?? path
+  const info = WORDING_PARTS.find((p) => p.key === part)
+  const title = info?.title ?? path
   if (field === 'links') return `${title}, link ${Number(index) + 1}: ${last === 'href' ? 'address' : 'text'}`
   if (field === 'benefits') return `${title}, benefit ${Number(index) + 1}`
-  return `${title}: ${field}`
+  return wordingLabel(title, info?.fields.find((f) => f.name === field)?.label ?? String(field))
 }
 
 export interface WordingEditorProps {
@@ -49,7 +50,7 @@ export interface WordingEditorProps {
 }
 
 /**
- * Site, Standard wording: a heading and a text for each page that has little to show, the links of
+ * Site, Standard wording: the headings and texts of each part (WORDING_PARTS), the links of
  * Page not found and the benefits of an account, each under the name of its page with where it is
  * shown. The text may hold links and facts. Saved at once, with its versions below.
  */
@@ -78,96 +79,82 @@ export function WordingEditor({ value: stored, version, state, facts, linkChoice
         <ToolsContext.Provider value={tools}>
           <fieldset disabled={Boolean(readOnly)} className={styles.fieldset}>
             <legend className="visually-hidden">Standard wording</legend>
-            {WORDING_PARTS.map(({ key, title, where }) => {
-              const words = value[key]
-              return (
-                <section key={key} aria-labelledby={`wording-${key}`} className={styles.section}>
-                  <div>
-                    <h2 id={`wording-${key}`} className={styles.title}>
-                      {title}
-                    </h2>
-                    <p className={styles.where}>{where}</p>
-                  </div>
-                  <div className={styles.fields}>
-                    {'heading' in words ? (
-                      <WordsField
-                        id={`wording-${key}-heading`}
-                        name={`${key}.heading`}
-                        label={<PartLabel part={title}>Heading</PartLabel>}
-                        value={words.heading}
-                        onChange={(heading) => set(key, { heading })}
-                        error={errors[`${key}.heading`]}
-                        max={WORDING_LIMITS.heading}
-                      />
-                    ) : null}
+            {WORDING_PARTS.map(({ key, title, where, fields }) => (
+              <section key={key} aria-labelledby={`wording-${key}`} className={styles.section}>
+                <div>
+                  <h2 id={`wording-${key}`} className={styles.title}>
+                    {title}
+                  </h2>
+                  <p className={styles.where}>{where}</p>
+                </div>
+                <div className={styles.fields}>
+                  {fields.map(({ name, label, hint, long }) => (
                     <WordsField
-                      id={`wording-${key}-text`}
-                      name={`${key}.text`}
-                      label={<PartLabel part={title}>Text</PartLabel>}
-                      hint={key === 'signIn' ? 'Shown above the benefits of an account.' : undefined}
-                      value={words.text}
-                      onChange={(text) => set(key, { text })}
-                      error={errors[`${key}.text`]}
-                      max={WORDING_LIMITS.text}
-                      multiline
-                      rows={2}
-                      links
-                      optional
+                      key={name}
+                      id={`wording-${key}-${name}`}
+                      name={`${key}.${name}`}
+                      label={<PartLabel part={title}>{label}</PartLabel>}
+                      hint={hint}
+                      value={wordingText(value, key, name)}
+                      onChange={(text) => set(key, { [name]: text })}
+                      error={errors[`${key}.${name}`]}
+                      max={long ? WORDING_LIMITS.text : WORDING_LIMITS.heading}
+                      {...(long ? { multiline: true, rows: 2, links: true, optional: true } : {})}
                     />
-                    {key === 'notFound' ? (
-                      <RepeatList
-                        legend="Links"
-                        hint={`Shown under Helpful links, in this order. Up to ${WORDING_LIMITS.links}. If you remove every link, the page shows New in, the first category, Track an order and Contact customer care.`}
-                        items={value.notFound.links}
-                        onChange={(links, order) => {
-                          reorder('notFound.links', order)
-                          set('notFound', { links })
-                        }}
-                        itemLabel={(link, i) => withFacts(link.label, values) || `Link ${i + 1}`}
-                        newItem={() => ({ label: '', href: '' })}
-                        addLabel="Add link"
-                        max={WORDING_LIMITS.links}
-                        error={errors['notFound.links']}
-                        render={(link, i, change) => (
-                          <LinkField
-                            legend={`Link ${i + 1}`}
-                            name={`notFound.links.${i}`}
-                            value={link}
-                            onChange={change}
-                            linkChoices={linkChoices}
-                            facts={facts}
-                            labelMax={WORDING_LIMITS.link}
-                            errors={{ label: errors[`notFound.links.${i}.label`], href: errors[`notFound.links.${i}.href`] }}
-                          />
-                        )}
-                      />
-                    ) : null}
-                    {key === 'signIn' ? (
-                      <RepeatList<string>
-                        legend="Benefits of an account"
-                        hint={`Shown as a list, in this order. Up to ${WORDING_LIMITS.benefits}.`}
-                        items={value.signIn.benefits}
-                        onChange={(benefits, order) => {
-                          reorder('signIn.benefits', order)
-                          set('signIn', { benefits })
-                        }}
-                        itemLabel={(benefit, i) => benefit || `Benefit ${i + 1}`}
-                        newItem={() => ''}
-                        addLabel="Add benefit"
-                        empty="No benefits are listed."
-                        max={WORDING_LIMITS.benefits}
-                        error={errors['signIn.benefits']}
-                        render={(benefit, i, change) => (
-                          <Field id={`wording-benefit-${i}`} label={`Benefit ${i + 1}`} error={errors[`signIn.benefits.${i}`]}>
-                            {(p) => <TextInput {...p} name={`signIn.benefits.${i}`} value={benefit} maxLength={WORDING_LIMITS.benefit} onChange={(e) => change(e.target.value)} />}
-                          </Field>
-                        )}
-                      />
-                    ) : null}
-                  </div>
-                </section>
-              )
-            })}
+                  ))}
+                  {key === 'notFound' ? (
+                    <RepeatList
+                      legend="Links"
+                      hint={`Shown under Helpful links, in this order. Up to ${WORDING_LIMITS.links}. If you remove every link, the page shows New in, the first category, Track an order and Contact customer care.`}
+                      items={value.notFound.links}
+                      onChange={(links, order) => {
+                        reorder('notFound.links', order)
+                        set('notFound', { links })
+                      }}
+                      itemLabel={(link, i) => withFacts(link.label, values) || `Link ${i + 1}`}
+                      newItem={() => ({ label: '', href: '' })}
+                      addLabel="Add link"
+                      max={WORDING_LIMITS.links}
+                      error={errors['notFound.links']}
+                      render={(link, i, change) => (
+                        <LinkField
+                          legend={`Link ${i + 1}`}
+                          name={`notFound.links.${i}`}
+                          value={link}
+                          onChange={change}
+                          linkChoices={linkChoices}
+                          facts={facts}
+                          labelMax={WORDING_LIMITS.link}
+                          errors={{ label: errors[`notFound.links.${i}.label`], href: errors[`notFound.links.${i}.href`] }}
+                        />
+                      )}
+                    />
+                  ) : null}
+                  {key === 'signIn' ? (
+                    <RepeatList<string>
+                      legend="Benefits of an account"
+                      hint={`Shown as a list, in this order. Up to ${WORDING_LIMITS.benefits}.`}
+                      items={value.signIn.benefits}
+                      onChange={(benefits, order) => {
+                        reorder('signIn.benefits', order)
+                        set('signIn', { benefits })
+                      }}
+                      itemLabel={(benefit, i) => benefit || `Benefit ${i + 1}`}
+                      newItem={() => ''}
+                      addLabel="Add benefit"
+                      empty="No benefits are listed."
+                      max={WORDING_LIMITS.benefits}
+                      error={errors['signIn.benefits']}
+                      render={(benefit, i, change) => (
+                        <Field id={`wording-benefit-${i}`} label={`Benefit ${i + 1}`} error={errors[`signIn.benefits.${i}`]}>
+                          {(p) => <TextInput {...p} name={`signIn.benefits.${i}`} value={benefit} maxLength={WORDING_LIMITS.benefit} onChange={(e) => change(e.target.value)} />}
+                        </Field>
+                      )}
+                    />
+                  ) : null}
+                </div>
+              </section>
+            ))}
           </fieldset>
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}

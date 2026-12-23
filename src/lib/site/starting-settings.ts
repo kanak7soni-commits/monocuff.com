@@ -18,6 +18,7 @@ import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { startingCouriers, type SiteSettings } from './settings'
 import { STANDARD_HEADING, STANDARD_MESSAGES } from './shop-status'
+import { WORDS_ADDED_LATER } from './wording'
 
 const p = store.policies
 const cs = store.clientServices
@@ -164,6 +165,7 @@ export const startingSettings: SiteSettings = {
       text: 'We will create your account when you enter your code. With an account you can:',
       benefits: ['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'],
     },
+    ...WORDS_ADDED_LATER,
   },
   appearance: {
     colours: {},

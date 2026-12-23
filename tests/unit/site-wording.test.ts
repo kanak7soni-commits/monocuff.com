@@ -5,7 +5,7 @@ import { checkCopy } from '@/lib/site/copy-checks'
 import { wordingFields } from '@/lib/site/copy-fields'
 import { factValues, settingsWithFacts } from '@/lib/site/facts'
 import { startingSettings } from '@/lib/site/starting-settings'
-import { WORDING_PARTS, wordingSettingsSchema } from '@/lib/site/wording'
+import { thanksByName, WORDING_PARTS, wordingSettingsSchema } from '@/lib/site/wording'
 
 const words = startingSettings.words
 
@@ -42,5 +42,24 @@ describe('the standard wording', () => {
     const then = { ...words, wishlist: { ...words.wishlist, heading: 'No items yet' } }
     expect(changesBetween('settings.words', words, then)).toEqual([{ what: 'Empty wishlist: heading', from: 'Your wishlist is empty', to: 'No items yet' }])
     expect(WORDING_PARTS.map((part) => part.key).sort()).toEqual(Object.keys(words).sort())
+  })
+
+  it('puts the customer’s first name after the heading of the order confirmation', () => {
+    expect(words.order).toEqual({ heading: 'Thank you', text: '', stepsHeading: 'What happens next', accountHeading: 'Save your details for next time' })
+    expect(thanksByName(words.order.heading, 'Kabir')).toBe('Thank you, Kabir')
+    expect(thanksByName(words.order.heading, '')).toBe('Thank you')
+    expect(thanksByName('Thank you for your order.', 'Kabir')).toBe('Thank you for your order, Kabir')
+    expect(thanksByName('Thank you for your order.', '')).toBe('Thank you for your order.')
+  })
+
+  it('names each text by the label it has on the screen, in the history too', () => {
+    const then = { ...words, order: { ...words.order, text: 'We hope you enjoy your shirts.', stepsHeading: 'Your order from here' } }
+    expect(changesBetween('settings.words', words, then)).toEqual([
+      { what: 'Order confirmation: text', from: 'None', to: 'We hope you enjoy your shirts.' },
+      { what: 'Order confirmation: heading above the steps', from: 'What happens next', to: 'Your order from here' },
+    ])
+    const found = wordingSettingsSchema.safeParse({ ...words, order: { ...words.order, stepsHeading: '' } })
+    expect(found.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([['order.stepsHeading', 'Enter the heading above the steps.']])
+    for (const part of WORDING_PARTS) for (const field of part.fields) expect(words[part.key], `${part.key}.${field.name}`).toHaveProperty(field.name)
   })
 })

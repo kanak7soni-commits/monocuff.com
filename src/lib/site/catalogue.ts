@@ -181,6 +181,7 @@ export function wordingLeading(words: WordingSettings, open: ReadonlySet<string>
     search: shown(words.search),
     error: shown(words.error),
     signIn: shown(words.signIn),
+    order: shown(words.order),
   }
 }
 
