@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { isDeepStrictEqual } from 'node:util'
-import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm'
+import { and, count, eq, gt, inArray, isNull, or } from 'drizzle-orm'
 import { STARTING_AUTHOR } from '@/content/journal'
 import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { isOpeningKey, leftToDo, openingItem, openingLines, sampleValues, type Confirmation, type Confirmations, type OpeningFacts, type OpeningKey, type OpeningLine } from '@/lib/before-opening'
@@ -113,17 +113,21 @@ async function startingDiscounts(now: Date): Promise<Pick<OpeningFacts, 'offer' 
 }
 
 /** What customers see of the catalogue, and how much of it is the starting one. */
-async function catalogueFacts(): Promise<Pick<OpeningFacts, 'productsInShop' | 'startingProducts' | 'illustrated' | 'startingSales'>> {
+async function catalogueFacts(): Promise<Pick<OpeningFacts, 'productsInShop' | 'productsPublished' | 'productDrafts' | 'startingProducts' | 'illustrated' | 'startingSales'>> {
   const scope = await getShopScope()
-  const [inShop, pictures, edited] = await Promise.all([
+  const [inShop, all, pictures, edited] = await Promise.all([
     db.select({ id: products.id, name: products.name, slug: products.slug, reducedSince: products.reducedSince, createdAt: products.createdAt }).from(products).where(sellableWhere(scope)).orderBy(products.sort, products.id),
+    db.select({ status: products.status, n: count() }).from(products).groupBy(products.status),
     db.selectDistinct({ productId: productImages.productId, src: productImages.src }).from(productImages),
     editedProducts(db),
   ])
   const starting = new Set(PRODUCTS.map((product) => product.slug))
   const illustrated = new Set(pictures.filter((picture) => isIllustration(picture.src)).map((picture) => picture.productId))
+  const countOf = (status: (typeof all)[number]['status']) => all.find((row) => row.status === status)?.n ?? 0
   return {
     productsInShop: inShop.length,
+    productsPublished: countOf('active'),
+    productDrafts: countOf('draft'),
     startingProducts: inShop.filter((product) => starting.has(product.slug) && !edited.has(product.id)).length,
     illustrated: inShop.filter((product) => illustrated.has(product.id)).length,
     // A reduction that began before the product was in this shop is the one it was loaded with (scripts/seed.ts).

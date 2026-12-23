@@ -51,6 +51,7 @@ describe('the storage for photographs from the host', () => {
     expect(blobStore({ PHOTOS_STORE_ID: STORE })).toEqual({ storeId: STORE })
     expect(blobStore({ PHOTOS_READ_WRITE_TOKEN: TOKEN })).toEqual({ token: TOKEN })
     expect(blobStore({ BLOB_STORE_ID: STORE, ARCHIVE_STORE_ID: 'store_other' })).toEqual({ storeId: STORE })
+    expect(blobStore({ BLOB_STORE_ID: STORE, ARCHIVE_READ_WRITE_TOKEN: TOKEN })).toEqual({ storeId: STORE })
     expect(blobStore({ SEARCH_STORE_ID: '42', KV_READ_WRITE_TOKEN: 'another-kind' })).toBeUndefined()
   })
 

@@ -55,24 +55,28 @@ export function isPooledUrl(url: string): boolean {
   return /-pooler\.|[?&]pgbouncer=true|:6543(?:\/|$)/.test(url)
 }
 
-/** BLOB_<name>, else <PREFIX>_<name> with a value of Blob's own form (the prefix is chosen where the store is connected). */
-function blobValue(env: Env, name: string, form: RegExp): string | undefined {
-  const prefixed = Object.keys(env)
-    .filter((key) => key.endsWith(`_${name}`) && form.test(env[key]?.trim() ?? ''))
-    .sort()
-  return first(env[`BLOB_${name}`], ...prefixed.map((key) => env[key]))
+/** The value of a <PREFIX>_<name> in Blob's own form (the prefix is chosen where the store is connected). */
+function prefixedBlobValue(env: Env, name: string, form: RegExp): string | undefined {
+  const keys = Object.keys(env).filter((key) => key.endsWith(`_${name}`) && form.test(env[key]?.trim() ?? ''))
+  return first(...keys.sort().map((key) => env[key]))
 }
 
 /**
  * What signs the shop in to its Vercel Blob store, as @vercel/blob takes it: the read-write token where
  * the connection has one, else the store's id, which connecting a store sets (BLOB_STORE_ID) and which goes
- * with the project's own identity on Vercel. Undefined while no store is connected.
+ * with the project's own identity on Vercel. A store connected without a prefix comes before one with a
+ * prefix, which may be there for something else. Undefined while no store is connected.
  */
 export function blobStore(env: Env = process.env): { token: string } | { storeId: string } | undefined {
-  const token = blobValue(env, 'READ_WRITE_TOKEN', /^vercel_blob_rw_/)
-  if (token) return { token }
-  const storeId = blobValue(env, 'STORE_ID', /^store_/)
-  return storeId ? { storeId } : undefined
+  const stores = [
+    { token: first(env.BLOB_READ_WRITE_TOKEN), storeId: first(env.BLOB_STORE_ID) },
+    { token: prefixedBlobValue(env, 'READ_WRITE_TOKEN', /^vercel_blob_rw_/), storeId: prefixedBlobValue(env, 'STORE_ID', /^store_/) },
+  ]
+  for (const { token, storeId } of stores) {
+    if (token) return { token }
+    if (storeId) return { storeId }
+  }
+  return undefined
 }
 
 /**

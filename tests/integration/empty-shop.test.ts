@@ -11,16 +11,21 @@ import StockPage from '@/app/(admin)/admin/(office)/stock/page'
 import SearchPage from '@/app/(shop)/search/page'
 import { createProductAction } from '@/app/actions/admin/products'
 import { addCategoryAction } from '@/app/actions/admin/site/categories'
+import { STARTING_AUTHOR } from '@/content/journal'
 import { signInStaff } from '@/server/admin/auth'
 import { openingList } from '@/server/admin/before-opening'
 import { duplicateProduct } from '@/server/admin/products'
+import { readDocument, saveDocument } from '@/server/admin/site/documents'
+import { loadDocumentEditor } from '@/server/admin/site/editor'
+import { listOfficeStories, readStory, saveStory } from '@/server/admin/site/stories'
 import { db } from '@/server/db/client'
-import { products, staff } from '@/server/db/schema'
+import { categories, products, staff } from '@/server/db/schema'
+import { publishEverything } from './site-everything'
 
 /*
  * A shop that starts with an empty catalogue (SEED_SAMPLE_DATA=false, the README's "Putting it online"):
- * what its owner reads before there is a product, what customers are shown until then, and the first
- * products.
+ * what its owner reads before there is a product, what customers are shown until then, that the words it
+ * starts with can be changed though they link to products it never had, and the first products.
  */
 
 // The pages are drawn without a browser, so nothing is mounted for a link or a button to move.
@@ -75,14 +80,14 @@ describe('before the first product', () => {
     expect(await words(ProductsPage, { q: 'linen' })).toContain('No products match these filters. Clear filters')
 
     const stock = await words(StockPage)
-    expect(stock).toContain('No sizes yet. The sizes of each published product are listed here.')
+    expect(stock).toContain('No sizes yet. The sizes of each product in the shop are listed here.')
     expect(await words(StockPage, { q: 'linen' })).toContain('No sizes match these filters. Clear filters')
 
     const adding = await words(NewProductPage as Page)
     expect(adding).toContain('Add a category first')
     expect(adding).toContain('Add category')
     expect(adding).not.toContain('Save draft')
-    expect(await firstProduct()).toMatchObject({ title: 'First product', done: false })
+    expect(await firstProduct()).toMatchObject({ title: 'First product', state: 'Not added', done: false })
   })
 
   it('search offers customers no list of categories without one in it', async () => {
@@ -94,10 +99,51 @@ describe('before the first product', () => {
   })
 })
 
+describe('the words it starts with', () => {
+  const actor = async () => (await db.select({ id: staff.id, role: staff.role }).from(staff))[0]!
+
+  it('can each be published as they are, whatever they link to that is not in the shop', async () => {
+    expect(await publishEverything(await actor())).toEqual([])
+  })
+
+  it('take the owner’s changes: the home page, a collection’s introduction and the journal’s author', async () => {
+    const home = await readDocument('home.men')
+    expect(await saveDocument(await actor(), 'home.men', { ...home.value, intro: 'Khadi shirts, woven by hand.' }, home.info.version, { publish: true })).toMatchObject({
+      ok: true,
+      message: 'Home page published.',
+      notes: [{ path: 'categoryFeature.slug', message: 'There is no product at /products/the-linen-shirt. It is left out until there is one.' }],
+    })
+    const words = await readDocument('collections')
+    expect(await saveDocument(await actor(), 'collections', { ...words.value, introductions: { ...words.value.introductions, 'men/new-in': 'New khadi shirts.' } }, words.info.version, { publish: true })).toMatchObject({ ok: true })
+
+    const signed = async () => (await openingList())?.find((line) => line.key === 'journal-author')
+    expect(await signed()).toMatchObject({ done: false })
+    for (const { id } of await listOfficeStories()) {
+      const story = (await readStory(id))!
+      expect(story.value.author).toBe(STARTING_AUTHOR)
+      expect(await saveStory(await actor(), id, { ...story.value, author: 'Asha Rao' }, story.info.version, { publish: true })).toMatchObject({ ok: true, message: 'Story published.' })
+    }
+    expect(await signed()).toMatchObject({ done: true })
+  })
+
+  it('still refuse a link typed wrong, and show the others as links without a page', async () => {
+    const { document, context } = await loadDocumentEditor('settings.menus')
+    const menus = document.value
+    const typed = { ...menus, menuLinks: [...menus.menuLinks, { label: 'Kurtas', href: '/men/kurtas' }] }
+    expect(await saveDocument(await actor(), 'settings.menus', typed, document.info.version, { publish: true })).toMatchObject({
+      ok: false,
+      fieldErrors: { [`menuLinks.${menus.menuLinks.length}.href`]: 'There is no page at /men/kurtas. Check the address, or choose a page from the list.' },
+    })
+    expect(context.linkChoices.filter((choice) => choice.off === 'missing').map((choice) => choice.href)).toContain('/men/linen-shirts')
+  })
+})
+
 describe('the first products', () => {
   it('are numbered from 1 in their style codes, and leave the list once customers can buy one', async () => {
-    const added = await asBrowser(owner, () => addCategoryAction(null, form({ name: 'Oxford shirts', slug: 'oxford-shirts', description: '', shown: 'on' })))
+    const added = await asBrowser(owner, () => addCategoryAction(null, form({ name: 'Khadi shirts', slug: 'khadi-shirts', description: '', addToMenu: 'on' })))
     if (!added.ok) throw new Error(added.message)
+    expect(added.message).toMatch(/menu/)
+    expect((await readDocument('settings.menus')).published.nav.men.map((link) => link.label)).toContain('Khadi shirts')
     expect(await words(NewProductPage as Page)).toContain('Save draft')
 
     expect(await add('The Oxford Shirt', added.id!)).toMatchObject({ ok: true })
@@ -108,9 +154,12 @@ describe('the first products', () => {
     expect(await duplicateProduct(actor!, 'the-oxford-shirt', { name: 'The Oxford Shirt', slug: 'the-oxford-shirt-2', styleCode: '', photographs: false })).toMatchObject({ ok: true })
     expect(await styleCode('the-oxford-shirt-2')).toBe('OS-3')
 
-    // Drafts are not in the shop.
-    expect(await firstProduct()).toMatchObject({ done: false })
+    // Drafts are not in the shop, nor is a published product while its category is hidden.
+    expect(await firstProduct()).toMatchObject({ state: 'Not published', done: false })
     await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-oxford-shirt'))
+    await db.update(categories).set({ hidden: true })
+    expect(await firstProduct()).toMatchObject({ state: 'Hidden', href: '/admin/categories', done: false })
+    await db.update(categories).set({ hidden: false })
     expect(await firstProduct()).toBeUndefined()
     expect(await words(SearchPage as Page)).toContain('Shop by category')
   })

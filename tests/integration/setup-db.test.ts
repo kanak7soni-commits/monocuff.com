@@ -41,6 +41,26 @@ afterAll(() => {
 }, 60_000)
 
 describe('every deployment’s database setup', () => {
+  it('stops before it touches the database while a setting is missing, so that a new shop can still start empty', async () => {
+    await emptyDatabase()
+    const env: NodeJS.ProcessEnv = { ...process.env, SESSION_SECRET: '', VERCEL_ENV: 'production' }
+    const stopped = spawnSync('npx', ['tsx', 'scripts/setup-db.ts'], { env, encoding: 'utf8' })
+    expect(stopped.status).not.toBe(0)
+    expect(stopped.stderr).toContain('Nothing has been changed in the database. These settings are missing or wrong:')
+    expect(stopped.stderr).toContain('SESSION_SECRET must be at least 32 characters')
+    expect(stopped.stderr).toContain('add the settings of the README’s “On Vercel”, step 3, for Production')
+    expect(await countOf(products)).toBe(0)
+    // Loaded as asked by the first deployment that can succeed.
+    expect(setup({ SEED_SAMPLE_DATA: 'false' })).toContain('This database is new; SEED_SAMPLE_DATA=false, so it starts with an empty catalogue.')
+  }, 120_000)
+
+  it('goes on without a first owner once ADMIN_PASSWORD is removed, and says how to create one', async () => {
+    await emptyDatabase()
+    const preview = setup({ ADMIN_EMAIL: OWNER.ADMIN_EMAIL, VERCEL_ENV: 'preview', SEED_SAMPLE_DATA: 'false' })
+    expect(preview).toContain('The office has no staff accounts, and none was created: set ADMIN_PASSWORD beside ADMIN_EMAIL and deploy again, or run npm run admin:create.')
+    expect(await countOf(staff)).toBe(0)
+  }, 120_000)
+
   it('never loads sample data over a shop that started with an empty catalogue', async () => {
     await emptyDatabase()
     const first = setup({ SEED_SAMPLE_DATA: 'false', ...OWNER })

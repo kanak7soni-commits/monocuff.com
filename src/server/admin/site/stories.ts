@@ -133,7 +133,7 @@ function expire(slug: string, addresses: boolean) {
 }
 
 /** Every check for what goes on the shop; a draft needs its title and safe addresses, and the rest is asked for on publishing. */
-const check = (input: unknown, publication: Publication) => checkFor(publication, storyDocumentSchema, input, { copy: storyFields, factsAllowed: true, titled: true })
+const check = (input: unknown, publication: Publication, before?: unknown) => checkFor(publication, storyDocumentSchema, input, { copy: storyFields, factsAllowed: true, titled: true, before })
 
 /** Adds a story as a draft (not on the shop until published). Its address cannot change afterwards. */
 export async function createStory(actor: Actor, input: { slug: string; document: unknown; publication?: Publication }): Promise<SiteResult<{ id: number; slug: string }>> {
@@ -186,7 +186,7 @@ export async function saveStory(actor: Actor, id: number, input: unknown, versio
   if (no) return refused(no)
   const late = timeRefusal(at)
   if (late) return late
-  const verdict = await check(input, { publish, at })
+  const verdict = await check(input, { publish, at }, (await storyRow(id))?.published)
   if (!verdict.ok) return verdict
   let slug = ''
   let opened = false
@@ -225,7 +225,7 @@ export async function publishStory(actor: Actor, id: number, version: number): P
   if (no) return refused(no)
   const current = await storyRow(id)
   if (!current) return refused(NOT_FOUND)
-  const verdict = await check(current.draft ?? current.published, { publish: true })
+  const verdict = await check(current.draft ?? current.published, { publish: true }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'The story could not be published. Please correct the highlighted fields.' }
   let slug = ''
   let opened = false
@@ -346,7 +346,7 @@ export async function restoreStory(actor: Actor, id: number, revisionId: number,
   if (no) return refused(no)
   const revision = await revisionById('story', String(id), revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
-  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false })
+  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false }, (await storyRow(id))?.published)
   if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)

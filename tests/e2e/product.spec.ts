@@ -282,11 +282,15 @@ test.describe('commerce components', () => {
     const gallery = page.getByRole('region', { name: 'Images of the Oxford Shirt', exact: true })
     const thumbs = gallery.getByRole('group', { name: 'Images' })
     await expect(thumbs.getByRole('button', { name: 'Image 1 of 4' })).toHaveAttribute('aria-current', 'true')
-    // The position sits inside the photograph's lower corner, clear of the caption under it.
-    const photo = (await gallery.getByRole('button', { name: /^Enlarge image 1 of 4/ }).boundingBox())!
-    const position = (await gallery.getByText(/^1\s*of\s*4$/).boundingBox())!
-    expect(position.y).toBeGreaterThan(photo.y)
-    expect(position.y + position.height).toBeLessThanOrEqual(photo.y + photo.height - 4)
+    // The position sits inside the photograph's lower corner, clear of the caption under it. Both are
+    // measured at once: the examples above the gallery may still be settling.
+    const position = (await gallery.getByText(/^1\s*of\s*4$/).elementHandle())!
+    const inside = await gallery.getByRole('button', { name: /^Enlarge image 1 of 4/ }).evaluate((photo, label) => {
+      const [outer, inner] = [photo.getBoundingClientRect(), label.getBoundingClientRect()]
+      return { fromTop: inner.top - outer.top, fromBottom: outer.bottom - inner.bottom }
+    }, position)
+    expect(inside.fromTop).toBeGreaterThan(0)
+    expect(inside.fromBottom).toBeGreaterThanOrEqual(4)
     await thumbs.getByRole('button', { name: 'Image 3 of 4' }).click()
     await expect(thumbs.getByRole('button', { name: 'Image 3 of 4' })).toHaveAttribute('aria-current', 'true')
     await expect(gallery.getByText('Image 3 of 4', { exact: true }).last()).toBeAttached()

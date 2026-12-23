@@ -331,6 +331,41 @@ test.describe('what the product page says', () => {
   })
 })
 
+test.describe('the care instructions', () => {
+  // The page once failed at the second or third tick: each was read after React had finished with it.
+  const LABELS = ['Machine wash at 40 °C', 'Hand wash cold', 'Do not tumble dry', 'Dry flat', 'Iron at low heat', 'Dry clean only']
+
+  test('take several symbols one after another, on a product and on a category, and are read on the product page', async ({ page }) => {
+    const slug = 'the-poplin-shirt'
+    const [seeded] = await db<{ details: Record<string, unknown> }[]>`select details from products where slug = ${slug}`
+    const failures: string[] = []
+    page.on('pageerror', (error) => failures.push(error.message))
+    try {
+      await signIn(page, 'manager', `/admin/products/${slug}/details`)
+      const form = page.getByRole('form', { name: 'Product details' })
+      const care = form.getByRole('group', { name: 'Care instructions' })
+      const ticked = care.getByRole('checkbox', { checked: true })
+      while (await ticked.count()) await tick(ticked.first(), false)
+      for (const label of LABELS) await tick(care.getByRole('checkbox', { name: label, exact: true }))
+      await expect(ticked).toHaveCount(LABELS.length)
+      await care.getByRole('textbox', { name: 'Instruction for Dry flat' }).fill('Dry flat, away from direct sun')
+      await form.getByRole('button', { name: 'Save changes' }).click()
+      await expect(page).toHaveURL(`/admin/products/${slug}`)
+      const [saved] = await db<{ details: { care: { symbol: string; label: string }[] } }[]>`select details from products where slug = ${slug}`
+      expect(saved!.details.care.map((line) => line.label)).toEqual(LABELS.map((label) => (label === 'Dry flat' ? 'Dry flat, away from direct sun' : label)))
+
+      const [category] = await db<{ id: number }[]>`select id from categories where slug = 'oxford-shirts'`
+      await page.goto(`/admin/categories/${category!.id}`)
+      const starting = page.getByRole('main').getByRole('group', { name: 'Care instructions' })
+      for (const label of LABELS) await tick(starting.getByRole('checkbox', { name: label, exact: true }))
+      for (const label of LABELS) await expect(starting.getByRole('textbox', { name: `Instruction for ${label}` })).toHaveValue(label)
+      expect(failures).toEqual([])
+    } finally {
+      await db`update products set details = ${db.json(seeded!.details as never)}, version = version + 1 where slug = ${slug}`
+    }
+  })
+})
+
 test.describe('colours and sizes offered', () => {
   test('a colour hidden in the office is nowhere on the product page, and comes back as it was', async ({ page }) => {
     await signIn(page, 'manager', '/admin/products/the-denim-shirt')

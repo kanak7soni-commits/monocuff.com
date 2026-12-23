@@ -233,8 +233,8 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | One change across the whole site (`rewrite.ts`) | `rewriteContent(tx, actor, change, { action, note, detail })`: every document, page and story, published and draft, each changed one kept as a version and audited (an address followed, a photograph replaced), with `published_at` and who did it where the shop shows the change |
 | What waits and what was done | `draftsWaiting()` (`waiting.ts`: every draft with where to open and preview it; on Overview and Site), `subjectsOf(entries)` (`../admin/audit-subjects.ts`: what an audit entry is about, by name, and where it is in the office) |
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `linkedPlaces()` (every address at once, for lists), `whereProductShown(slug)`, `whereStoryChosen(slug)` (the home page's journal section), `photographUsage()`, `placesSentence(places)` |
-| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkForDraft` (what an unfinished draft may not hold), `checkContext()`, `linkChoices()` (everything a link can open, by name and group, marked when it is hidden or not published), `sitePathIndex()` (the same as addresses), `shopProductSlugs()`, `offShopProducts()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
-| Editors (`editor.ts`) | `editorContext()` (facts with values now, `linkChoices`), `loadDocumentEditor(key)` (document, history, context) |
+| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { before, copy, factsAllowed })` (schema, facts, copy checks; problems by field path; a link, product, story or category that `before`, the published value, already names and that is not in the shop is a note and never a problem: `missingIn` in src/lib/site/copy-checks.ts), `checkForDraft` (what an unfinished draft may not hold), `linkChoices()` (everything a link can open, by name and group, marked when it is hidden or not published), `sitePathIndex()` (the same as addresses), `shopProductSlugs()`, `offShopProducts()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
+| Editors (`editor.ts`) | `editorContext(published?)` (facts with values now, `linkChoices`, and what the published words name that has no page, marked `missing`, so the editor’s own checks agree with the server’s), `loadDocumentEditor(key)` (document, history, context) |
 | Pickers (`products.ts`) | `searchShopProducts(q, from)` (twenty from there, with how many there are), `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
 | Screens (`overview.ts`) | `lastChange(section)`, `lastChanges(sections)`, `SECTION_SOURCES` |
 
@@ -605,7 +605,7 @@ off) and the stored pages, stories and documents whose words use one of them
 (`factUsage()` in usage.ts, published or in a draft), each linked to its editor
 (`whereSettingsStated(group, paths)`, src/server/admin/site/settings.ts). While express is off the
 facts menu leaves the express facts out, and the copy checks refuse words that use them
-(`checkContext()` passes `expressOn`), so no page can be saved, published or restored promising
+(the checks are given `expressOn`), so no page can be saved, published or restored promising
 express (STITCHFORD.md §5).
 
 **The forms.** `SettingsForm` (settings/_form) holds every value as text named by its path in the

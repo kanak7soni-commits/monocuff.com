@@ -4,9 +4,10 @@ import { and, desc, eq, inArray, lt, max, sql } from 'drizzle-orm'
 import type { AdminFailure, AdminSuccess } from '@/lib/admin-result'
 import { formatMoment } from '@/lib/dates'
 import { checkValue, type CheckOptions } from '@/lib/site/checks'
-import type { CopyContext, CopyIssue } from '@/lib/site/copy-checks'
+import { missingIn, type CopyContext, type CopyIssue } from '@/lib/site/copy-checks'
 import { DRAFT_MAX, editorShape, unsafeAddresses } from '@/lib/site/drafts'
 import { factValues, withFacts, type FactValues } from '@/lib/site/facts'
+import type { SitePathIndex } from '@/lib/site/links'
 import { isDue, settled, type ScheduledRow } from '@/lib/site/schedule'
 import { conflictMessage, HISTORY_PAGE, type RevisionState } from '@/lib/site/versions'
 import type { z } from 'zod'
@@ -244,18 +245,32 @@ export function readableTitle(value: unknown, facts: FactValues): string | null 
  * What the copy checks need: the facts' values from the settings on the shop, the addresses that
  * answer on the shop, and the products in the shop and out of it. Read fresh (the office is request-time).
  */
-export async function checkContext(): Promise<CopyContext> {
+async function checkContext(): Promise<CopyContext & { sitePaths: SitePathIndex }> {
   const [settings, sitePaths, productSlugs, offShop] = await Promise.all([readStoredSettings(), sitePathIndex(), shopProductSlugs(), offShopProducts()])
   return { facts: factValues(settings), sitePaths, productSlugs, offShop, expressOn: settings.policies.expressOn }
+}
+
+/** What a save checks a value by: its schema's own options, and what was published before the change. */
+export type SaveChecks<Value> = Omit<CheckOptions<Value>, 'context'> & {
+  /** What is in the shop now, if anything: what it links to or names already never stops a save, though it leads nowhere (`missingIn` in src/lib/site/copy-checks.ts). */
+  before?: unknown
+}
+
+/** The addresses with no page that the published value links to or names. */
+function missingBefore<Schema extends z.ZodType>(schema: Schema, { before, copy }: Pick<SaveChecks<z.output<Schema>>, 'before' | 'copy'>, index: SitePathIndex): Set<string> {
+  const published = before == null ? null : schema.safeParse(before)
+  return new Set(published?.success && copy ? missingIn(copy(published.data), index) : [])
 }
 
 /** Runs every check before a save; a refusal carries each problem by its field's name. */
 export async function checkForSave<Schema extends z.ZodType>(
   schema: Schema,
   input: unknown,
-  options: Omit<CheckOptions<z.output<Schema>>, 'context'> & { context?: CopyContext },
+  { before, copy, factsAllowed }: SaveChecks<z.output<Schema>>,
 ): Promise<{ ok: true; value: z.output<Schema>; notes: CopyIssue[] } | SiteFailure> {
-  const result = checkValue(schema, input, { ...options, context: options.context ?? (await checkContext()) })
+  const context = await checkContext()
+  const sitePaths = { ...context.sitePaths, missing: missingBefore(schema, { before, copy }, context.sitePaths) }
+  const result = checkValue(schema, input, { copy, factsAllowed, context: { ...context, sitePaths } })
   if (result.ok) return result
   const count = Object.keys(result.problems).length
   return {
@@ -283,7 +298,7 @@ export async function checkFor<Schema extends z.ZodType>(
   { publish, at }: Publication,
   schema: Schema,
   input: unknown,
-  options: Omit<CheckOptions<z.output<Schema>>, 'context'> & { titled?: boolean },
+  options: SaveChecks<z.output<Schema>> & { titled?: boolean },
 ): Promise<DraftVerdict<z.output<Schema>> | SiteFailure> {
   if (!publish && !at) return checkForDraft(schema, input, options)
   const verdict = await checkForSave(schema, input, options)
@@ -300,7 +315,7 @@ export async function checkFor<Schema extends z.ZodType>(
 export async function checkForDraft<Schema extends z.ZodType>(
   schema: Schema,
   input: unknown,
-  { titled = false, ...options }: Omit<CheckOptions<z.output<Schema>>, 'context'> & { titled?: boolean },
+  { titled = false, ...options }: SaveChecks<z.output<Schema>> & { titled?: boolean },
 ): Promise<DraftVerdict<z.output<Schema>> | SiteFailure> {
   const verdict = await checkForSave(schema, input, options)
   if (verdict.ok) return { ...verdict, finished: true, missing: {} }

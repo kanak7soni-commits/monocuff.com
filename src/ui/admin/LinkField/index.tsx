@@ -49,6 +49,7 @@ const ADDRESS_HINT = 'A full address starting https://, tel: or mailto:, or a pa
 const OFF_HINTS: Record<NonNullable<LinkChoice['off']>, string> = {
   hidden: 'Hidden from the shop. The link does not open until it is shown again.',
   unpublished: 'Not published yet. The link does not open until it is.',
+  missing: 'There is no page at this address. The link does not open until there is one.',
 }
 
 /** How many of a group the list draws; a search finds the others. */

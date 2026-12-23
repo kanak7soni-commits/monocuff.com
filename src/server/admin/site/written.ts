@@ -4,6 +4,7 @@ import { creditedPhotographs } from '@/content/about'
 import type { ContentSection } from '@/content/types'
 import { productSlugsIn } from '@/lib/site/block-editing'
 import { CREDITS_PAGE, type PageDocument, type StoryDocument } from '@/lib/site/content'
+import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { scopeOf, type ShopState } from '@/lib/sides'
 import { pageRow, storyRow, storyRows } from '../../site/rows'
 import { readStoredSettings } from '../../site/stored'
@@ -63,7 +64,7 @@ export async function loadPageEditor(id: number): Promise<PageEditorData | null>
   if (!page) return null
   const [history, context, products, linkedFrom, addTo, state, credited] = await Promise.all([
     pageHistory(id),
-    editorContext(),
+    editorContext(page.published ? pageFields(page.published) : []),
     productsFor(productSlugsIn(page.value.blocks)),
     whereLinked(page.href, { kind: 'page', ref: String(id) }),
     page.info.isPublished ? menusWithoutPage(page.href) : [],
@@ -119,7 +120,7 @@ export async function loadStoryEditor(id: number): Promise<StoryEditorData | nul
   const slugs = [...story.value.productSlugs, ...productSlugsIn(story.value.blocks)]
   const [history, context, products, stories, linked, chosen, state, journal] = await Promise.all([
     storyHistory(id),
-    editorContext(),
+    editorContext(story.published ? storyFields(story.published) : []),
     productsFor(slugs),
     journalStoryOptions(id),
     whereLinked(`/journal/${story.slug}`, { kind: 'story', ref: String(id) }),

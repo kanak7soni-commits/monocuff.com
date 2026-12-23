@@ -81,7 +81,10 @@ export function CareFields({ id, initial, errors }: { id: string; initial: reado
                 name={`care.${symbol.symbol}`}
                 label={symbol.label}
                 checked={Boolean(care[symbol.symbol])}
-                onChange={(event) => setCare((now) => ({ ...now, [symbol.symbol]: event.currentTarget.checked }))}
+                onChange={(event) => {
+                  const on = event.target.checked
+                  setCare((now) => ({ ...now, [symbol.symbol]: on }))
+                }}
               />
               {care[symbol.symbol] ? (
                 <Field id={`${id}-care-${symbol.symbol}`} label={<span className="visually-hidden">Instruction for {symbol.label}</span>} error={error}>

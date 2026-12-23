@@ -1,3 +1,4 @@
+import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import type { NextConfig } from 'next'
 import { hostSiteUrl } from './src/lib/hosting'
@@ -63,9 +64,19 @@ const securityHeaders = [
   ...(isProduction ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }] : []),
 ]
 
+/** This computer's own addresses on its networks ("192.168.1.20"). */
+const networkAddresses = () =>
+  Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter((address) => address.family === 'IPv4' && !address.internal)
+    .map((address) => address.address)
+
 const nextConfig: NextConfig = {
   // Lets several development servers run side by side (one build folder each).
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
+  // A phone on the same network opens the development site at one of these; Next.js answers no other
+  // host's requests for development files, and without them no button works.
+  ...(isDev ? { allowedDevOrigins: networkAddresses() } : {}),
   cacheComponents: true,
   partialPrefetching: true,
   // The page cache: Next.js's own, guarded so a page drawn before a side was turned on or off is

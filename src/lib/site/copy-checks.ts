@@ -5,7 +5,9 @@
  *   https, tel or mailto, a fact inside an address that could later move it (`addressFactsProblem`),
  *   a site address with no page, a photograph without a description, a description for search
  *   engines over 160 characters, a fact that does not exist, a product that does not exist, an
- *   express fact while express delivery is switched off;
+ *   express fact while express delivery is switched off. A link, product, story or category that was
+ *   there before the change and leads nowhere is noted instead: the shop leaves it out, and what
+ *   staff did not touch never stops their change (`missingIn`);
  * - **notes** are house style (DESIGN.md §13) the editor may keep: exclamation marks, [BRACKETS],
  *   words joined with a dot, words that describe the screen, the glossary, American spelling, an
  *   amount written without the rupee sign.
@@ -20,7 +22,7 @@ import { linksIn, parseInline } from '@/content/text'
 import { isBuiltInImage } from '@/lib/images'
 import { altProblem, HREF_PROBLEM, linkKind } from './fields'
 import { addressFactsProblem, factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
-import { isKnownSitePath, waitingAt, type SitePathIndex } from './links'
+import { isKnownSitePath, noPageProblem, pagePath, waitingAt, type SitePathIndex } from './links'
 
 export interface CopyField {
   /** The form field's name, where its problem is shown ("blocks.3.text", "link.href"). */
@@ -73,28 +75,56 @@ export interface CopyContext {
 
 export const META_MAX = 160
 
+const NOT_THERE = {
+  product: 'This product is not in the shop. Choose a product from the list.',
+  story: 'This story is not published. Choose a story from the list.',
+  category: 'This category has been removed. Choose another category.',
+} as const
+
 function hrefProblem(href: string, ctx: CopyContext): string | null {
   const value = href.trim()
   const kind = linkKind(value)
   if (!kind) return HREF_PROBLEM
-  if (kind === 'site' && ctx.sitePaths && !isKnownSitePath(value, ctx.sitePaths) && !waitingAt(value, ctx.sitePaths)) {
-    return `There is no page at ${value.split(/[?#]/)[0]}. Check the address, or choose a page from the list.`
-  }
+  if (kind === 'site' && ctx.sitePaths && leadsNowhere(value, ctx.sitePaths)) return noPageProblem(value)
   return null
 }
 
-/** The note for a product that is not in the shop now, by its address part; null for one that is. */
-function offShopNote(slug: string, ctx: CopyContext): string | null {
-  const name = ctx.offShop?.get(slug) ?? ctx.sitePaths?.waiting?.get(`/products/${slug}`)
-  return name ? `${name} is not in the shop. It is left out until it is published.` : null
+const leadsNowhere = (href: string, index: SitePathIndex) => !isKnownSitePath(href, index) && !waitingAt(href, index)
+
+/** What a product, a story or a category is chosen by, as its address in the shop. */
+const PICKED = { product: '/products/', story: '/journal/', category: '/men/' } as const
+type Picked = keyof typeof PICKED
+
+/** The site addresses that words link to, or that a product, story or category chosen has. */
+function addressesIn({ kind, text, links }: CopyField): string[] {
+  if (kind === 'product' || kind === 'story' || kind === 'category') return text.trim() ? [`${PICKED[kind]}${text.trim()}`] : []
+  const hrefs = kind === 'href' ? [text] : links ? linksIn(text).map((link) => link.href) : []
+  return hrefs.filter((href) => linkKind(href.trim()) === 'site' && !href.includes('{{'))
 }
 
-/** The note for a link to what is not on the shop now (a product, or a page or story still a draft), which the shop shows as plain words or leaves out; null for any other link. */
+/**
+ * The addresses with no page that a value links to or names already: a collection of the starting menu
+ * in a shop that began without products, a story removed since it was chosen for the home page. The next
+ * save of that value keeps them, with a note, whatever else it changes (`SitePathIndex.missing`).
+ */
+export function missingIn(fields: readonly CopyField[], index: SitePathIndex): string[] {
+  return [...new Set(fields.flatMap(addressesIn).filter((href) => leadsNowhere(href, index)).map(pagePath))]
+}
+
+/** The note for a product, story or category that is not in the shop now, by its address part; null for one that is, or that was never there. */
+function pickedNote(kind: Picked, slug: string, ctx: CopyContext): string | null {
+  const address = `${PICKED[kind]}${slug}`
+  const name = (kind === 'product' && ctx.offShop?.get(slug)) || ctx.sitePaths?.waiting?.get(address)
+  if (name) return kind === 'story' ? `${name} is not published yet. It is left out until it is.` : `${name} is not in the shop. It is left out until it is published.`
+  return ctx.sitePaths?.missing?.has(address) ? `There is no ${kind} at ${address}. It is left out until there is one.` : null
+}
+
+/** The note for a link to what is not on the shop now (a product, a page or story still a draft, or an address that has no page and was linked to before), which the shop shows as plain words or leaves out; null for any other link. */
 function closedLinkNote(href: string, ctx: CopyContext): string | null {
   const product = /^\/products\/([^/?#]+)/.exec(href.trim())?.[1]
   const name = (product && ctx.offShop?.get(product)) || (ctx.sitePaths && waitingAt(href, ctx.sitePaths))
-  if (!name) return null
-  return product ? `${name} is not in the shop. The link does not open until the product is published.` : `${name} is not published yet. The link does not open until it is.`
+  if (name) return product ? `${name} is not in the shop. The link does not open until the product is published.` : `${name} is not published yet. The link does not open until it is.`
+  return ctx.sitePaths?.missing?.has(pagePath(href)) ? `There is no page at ${pagePath(href)}. The link does not open until there is one.` : null
 }
 
 /** A photograph the shop cannot show: a built-in one that does not exist, or an uploaded one without its size. */
@@ -223,18 +253,14 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
         if (message) problem(field.path, message)
         break
       }
-      case 'product': {
-        const off = offShopNote(text.trim(), ctx)
-        if (off) notes.push({ path: field.path, message: off })
-        else if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'This product is not in the shop. Choose a product from the list.')
-        break
-      }
-      case 'story': {
-        if (ctx.sitePaths && !isKnownSitePath(`/journal/${text.trim()}`, ctx.sitePaths)) problem(field.path, 'This story is not published. Choose a story from the list.')
-        break
-      }
+      case 'product':
+      case 'story':
       case 'category': {
-        if (ctx.sitePaths && !isKnownSitePath(`/men/${text.trim()}`, ctx.sitePaths)) problem(field.path, 'This category has been removed. Choose another category.')
+        const slug = text.trim()
+        const off = pickedNote(field.kind, slug, ctx)
+        const gone = field.kind === 'product' ? ctx.productSlugs && !ctx.productSlugs.has(slug) : ctx.sitePaths && !isKnownSitePath(`${PICKED[field.kind]}${slug}`, ctx.sitePaths)
+        if (off) notes.push({ path: field.path, message: off })
+        else if (gone) problem(field.path, NOT_THERE[field.kind])
         break
       }
       case 'meta':

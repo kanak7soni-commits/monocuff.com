@@ -19,6 +19,8 @@ const NEW_SHOP: OpeningFacts = {
   samples: '4 orders and 2 customers',
   sampleStaff: ['priya@stitchford.com'],
   productsInShop: 21,
+  productsPublished: 21,
+  productDrafts: 0,
   startingProducts: 21,
   illustrated: 21,
   startingSales: [{ name: 'The Chambray Shirt', slug: 'the-chambray-shirt' }],
@@ -71,7 +73,7 @@ const READY: OpeningFacts = {
 }
 
 /** A shop set up with an empty catalogue (SEED_SAMPLE_DATA=false). */
-const EMPTY_SHOP: OpeningFacts = { ...NEW_SHOP, offer: null, code: null, samples: null, sampleStaff: [], productsInShop: 0, startingProducts: 0, illustrated: 0, startingSales: [] }
+const EMPTY_SHOP: OpeningFacts = { ...NEW_SHOP, offer: null, code: null, samples: null, sampleStaff: [], productsInShop: 0, productsPublished: 0, startingProducts: 0, illustrated: 0, startingSales: [] }
 
 const line = (facts: OpeningFacts, key: OpeningKey) => openingLines(facts).find((l) => l.key === key)
 const keys = Object.keys(OPENING_ITEMS) as OpeningKey[]
@@ -81,7 +83,7 @@ describe('Before you open', () => {
     const lines = openingLines(NEW_SHOP)
     expect(lines.map((l) => l.key)).toEqual(keys.filter((key) => key !== 'first-product'))
     expect(leftToDo(lines)).toBe(lines.length)
-    for (const { key, group, text, href, permission, state } of [...lines, line(EMPTY_SHOP, 'first-product')!]) {
+    for (const { key, group, text, href, permission, state } of [...lines, ...[EMPTY_SHOP, { ...EMPTY_SHOP, productDrafts: 1 }, { ...EMPTY_SHOP, productsPublished: 1 }].map((shop) => line(shop, 'first-product')!)]) {
       expect(OPENING_GROUPS.map((g) => g.key), key).toContain(group)
       expect(text, key).toMatch(/^[A-Z\d].*\.$/)
       expect(state, key).toMatch(/^[A-Z]/)
@@ -95,7 +97,7 @@ describe('Before you open', () => {
 
   it('leaves only what a person has to confirm once the shop is ready, and nothing after that', () => {
     const left = openingLines(READY).filter((l) => !l.done)
-    expect(left.map((l) => l.key)).toEqual(['invoice-number', 'gst', 'maker', 'fees', 'couriers', 'holidays', 'size-guide', 'legal-pages'])
+    expect(left.map((l) => l.key)).toEqual(['invoice-number', 'gst', 'maker', 'fees', 'couriers', 'holidays', 'range-words', 'size-guide', 'legal-pages'])
     expect(left.every((l) => l.confirm === 'Mark as checked')).toBe(true)
     const checked = Object.fromEntries(left.map((l) => [l.key, YESTERDAY]))
     expect(leftToDo(openingLines({ ...READY, confirmed: checked }))).toBe(0)
@@ -133,9 +135,11 @@ describe('Before you open', () => {
     expect(line(NEW_SHOP, 'starting-sale')!.href).toBe('/admin/products/the-chambray-shirt')
   })
 
-  it('asks for the first product while customers have nothing to buy, whatever is saved as a draft', () => {
-    expect(line(EMPTY_SHOP, 'first-product')).toMatchObject({ done: false, state: 'Not added', href: '/admin/products' })
-    expect(line({ ...EMPTY_SHOP, productsInShop: 1 }, 'first-product')).toBeUndefined()
+  it('asks for the first product while customers have nothing to buy, and says what is still missing', () => {
+    expect(line(EMPTY_SHOP, 'first-product')).toMatchObject({ done: false, state: 'Not added', href: '/admin/products', text: expect.stringContaining('Add your first product') })
+    expect(line({ ...EMPTY_SHOP, productDrafts: 2 }, 'first-product')).toMatchObject({ done: false, state: 'Not published', href: '/admin/products', text: expect.stringContaining('Publish your first product') })
+    expect(line({ ...EMPTY_SHOP, productDrafts: 2, productsPublished: 1 }, 'first-product')).toMatchObject({ done: false, state: 'Hidden', href: '/admin/categories', text: expect.stringContaining('hidden categories') })
+    expect(line({ ...EMPTY_SHOP, productsInShop: 1, productsPublished: 1 }, 'first-product')).toBeUndefined()
     // Nothing of the starting catalogue is there to replace.
     for (const key of ['products', 'product-photographs', 'discounts', 'sample-orders'] as const) expect(line(EMPTY_SHOP, key)!.done, key).toBe(true)
   })

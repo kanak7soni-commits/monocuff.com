@@ -223,17 +223,18 @@ function feeList(fees: OrderFees): { words: string; count: number } | null {
 /**
  * What the return page says under the refund about the order's fees. A return refunds what was paid
  * for the items sent back, never the order's delivery and cash on delivery fees (STITCHFORD.md §5),
- * unless the fault is ours. `faulty` counts the items to be refunded whose reason puts it with us (an
- * exchange leaves the fees as they are). With none: "The ₹79 delivery charge is not refunded on a
- * return, unless an item is damaged, faulty, not as described or not what you ordered." With one: "We
- * will also refund the ₹79 delivery charge once we have checked the item." Null when the order was
- * charged no fees.
+ * unless the fault is ours, as the help page and the terms of sale say. `faulty` counts the items to be
+ * refunded whose reason puts it with us, a late delivery included (an exchange leaves the fees as they
+ * are). With none: "The ₹79 delivery charge is not refunded on a return, unless an item is damaged,
+ * faulty, not as described or not what you ordered, or the order arrived late for a reason within our
+ * control." With one: "We will also refund the ₹79 delivery charge once we have checked the item." Null
+ * when the order was charged no fees.
  */
 export function returnFeesNote(fees: OrderFees, faulty: number): string | null {
   const list = feeList(fees)
   if (!list) return null
   if (faulty) return `We will also refund ${list.words} once we have checked the ${faulty > 1 ? 'items' : 'item'}.`
-  const sentence = `${list.words} ${list.count > 1 ? 'are' : 'is'} not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.`
+  const sentence = `${list.words} ${list.count > 1 ? 'are' : 'is'} not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control.`
   return sentence.charAt(0).toUpperCase() + sentence.slice(1)
 }
 

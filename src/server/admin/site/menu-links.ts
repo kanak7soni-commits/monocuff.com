@@ -23,14 +23,16 @@ import { checkFor, currentFacts, readableTitle, type Actor, type SiteResult } fr
 /**
  * Changes the menus on the shop, and a draft of them that is waiting, through the engine (versioned,
  * audited, the shop's header follows): the draft itself is not published. `change` returns null when
- * there is nothing to change; menus that would no longer pass their checks are left as they are.
+ * there is nothing to change; menus that would no longer pass their checks are left as they are. A
+ * link already in them that leads nowhere does not stop the change (`before`).
  */
 export async function changeMenus(actor: Actor, change: (menus: MenusSettings) => MenusSettings | null): Promise<{ ok: true; changed: boolean } | { ok: false; message: string }> {
   if (!can(actor.role, 'content.edit')) return { ok: false, message: refusalFor('content.edit') }
-  const next = change((await readDocument('settings.menus')).published)
+  const { published } = await readDocument('settings.menus')
+  const next = change(published)
   if (next) {
     const { schema, copy, facts } = documentDefinition('settings.menus')
-    const verdict = await checkFor({ publish: true }, schema, next, { copy, factsAllowed: facts })
+    const verdict = await checkFor({ publish: true }, schema, next, { copy, factsAllowed: facts, before: published })
     if (!verdict.ok) return { ok: false, message: (verdict.fieldErrors ? Object.values(verdict.fieldErrors)[0] : undefined) ?? verdict.message }
   }
   const { changed } = await amendDocument(actor, 'settings.menus', change)

@@ -160,7 +160,7 @@ function expire(href: string, addresses: boolean) {
 }
 
 /** Every check for what goes on the shop; a draft needs its title and safe addresses, and the rest is asked for on publishing. */
-const check = (input: unknown, publication: Publication) => checkFor(publication, pageDocumentSchema, input, { copy: pageFields, factsAllowed: true, titled: true })
+const check = (input: unknown, publication: Publication, before?: unknown) => checkFor(publication, pageDocumentSchema, input, { copy: pageFields, factsAllowed: true, titled: true, before })
 
 /** The address a new page in a section would have: "/help/" + its address part. */
 export function pageHref(section: ContentSection, slug: string): string {
@@ -232,7 +232,7 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
   if (no) return refused(no)
   const late = timeRefusal(at)
   if (late) return late
-  const verdict = await check(input, { publish, at })
+  const verdict = await check(input, { publish, at }, (await pageRow(id))?.published)
   if (!verdict.ok) return verdict
   let href = ''
   let opened = false
@@ -280,7 +280,7 @@ export async function publishPage(actor: Actor, id: number, version: number): Pr
   if (no) return refused(no)
   const current = await pageRow(id)
   if (!current) return refused(NOT_FOUND)
-  const verdict = await check(current.draft ?? current.published, { publish: true })
+  const verdict = await check(current.draft ?? current.published, { publish: true }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'The page could not be published. Please correct the highlighted fields.' }
   let href = ''
   let opened = false
@@ -353,7 +353,7 @@ async function unpublishProblem(row: { id: number; href: string }): Promise<stri
   return places.length ? `${row.href} cannot be unpublished while ${placesSentence(places)} link${places.length === 1 ? 's' : ''} to it. Remove those links first.` : null
 }
 
-/** Why a page cannot be removed: a fixed page, or links to it (listed), which could then never open and would stop what holds them from being saved. Null when it can. */
+/** Why a page cannot be removed: a fixed page, or links to it (listed), which could then never open. Null when it can. */
 async function removalProblem(row: { id: number; href: string; fixed: boolean }): Promise<string | null> {
   // By its address as well as its row: a database loaded before a page joined FIXED_PAGES keeps it too.
   if (row.fixed || isFixedPage(row.href)) return `${row.href} is a fixed page. It can be edited but not removed.`
@@ -437,7 +437,7 @@ export async function restorePage(actor: Actor, id: number, revisionId: number, 
   if (no) return refused(no)
   const revision = await revisionById('page', String(id), revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
-  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false })
+  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false }, (await pageRow(id))?.published)
   if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)

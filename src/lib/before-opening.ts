@@ -90,6 +90,7 @@ export const OPENING_ITEMS = {
   fees: check('Delivery fees and returns', POLICIES, 'settings.policies'),
   couriers: check('Couriers and tracking', `${DELIVERY}#delivery-couriers`, 'settings.policies'),
   holidays: check('Holidays', `${DELIVERY}#setting-holidays`, 'settings.policies'),
+  'range-words': check('Words about your range', '/admin/site/home', 'content.edit'),
   'size-guide': check('Size guide', '/admin/size-guide', 'content.edit'),
   'legal-pages': check('Legal pages', '/admin/site/pages', 'content.edit'),
 } satisfies Record<string, Item>
@@ -140,8 +141,10 @@ export interface OpeningFacts {
   samples: string | null
   /** The email addresses of the sample staff accounts that can still sign in. */
   sampleStaff: readonly string[]
-  /** Products customers can buy or see, whoever added them. */
+  /** Products customers can see, products published (some may be in hidden categories) and drafts, whoever added them. */
   productsInShop: number
+  productsPublished: number
+  productDrafts: number
   /** Products of the starting catalogue that are in the shop as they came. */
   startingProducts: number
   /** Products in the shop shown by an illustration. */
@@ -164,6 +167,15 @@ export interface OpeningFacts {
   /** An owner who forgets their password can still sign in. */
   secondWayIn: boolean
   confirmed: Confirmations
+}
+
+/** What keeps customers from the first product: none is added, none is published, or each one is in a hidden category. Undefined once they can see one. */
+function firstProduct({ productsInShop, productsPublished, productDrafts }: OpeningFacts): { text: string; state?: string; href?: string } | undefined {
+  if (productsInShop) return undefined
+  if (productsPublished)
+    return { text: 'Customers have nothing to buy yet, as your published products are in hidden categories. Show a category in the shop.', state: 'Hidden', href: '/admin/categories' }
+  if (productDrafts) return { text: 'Customers have nothing to buy yet. Publish your first product once its details are complete.', state: 'Not published' }
+  return { text: 'Customers have nothing to buy yet. Add your first product, and publish it once its details are complete.' }
 }
 
 const are = (n: number) => (n === 1 ? 'is' : 'are')
@@ -189,7 +201,7 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
       : null,
   grievance: whileSample('grievance', 'The law requires an online shop to name a person who answers complaints, with an email address and a telephone number.'),
 
-  'first-product': ({ productsInShop: n }) => (n ? undefined : 'Customers have nothing to buy yet. Add your first product, and publish it once its details are complete.'),
+  'first-product': (facts) => firstProduct(facts)?.text,
 
   discounts: ({ offer, code }) => {
     const inUse = [...(offer ? [`the offer “${offer}”`] : []), ...(code ? [`the code ${code}`] : [])]
@@ -210,7 +222,7 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
     n ? `${countLabel(n, 'journal story', 'journal stories')} ${are(n)} signed by ${startingAuthor}, a sample name. Enter the name of your own author.` : null,
 
   storage: ({ photographStorage: connected }) =>
-    connected === null ? undefined : connected ? null : 'Photographs cannot be uploaded until the shop has storage for them. Ask a developer to connect a Blob store with public access in the hosting settings.',
+    connected === null ? undefined : connected ? null : 'Photographs cannot be uploaded until the shop has storage for them. Ask a developer to connect a Blob store with public access in the hosting settings, then deploy the shop again.',
   emails: ({ emailsConnected }) => (emailsConnected ? null : 'Order confirmations and sign-in codes are not sent until an email service is connected.'),
   payments: ({ paymentsLive }) => (paymentsLive ? null : 'Payments are in test mode, so no money is taken. Ask a developer to connect your payment provider.'),
   address: ({ ownDomain, address }) => (ownDomain ? null : `Links in emails and search results lead to ${address}. Ask a developer to connect your own domain and enter it as SITE_URL in the hosting settings.`),
@@ -223,8 +235,9 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
   fees: always('Customers are promised the delivery fees, the return window and the reply times entered here. Please check that you can keep them.'),
   couriers: always('Keep the couriers you use, and add the address of each one’s tracking page, so that customers can track an order.'),
   holidays: always('Enter the days when nothing is dispatched. They are left out of the delivery dates customers are given.'),
+  'range-words': always('The home page, the About page, the FAQs, the journal and the description for search engines name the fabrics, styles and sizes of the starting range. Change what does not match the clothing you sell.'),
   'size-guide': always('Customers choose their size from these measurements. Ask whoever makes your clothing to check them.'),
-  'legal-pages': always('Read the terms of sale, the privacy policy and the other legal pages, and ask a lawyer to check them with your company’s details in place.'),
+  'legal-pages': always('Read the terms of sale, the privacy policy and the other legal pages, and ask a lawyer to check them with your company’s details in place. When every product has its own photographs, remove the sentence about illustrations from the terms of sale.'),
 }
 
 export interface OpeningLine extends Item {
@@ -244,8 +257,9 @@ export function openingLines(facts: OpeningFacts): OpeningLine[] {
     const item = openingItem(key)
     const confirmed = (toDo && item.confirm && facts.confirmed[key]) || null
     const text = confirmed ? null : toDo
-    const href = key === 'starting-sale' ? `/admin/products/${facts.startingSales[0]!.slug}` : item.href
-    return [{ ...item, key, href, text, done: text === null, confirmed }]
+    // Where it is done, and its state, when they depend on the shop.
+    const own = key === 'starting-sale' ? { href: `/admin/products/${facts.startingSales[0]!.slug}` } : key === 'first-product' ? firstProduct(facts) : {}
+    return [{ ...item, ...own, key, text, done: text === null, confirmed }]
   })
 }
 

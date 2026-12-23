@@ -14,6 +14,9 @@
  * The first owner of the office (/admin): while there are no staff accounts, ADMIN_EMAIL and
  * ADMIN_PASSWORD (and ADMIN_NAME) create one. The password works once: the owner chooses their own
  * at the first sign-in, so remove ADMIN_PASSWORD from the host's settings afterwards.
+ *
+ * Every setting the shop needs is checked before the database is touched. A build that could only fail
+ * later must not have loaded anything: a new database can start empty only once.
  */
 
 import { execFileSync } from 'node:child_process'
@@ -21,23 +24,26 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
 import migrationJournal from '../drizzle/meta/_journal.json'
-import { databaseVariableNames, directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
+import { readHostSettings } from '../src/lib/host-settings'
+import { databaseVariableNames, directDatabaseUrl } from '../src/lib/hosting'
 import { hashPassword } from '../src/lib/password'
 import { staffEmailSchema, staffNameSchema, staffPasswordSchema } from '../src/lib/staff-account'
 import * as s from '../src/server/db/schema'
 import { followStartingContent } from '../src/server/site/follow'
 import { backfillOrderSellers, loadStartingContent } from '../src/server/site/load'
 
-const url = directDatabaseUrl()
-if (!url) {
+const settings = readHostSettings()
+if (!settings.ok) {
   console.error(`Database settings found in this environment: ${databaseVariableNames()}.`)
   if (process.env.VERCEL_ENV) {
+    const environment = process.env.VERCEL_ENV === 'production' ? 'Production' : 'Preview'
     console.error(
-      `This is a ${process.env.VERCEL_ENV} build. In Vercel, open Storage, choose the database, then Connect Project, and tick ${process.env.VERCEL_ENV === 'production' ? 'Production' : 'Preview'}; then deploy the latest commit again.`,
+      `This is a ${process.env.VERCEL_ENV} build. In Vercel, connect the database (Storage, choose the database, Connect Project, tick ${environment}) and add the settings of the README’s “On Vercel”, step 3, for ${environment}; then deploy the latest commit again. The first deployment of a new project stops here, as it has neither yet.`,
     )
   }
-  throw new Error(MISSING_DATABASE_URL)
+  throw new Error(`Nothing has been changed in the database. These settings are missing or wrong:\n${settings.problems.join('\n')}`)
 }
+const url = directDatabaseUrl()!
 console.log(`Database settings found: ${databaseVariableNames()}.`)
 
 const client = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
@@ -122,6 +128,9 @@ if (adminEmail) {
     const [{ count } = { count: 0 }] = await staffClient<{ count: number }[]>`select count(*)::int as count from staff`
     if (count > 0) {
       console.log('The office already has staff accounts; ADMIN_EMAIL is ignored.')
+    } else if (!process.env.ADMIN_PASSWORD?.trim()) {
+      // Removed after the first sign-in, as it should be: a preview with a database of its own still builds.
+      console.log('The office has no staff accounts, and none was created: set ADMIN_PASSWORD beside ADMIN_EMAIL and deploy again, or run npm run admin:create.')
     } else {
       const email = staffEmailSchema.safeParse(adminEmail)
       const password = staffPasswordSchema.safeParse(process.env.ADMIN_PASSWORD ?? '')

@@ -169,7 +169,7 @@ test.describe('search', () => {
     await dialog.getByRole('searchbox', { name: 'Search' }).fill('parka')
     const noResults = dialog.getByRole('heading', { name: 'No results for “parka”' })
     await expect(noResults).toBeVisible()
-    const hint = dialog.getByText('Please check the spelling or try a more general term, such as “shirt” or “linen”.')
+    const hint = dialog.getByText('Please check the spelling or try a more general term, such as a colour or a fabric.')
     await expect(hint).toBeVisible()
     // Spaced as on the Search board: 20 px to the hint, then 32 px to the popular searches.
     const [headingBox, hintBox, popularBox] = await Promise.all(

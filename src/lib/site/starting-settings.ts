@@ -157,7 +157,7 @@ export const startingSettings: SiteSettings = {
     notFound: { heading: 'Page not found', text: 'The page you are looking for may have moved or is no longer available.', links: [] },
     bag: { heading: 'Your bag is empty', text: 'Explore our range, with {{freeDelivery}}.' },
     wishlist: { heading: 'Your wishlist is empty', text: 'Explore our range, and add the items you like to your wishlist.' },
-    search: { text: 'Please check the spelling or try a more general term, such as “shirt” or “linen”.' },
+    search: { text: 'Please check the spelling or try a more general term, such as a colour or a fabric.' },
     error: { heading: 'Something went wrong', text: 'Please try again. If the problem continues, contact customer care on {{phoneLink}}.' },
     signIn: {
       heading: 'Sign in or create an account',

@@ -274,9 +274,9 @@ describe('a return and the order’s fees', () => {
   })
 
   it('tells the customer the fees stay paid unless the fault is ours, and that they come back when it is', () => {
-    expect(returnFeesNote(both, 0)).toBe('The ₹79 delivery charge and the ₹49 cash on delivery fee are not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
-    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, 0)).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
-    expect(returnFeesNote({ delivery: 0, cod: 49_00 }, 0)).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
+    expect(returnFeesNote(both, 0)).toBe('The ₹79 delivery charge and the ₹49 cash on delivery fee are not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control.')
+    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, 0)).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control.')
+    expect(returnFeesNote({ delivery: 0, cod: 49_00 }, 0)).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control.')
     expect(returnFeesNote(both, 1)).toBe('We will also refund the ₹79 delivery charge and the ₹49 cash on delivery fee once we have checked the item.')
     expect(returnFeesNote({ delivery: 79_00, cod: 0 }, 2)).toBe('We will also refund the ₹79 delivery charge once we have checked the items.')
     // An order that paid no fees has nothing to say.
@@ -336,7 +336,7 @@ describe('a return and the order’s fees', () => {
       )
     // The only item starts chosen, before a reason is given.
     const html = page()
-    expect(html).toContain('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
+    expect(html).toContain('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control.')
     expect(html).toContain('Monday 14 December')
     expect(html).not.toContain('Gala 6, Bhiwandi')
     // A parcel the customer sends has an address and a courier charge, and no date to choose.

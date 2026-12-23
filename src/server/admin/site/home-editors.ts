@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { collectionKey, withEmptyWords } from '@/content/collections'
 import { collectionPart, SHARED_PART } from '@/lib/site/collection-parts'
 import type { CollectionsDocument, HomeDocument } from '@/lib/site/content'
+import { collectionsFields, homeFields } from '@/lib/site/copy-fields'
 import { factValues, withFacts } from '@/lib/site/facts'
 import { homeKey } from '@/lib/site/home'
 import { homeWithDefaults } from '@/lib/site/home-defaults'
@@ -120,7 +121,7 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
   const slugs = [...(value.look ?? []), ...(value.newIn?.picks ?? []), value.categoryFeature?.slug, ...rows].filter((s): s is string => Boolean(s))
   const [history, context, picked, stories, settings, fabricChoices, categoryChoices] = await Promise.all([
     documentHistory(key),
-    editorContext(),
+    editorContext(homeFields(document.published)),
     productsFor(slugs),
     journalBandChoices(),
     readStoredSettings(),
@@ -295,7 +296,7 @@ export async function loadCollectionEditor(side: string, slug: string): Promise<
   if (!collection) return null
   const document = await readCollections()
   const row = document.value.lookRows.find((r) => r.side === collection.side && r.slug === collection.slug)
-  const [history, context, picked, settings] = await Promise.all([documentHistory('collections'), editorContext(), productsFor(row?.productSlugs ?? []), readStoredSettings()])
+  const [history, context, picked, settings] = await Promise.all([documentHistory('collections'), editorContext(collectionsFields(document.published)), productsFor(row?.productSlugs ?? []), readStoredSettings()])
   const waiting = document.info.hasDraft ? [...collectionsChanged(document.published, document.value)].filter((key) => key !== collection.key) : []
   return {
     collection,
@@ -310,7 +311,8 @@ export async function loadCollectionEditor(side: string, slug: string): Promise<
 
 /** The empty-collection words, for their editor. */
 export async function loadCollectionsSharedEditor() {
-  const [document, history, context, collections] = await Promise.all([readCollections(), documentHistory('collections'), editorContext(), officeCollections()])
+  const [document, history, collections] = await Promise.all([readCollections(), documentHistory('collections'), officeCollections()])
+  const context = await editorContext(collectionsFields(document.published))
   const waiting = document.info.hasDraft ? [...collectionsChanged(document.published, document.value)].filter((key) => key !== 'shared') : []
   return { document, history, context, collections, waiting: waitingLabels(waiting, collections) }
 }

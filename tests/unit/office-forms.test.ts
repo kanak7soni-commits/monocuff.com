@@ -41,6 +41,20 @@ describe('a field typed into before the page is ready', () => {
     expect(plain, 'use OfficeForm (src/ui/admin/OfficeForm)').toEqual([])
   })
 
+  it('loses nothing: no handler reads currentTarget in a state updater, which may run after React has cleared it', () => {
+    const late = files.flatMap(({ file, code }) =>
+      [...code.matchAll(/\bset[A-Z]\w*\(\s*\(?[\w\s{},:]*\)?\s*=>/g)].flatMap(({ index }) => {
+        let depth = 0
+        for (let at = code.indexOf('(', index); at < code.length; at += 1) {
+          if (code[at] === '(') depth += 1
+          else if (code[at] === ')' && --depth === 0) return code.slice(index, at).includes('currentTarget') ? [`${file}: ${code.slice(index, at + 1)}`] : []
+        }
+        return []
+      }),
+    )
+    expect(late, 'read the value first, then set it').toEqual([])
+  })
+
   it('holds for the ticks and files that stand outside a form', () => {
     const outside = ['src/ui/admin/OrderTicks/index.tsx', 'src/ui/admin/CourierPaymentForm/index.tsx', 'src/ui/admin/DraftBar/index.tsx', 'BulkActions.tsx', 'SpreadsheetForm.tsx']
     for (const name of outside) expect(files.find(({ file }) => file.endsWith(name))?.code, name).toContain('<WhenReady>')

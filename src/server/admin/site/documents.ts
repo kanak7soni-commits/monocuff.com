@@ -112,6 +112,9 @@ export async function readDocument<K extends DocumentKey>(key: K): Promise<Edita
   return { key, label: definition.label, changes: definition.changes, shopHref: definition.shopHref, drafts: definition.drafts, value, published, info }
 }
 
+/** What is in the shop now, for the checks of a change to it: what it links to already never stops the change. */
+const publishedNow = async (key: DocumentKey): Promise<unknown> => (await documentRow(key))?.published ?? startingDocument(key)
+
 /** The tags and path lists a change to a document expires. */
 function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
   const tags = [documentTag(key)]
@@ -175,7 +178,7 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
   const live = publish || !definition.drafts
   const late = timeRefusal(at)
   if (late) return late
-  const verdict = await checkFor({ publish: live, at }, definition.schema, input, { copy: definition.copy, factsAllowed: definition.facts })
+  const verdict = await checkFor({ publish: live, at }, definition.schema, input, { copy: definition.copy, factsAllowed: definition.facts, before: await publishedNow(key) })
   if (!verdict.ok) return verdict
   const refusal = documentRefusal(key, verdict.value)
   if (refusal) return refusal
@@ -257,7 +260,7 @@ export async function publishDocument(actor: Actor, key: DocumentKey, version: n
     if (conflict) return conflict
     if (row.draft == null) return refused('There are no unpublished changes to publish.')
     // Checked again: the facts, the pages linked to and the products may have changed since the draft was saved.
-    const verdict = await checkForSave(definition.schema, row.draft, { copy: definition.copy, factsAllowed: definition.facts })
+    const verdict = await checkForSave(definition.schema, row.draft, { copy: definition.copy, factsAllowed: definition.facts, before: row.published })
     if (!verdict.ok) return { ...verdict, message: 'The draft could not be published. Please correct the highlighted fields.' }
     const next = row.version + 1
     const now = new Date()
@@ -340,7 +343,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   if (!revision) return refused('This version could not be found. Please reload the page.')
   const snapshot = await withAddressesNow(key === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
   const live = !definition.drafts
-  const verdict = await checkFor({ publish: live }, definition.schema, snapshot, { copy: definition.copy, factsAllowed: definition.facts })
+  const verdict = await checkFor({ publish: live }, definition.schema, snapshot, { copy: definition.copy, factsAllowed: definition.facts, before: await publishedNow(key) })
   if (!verdict.ok) {
     return { ...verdict, message: 'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.' }
   }

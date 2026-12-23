@@ -17,14 +17,14 @@ import { builtInImageSize, editorialImage, staticImage } from '@/lib/images'
 import { checkValue, factProblems, stringsIn } from '@/lib/site/checks'
 import { pageDocumentSchema, storyDocumentSchema, toContentPage, toJournalStory } from '@/lib/site/content'
 import { contrastFailures, contrastMessage, roleColours } from '@/lib/site/contrast'
-import { checkCopy, problemsByField, type CopyField } from '@/lib/site/copy-checks'
+import { checkCopy, missingIn, problemsByField, type CopyField } from '@/lib/site/copy-checks'
 import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces, factOptions } from '@/lib/site/facts'
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, rowsMoved, setIn } from '@/lib/site/edit'
 import { hrefShapeAllowed, isPhotoAddress, linkKind } from '@/lib/site/fields'
 import { builtInPhotos, photographCreditLine } from '@/lib/site/media'
-import { addressProblem, choiceName, choicesMatching, isKnownSitePath, pagePath, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
+import { addressProblem, choiceName, choicesMatching, isKnownSitePath, missingChoice, pagePath, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
 import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, whatsappHref, type SiteSettings } from '@/lib/site/settings'
 import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -370,6 +370,39 @@ describe('the copy checks', () => {
     expect(errors.e).toMatch(/160 characters/)
   })
 
+  it('note what was there before the change and leads nowhere, as the shop leaves it out, and refuse the same when it is new', () => {
+    const written: CopyField[] = [
+      { path: 'menu', text: '/men/oxford-shirts?colour=blue', kind: 'href' },
+      field('Compare [linen](/fabrics/linen#care) with [denim](/products/the-denim-shirt).', { path: 'words' }),
+      { path: 'look', text: 'the-denim-shirt', kind: 'product' },
+      { path: 'journal', text: 'linen-in-summer', kind: 'story' },
+      { path: 'row', text: 'kurtas', kind: 'category' },
+      { path: 'open', text: '/help/returns#refunds', kind: 'href' },
+      { path: 'draft', text: '/journal/monsoon', kind: 'href' },
+      { path: 'elsewhere', text: 'https://example.com/shirts', kind: 'href' },
+      { path: 'chat', text: '{{whatsappHref}}', kind: 'href' },
+    ]
+    const index = { ...sitePaths, waiting: new Map([['/journal/monsoon', 'Monsoon']]) }
+    const context = { ...ctx, sitePaths: index, productSlugs: new Set<string>() }
+    expect(Object.keys(problemsByField(checkCopy(written, context)))).toEqual(['menu', 'words', 'look', 'journal', 'row'])
+
+    const missing = missingIn(written, index)
+    expect(missing).toEqual(['/men/oxford-shirts', '/fabrics/linen', '/products/the-denim-shirt', '/journal/linen-in-summer', '/men/kurtas'])
+    const kept = (fields: CopyField[]) => checkCopy(fields, { ...context, sitePaths: { ...index, missing: new Set(missing) } })
+    expect(kept(written).problems).toEqual([])
+    expect(kept(written).notes.map((note) => `${note.path}: ${note.message}`)).toEqual([
+      'menu: There is no page at /men/oxford-shirts. The link does not open until there is one.',
+      'words: There is no page at /fabrics/linen. The link does not open until there is one.',
+      'words: There is no page at /products/the-denim-shirt. The link does not open until there is one.',
+      'look: There is no product at /products/the-denim-shirt. It is left out until there is one.',
+      'journal: There is no story at /journal/linen-in-summer. It is left out until there is one.',
+      'row: There is no category at /men/kurtas. It is left out until there is one.',
+      'draft: Monsoon is not published yet. The link does not open until it is.',
+    ])
+    // An address typed wrong beside them is still refused.
+    expect(Object.keys(problemsByField(kept([...written, { path: 'typed', text: '/men/oxfrod-shirts', kind: 'href' }])))).toEqual(['typed'])
+  })
+
   it('refuse a fact inside an address unless it is an address of its own, or an email address after mailto:', () => {
     // The review's case: "/{{season}}" read /about (a page) when it was saved, and another site once
     // the season was changed to "/x.example". A fact inside an address is judged as written.
@@ -579,6 +612,15 @@ describe('the editors’ helpers', () => {
       { path: 'f', message: 'Diwali is not published yet. The link does not open until it is.' },
       { path: 'href', message: 'Diwali is not published yet. The link does not open until it is.' },
     ])
+  })
+
+  it('name a link already there that has no page, without offering it to another link', () => {
+    const list: LinkChoice[] = [{ href: '/men/new-in', name: 'New in', group: 'Collections' }, missingChoice('/men/oxford-shirts'), missingChoice('/help/shirt-care')]
+    expect(list.map(choiceName)).toEqual(['New in', '/men/oxford-shirts (no page)', '/help/shirt-care (no page)'])
+    expect(list.map((choice) => choice.group)).toEqual(['Collections', 'Collections', 'Pages'])
+    expect(choicesMatching(list, '').flatMap((g) => g.choices.map((c) => c.href))).toEqual(['/men/new-in'])
+    expect(addressProblem('/men/oxford-shirts#fit', list)).toBeNull()
+    expect(addressProblem('/men/linen-shirts', list)).toBe('There is no page at /men/linen-shirts. Check the address, or choose a page from the list.')
   })
 
   it('list versions in words, the one open now without Restore', () => {

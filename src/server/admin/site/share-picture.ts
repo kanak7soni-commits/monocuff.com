@@ -26,7 +26,7 @@ async function photographBytes(src: string): Promise<Uint8Array | null> {
     const local = await readFile(join(/*turbopackIgnore: true*/ process.cwd(), 'public', src)).catch(() => null)
     if (local) return local
   }
-  const response = await fetch(absoluteUrl(src))
+  const response = await fetch(absoluteUrl(src), { signal: AbortSignal.timeout(20_000) })
   return response.ok ? new Uint8Array(await response.arrayBuffer()) : null
 }
 

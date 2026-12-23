@@ -414,7 +414,7 @@ test.describe('search', () => {
     await form.getByRole('button', { name: 'Search' }).click()
     await expect(page).toHaveURL(/\/search\?q=qwzx$/)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No results for “qwzx”')
-    await expect(page.getByText('Please check the spelling or try a more general term, such as “shirt” or “linen”.')).toBeVisible()
+    await expect(page.getByText('Please check the spelling or try a more general term, such as a colour or a fabric.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Linen shirt', exact: true })).toHaveAttribute('href', '/search?q=linen')
     await expect(page.getByRole('heading', { name: 'Shop by category' })).toBeVisible()
     await expectProfessionalCopy(page)

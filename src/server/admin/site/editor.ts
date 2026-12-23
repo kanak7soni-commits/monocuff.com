@@ -1,8 +1,9 @@
 import 'server-only'
 
-import type { DocumentKey } from '@/lib/site/documents'
+import { missingIn, type CopyField } from '@/lib/site/copy-checks'
+import { documentDefinition, type DocumentKey } from '@/lib/site/documents'
 import { factOptions, factValues, type FactOption } from '@/lib/site/facts'
-import type { LinkChoice } from '@/lib/site/links'
+import { missingChoice, siteIndexOf, type LinkChoice } from '@/lib/site/links'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { readStoredSettings } from '../../site/stored'
 import { documentHistory, readDocument, type EditableDocument } from './documents'
@@ -19,15 +20,16 @@ import { linkChoices } from './paths'
 export interface EditorContext {
   /** Every fact with its value from the settings on the shop now. */
   facts: FactOption[]
-  /** Everything a link can open, by name and group (LinkField). */
+  /** Everything a link can open, by name and group (LinkField), and the addresses with no page that what is published links to already. */
   linkChoices: LinkChoice[]
 }
 
-export async function editorContext(): Promise<EditorContext> {
+/** `published`: the words of what is in the shop now, whose links the editor may keep though one leads nowhere (`missingIn`). */
+export async function editorContext(published: readonly CopyField[] = []): Promise<EditorContext> {
   const [settings, choices] = await Promise.all([readStoredSettings(), linkChoices()])
   // The express facts are offered while express delivery is on (STITCHFORD.md §5), WhatsApp's and doorstep pickup's while the shop offers them.
   const offered = { expressOn: settings.policies.expressOn, whatsappOn: offersWhatsapp(settings), pickupOn: settings.policies.returnsBy === 'pickup' }
-  return { facts: factOptions(factValues(settings), offered), linkChoices: choices }
+  return { facts: factOptions(factValues(settings), offered), linkChoices: [...choices, ...missingIn(published, siteIndexOf(choices)).map(missingChoice)] }
 }
 
 export interface DocumentEditor<K extends DocumentKey> {
@@ -38,6 +40,6 @@ export interface DocumentEditor<K extends DocumentKey> {
 
 /** A document with its history and the editor's context, for its office screen. */
 export async function loadDocumentEditor<K extends DocumentKey>(key: K): Promise<DocumentEditor<K>> {
-  const [document, history, context] = await Promise.all([readDocument(key), documentHistory(key), editorContext()])
-  return { document, history, context }
+  const [document, history] = await Promise.all([readDocument(key), documentHistory(key)])
+  return { document, history, context: await editorContext(documentDefinition(key).copy?.(document.published)) }
 }

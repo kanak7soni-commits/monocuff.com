@@ -1016,7 +1016,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   full checks run on Publish. Pages, stories, the journal page, the home page, collections and menus can be
   published at a set time (Indian time); the change shows within a few minutes of it.
 - **Links** are chosen by name, or typed as another address. A link to something not in the shop reads as
-  plain words, and a button, tile or menu link to it is left out until it returns.
+  plain words, and a button, tile or menu link to it is left out until it returns. A new link to an
+  address without a page is refused; one already published is noted and never stops a save, so the owner
+  of a shop that starts empty can change every screen before its first product.
 - **Taking something off the shop** says first what links to it. A page still linked to can be
   unpublished, not removed. About and Credits can be unpublished once nothing links to them; the other
   fixed pages can be neither unpublished, removed nor moved.
@@ -1071,7 +1073,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 
 - **Before you open** stands at the top of the Overview, for managers and owners, until everything on it is
   done or an owner hides it (Settings shows it again). Each line leads to its screen, and a contact or
-  legal detail that is still the one the shop started with is marked Sample.
+  legal detail that is still the one the shop started with is marked Sample. A shop that starts empty is
+  asked for its first product, and one on Vercel for a place to keep photographs.
 - **Sales figures** counts orders between any two dates (Indian time), by day or by month and by product
   with its colours and sizes: on the day an order was placed, at what it came to; refunds on the day they
   were paid. Cancelled orders, replacements and orders paid in test mode are left out, and the page says

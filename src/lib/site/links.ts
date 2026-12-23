@@ -17,8 +17,12 @@ export interface LinkChoice {
   href: string
   name: string
   group: LinkGroup
-  /** Not on the shop now: hidden with its category, or not published yet. The shop shows a link to it as plain words, or leaves the button out, until it is. */
-  off?: 'hidden' | 'unpublished'
+  /**
+   * Not on the shop now: hidden with its category, not published yet, or `missing`: no page has this
+   * address, which what is being edited already linked to. The shop shows a link to it as plain words, or
+   * leaves the button out, until it opens something.
+   */
+  off?: 'hidden' | 'unpublished' | 'missing'
 }
 
 export interface SitePathIndex {
@@ -26,6 +30,8 @@ export interface SitePathIndex {
   paths: readonly string[]
   /** The addresses of what is not published yet, with its name: a link to one is noted, never refused. */
   waiting?: ReadonlyMap<string, string>
+  /** Addresses with no page that what is being edited already linked to: noted, never refused, as the change is not about them. */
+  missing?: ReadonlySet<string>
 }
 
 /**
@@ -63,10 +69,18 @@ export const SHOP_SCREENS: readonly LinkChoice[] = [
 
 /** The index the checks look addresses up in, from the list LinkField offers. */
 export function siteIndexOf(choices: readonly LinkChoice[]): SitePathIndex {
+  const those = (off: LinkChoice['off']) => choices.filter((choice) => choice.off === off)
   return {
-    paths: choices.filter((choice) => choice.off !== 'unpublished').map((choice) => choice.href),
-    waiting: new Map(choices.filter((choice) => choice.off === 'unpublished').map((choice) => [choice.href, choice.name])),
+    paths: choices.filter((choice) => !choice.off || choice.off === 'hidden').map((choice) => choice.href),
+    waiting: new Map(those('unpublished').map((choice) => [choice.href, choice.name])),
+    missing: new Set(those('missing').map((choice) => choice.href)),
   }
+}
+
+/** An address with no page as a choice: for the links an editor already holds, never offered in the list. */
+export function missingChoice(path: string): LinkChoice {
+  const part = path.split('/')[1]
+  return { href: path, name: path, group: part === 'men' ? 'Collections' : part === 'products' ? 'Products' : part === 'fabrics' ? 'Fabrics' : part === 'journal' ? 'Journal' : 'Pages', off: 'missing' }
 }
 
 /** The page part of an address: no #anchor or ?query, no trailing slash. "/help/returns#refunds" → "/help/returns". */
@@ -110,18 +124,22 @@ export function addressProblem(href: string, choices: readonly LinkChoice[]): st
   const kind = linkKind(value)
   if (!kind) return HREF_PROBLEM
   const index = siteIndexOf(choices)
-  if (kind === 'site' && !isKnownSitePath(value, index) && !waitingAt(value, index)) return `There is no page at ${pagePath(value)}. Check the address, or choose a page from the list.`
+  if (kind === 'site' && !isKnownSitePath(value, index) && !waitingAt(value, index) && !index.missing?.has(pagePath(value))) return noPageProblem(value)
   return null
 }
 
-/** "The Oxford Shirt (hidden)", "Diwali (not published)": a choice as the list and its links read. */
+export const noPageProblem = (href: string) => `There is no page at ${pagePath(href)}. Check the address, or choose a page from the list.`
+
+const OFF_NAMES: Record<NonNullable<LinkChoice['off']>, string> = { hidden: 'hidden', unpublished: 'not published', missing: 'no page' }
+
+/** "The Oxford Shirt (hidden)", "Diwali (not published)", "/men/linen-shirts (no page)": a choice as the list and its links read. */
 export function choiceName(choice: LinkChoice): string {
-  return choice.off ? `${choice.name} (${choice.off === 'hidden' ? 'hidden' : 'not published'})` : choice.name
+  return choice.off ? `${choice.name} (${OFF_NAMES[choice.off]})` : choice.name
 }
 
 /** The choices whose name or address holds every word of a search, by group, in the list's order. */
 export function choicesMatching(choices: readonly LinkChoice[], query: string): { group: LinkGroup; choices: LinkChoice[] }[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const found = choices.filter((choice) => words.every((word) => `${choice.name} ${choice.href}`.toLowerCase().includes(word)))
+  const found = choices.filter((choice) => choice.off !== 'missing' && words.every((word) => `${choice.name} ${choice.href}`.toLowerCase().includes(word)))
   return LINK_GROUPS.map((group) => ({ group, choices: found.filter((choice) => choice.group === group) })).filter((g) => g.choices.length)
 }

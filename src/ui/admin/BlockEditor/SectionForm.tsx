@@ -55,7 +55,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
   // A product no longer in the catalogue keeps its place under its address, to be taken out.
   const productFor = (slug: string): PickedProduct =>
     tools.products[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
-  const collections = tools.linkChoices.flatMap((choice) => (choice.group === 'Collections' ? [{ slug: choice.href.split('/').at(-1)!, name: choiceName(choice) }] : []))
+  const collections = tools.linkChoices.flatMap((choice) => (choice.group === 'Collections' && choice.off !== 'missing' ? [{ slug: choice.href.split('/').at(-1)!, name: choiceName(choice) }] : []))
   const when = (
     <SideOptions
       id={`${id}-side`}

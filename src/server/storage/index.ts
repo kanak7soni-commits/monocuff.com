@@ -49,7 +49,7 @@ export function fileStorage(): FileStorage {
   return storage
 }
 
-const NO_STORAGE = 'Photograph storage is not connected yet, so nothing can be uploaded. Ask a developer to connect a Blob store in the hosting settings.'
+const NO_STORAGE = 'Photograph storage is not connected yet, so nothing can be uploaded. Ask a developer to connect a Blob store in the hosting settings, then deploy the shop again.'
 const NOT_STORED = 'The file could not be saved. Please try again. If this continues, ask a developer to check the photograph storage.'
 
 /** Stores an upload, or says why it cannot be stored in words for whoever is uploading; the cause goes to the log, for a developer. */
