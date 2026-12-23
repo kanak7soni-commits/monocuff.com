@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache'
 import type { AdminResult } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { sendMessageAgain, sendTestEmail, sendWaitingMessages, writeToCustomer } from '@/server/admin/messages'
 import { authorizeStaff } from '@/server/admin/session'
 
@@ -10,7 +11,7 @@ export async function writeToCustomerAction(_previous: AdminResult | null, form:
   const access = await authorizeStaff('messages.send')
   if (!access.ok) return access
   try {
-    const result = await writeToCustomer(access.staff, Object.fromEntries(form))
+    const result = await writeToCustomer(access.staff, formValues(form))
     if (result.ok) refresh()
     return result
   } catch (error) {

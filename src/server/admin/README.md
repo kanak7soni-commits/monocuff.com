@@ -190,7 +190,7 @@ const schema = z.object({ number: z.string().regex(ORDER_NUMBER) })
 export async function markPackedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('orders.fulfil')
   if (!access.ok) return access
-  const parsed = schema.safeParse(Object.fromEntries(form))
+  const parsed = schema.safeParse(formValues(form))
   if (!parsed.success) return invalid(parsed.error)
   const result = await markPacked(access.staff, parsed.data.number)
   if (result.ok) refresh()           // and revalidateTag('stock' | 'catalog', 'max') when the shop shows it

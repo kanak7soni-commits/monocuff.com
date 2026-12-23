@@ -3,6 +3,7 @@
 import { refresh } from 'next/cache'
 import { z } from 'zod'
 import { refused, type AdminResult } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { addSubscriber, recordLeavers, removeSubscriber } from '@/server/admin/newsletter'
 import { authorizeStaff } from '@/server/admin/session'
 
@@ -23,7 +24,7 @@ export async function removeSubscriberAction(_previous: unknown, form: FormData)
 export async function addSubscriberAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('newsletter.manage')
   if (!access.ok) return access
-  const result = await addSubscriber(access.staff, Object.fromEntries(form))
+  const result = await addSubscriber(access.staff, formValues(form))
   if (result.ok) refresh()
   return result
 }

@@ -2,6 +2,7 @@
 
 import { refresh, revalidateTag } from 'next/cache'
 import type { AdminResult } from '@/lib/admin-result'
+import { textFields } from '@/lib/form-values'
 import type { Permission } from '@/server/admin/permissions'
 import {
   addReturnNote,
@@ -28,12 +29,6 @@ import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 
 type Step = (staff: StaffViewer, form: FormData) => Promise<AdminResult>
 
-function fieldsOf(form: FormData): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [name, value] of form) if (typeof value === 'string' && !(name in out)) out[name] = value
-  return out
-}
-
 async function run(permission: Permission, form: FormData, step: Step, options: { stock?: boolean } = {}): Promise<AdminResult> {
   const access = await authorizeStaff(permission)
   if (!access.ok) return access
@@ -53,7 +48,7 @@ async function run(permission: Permission, form: FormData, step: Step, options: 
 
 /** Mark picked up (returns.process). Exchange sizes handed over at the visit leave stock. */
 export async function markPickedUpAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => markPickedUp(staff, fieldsOf(data)), { stock: true })
+  return run('returns.process', form, (staff, data) => markPickedUp(staff, textFields(data)), { stock: true })
 }
 
 /**
@@ -62,7 +57,8 @@ export async function markPickedUpAction(_previous: AdminResult | null, form: Fo
  * (a ticked box sends "on") with `refusal-12`, and `note-12`.
  */
 function receiveInputOf(form: FormData): ReceiveInput {
-  const text = (name: string) => String(form.get(name) ?? '')
+  const fields = textFields(form)
+  const text = (name: string) => fields[name] ?? ''
   return {
     number: text('number'),
     lines: lineIds(form).map((id) => ({
@@ -100,75 +96,76 @@ function byLine(result: AdminResult, ids: readonly string[]): AdminResult {
 
 /** Book a return for a customer (returns.process; against the policy, returns.cancel): `lines` lists the order lines chosen. */
 export async function bookReturnAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ returnNumber?: string }>> {
-  const input = (data: FormData): BookReturnInput => ({
-    ...(fieldsOf(data) as unknown as Omit<BookReturnInput, 'lines'>),
-    lines: lineIds(data).map((id) => ({
-      orderLineId: Number(id),
-      quantity: String(data.get(`quantity-${id}`) ?? ''),
-      reason: String(data.get(`reason-${id}`) ?? ''),
-      comment: String(data.get(`comment-${id}`) ?? ''),
-      outcome: String(data.get(`outcome-${id}`) ?? ''),
-    })),
-  })
+  const input = (data: FormData): BookReturnInput => {
+    const fields = textFields(data)
+    const of = (id: string) => (name: string) => fields[`${name}-${id}`] ?? ''
+    return {
+      ...(fields as unknown as Omit<BookReturnInput, 'lines'>),
+      lines: lineIds(data).map((id) => {
+        const text = of(id)
+        return { orderLineId: Number(id), quantity: text('quantity'), reason: text('reason'), comment: text('comment'), outcome: text('outcome') }
+      }),
+    }
+  }
   return run('returns.process', form, async (staff, data) => byLine(await bookReturn(staff, input(data)), lineIds(data)))
 }
 
 /** Change an item to a refund or another size (returns.process). */
 export async function changeReturnItemAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => changeReturnItem(staff, fieldsOf(data)))
+  return run('returns.process', form, (staff, data) => changeReturnItem(staff, textFields(data)))
 }
 
 /** Change pickup: day, address, courier and AWB (returns.process). */
 export async function changePickupAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => changePickup(staff, fieldsOf(data)))
+  return run('returns.process', form, (staff, data) => changePickup(staff, textFields(data)))
 }
 
 /** The customer sends the parcel (returns.process). */
 export async function customerSendsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => customerSends(staff, fieldsOf(data)))
+  return run('returns.process', form, (staff, data) => customerSends(staff, textFields(data)))
 }
 
 /** Send the new size of an exchange (returns.process): it leaves stock. */
 export async function sendNewSizeAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => sendNewSize(staff, fieldsOf(data)), { stock: true })
+  return run('returns.process', form, (staff, data) => sendNewSize(staff, textFields(data)), { stock: true })
 }
 
 /** Send refused items back to the customer (returns.process). */
 export async function sendBackRefusedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => sendBackRefused(staff, fieldsOf(data)))
+  return run('returns.process', form, (staff, data) => sendBackRefused(staff, textFields(data)))
 }
 
 /** Close a received return without a refund (returns.cancel: owners and managers). */
 export async function closeReturnAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.cancel', form, (staff, data) => closeReturn(staff, fieldsOf(data)))
+  return run('returns.cancel', form, (staff, data) => closeReturn(staff, textFields(data)))
 }
 
 /** Keep the account a refund goes to (returns.process). */
 export async function saveRefundAccountAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => saveRefundAccount(staff, fieldsOf(data)))
+  return run('returns.process', form, (staff, data) => saveRefundAccount(staff, textFields(data)))
 }
 
 /** An internal note on the return (orders.note). */
 export async function addReturnNoteAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('orders.note', form, (staff, data) => addReturnNote(staff, fieldsOf(data)))
+  return run('orders.note', form, (staff, data) => addReturnNote(staff, textFields(data)))
 }
 
 /** Refund a received return (refunds.issue: owners and managers). */
 export async function refundReturnAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('refunds.issue', form, (staff, data) => refundReturn(staff, fieldsOf(data)))
+  return run('refunds.issue', form, (staff, data) => refundReturn(staff, textFields(data)))
 }
 
 /** Reimburse the courier charge of a parcel the customer sent (refunds.issue: owners and managers). */
 export async function reimburseCourierAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('refunds.issue', form, (staff, data) => reimburseCourier(staff, fieldsOf(data)))
+  return run('refunds.issue', form, (staff, data) => reimburseCourier(staff, textFields(data)))
 }
 
 /** Mark exchanged: close a received exchange (returns.process). */
 export async function markExchangedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.process', form, (staff, data) => markExchanged(staff, fieldsOf(data)))
+  return run('returns.process', form, (staff, data) => markExchanged(staff, textFields(data)))
 }
 
 /** Cancel a return before pickup (returns.cancel: owners and managers). */
 export async function cancelReturnAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  return run('returns.cancel', form, (staff, data) => cancelReturn(staff, fieldsOf(data)))
+  return run('returns.cancel', form, (staff, data) => cancelReturn(staff, textFields(data)))
 }

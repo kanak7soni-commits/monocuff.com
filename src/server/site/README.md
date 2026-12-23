@@ -608,7 +608,7 @@ ask again, and `plannedLine` is the sentence on the office's Overview ("The shop
 title of `/closed` too. While "Opens again on" is set,
 delivery dates count from it, Retry-After gives it, and past it `statusAt` says open with nothing saved;
 with no time set, no delivery date is given. The heading and the message are not on the screen while Open is
-chosen, so one of them that is refused then becomes the standard one and the shop opens (`saveSettingsAction`); a version whose
+chosen, nor the heading under Not taking orders, so one of them that is refused then becomes the standard one and the status is saved (`saveSettingsAction`); a version whose
 dates have passed cannot be restored.
 
 **Working days** (src/lib/working-days.ts, pure) are counted in one place: `addWorkingDays(from, days,
@@ -1013,7 +1013,8 @@ through `getStandingCollections()`, src/server/standing-collections.ts): a name,
 whether the owner has put its products in order. Without a row, New in and Sale are shown and All
 products (`/men/all`, every product with a Category filter) is hidden. A hidden one is off the shop as a
 hidden category is: its page answers 404 and its links leave the menus, the home page, search, the
-bag, the pages and the sitemap (`openAddresses`). Renaming follows into every link that read the
+bag, the pages and the sitemap (`openAddresses`). A hidden or an empty New in is never where the shop itself
+sends a customer (`shopLink`, src/server/standing-collections.ts). Renaming follows into every link that read the
 old name (below).
 
 **The order of products**: one order for a product, `products.sort`, which every category, All products

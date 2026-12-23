@@ -6,7 +6,8 @@
  *   a fact inside an address that could later move it (`addressFactsProblem`),
  *   a site address with no page, a photograph without a description, a description for search
  *   engines over 160 characters, a fact that does not exist, a product that does not exist, an
- *   express fact while express delivery is switched off. A link, product, story or category that was
+ *   express fact while express delivery is switched off, a heading link another heading of the page
+ *   has. A link, product, story or category that was
  *   there before the change and leads nowhere is noted instead: the shop leaves it out, and what
  *   staff did not touch never stops their change (`missingIn`);
  * - **notes** are house style (DESIGN.md §13) the editor may keep: exclamation marks, [BRACKETS],
@@ -38,9 +39,10 @@ export interface CopyField {
    * - `product`: a product's address;
    * - `photo`: a photograph's address, with its size in `photo` (an uploaded one needs it);
    * - `story`: a journal story's address part (the home page's journal section), looked up on the journal;
-   * - `category`: a category's address part (a row of its newest items on the home page).
+   * - `category`: a category's address part (a row of its newest items on the home page);
+   * - `anchor`: a heading's own link, which leads to one heading of its page.
    */
-  kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo' | 'story' | 'category'
+  kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo' | 'story' | 'category' | 'anchor'
   /** A photograph's width and height in pixels (kind `photo`). */
   photo?: { width?: number; height?: number }
   /** What the shop shows while the product, story or category chosen is not in the shop ("the newest product … is shown"); left out, it shows nothing in its place. */
@@ -232,6 +234,7 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
   const problem = (path: string, message: string) => {
     if (!problems.some((p) => p.path === path)) problems.push({ path, message })
   }
+  const anchors = new Set<string>()
 
   for (const field of fields) {
     const raw = field.text ?? ''
@@ -272,6 +275,11 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
       case 'photo': {
         const message = photoProblem(text.trim(), field.photo)
         if (message) problem(field.path, message)
+        break
+      }
+      case 'anchor': {
+        if (anchors.has(text)) problem(field.path, 'Another heading on this page has this heading link. Enter a different one.')
+        anchors.add(text)
         break
       }
       case 'product':

@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { textFields } from '@/lib/form-values'
 import { typedSearch } from '@/lib/search-words'
 import { photoSrcSchema } from '@/lib/site/fields'
 import { LIBRARY_PAGE, mediaDetailsSchema, replacementSchema, type LibraryPhoto } from '@/lib/site/media'
@@ -20,7 +21,8 @@ export async function updatePhotographAction(_previous: unknown, form: FormData)
   if (!access.ok) return refused(access.message)
   const photo = idField.safeParse(form.get('id'))
   if (!photo.success) return refused(RELOAD)
-  const details = mediaDetailsSchema.safeParse({ name: form.get('name') ?? '', alt: form.get('alt') ?? '', credit: form.get('credit') ?? undefined })
+  const { name = '', alt = '', credit } = textFields(form)
+  const details = mediaDetailsSchema.safeParse({ name, alt, credit })
   if (!details.success) return invalid(details.error)
   return done(await updatePhotograph(access.staff, photo.data, details.data))
 }

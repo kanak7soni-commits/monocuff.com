@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache'
 import type { AdminResult } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { removeOfficeAddress, saveOfficeAddress } from '@/server/admin/office-notices'
 import { authorizeStaff } from '@/server/admin/session'
 
@@ -9,7 +10,7 @@ import { authorizeStaff } from '@/server/admin/session'
 export async function saveOfficeAddressAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('settings.edit')
   if (!access.ok) return access
-  const result = await saveOfficeAddress(access.staff, Object.fromEntries(form))
+  const result = await saveOfficeAddress(access.staff, formValues(form))
   if (result.ok) refresh()
   return result
 }
@@ -18,7 +19,7 @@ export async function saveOfficeAddressAction(_previous: unknown, form: FormData
 export async function removeOfficeAddressAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('settings.edit')
   if (!access.ok) return access
-  const result = await removeOfficeAddress(access.staff, Object.fromEntries(form))
+  const result = await removeOfficeAddress(access.staff, formValues(form))
   if (result.ok) refresh()
   return result
 }

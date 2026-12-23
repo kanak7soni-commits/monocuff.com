@@ -396,6 +396,13 @@ describe('two people, versions and the history', () => {
       expect(await saveSettings('manager', 'status', { mode: 'open', message, heading: '' }), message).toMatchObject({ ok: true, changed: { message: STANDARD_MESSAGES.paused, heading: STANDARD_HEADING } })
       expect((await readDocument('settings.status')).value).toMatchObject({ mode: 'open', message: STANDARD_MESSAGES.paused, heading: STANDARD_HEADING })
     }
+    // The heading has no field while the shop takes no orders: it never keeps the status from being saved, and the message does.
+    const heading = 'We are closed for a few days while we move to a larger studio in the same street'
+    expect(await saveSettings('manager', 'status', { mode: 'closed', heading })).toMatchObject({ ok: false, fieldErrors: { heading: expect.any(String) } })
+    const paused = await saveSettings('manager', 'status', { mode: 'paused', heading, message: 'We are counting our stock until Friday.' })
+    expect(paused).toMatchObject({ ok: true, changed: { heading: STANDARD_HEADING } })
+    expect((await readDocument('settings.status')).value).toMatchObject({ mode: 'paused', heading: STANDARD_HEADING, message: 'We are counting our stock until Friday.' })
+    expect(await saveSettings('manager', 'status', { mode: 'paused', heading, message: 'Back soon' })).toMatchObject({ ok: false, fieldErrors: { message: expect.any(String) } })
     // Words that can be kept stay, for the next time.
     expect(await saveSettings('manager', 'status', { mode: 'open', message: 'We are closed for our annual stocktaking.' })).not.toHaveProperty('changed')
     expect((await readDocument('settings.status')).value.message).toBe('We are closed for our annual stocktaking.')

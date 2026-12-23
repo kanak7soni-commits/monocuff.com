@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { AdminResult } from '@/lib/admin-result'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { FORM_KEY } from '@/lib/form-key'
+import { textFields } from '@/lib/form-values'
 import { MOST_AT_ONCE, numbersFrom } from '@/lib/office-orders'
 import { typedSearch } from '@/lib/search-words'
 import { createOrder, findCustomer, type FoundCustomer, type NewOrderResult } from '@/server/admin/new-order'
@@ -35,19 +36,12 @@ const dispatchRows = z.array(z.object({ number: z.string(), carrier: z.string(),
 
 type Step = (staff: StaffViewer, input: Record<string, string>) => Promise<AdminResult>
 
-/** The form's text fields, by name (files and repeated names are not used by these forms). */
-function fieldsOf(form: FormData): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [name, value] of form) if (typeof value === 'string' && !(name in out)) out[name] = value
-  return out
-}
-
 async function run(permission: Permission, form: FormData, step: Step, options: { stock?: boolean } = {}): Promise<AdminResult> {
   const access = await authorizeStaff(permission)
   if (!access.ok) return access
   let result: AdminResult
   try {
-    result = await step(access.staff, fieldsOf(form))
+    result = await step(access.staff, textFields(form))
   } catch (error) {
     console.error('[admin/orders] a step failed', error)
     return { ok: false, message: 'Your changes could not be saved. Please try again.' }
@@ -280,7 +274,7 @@ export type NewOrderAnswer = NewOrderResult & { place?: PinCheckResult }
 export async function createOrderAction(_previous: NewOrderAnswer | null, form: FormData): Promise<NewOrderAnswer> {
   const access = await authorizeStaff('orders.edit')
   if (!access.ok) return access
-  const f = fieldsOf(form)
+  const f = textFields(form)
   const { fullName, pin, line1, line2, landmark, city, stateCode } = f
   try {
     const result = await createOrder(access.staff, {

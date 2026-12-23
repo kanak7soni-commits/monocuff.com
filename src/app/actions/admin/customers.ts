@@ -3,6 +3,7 @@
 import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { AdminResult } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { addCustomerNote, addOrderToCustomer, editCustomer, eraseByStaff, findOrderToAdd, type OrderToAdd, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
 import type { Permission } from '@/server/admin/permissions'
 import { clearSampleData } from '@/server/admin/sample-data'
@@ -18,7 +19,7 @@ async function run(permission: Permission, form: FormData, step: (staff: StaffVi
   if (!access.ok) return access
   let result: AdminResult
   try {
-    result = await step(access.staff, Object.fromEntries(form))
+    result = await step(access.staff, formValues(form))
   } catch (error) {
     console.error('[admin/customers] a step failed', error)
     return { ok: false, message: 'Your changes could not be saved. Please try again.' }

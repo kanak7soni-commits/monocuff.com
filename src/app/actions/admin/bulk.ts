@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { countLabel } from '@/lib/admin-format'
 import { labelField, PRODUCT_RETURNS, SLUG_PATTERN, type ProductReturns } from '@/lib/admin-products'
 import { outcomeLine, refused, type AdminFailure, type AdminResult, type ProductOutcome } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { priceChangeSchema, readPriceChange } from '@/lib/price-change'
 import { readSale, saleFormSchema } from '@/lib/sale'
 import { changePrices, changeProducts, type BulkChange } from '@/server/admin/bulk'
@@ -119,7 +120,7 @@ export async function changeProductsAction(_previous: unknown, form: FormData): 
 
 /** Sets a sale on the products: `kind` with `percent` or `price`, `startDate`, `startTime`, `endDate` and `endTime` in Indian time, or blank, and `seen`, the prices and sales the page was opened with. */
 export async function setSaleAction(_previous: unknown, form: FormData): Promise<BulkResult> {
-  const read = readSale(saleFormSchema.parse(Object.fromEntries(form)), new Date())
+  const read = readSale(saleFormSchema.parse(formValues(form)), new Date())
   if (!read.ok) return { ok: false, message: 'Please check the details.', fieldErrors: read.errors }
   const seen = seenOfEach.safeParse(form.get('seen'))
   if (!seen.success) return refused(RELOAD)
@@ -128,7 +129,7 @@ export async function setSaleAction(_previous: unknown, form: FormData): Promise
 
 /** Raises or lowers the prices of the products: `direction`, `kind` with `percent` or `amount`, `ending`, and `seen`, the prices the page was opened with. */
 export async function changePricesAction(_previous: unknown, form: FormData): Promise<BulkResult> {
-  const { change, errors } = readPriceChange(priceChangeSchema.parse(Object.fromEntries(form)))
+  const { change, errors } = readPriceChange(priceChangeSchema.parse(formValues(form)))
   if (!change) return { ok: false, message: 'Please check the details.', fieldErrors: errors }
   const seen = seenOfEach.safeParse(form.get('seen'))
   if (!seen.success) return refused(RELOAD)

@@ -3,6 +3,7 @@
 import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { AdminResult } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { acknowledgeComplaint, addComplaintNote, answerComplaint, recordComplaint, updateComplaint } from '@/server/admin/complaints'
 import type { Permission } from '@/server/admin/permissions'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
@@ -12,7 +13,7 @@ import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 async function run(permission: Permission, form: FormData, step: (staff: StaffViewer, input: Record<string, FormDataEntryValue>) => Promise<AdminResult>): Promise<AdminResult> {
   const access = await authorizeStaff(permission)
   if (!access.ok) return access
-  const result = await step(access.staff, Object.fromEntries(form))
+  const result = await step(access.staff, formValues(form))
   if (result.ok) refresh()
   return result
 }
@@ -21,7 +22,7 @@ async function run(permission: Permission, form: FormData, step: (staff: StaffVi
 export async function recordComplaintAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('complaints.record')
   if (!access.ok) return access
-  const result = await recordComplaint(access.staff, Object.fromEntries(form))
+  const result = await recordComplaint(access.staff, formValues(form))
   if (result.ok) redirect(`/admin/complaints/${result.number}`)
   return result
 }

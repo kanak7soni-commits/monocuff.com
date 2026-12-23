@@ -19,6 +19,7 @@ import {
   slugField,
 } from '@/lib/admin-products'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { moveImage, removeImage, updateImage } from '@/server/admin/images'
 import type { Permission } from '@/server/admin/permissions'
 import type { ProductResult } from '@/server/admin/product-changes'
@@ -91,7 +92,7 @@ function detailsInvalid(error: z.ZodError, raw: Record<string, unknown>): AdminF
 }
 
 function fieldsOf(form: FormData): Form {
-  return Object.fromEntries(form)
+  return formValues(form)
 }
 
 /* ───────────────────────── Adding a product ───────────────────────── */

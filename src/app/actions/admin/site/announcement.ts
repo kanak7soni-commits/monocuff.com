@@ -1,6 +1,7 @@
 'use server'
 
 import { refused } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { announcementFromForm } from '@/lib/site/settings'
 import { saveDocument } from '@/server/admin/site/documents'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -19,5 +20,5 @@ export async function saveAnnouncementAction(_previous: unknown, form: FormData)
   if (!access.ok) return refused(access.message)
   const at = versionField.safeParse(form.get('version'))
   if (!at.success) return refused(RELOAD)
-  return done(await saveDocument(access.staff, 'settings.announcement', announcementFromForm(Object.fromEntries(form)), at.data, { publish: true }))
+  return done(await saveDocument(access.staff, 'settings.announcement', announcementFromForm(formValues(form)), at.data, { publish: true }))
 }

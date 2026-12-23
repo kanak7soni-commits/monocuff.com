@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { refused } from '@/lib/admin-result'
+import { textFields } from '@/lib/form-values'
 import { moveProductInCollection, renameCollection, restoreAutomaticOrder, setCollectionHidden } from '@/server/admin/site/collections'
 import { addPickedCollection, movePickedCollection, removePickedCollection, setPickedProducts } from '@/server/admin/site/picked-collections'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -63,7 +64,8 @@ export async function addCollectionAction(_previous: unknown, form: FormData): P
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
   const ticked = (name: string) => form.get(name) === 'on'
-  return done(await addPickedCollection(access.staff, { name: form.get('name'), slug: form.get('slug'), introduction: form.get('introduction') ?? '', addToMenu: ticked('addToMenu'), hidden: !ticked('shown') }))
+  const { name, slug, introduction = '' } = textFields(form)
+  return done(await addPickedCollection(access.staff, { name, slug, introduction, addToMenu: ticked('addToMenu'), hidden: !ticked('shown') }))
 }
 
 /** Saves the products of a hand-picked collection: `product` once for each, in order, and `was`, the list the form was opened with. */

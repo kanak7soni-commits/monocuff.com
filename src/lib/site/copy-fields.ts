@@ -49,7 +49,11 @@ export function blockFields(blocks: readonly Block[], prefix: string): CopyField
         return [{ path: `${at}.text`, text: block.text, kind: 'text', links: true }, ...oneSideFields(block.oneSide, `${at}.oneSide`, { kind: 'text', links: true })]
       case 'h2':
       case 'h3':
-        return [{ path: `${at}.text`, text: block.text, kind: 'text' }, ...oneSideFields(block.oneSide, `${at}.oneSide`, { kind: 'text' })]
+        return [
+          { path: `${at}.text`, text: block.text, kind: 'text' },
+          ...oneSideFields(block.oneSide, `${at}.oneSide`, { kind: 'text' }),
+          ...(block.id ? [{ path: `${at}.id`, text: block.id, kind: 'anchor' as const }] : []),
+        ]
       case 'list':
         // A plain point is checked at items.<i>; a point with a condition or one-side wording at items.<i>.text.
         return block.items.flatMap((item, i): CopyField[] =>

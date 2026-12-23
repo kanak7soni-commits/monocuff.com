@@ -1,6 +1,7 @@
 'use server'
 
 import { refused } from '@/lib/admin-result'
+import { formValues } from '@/lib/form-values'
 import { errorsByField, isFormGroup, SETTINGS_FORMS } from '@/lib/site/settings-forms'
 import { DOCUMENTS } from '@/lib/site/documents'
 import { settingsKey } from '@/lib/site/settings'
@@ -26,7 +27,7 @@ export async function saveSettingsAction(_previous: unknown, form: FormData): Pr
   if (!isFormGroup(group) || !at.success) return refused(RELOAD)
   const access = await authorizeStaff(DOCUMENTS[settingsKey(group)].edit)
   if (!access.ok) return refused(access.message)
-  const value = SETTINGS_FORMS[group].fromForm(Object.fromEntries(form))
+  const value = SETTINGS_FORMS[group].fromForm(formValues(form))
   // The picture for shared links is cut from its photograph as Store details is saved.
   const prepared = group === 'store' ? await withSharePicture(value) : { ok: true as const, value }
   if (!prepared.ok) return prepared
@@ -44,12 +45,13 @@ export async function saveSettingsAction(_previous: unknown, form: FormData): Pr
 }
 
 /**
- * The heading and message of an open shop that were refused, as the standard ones: nobody reads them,
- * and their fields are not on the screen, so they never keep it from opening. Null when there is none
- * left to replace.
+ * The heading and message that were refused and have no field on the screen, as the standard ones: neither is
+ * read while the shop is open, nor the heading while it takes no orders, so they never stop the status from
+ * being saved. Null when there is none left to replace.
  */
 function standardWords(status: { mode?: unknown; heading?: unknown; message?: unknown }, problems: Record<string, string> = {}): Record<string, string> | null {
-  if (status.mode !== 'open') return null
-  const words = Object.entries({ heading: STANDARD_HEADING, message: STANDARD_MESSAGES.paused }).filter(([name, standard]) => name in problems && status[name as 'heading'] !== standard)
+  if (status.mode === 'closed') return null
+  const unread = { heading: STANDARD_HEADING, ...(status.mode === 'open' ? { message: STANDARD_MESSAGES.paused } : {}) }
+  const words = Object.entries(unread).filter(([name, standard]) => name in problems && status[name as 'heading'] !== standard)
   return words.length ? Object.fromEntries(words) : null
 }

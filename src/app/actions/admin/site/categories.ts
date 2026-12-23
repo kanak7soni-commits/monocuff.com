@@ -2,6 +2,7 @@
 
 import { detailsFromForm } from '@/lib/admin-products'
 import { refused } from '@/lib/admin-result'
+import { textFields } from '@/lib/form-values'
 import { addCategory, addCategoryLink, moveCategory, removeCategory, setCategoryHidden, updateCategory } from '@/server/admin/site/categories'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { authorizeStaff } from '@/server/admin/session'
@@ -13,10 +14,7 @@ import { done, idField, RELOAD, versionField } from './shared'
  * its form was opened at (a newer one is refused with who saved it), except adding.
  */
 
-const text = (form: FormData, name: string) => {
-  const value = form.get(name)
-  return typeof value === 'string' ? value : ''
-}
+const text = (form: FormData, name: string) => textFields(form)[name] ?? ''
 const ticked = (form: FormData, name: string) => form.get(name) === 'on' || form.get(name) === 'true'
 
 /** Adds a category: `name`, `slug` (its address), `description`, `itemName`, `addToMenu`, `hidden`. Always for men (the shop sells men's clothing only). The result carries its `id` and `path`. */

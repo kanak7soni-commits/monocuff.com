@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ADMIN_HOME, ADMIN_PASSWORD, safeAdminPath } from '@/lib/admin-paths'
+import { formValues } from '@/lib/form-values'
 import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInStaff } from '@/server/admin/auth'
 import { createRecoveryCodes, recoverWithCode, type RecoverResult, type RecoveryCodesResult } from '@/server/admin/recovery'
 import { getStaff } from '@/server/admin/session'
@@ -73,7 +74,7 @@ export type RecoverState = Extract<RecoverResult, { ok: false }> & { email: stri
 
 /** Forgotten password: an owner's recovery code sets a new password and signs this browser in. */
 export async function recoverAction(_previous: RecoverState | null, form: FormData): Promise<RecoverState> {
-  const result = await recoverWithCode(Object.fromEntries(form), { userAgent: (await headers()).get('user-agent') })
+  const result = await recoverWithCode(formValues(form), { userAgent: (await headers()).get('user-agent') })
   if (!result.ok) return { ...result, email: String(form.get('email') ?? '').trim().slice(0, 254) }
   redirect(ADMIN_HOME)
 }

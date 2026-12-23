@@ -433,6 +433,14 @@ describe('written pages and the proxy’s lists', () => {
     expect(await readEditorialPaths()).toContain('/help/size-exchanges')
     expect((await readPublishedPages()).some((p) => p.href === '/help/size-exchanges')).toBe(true)
 
+    const again = document.blocks.map((block) => (block.type === 'h2' ? { ...block, id: 'the-same' } : block))
+    const headings = again.flatMap((block, at) => (block.type === 'h2' ? [at] : []))
+    expect(headings.length).toBeGreaterThan(1)
+    expect(await createPage(manager, { section: 'help', slug: 'one-link-twice', document: { ...document, blocks: again } })).toMatchObject({
+      ok: false,
+      fieldErrors: { [`blocks.${headings[1]}.id`]: 'Another heading on this page has this heading link. Enter a different one.' },
+    })
+
     const duplicate = await createPage(manager, { section: 'help', slug: 'size-exchanges', document })
     expect(duplicate.ok).toBe(false)
     if (!duplicate.ok) expect(duplicate.fieldErrors?.slug).toMatch(/\/help\/size-exchanges is already in use/)

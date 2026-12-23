@@ -5,9 +5,12 @@ import { blocksFor, blocksOnShop, pageFor, storyFor, type OffShop } from '@/cont
 import type { Block } from '@/content/types'
 import { addColumn, anchorFor, BLOCK_KINDS, blockExcerpt, blockName, markedWords, moveColumn, newBlock, productSlugsIn, removeColumn, storedListItem, storedTableRow } from '@/lib/site/block-editing'
 import { blockSchema, pageDocumentSchema } from '@/lib/site/content'
-import { blockFields } from '@/lib/site/copy-fields'
+import { checkCopy, problemsByField } from '@/lib/site/copy-checks'
+import { blockFields, pageFields, storyFields } from '@/lib/site/copy-fields'
+import { startingFacts } from '@/lib/site/facts'
 import { PAIRED_NOTE, sideNotes, wordingNotes } from '@/lib/site/side-checks'
 import { normaliseShownWhen, oneSide, scopeOf, shownIn, shownWhenLine } from '@/lib/sides'
+import { startingPages, startingStories } from '@/server/site/starting-content'
 
 /*
  * The pure parts of the written pages and journal editors (Site, Pages and Site, Journal): the
@@ -144,6 +147,18 @@ describe('the section editor’s helpers', () => {
     expect(anchorFor('Cuffs', ['cuffs', 'cuffs-2'])).toBe('cuffs-3')
     expect(anchorFor('')).toBe('section')
     expect(anchorFor('a'.repeat(90))).toHaveLength(56)
+  })
+
+  it('refuses a heading link that another heading of the page has, which a link would never reach', () => {
+    const facts = startingFacts
+    const said = (blocks: Block[]) => problemsByField(checkCopy(blockFields(blocks, 'blocks'), { facts }))
+    const cuffs: Block = { type: 'h2', text: 'Cuffs', id: 'cuffs' }
+    const untitled: Block = { type: 'h3', text: 'Collars' }
+    expect(said([cuffs, untitled, { type: 'h3', text: 'More on cuffs', id: 'cuffs-2' }, untitled])).toEqual({})
+    expect(said([cuffs, untitled, { type: 'h3', text: 'More on cuffs', id: 'cuffs' }, { type: 'h2', text: 'Care', id: 'care' }])).toEqual({ 'blocks.2.id': 'Another heading on this page has this heading link. Enter a different one.' })
+    // Every page and story the shop begins with has headings a link can reach.
+    for (const page of startingPages()) expect(problemsByField(checkCopy(pageFields(page.document), { facts })), page.href).toEqual({})
+    for (const story of startingStories()) expect(problemsByField(checkCopy(storyFields(story.document), { facts })), story.slug).toEqual({})
   })
 
   it('sums a section up in a line', () => {

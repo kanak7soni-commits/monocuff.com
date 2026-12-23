@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache'
 import type { AdminResult } from '@/lib/admin-result'
+import { textFields } from '@/lib/form-values'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 import { addStaff, changeStaffRole, deactivateStaff, reactivateStaff, resetStaffPassword, signOutStaffDevice, updateStaff, type WithPassword } from '@/server/admin/staff'
 
@@ -18,19 +19,12 @@ import { addStaff, changeStaffRole, deactivateStaff, reactivateStaff, resetStaff
 
 type Step<Extra extends object> = (staff: StaffViewer, input: Record<string, string>) => Promise<AdminResult<Extra>>
 
-/** The form's text fields, by name. */
-function fieldsOf(form: FormData): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [name, value] of form) if (typeof value === 'string' && !(name in out)) out[name] = value
-  return out
-}
-
 async function run<Extra extends object = object>(form: FormData, step: Step<Extra>): Promise<AdminResult<Extra>> {
   const access = await authorizeStaff('staff.manage')
   if (!access.ok) return access
   let result: AdminResult<Extra>
   try {
-    result = await step(access.staff, fieldsOf(form))
+    result = await step(access.staff, textFields(form))
   } catch (error) {
     console.error('[admin/staff] a change failed', error instanceof Error ? error.message : 'unknown error')
     return { ok: false, message: 'Your changes could not be saved. Please try again.' }
