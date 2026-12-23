@@ -70,6 +70,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   cache.tags = []
   jar.clear()
+  // The orders placed here give one mobile number: more in an hour than a customer may.
+  await db.delete(rateLimitHits)
   // Every test starts from the starting content.
   await loadStartingContent(db, { reset: true })
 })

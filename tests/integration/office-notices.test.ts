@@ -5,7 +5,7 @@ import { actor, deliver, nextAwb, orderOf, packAndShip, place, setStock, variant
 import { removeOfficeAddress, saveOfficeAddress } from '@/server/admin/office-notices'
 import { markReceived } from '@/server/admin/returns'
 import { db } from '@/server/db/client'
-import { officeNotices, orderLines, outbox, payments, returnLines, returns, staffActions } from '@/server/db/schema'
+import { officeNotices, orderLines, orders, outbox, payments, returnLines, returns, staffActions } from '@/server/db/schema'
 import { applyPaymentOutcome } from '@/server/orders'
 import { insertReturn } from '@/server/returns'
 
@@ -80,10 +80,16 @@ describe('the notices', () => {
     expect(due.body).toContain(`Return ${number} has been received.`)
   })
 
-  it('tell of a payment that arrives after its order was cancelled', async () => {
+  it('tell of a payment that arrives after its order was cancelled, or placed by another', async () => {
     const order = await place([{ id: oxford }], { method: 'card' })
-    const [payment] = await db.insert(payments).values({ orderId: order.id, provider: 'test', method: 'card', amount: order.total, status: 'expired', events: [] }).returning()
-    await applyPaymentOutcome(payment!.id, { kind: 'captured' })
-    expect((await notices('all@stitchford.com')).at(-1)!.body).toContain('Payment received after the order was cancelled.')
+    const late = async () => {
+      const [payment] = await db.insert(payments).values({ orderId: order.id, provider: 'test', method: 'card', amount: order.total, status: 'expired', events: [] }).returning()
+      await applyPaymentOutcome(payment!.id, { kind: 'captured' })
+      return (await notices('all@stitchford.com')).at(-1)!.body
+    }
+    expect(await late()).toContain('Payment received for an order already placed.')
+    // As its time to pay runs out: cancelled, and never placed.
+    await db.update(orders).set({ status: 'cancelled', placedAt: null }).where(eq(orders.id, order.id))
+    expect(await late()).toContain('Payment received after the order was cancelled.')
   })
 })
