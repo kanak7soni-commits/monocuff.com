@@ -130,5 +130,5 @@ export function wordingLabel(title: string, label: string): string {
 
 /** "Thank you, Kabir": the heading of the order confirmation with the customer's first name after it, whatever mark the heading ends with. */
 export function thanksByName(heading: string, firstName: string): string {
-  return firstName ? `${heading.replace(/[\s.,:;!]+$/, '')}, ${firstName}` : heading
+  return firstName ? `${heading.replace(/[\s.,:;!?…]+$/, '')}, ${firstName}` : heading
 }

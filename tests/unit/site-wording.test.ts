@@ -66,6 +66,7 @@ describe('the standard wording', () => {
     expect(thanksByName(words.order.heading, '')).toBe('Thank you')
     expect(thanksByName('Thank you for your order.', 'Kabir')).toBe('Thank you for your order, Kabir')
     expect(thanksByName('Thank you for your order.', '')).toBe('Thank you for your order.')
+    for (const mark of ['!', '…', ' ,', '?']) expect(thanksByName(`Thank you${mark}`, 'Kabir'), mark).toBe('Thank you, Kabir')
   })
 
   it('names each text by the label it has on the screen, in the history too', () => {
