@@ -79,7 +79,7 @@ async function CustomerOffice({ params }: { params: Params }) {
   const name = displayName(customer)
   const guest = customer.kind === 'guest'
   const theirs = guest ? customer.guestOrders : customer.orders
-  const lastOrder = theirs[0]
+  const lastOrder = theirs.find((o) => o.source !== 'replacement')
   const whatsapp = offersWhatsapp(settings)
   const canEdit = can(staff.role, 'customers.edit')
   const emailShared = canEdit && (await sharesEmail(customer))

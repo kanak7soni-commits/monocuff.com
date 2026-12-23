@@ -125,4 +125,27 @@ describe('a complaint', () => {
     expect(await correct(minute)).toEqual({ ok: true, message: 'Changes saved.' })
     expect(await sent(email, 'complaint-acknowledged')).toHaveLength(2)
   })
+
+  it('promises no day for the answer once that day has gone', async () => {
+    const neha = await actor('assistant')
+    const email = 'late@example.in'
+    const long = istDateTimeValue(new Date(Date.now() - 45 * 86_400_000))
+    expect(await recordComplaint(neha, input({ email, received: long, acknowledge: 'on' }))).toMatchObject({ ok: true, number: 'GR-0005' })
+    const [told] = await sent(email, 'complaint-acknowledged')
+    expect(told!.body).toContain('We have received your complaint to Stitchford. Your reference number is GR-0005. To check its status, please contact us and quote this number.')
+    expect(told!.body).not.toContain('We will answer it by')
+    // Received earlier still: the customer knows all there is to tell.
+    const seen = async () => complaintSeen((await getComplaint('GR-0005'))!)
+    const earlier = istDateTimeValue(new Date(Date.now() - 50 * 86_400_000))
+    expect(await updateComplaint(neha, input({ number: 'GR-0005', email, received: earlier, seen: await seen() }))).toEqual({ ok: true, message: 'Changes saved.' })
+    // In truth received an hour ago: now there is a day to promise.
+    expect(await updateComplaint(neha, input({ number: 'GR-0005', email, seen: await seen() }))).toEqual({
+      ok: true,
+      message: 'Changes saved. A message is queued for the customer, with the reference number and the date of the answer.',
+    })
+    expect(await sent(email, 'complaint-acknowledged')).toHaveLength(2)
+    // Recorded first and acknowledged later: staff read what the customer is told.
+    expect(await recordComplaint(neha, input({ email, received: long }))).toMatchObject({ ok: true, number: 'GR-0006' })
+    expect(await acknowledgeComplaint(neha, { number: 'GR-0006' })).toEqual({ ok: true, message: 'Complaint acknowledged. A message is queued for the customer, with the reference number.' })
+  })
 })

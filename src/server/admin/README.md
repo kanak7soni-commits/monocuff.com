@@ -285,7 +285,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   details. `price-words.ts` holds what the office says about it.
 - **Sales** (`sales.ts`, src/lib/sale.ts, src/server/sale-dates.ts): `setSale` reduces several products
   by a percentage (to the whole rupee) or to one price, now or between two moments (Indian time);
-  `endSale` and `clearSaleDates` undo it. A sale to come waits in `products.next_sale_price` and
+  `endSale` and `clearSaleDates` undo it. Each form sends the prices and sales its page showed (`saleSeen`, by
+  product in one field: `seenOfEach`), and a product changed since is left as it is. A sale to come waits in `products.next_sale_price` and
   `sale_starts_at`, an end in `sale_ends_at`; there is no scheduled job. Whoever reads prices settles
   what is due first (`settleSales`, `settleProduct`: `recordPrice` dated at the boundary, so the "was"
   rule and the record hold), and a cached read that shows a price takes `priceLife()` instead of
@@ -424,7 +425,9 @@ Track an order read the order at request time and show the new state on their ne
   nothing is saved: `changedSince` (changed-since.ts) answers `conflict: true` with who and when, and the
   dialog shows it with Open latest version. So an old page never puts an old value back, or takes an item
   away twice. Issue refund sends what could be refunded when it was opened: once somebody else has refunded the
-  order, a second refund is given only from the latest version.
+  order, a second refund is given only from the latest version. Mark as packed and Dispatch, on the order's page
+  and for several orders, send what is in the parcel and where it goes (`parcelSeen`): a parcel put together
+  from an old page is not marked as packed or sent.
 - **Whether the customer is told** is said by one helper, in every dialog before a step and in every
   answer after it: `customerTold` (src/lib/updates.ts; `customersTold` for orders dispatched together;
   in the steps `toldAfter`, and `toldWhenAsked` where Notify the customer can be unticked, order-step.ts).
@@ -559,7 +562,9 @@ Track an order read the order at request time and show the new state on their ne
   orders or returns (order-export.ts; columns and safe cells in src/lib/office-downloads.ts). `/admin/orders/gst` shows a
   month's GST and `/admin/orders/gst/export` its two files, invoices and credit notes, each by the date it
   was issued (gst.ts). Orders paid in test mode are left out and counted. `/admin/sales/export` (`figures.view`)
-  gives the sales of its dates by product, or by day or month (`part=date`).
+  gives the sales of its dates by product, or by day or month (`part=date`). A link to a download has no
+  `download` attribute: signed out, it leads to the sign-in page, and from there to the screen it is on
+  (`adminPageOf`, src/lib/admin-paths.ts).
 
 ## Discounts (discounts.ts, src/lib/admin-discounts.ts)
 

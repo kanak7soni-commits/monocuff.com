@@ -8,7 +8,8 @@ import { setSaleAction, type BulkResult } from '@/app/actions/admin/bulk'
 import { discountDates, readPeriod } from '@/lib/admin-discounts'
 import { countLabel } from '@/lib/admin-format'
 import type { ProductOutcome } from '@/lib/admin-result'
-import { MAX_SALE_PERCENT, NEW_SALE, readSaleOffer, saleOutcome, salePriceOf, saleProblem, type SaleFormValue } from '@/lib/sale'
+import { formatINR } from '@/lib/money'
+import { MAX_SALE_PERCENT, NEW_SALE, readSaleOffer, saleOutcome, salePriceOf, saleProblem, saleSeen, type SaleFormValue } from '@/lib/sale'
 import type { SaleCandidate } from '@/server/admin/sales'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { DataTable } from '@/ui/admin/DataTable'
@@ -43,7 +44,7 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
     },
   })
   const { offer } = readSaleOffer(value)
-  const { startsAt } = readPeriod(value)
+  const { startsAt, endsAt } = readPeriod(value)
   const rows = products.map((product) => {
     const salePrice = offer && product.regular ? salePriceOf(product.regular, offer) : null
     const problem = salePrice === null ? null : saleProblem(product, salePrice, startsAt)
@@ -85,6 +86,8 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
     <OfficeForm onSubmit={form.onSubmit} noValidate className={catalogue.form}>
       {failed.length ? <NotChanged outcomes={failed} onClose={() => setFailed([])} /> : null}
       <input type="hidden" name="products" value={products.map((p) => p.slug).join(',')} />
+      {/* What this page shows of each, so a sale set by a colleague meanwhile is not replaced unseen. */}
+      <input type="hidden" name="seen" value={JSON.stringify(Object.fromEntries(products.map((p) => [p.slug, saleSeen(p)])))} />
       <fieldset disabled={form.pending} className={discounts.choices}>
         <legend>Reduction</legend>
         <Radio name="kind" value="percent" checked={value.kind === 'percent'} onChange={() => setValue((v) => ({ ...v, kind: 'percent' }))} label="Percentage" hint="Taken off each product’s own price, to the nearest rupee." />
@@ -95,7 +98,7 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
       </div>
       <div className={catalogue.group}>
         <h2 className={catalogue.groupTitle}>Dates</h2>
-        <p className={catalogue.groupText}>Times are Indian Standard Time. Without a start date, the sale starts as soon as you save it. Without an end date, it continues until you end it.</p>
+        <p className={catalogue.groupText}>Times are Indian Standard Time. Without a start date, the sale starts as soon as you save it. Without an end date, it continues until you end it or set another sale.</p>
         <div className={catalogue.pair}>
           {field('startDate', 'Start date', { type: 'date', optional: true })}
           {field('startTime', 'Start time', { type: 'time', optional: true, hint: 'Leave blank for the start of the day.' })}
@@ -143,6 +146,17 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
                 return (
                   <>
                     <Typeset text={priceOutcome({ name: product.name, price: product.regular, salePrice, priorPrice, lowest, state: priceState(product) })} />
+                    {product.onSale ? (
+                      <span className={styles.replaces}>
+                        Replaces its current sale at <span className="price">{formatINR(product.price)}</span>.
+                        {endsAt ? (
+                          <>
+                            {' '}
+                            When this sale ends, the price returns to <span className="price">{formatINR(product.regular)}</span>.
+                          </>
+                        ) : null}
+                      </span>
+                    ) : null}
                     {product.next ? <span className={styles.replaces}>Replaces the sale set to start: {discountDates({ startsAt: product.next.startsAt, endsAt: null }, now)}.</span> : null}
                   </>
                 )

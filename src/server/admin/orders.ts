@@ -29,7 +29,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { cashToCollect, collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, returnsFromAccount, type CollectedAs, type OrderSource } from '@/lib/office-orders'
-import { itemsSeen } from '@/lib/order-changes'
+import { itemsSeen, parcelSeen } from '@/lib/order-changes'
 import { isRunningLate, statusName } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
 import { currentScans, isCurrentParcel, isLateScan, stateAfter, type ParcelState } from '@/lib/parcels'
@@ -86,6 +86,7 @@ import {
   optionalArrivalField,
   ORDER_NOT_FOUND,
   orderIs,
+  parcelChangedSince,
   orderNumber,
   recipientOf,
   seenField,
@@ -183,6 +184,8 @@ export interface OrderListRow {
   estimatedDelivery: string
   /** Its delivery date has passed, and it has not been delivered. */
   late: boolean
+  /** What is in its parcel and on its label (parcelSeen): sent back with Mark as packed and Mark as dispatched. */
+  seenParcel: string
 }
 
 /** The filters an address holds (/admin/orders?status=…): the list, its download and what is printed from it read them alike. */
@@ -304,7 +307,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
         total: orders.total,
         deliveryFee: orders.deliveryFee,
         codFee: orders.codFee,
-        items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
+        lines: sql<{ id: number; size: string; quantity: number }[]>`(select coalesce(json_agg(json_build_object('id', ol.id, 'size', ol.size, 'quantity', ol.quantity)), '[]') from order_lines ol where ol.order_id = "orders"."id")`,
         refundOwed: sql<boolean>`${refundOwedCondition()}`,
         held: sql<boolean>`${onHold}`,
         holdReason: orders.holdReason,
@@ -336,7 +339,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
       total: r.total,
       deliveryFee: r.deliveryFee,
       codFee: r.codFee,
-      items: Number(r.items),
+      items: r.lines.reduce((sum, line) => sum + line.quantity, 0),
       refundOwed: Boolean(r.refundOwed),
       held: Boolean(r.held),
       holdReason: r.holdReason,
@@ -345,6 +348,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
       whatsapp: r.whatsapp,
       estimatedDelivery: r.estimatedDelivery,
       late: isRunningLate(r, now),
+      seenParcel: parcelSeen(r, r.lines),
     })),
     total: counted?.total ?? 0,
   }
@@ -473,7 +477,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
             email: users.email,
             mobile: users.mobile,
             whatsapp: users.marketingWhatsappConsentAt,
-            orders: sql<number>`(select count(*) from orders o where o.user_id = "users"."id" and o.placed_at is not null)::int`,
+            orders: sql<number>`(select count(*) from orders o where o.user_id = "users"."id" and o.placed_at is not null and o.source <> 'replacement')::int`,
           })
           .from(users)
           .where(eq(users.id, order.userId))
@@ -515,9 +519,13 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
 
 /* ───────────────────────── Mark packed ───────────────────────── */
 
-const packSchema = z.object({ number: orderNumber })
+const packSchema = z.object({
+  number: orderNumber,
+  /** The parcel the page showed (parcelSeen). */
+  seenParcel: seenField,
+})
 
-/** Mark packed: a confirmed order is packed and waits for the courier. Needs orders.fulfil. */
+/** Mark packed: a confirmed order, with the items and the address the page showed, is packed and waits for the courier. Needs orders.fulfil. */
 export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
   if (no) return no
@@ -528,8 +536,8 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
     if (!order) return refused(ORDER_NOT_FOUND)
     if (order.status === 'packed') return refused(`Order ${order.number} is already packed.`)
     if (order.status !== 'confirmed') return refused(`${orderIs(order)}, so it cannot be packed.`)
-    const held = heldRefusal(order)
-    if (held) return held
+    const wrong = heldRefusal(order) ?? (await parcelChangedSince(tx, order, parsed.data.seenParcel))
+    if (wrong) return wrong
     await tx.update(orders).set({ status: 'packed', packedAt: new Date() }).where(eq(orders.id, order.id))
     // An order packed before keeps the invoice it was given then; a replacement has a delivery note instead.
     const invoice = order.invoiceNumber ? null : await issueInvoice(tx, order.id)
@@ -547,8 +555,9 @@ const shipSchema = z.object({
   // The shop's own delivery needs no tracking number; a courier's does.
   awb: z.string().trim().max(60).optional().transform((v) => normaliseAwb(v ?? '')),
   arrives: arrivalField,
-  /** The delivery date the page showed. */
+  /** The delivery date and the parcel the page showed (parcelSeen). */
   seen: seenField,
+  seenParcel: seenField,
   /** When the courier collected it, when that was earlier than now. */
   collectedAt: z.string().trim().optional(),
   // Asked for only while the courier's own delivery codes are used (Settings, Delivery).
@@ -613,7 +622,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as dispatched.`)
     const held = heldRefusal(order)
     if (held) return held
-    const wrong = (await dateChangedSince(tx, order, input)) ?? checkArrival(input.arrives, now, order.estimatedDelivery)
+    const wrong = (await parcelChangedSince(tx, order, input.seenParcel)) ?? (await dateChangedSince(tx, order, input)) ?? checkArrival(input.arrives, now, order.estimatedDelivery)
     if (wrong) return wrong
     const [before] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (before && isCurrentParcel(before)) return refused(`Order ${order.number} has already been dispatched. Please reload the page.`)

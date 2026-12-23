@@ -99,7 +99,7 @@ async function Sales({ searchParams }: { searchParams: Promise<SearchParamsRecor
         description={products.length ? 'Open a product for its colours and sizes.' : undefined}
         actions={
           products.length ? (
-            <a href={download('product')} download>
+            <a href={download('product')}>
               Download sales by product
             </a>
           ) : null
@@ -124,7 +124,7 @@ async function Sales({ searchParams }: { searchParams: Promise<SearchParamsRecor
         <AdminSection
           title={by === 'day' ? 'By day' : 'By month'}
           actions={
-            <a href={download('date')} download>
+            <a href={download('date')}>
               Download sales by {by}
             </a>
           }

@@ -18,6 +18,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import styles from './stock.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
 import { getShopScope } from '@/server/site/sides'
+import { getShopStatus } from '@/server/shop-status'
 
 export const metadata: Metadata = { title: 'Stock' }
 
@@ -62,7 +63,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
   const all = param(params, 'all') === '1'
   const sort = sortParam(params, STOCK_SORTS, { key: 'product', dir: 'asc' })
   const page = pageParam(params)
-  const [{ rows, total }, counts, scope, low] = await Promise.all([listStock({ q, state, product, all, sort, page }), stockCounts(), getShopScope(), officeLowStock()])
+  const [{ rows, total }, counts, scope, low, shop] = await Promise.all([listStock({ q, state, product, all, sort, page }), stockCounts(), getShopScope(), officeLowStock(), getShopStatus()])
   const mayAdjust = can(staff.role, 'stock.adjust')
   const active = [q, all ? 'all' : null].filter(Boolean).length
   const count = (view: StockState | null) => (view ? ` (${counts[view].toLocaleString('en-IN')})` : '')
@@ -174,6 +175,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                       toPack={r.toPack}
                       waiting={r.waiting - r.waitingForSms}
                       inShop={r.productStatus === 'active' && r.offered}
+                      shopOpen={shop.mode === 'open'}
                       title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}
                     />
                       <Link href={`/admin/products/${r.productSlug}/stock`} prefetch={false} className={styles.oneWord}>

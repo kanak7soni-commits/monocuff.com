@@ -7,7 +7,7 @@ import type { ProductOutcome } from '@/lib/admin-result'
 import type { GstRule } from '@/lib/gst'
 import { formatINR, type Paise } from '@/lib/money'
 import type { OfferedPrice } from '@/lib/prior-price'
-import { saleEnd, salePriceOf, saleProblem, type SaleInput, type SaleProduct } from '@/lib/sale'
+import { saleEnd, salePriceOf, saleProblem, saleSeen, type SaleInput, type SaleProduct, type SaleToCome } from '@/lib/sale'
 import { db } from '../db/client'
 import { categories, products } from '../db/schema'
 import { recordedPrices, recordPrice } from '../price-history'
@@ -32,17 +32,35 @@ export async function forEachProduct(slugs: readonly string[], change: (slug: st
   return outcomes
 }
 
-/** Sets one sale on each product: at once, or ready to start at its time. */
-export async function setSale(staff: Staff, slugs: readonly string[], { offer, startsAt, endsAt }: SaleInput): Promise<ProductOutcome[]> {
+/** The prices of a product as Set a sale shows them: now, and in the sale to come. */
+function pricesNow(product: typeof products.$inferSelect) {
+  const { price: regular, salePrice } = officePrices(product)
+  const next: SaleToCome | null = product.nextSalePrice !== null && product.saleStartsAt ? { price: product.nextSalePrice, startsAt: product.saleStartsAt, endsAt: product.saleEndsAt } : null
+  return {
+    regular,
+    price: salePrice ?? regular,
+    onSale: salePrice !== null,
+    endsAt: saleEnd(product),
+    next,
+  }
+}
+
+/**
+ * Sets one sale on each product: at once, or ready to start at its time. `seen` is what the page showed of
+ * each (`saleSeen`): one whose price or sale has changed since is refused, and the page shows it as it is now.
+ */
+export async function setSale(staff: Staff, slugs: readonly string[], { offer, startsAt, endsAt }: SaleInput, seen?: Readonly<Record<string, string>>): Promise<ProductOutcome[]> {
   return forEachProduct(slugs, (slug) =>
     db.transaction(async (tx) => {
       const product = await lockProduct(tx, slug)
       if (!product) return { name: slug, ok: false, message: 'It could not be found.' }
       const { name } = product
       if (!can(staff.role, 'products.price')) return { name, ok: false, message: MAY_NOT }
+      const now = pricesNow(product)
+      if (seen && seen[slug] !== saleSeen(now)) return { name, ok: false, message: 'Its price or sale has changed since you opened this page. Check the prices below, then set the sale again.' }
       const before = officePrices(product)
       const salePrice = salePriceOf(before.price, offer)
-      const problem = saleProblem({ regular: before.price, onSale: before.salePrice !== null, endsAt: saleEnd(product) }, salePrice, startsAt)
+      const problem = saleProblem(now, salePrice, startsAt)
       if (problem) return { name, ok: false, message: problem }
       const dates = discountDates({ startsAt, endsAt }, new Date())
       if (startsAt) {
@@ -64,14 +82,22 @@ export async function setSale(staff: Staff, slugs: readonly string[], { offer, s
   )
 }
 
-/** Ends the sale each product is in, at its regular price again. A sale to come stays set. */
-export async function endSale(staff: Staff, slugs: readonly string[]): Promise<ProductOutcome[]> {
+/** The refusal of a step whose page showed another price or sale of the product (`seen`: `saleSeen` of each, by address), or null. */
+function saleChangedSince(product: typeof products.$inferSelect, seen: Readonly<Record<string, string>> | undefined): Omit<ProductOutcome, 'slug'> | null {
+  if (!seen || seen[product.slug] === saleSeen(pricesNow(product))) return null
+  return { name: product.name, ok: false, conflict: true, message: `The price or sale of ${product.name} has changed since you opened this page.` }
+}
+
+/** Ends the sale each product is in, at its regular price again. A sale to come stays set, and one a colleague has set since the page was opened (`seen`) goes on. */
+export async function endSale(staff: Staff, slugs: readonly string[], seen?: Readonly<Record<string, string>>): Promise<ProductOutcome[]> {
   return forEachProduct(slugs, (slug) =>
     db.transaction(async (tx) => {
       const product = await lockProduct(tx, slug)
       if (!product) return { name: slug, ok: false, message: 'It could not be found.' }
       const { name } = product
       if (!can(staff.role, 'products.price')) return { name, ok: false, message: MAY_NOT }
+      const changed = saleChangedSince(product, seen)
+      if (changed) return changed
       const before = officePrices(product)
       if (before.salePrice === null) return { name, ok: true, message: 'It is not on sale.' }
       if (!product.saleStartsAt) await tx.update(products).set({ saleEndsAt: null }).where(eq(products.id, product.id))
@@ -82,14 +108,19 @@ export async function endSale(staff: Staff, slugs: readonly string[]): Promise<P
   )
 }
 
-/** Cancels a sale that has not started, or removes the time a sale ends by itself. The price now stays. */
-export async function clearSaleDates(staff: Staff, slug: string): Promise<ProductOutcome> {
+/**
+ * Cancels a sale that has not started, or removes the time a sale ends by itself. The price now stays.
+ * Which of the two is the page's (`seen`): a sale that has started since is not left to go on without an end.
+ */
+export async function clearSaleDates(staff: Staff, slug: string, seen?: Readonly<Record<string, string>>): Promise<ProductOutcome> {
   const [outcome] = await forEachProduct([slug], () =>
     db.transaction(async (tx) => {
       const product = await lockProduct(tx, slug)
       if (!product) return { name: slug, ok: false, message: 'It could not be found.' }
       const { name } = product
       if (!can(staff.role, 'products.price')) return { name, ok: false, message: MAY_NOT }
+      const changed = saleChangedSince(product, seen)
+      if (changed) return changed
       const scheduled = product.saleStartsAt !== null
       if (!scheduled && !product.saleEndsAt) return { name, ok: true, message: `${name} has no sale dates.` }
       await tx.update(products).set({ nextSalePrice: null, saleStartsAt: null, saleEndsAt: null }).where(eq(products.id, product.id))
@@ -111,7 +142,7 @@ export interface SaleCandidate extends SaleProduct {
   /** Its category is hidden from the shop, and the product with it (STITCHFORD.md §4.6). */
   categoryHidden: boolean
   /** The sale to come it already has, which a new one replaces. */
-  next: { price: Paise; startsAt: Date } | null
+  next: SaleToCome | null
   gstRule: GstRule
   history: OfferedPrice[]
 }
@@ -123,7 +154,6 @@ export async function saleCandidates(slugs: readonly string[]): Promise<SaleCand
   const [rows, pictures] = await Promise.all([db.select().from(products).where(inArray(products.slug, [...new Set(slugs)])), pickedProducts(slugs)])
   const found = await Promise.all(
     rows.map(async (row): Promise<SaleCandidate> => {
-      const { price, salePrice } = officePrices(row)
       const picked = pictures.find((p) => p.slug === row.slug)
       return {
         slug: row.slug,
@@ -131,12 +161,8 @@ export async function saleCandidates(slugs: readonly string[]): Promise<SaleCand
         image: picked?.image ?? null,
         status: row.status,
         categoryHidden: Boolean(picked?.hiddenWith),
-        regular: price,
-        price: salePrice ?? price,
-        onSale: salePrice !== null,
+        ...pricesNow(row),
         priorPrice: row.priorPrice,
-        endsAt: saleEnd(row),
-        next: row.nextSalePrice !== null && row.saleStartsAt ? { price: row.nextSalePrice, startsAt: row.saleStartsAt } : null,
         gstRule: row.gstRule,
         history: (await recordedPrices(db, row.id)).map(({ price, from, until }) => ({ price, from, until })),
       }
@@ -154,8 +180,10 @@ export interface SaleRow {
   regular: Paise
   salePrice: Paise | null
   priorPrice: Paise | null
-  next: { price: Paise; startsAt: Date; endsAt: Date | null } | null
+  next: SaleToCome | null
   endsAt: Date | null
+  /** What its buttons send back (`saleSeen`). */
+  seen: string
 }
 
 export async function listSales(): Promise<SaleRow[]> {
@@ -167,8 +195,8 @@ export async function listSales(): Promise<SaleRow[]> {
     .where(or(isNotNull(products.compareAtPrice), isNotNull(products.saleStartsAt)))
     .orderBy(asc(products.name))
   return rows.map(({ product, categoryHidden }) => {
-    const { price, salePrice } = officePrices(product)
-    const next = product.nextSalePrice !== null && product.saleStartsAt ? { price: product.nextSalePrice, startsAt: product.saleStartsAt, endsAt: product.saleEndsAt } : null
-    return { slug: product.slug, name: product.name, status: product.status, categoryHidden, regular: price, salePrice, priorPrice: product.priorPrice, next, endsAt: saleEnd(product) }
+    const now = pricesNow(product)
+    const { regular, price, onSale, next, endsAt } = now
+    return { slug: product.slug, name: product.name, status: product.status, categoryHidden, regular, salePrice: onSale ? price : null, priorPrice: product.priorPrice, next, endsAt, seen: saleSeen(now) }
   })
 }

@@ -6,12 +6,13 @@ import { daysBetween, istDateTime, istDateValue, istDayStart, orderStands } from
 import { refused, type AdminFailure } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
+import { parcelSeen } from '@/lib/order-changes'
 import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
 import { dispatchScan } from '@/lib/parcels'
 import { customerTold, isReached } from '@/lib/updates'
 import { customerReach, returnReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
-import { orders, users, type TrackingEvent } from '../db/schema'
+import { orderLines, orders, users, type TrackingEvent } from '../db/schema'
 import type { OrderRecipient } from '../messages'
 import { getSettings } from '../site'
 import { changedSince as changedSinceOpened } from './changed-since'
@@ -74,6 +75,8 @@ export const seenField = z.string().optional()
 export const DETAIL_STEPS = ['order.details_changed', 'order.shipped', 'order.tracking_added', 'order.out_for_delivery', 'order.delivery_attempted', 'order.tracking_removed', 'order.lost'] as const
 export const ITEM_STEPS = ['order.item_cancelled', 'order.size_changed'] as const
 export const PARCEL_STEPS = ['order.parcel_changed', 'order.shipped'] as const
+/** The steps that change what goes into an order's parcel, or what its label says. */
+const CONTENT_STEPS = ['order.details_changed', ...ITEM_STEPS] as const
 
 /** The refusal for a form on an order's page that was opened before the change it would undo (./changed-since.ts). */
 export const changedSince = (tx: Tx, order: OrderRow, steps: readonly string[]): Promise<AdminFailure> => changedSinceOpened(tx, 'order', order.number, steps)
@@ -82,6 +85,17 @@ export const changedSince = (tx: Tx, order: OrderRow, steps: readonly string[]):
 export async function dateChangedSince(tx: Tx, order: OrderRow, input: { arrives: string; seen?: string }): Promise<AdminFailure | null> {
   if (input.seen === undefined || input.seen === order.estimatedDelivery || input.arrives === order.estimatedDelivery) return null
   return { ...(await changedSince(tx, order, DETAIL_STEPS)), fieldErrors: { arrives: `The delivery date is now ${arrivalLabel(order.estimatedDelivery)}.` } }
+}
+
+/**
+ * The same for the parcel as staff packed it and wrote its label, from what the page showed
+ * (`seenParcel`): with a size or an address changed since, the wrong item would be sent, or to the
+ * wrong place.
+ */
+export async function parcelChangedSince(tx: Tx, order: OrderRow, seenParcel: string | undefined): Promise<AdminFailure | null> {
+  if (seenParcel === undefined) return null
+  const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id))
+  return seenParcel === parcelSeen(order, lines) ? null : changedSince(tx, order, CONTENT_STEPS)
 }
 
 /** Updates go by email, and by WhatsApp when the customer chose it for this order or for their account, otherwise by SMS. */

@@ -15,6 +15,7 @@ import { recordCourierPayment, removeCourierPayment } from '@/server/admin/couri
 import { cancelItem, changeItemSize, correctOrder, holdOrder, markPaidAnotherWay, releaseHold, removeOrderNote } from '@/server/admin/order-changes'
 import { changeParcel, markReturnedToUs, recordAttempt, removeTrackingUpdate, reportLost, undoDelivered, undoPacked } from '@/server/admin/order-parcels'
 import { issueRefund, payRefund, withdrawRefund } from '@/server/admin/refunds'
+import { seenOfEach } from '@/server/admin/seen-of-each'
 import { authorizeStaff } from '@/server/admin/session'
 import type { Permission } from '@/server/admin/permissions'
 import type { StaffViewer } from '@/server/admin/session'
@@ -30,7 +31,7 @@ import type { StaffViewer } from '@/server/admin/session'
  * Every action has the ConfirmDialog's shape: (previous result, the form's fields) → result.
  */
 
-const dispatchRows = z.array(z.object({ number: z.string(), carrier: z.string(), awb: z.string(), arrives: z.string(), seen: z.string().optional(), code: z.string().optional() })).max(MOST_AT_ONCE)
+const dispatchRows = z.array(z.object({ number: z.string(), carrier: z.string(), awb: z.string(), arrives: z.string(), seen: z.string().optional(), seenParcel: z.string().optional(), code: z.string().optional() })).max(MOST_AT_ONCE)
 
 type Step = (staff: StaffViewer, input: Record<string, string>) => Promise<AdminResult>
 
@@ -209,8 +210,10 @@ const NOT_SAVED = 'Your changes could not be saved. Please try again.'
 export async function markManyPackedAction(form: FormData): Promise<TogetherResult> {
   const access = await authorizeStaff('orders.fulfil')
   if (!access.ok) return access
+  const seen = seenOfEach.safeParse(form.get('seen'))
+  if (!seen.success) return { ok: false, message: 'Please reload the page and try again.' }
   try {
-    const result = await markManyPacked(access.staff, numbersFrom(String(form.get('orders') ?? '')) ?? [])
+    const result = await markManyPacked(access.staff, numbersFrom(String(form.get('orders') ?? '')) ?? [], seen.data)
     refresh()
     return result
   } catch (error) {

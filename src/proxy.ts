@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_RECOVER, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
+import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_RECOVER, ADMIN_SIGN_IN, adminPageOf, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
 import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
@@ -391,10 +391,10 @@ async function adminResponse(request: NextRequest): Promise<NextResponse> {
   const signInPage = path === ADMIN_SIGN_IN || path === ADMIN_RECOVER
   const staff = session?.found?.staff ?? null
   let goTo: string | null = null
-  if (pageLoad && session && !staff && !signInPage) goTo = adminSignInHref(`${pathname}${search}`)
+  if (pageLoad && session && !staff && !signInPage) goTo = adminSignInHref(adminPageOf(`${pathname}${search}`))
   if (pageLoad && staff) {
     if (signInPage) goTo = safeAdminPath(request.nextUrl.searchParams.get('next'))
-    else if (staff.mustChangePassword && path !== ADMIN_PASSWORD) goTo = `${ADMIN_PASSWORD}?next=${encodeURIComponent(safeAdminPath(`${pathname}${search}`))}`
+    else if (staff.mustChangePassword && path !== ADMIN_PASSWORD) goTo = `${ADMIN_PASSWORD}?next=${encodeURIComponent(safeAdminPath(adminPageOf(`${pathname}${search}`)))}`
     else if (path === ADMIN_NO_ACCESS) {
       // An old link to the page that says a section is not part of the role, for a role that has it now.
       const asked = ADMIN_SECTIONS.find((s) => s.key === request.nextUrl.searchParams.get('section'))

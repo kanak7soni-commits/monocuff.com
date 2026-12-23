@@ -240,7 +240,7 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
         <tbody role="rowgroup">
           {orders.map((order) => {
             const notes = returnNotes(order)
-            const one = order.returnable.length === 1 && order.returnable[0]!.quantity === 1 ? order.returnable[0]! : null
+            const back = order.returnsOpen ? takenBack(order) : null
             return (
               <tr role="row" key={order.id} className={styles.tr}>
                 <th role="rowheader" scope="row" className={styles.cellOrder}>
@@ -278,13 +278,15 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
                 </td>
                 <td role="cell" className={styles.cellActions}>
                   <span className={styles.actionList}>
-                    {order.returnsOpen && order.returnable.length ? (
+                    {back ? (
                       <>
                         <Link href={`/account/orders/${order.number}/return`}>
-                          {one ? `Return the ${shortName(one.name)}` : 'Return items'}
-                          {one ? null : <span className="visually-hidden"> from order {order.number}</span>}
+                          {back.one ? `${back.verb} the ${shortName(back.one.name)}` : `${back.verb} items`}
+                          {back.one ? null : <span className="visually-hidden"> from order {order.number}</span>}
                         </Link>
-                        <span className={styles.statusNote}>Returns accepted until {formatDayMonth(order.returnsCloseOn!)}</span>
+                        <span className={styles.statusNote}>
+                          {back.verb === 'Return' ? 'Returns' : 'Exchanges'} accepted until {formatDayMonth(order.returnsCloseOn!)}
+                        </span>
                       </>
                     ) : null}
                     {order.invoice ? (
@@ -301,6 +303,16 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
       </table>
     </section>
   )
+}
+
+/**
+ * What the list offers to take back from an order: the items sold with returns; else those sold for
+ * exchange only, while exchanges are offered; else nothing: an order of items that are not returnable
+ * says on its own page when one can still be sent back (`limitedOrderSentence`).
+ */
+function takenBack({ returnable, returnTerms: terms }: AccountOrder) {
+  const pick = (items: AccountOrder['returnable'], verb: 'Return' | 'Exchange') => (items.length ? { verb, one: items.length === 1 && items[0]!.quantity === 1 ? items[0]! : null } : null)
+  return pick(returnable.filter((l) => !l.noReturns && !l.exchangeOnly), 'Return') ?? (terms.exchanges ? pick(returnable.filter((l) => !l.noReturns && l.exchangeOnly), 'Exchange') : null)
 }
 
 const SIGN_IN_WORDS: Record<SignsInWith, string> = { mobile: 'mobile number', email: 'email address' }

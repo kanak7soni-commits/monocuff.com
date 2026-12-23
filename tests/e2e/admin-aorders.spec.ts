@@ -478,6 +478,7 @@ test.describe('more that staff do with orders', () => {
     await items.getByLabel('Search items').fill('Poplin Shirt Grey')
     await items.getByRole('list', { name: 'Sizes of the Poplin Shirt, Grey' }).getByRole('button', { name: /^(M|L|XL)\b.*in stock$/ }).first().click()
     await items.getByRole('button', { name: 'Continue with 1 item' }).click()
+    await expect(items).toBeHidden()
 
     const payment = form.getByRole('group', { name: 'How the order is paid' })
     await expect(payment.getByRole('radio', { name: 'Cash on delivery' })).toBeChecked()

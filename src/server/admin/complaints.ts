@@ -6,7 +6,7 @@ import { formatFullDate, istDay } from '@/lib/dates'
 import { istDateTime } from '@/lib/admin-orders'
 import { pageWindow } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
-import { answerBy, COMPLAINT_CHANNELS, complaintNumberFor, complaintSeen, isComplaintNumber, type ComplaintState } from '@/lib/complaints'
+import { answerBy, answerDue, COMPLAINT_CHANNELS, complaintNumberFor, complaintSeen, isComplaintNumber, type ComplaintState } from '@/lib/complaints'
 import { isOrderNumber } from '@/lib/ids'
 import { customerTold, isReached } from '@/lib/updates'
 import { normaliseMobile } from '../auth'
@@ -149,10 +149,14 @@ async function check(tx: Tx, input: z.output<typeof fields>, now: Date): Promise
 
 type Complaint = typeof complaints.$inferSelect
 
-/** Tells the customer the reference number, the day of the answer and, by email, the complaint as recorded. Answers what staff are told of it. */
+/**
+ * Tells the customer the reference number, the day of the answer and, by email, the complaint as recorded.
+ * Recorded or acknowledged late, when that day has gone, it names no day. Answers what staff are told of it.
+ */
 async function sendAcknowledgement(tx: Tx, c: Complaint): Promise<string> {
-  await sendComplaintAcknowledged(c, { answerBy: formatFullDate(answerBy(c.receivedAt)), words: c.words }, tx)
-  const facts = ['the reference number', 'the date of the answer']
+  const due = answerDue(c)
+  await sendComplaintAcknowledged(c, { answerBy: due && formatFullDate(due), words: c.words }, tx)
+  const facts = ['the reference number', ...(due ? ['the date of the answer'] : [])]
   return customerTold(complaintReach(c, await getSettings()), facts, facts, 'complaint')
 }
 
@@ -188,8 +192,11 @@ async function open(tx: Tx, number: unknown): Promise<{ ok: true; complaint: Com
   return { ok: true, complaint }
 }
 
-/** What the acknowledgement told the customer, and where: the one address a complaint's messages go to, and the day of the answer. */
-const acknowledgedWith = (c: Pick<Complaint, 'email' | 'mobile' | 'receivedAt'>) => `${c.email ?? c.mobile} ${istDay(answerBy(c.receivedAt))}`
+/** Whether an acknowledgement told the customer something else, or went elsewhere: the one address a complaint's messages go to, and the day of the answer, unless the new one has gone. */
+function acknowledgedOtherwise(before: Complaint, now: Complaint): boolean {
+  const due = answerDue(now)
+  return (now.email ?? now.mobile) !== (before.email ?? before.mobile) || (due !== null && istDay(due) !== istDay(answerBy(before.receivedAt)))
+}
 
 /**
  * Corrects the details of a complaint not yet answered. One already acknowledged is acknowledged again when
@@ -214,7 +221,7 @@ export async function updateComplaint(actor: Actor, raw: unknown, now = new Date
     if (!checked.ok) return checked
     const [saved] = await tx.update(complaints).set(checked.values).where(eq(complaints.id, complaint.id)).returning()
     await recordAction(tx, actor, 'complaint.updated', 'complaint', complaint.number)
-    if (!complaint.acknowledgedAt || acknowledgedWith(saved!) === acknowledgedWith(complaint)) return { ok: true, message: 'Changes saved.' }
+    if (!complaint.acknowledgedAt || !acknowledgedOtherwise(complaint, saved!)) return { ok: true, message: 'Changes saved.' }
     const told = await sendAcknowledgement(tx, saved!)
     await recordAction(tx, actor, 'complaint.acknowledged_again', 'complaint', complaint.number)
     return { ok: true, message: `Changes saved. ${told}` }

@@ -28,6 +28,8 @@ export interface StockAdjustProps {
    * product are told only once it is published, and the preview says so.
    */
   inShop?: boolean
+  /** Whether customers can order now: while the shop is closed or not taking orders, those waiting are told once it is open (Settings, Shop status). */
+  shopOpen?: boolean
   /**
    * `disclosure` (the Stock table): an "Adjust" button that opens the form in place, and closes
    * it again once saved. `open`: the form itself (a size's history page).
@@ -46,7 +48,7 @@ function items(n: number) {
  * asked will be told it is back."). A count names the pieces sold and not yet packed, which are on
  * the shelf but no longer for sale. Saved to the stock ledger by adjustStockAction.
  */
-export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop = true, variant = 'disclosure' }: StockAdjustProps) {
+export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop = true, shopOpen = true, variant = 'disclosure' }: StockAdjustProps) {
   const id = useId()
   const detailsRef = useRef<HTMLDetailsElement>(null)
   const summaryRef = useRef<HTMLElement>(null)
@@ -98,7 +100,7 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
           : `Only ${stock.toLocaleString('en-IN')} in stock.`
         : `Stock will change from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
             after > 0 && waiting > 0
-              ? ` A message will be queued for ${waiting === 1 ? '1 customer' : `${waiting} customers`}${inShop ? '' : ' once the product is published'}.`
+              ? ` A message will be queued for ${waiting === 1 ? '1 customer' : `${waiting} customers`}${!inShop ? ' once the product is published' : shopOpen ? '' : ' once the shop is open'}.`
               : ''
           }`
   const preview =

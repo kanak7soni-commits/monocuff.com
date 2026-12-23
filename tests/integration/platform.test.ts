@@ -144,6 +144,7 @@ describe('POST /api/cron/expire-orders', () => {
           messages: expect.any(Number),
           notifyRequests: expect.any(Number),
           returns: expect.any(Number),
+          sentForms: expect.any(Number),
           sessions: expect.any(Number),
           signInCodes: expect.any(Number),
         },

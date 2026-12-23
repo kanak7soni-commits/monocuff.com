@@ -3,6 +3,7 @@ import 'server-only'
 import { after } from 'next/server'
 import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { MessageProblem } from '@/lib/admin-messages'
+import { endOfDay } from '@/lib/dates'
 import { emailHtml } from '@/lib/email-html'
 import { messageSender } from '@/lib/site/messages'
 import { getProductSlugs } from './catalog'
@@ -29,8 +30,8 @@ import { getMessageSettings, getSettings } from './site'
  *     message, so a try whose answer was lost does not reach the customer again.
  *   - Sign-in codes go before everything else, as someone is waiting for them; then the messages tried
  *     least, so one the service cannot take holds up no other.
- *   - Never late: a message a day old is given up (a sign-in code when it has expired), and staff may
- *     still send it from the office.
+ *   - Never late: a message a day old is given up (a sign-in code when it has expired, "out for delivery
+ *     today" when that day is over), and staff may still send it from the office.
  *   - A message written while no service carried its channel has no next try: connecting one later sends
  *     nothing old. Staff may send it.
  */
@@ -58,9 +59,15 @@ function pauseAfter(outcome: SendOutcome): number | null {
   return ms !== null && ms <= LONGEST_PAUSE_MS ? ms : null
 }
 
-/** How long a message is worth sending: a sign-in code until it expires, any other a day. */
-const LIFE = sql`(case when ${outbox.template} = 'sign-in-code' then interval '10 minutes' else interval '1 day' end)`
-const lifeMs = (template: string) => (template === 'sign-in-code' ? 10 * 60_000 : 86_400_000)
+/** Until when a message is worth sending: a sign-in code until it expires, "out for delivery today" until the end of that day in India, any other for a day. */
+const WORTH_UNTIL = sql`(case ${outbox.template}
+  when 'sign-in-code' then ${outbox.createdAt} + interval '10 minutes'
+  when 'out-for-delivery' then (date_trunc('day', ${outbox.createdAt} at time zone 'Asia/Kolkata') + interval '1 day') at time zone 'Asia/Kolkata'
+  else ${outbox.createdAt} + interval '1 day' end)`
+function worthUntil({ template, createdAt }: Row): Date {
+  if (template === 'out-for-delivery') return endOfDay(createdAt)
+  return new Date(createdAt.getTime() + (template === 'sign-in-code' ? 10 * 60_000 : 86_400_000))
+}
 
 /** Trouble that is not the message's own: the next one would meet it too. */
 const OF_THE_SERVICE: ReadonlySet<MessageProblem> = new Set(['setup', 'quota', 'unavailable'])
@@ -167,7 +174,7 @@ async function giveUpOld(): Promise<number> {
   const given = await db
     .update(outbox)
     .set({ failedAt: sql`now()`, nextAttemptAt: null, problem: sql`coalesce(${outbox.problem}, 'late')` })
-    .where(and(waiting, unclaimed, sql`${outbox.createdAt} <= now() - ${LIFE}`))
+    .where(and(waiting, unclaimed, sql`${WORTH_UNTIL} <= now()`))
     .returning({ id: outbox.id })
   return given.length
 }
@@ -215,7 +222,7 @@ async function attempt(row: Row, senders?: Senders): Promise<{ outcome: SendOutc
   // What it says and where it goes are the message's own: another try would be refused as well.
   const final = problem === 'address' || problem === 'refused'
   const waitSeconds = Math.ceil(Math.max(outcome.waitSeconds ?? 0, 60 * (WAITS[row.attempts - 1] ?? WAITS.at(-1)!)))
-  const tooLate = Date.now() + waitSeconds * 1000 >= row.createdAt.getTime() + lifeMs(row.template)
+  const tooLate = Date.now() + waitSeconds * 1000 >= worthUntil(row).getTime()
   const failed = final || tooLate
   console.warn(`[messages] a message (${row.template}, ${row.channel}) was not sent: ${problem}${failed ? ', given up' : ''}`)
   await db

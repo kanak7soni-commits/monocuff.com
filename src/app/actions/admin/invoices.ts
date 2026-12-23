@@ -10,7 +10,7 @@ export async function changeNextInvoiceAction(_previous: AdminResult | null, for
   const access = await authorizeStaff('settings.edit')
   if (!access.ok) return access
   try {
-    const result = await changeNextInvoiceNumber(access.staff, { next: form.get('next') })
+    const result = await changeNextInvoiceNumber(access.staff, { next: form.get('next'), seen: form.get('seen') ?? '', seenYear: form.get('seenYear') ?? '' })
     if (result.ok) refresh()
     return result
   } catch (error) {

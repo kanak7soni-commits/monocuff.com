@@ -43,6 +43,21 @@ export function safeAdminPath(raw: unknown): string {
   return path
 }
 
+/** The files the office downloads, each below the page it is downloaded from: a list as a spreadsheet, a customer's data. */
+const FILES = [/^(\/admin\/.+)\/export$/, /^(\/admin\/products\/spreadsheet)\/file$/, /^(\/admin\/customers\/[^/]+)\/data$/]
+
+/**
+ * Where someone who was signed out goes on after signing in: the address they asked for or, for a file,
+ * the page it is downloaded from, with the same filters.
+ *
+ *   adminPageOf('/admin/orders/export?status=packed') → '/admin/orders?status=packed'
+ */
+export function adminPageOf(path: string): string {
+  const [pathname = '', ...query] = path.split('?')
+  const page = FILES.map((file) => file.exec(pathname)?.[1]).find(Boolean)
+  return page ? [page, ...query].join('?') : path
+}
+
 /** The office's sign-in page, returning to `next` afterwards: "/admin/sign-in?next=%2Fadmin%2Forders". */
 export function adminSignInHref(next?: string | null): string {
   const path = next ? safeAdminPath(next) : ADMIN_HOME

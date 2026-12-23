@@ -556,6 +556,26 @@ async function categoriesIn(side: 'women' | 'men', state: ShopState) {
   return [...rows.map((row) => ({ ...row, picked: false })), ...picked.map((row) => ({ ...row, searchWords: null, picked: true }))]
 }
 
+/** Whether New in has an item to show on a side. */
+export async function hasNewItems(side: Side, scope?: ShopScope): Promise<boolean> {
+  return hasNewItemsIn(side, ...keyOf(await scopeOr(scope)))
+}
+
+async function hasNewItemsIn(side: Side, ...key: ScopeKey): Promise<boolean> {
+  'use cache'
+  cacheLife('days')
+  cacheTag('catalog')
+  const scope = scopeForState(...key)
+  if (!scope.open.includes(side)) return false
+  const [row] = await db
+    .select({ id: products.id })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .where(and(sellableWhere(scope), eq(products.isNew, true), or(eq(products.side, side), eq(products.side, 'unisex'))))
+    .limit(1)
+  return Boolean(row)
+}
+
 /**
  * The fabrics on the shop, in the order set in Catalogue, Fabrics, with how many items on sale are
  * made in each and its swatch (a built-in photograph, or one from the library with its size and

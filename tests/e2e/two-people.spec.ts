@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from './base'
+import { deliveredOrder, inStock, newCustomer } from './customers'
 import { db, main, openOffice, toast } from './office'
 
 /*
@@ -126,6 +127,38 @@ test('a count an order has overtaken is refused with the stock now, and is taken
   }
 })
 
+test('an order is not packed from a page opened before its item was changed', async ({ page, browser }) => {
+  const { id, number } = await deliveredOrder(await newCustomer({ guest: true }), [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }], { inCash: true })
+  // As it stood the day after it was placed.
+  await db`delete from shipments where order_id = ${id}`
+  await db`update payments set status = 'pending' where order_id = ${id}`
+  await db`update orders set status = 'confirmed', payment_status = 'pending' where id = ${id}`
+  await openOffice(page, `/admin/orders/${number}`)
+  await inStock('the-poplin-shirt', 'White', 'L')
+  const [large] = await db<{ id: number }[]>`select v.id from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id where p.slug = 'the-poplin-shirt' and c.name = 'White' and v.size = 'L'`
+  const manager = await managerAt(browser, `/admin/orders/${number}`)
+  const dialog = manager.getByRole('dialog')
+  const pack = main(page).getByRole('button', { name: 'Mark as packed' })
+  const status = async () => (await db<{ status: string }[]>`select status from orders where id = ${id}`)[0]!.status
+  try {
+    await main(manager).getByRole('button', { name: /^Change size/ }).click()
+    await dialog.getByLabel('New size').selectOption(String(large!.id))
+    await dialog.getByRole('button', { name: 'Change size' }).click()
+    await expect(dialog).toBeHidden()
+
+    await pack.click()
+    await expect(main(page).getByText(/^Arjun .+ changed this order .+ Open the latest version to see their changes\.$/)).toBeVisible()
+    expect(await status()).toBe('confirmed')
+    await main(page).getByRole('button', { name: 'Open latest version' }).click()
+    await expect(main(page).getByText(/Size L/).first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await pack.click()
+    await expect.poll(status).toBe('packed')
+  } finally {
+    await manager.context().close()
+  }
+})
+
 test('an order typed in while its taker is signed out and an offer ends is placed all the same, at the total shown', async ({ page, browser }) => {
   const [offer] = await db<{ id: number }[]>`select id from discounts where kind = 'offer' and active order by id limit 1`
   const owner = await (await browser.newContext()).newPage()
@@ -141,6 +174,7 @@ test('an order typed in while its taker is signed out and an offer ends is place
     await sizes.nth(0).click()
     await sizes.nth(1).click()
     await items.getByRole('button', { name: 'Continue with 2 items' }).click()
+    await expect(items).toBeHidden()
     await form.getByLabel('Mobile number').fill(`98118 ${String(Date.now()).slice(-5)}`)
     await expect(form.getByText('New customer.')).toBeVisible()
     await form.getByLabel('Full name').fill('Kavya Menon')

@@ -9,6 +9,7 @@ import { requireStaff } from '@/server/admin/session'
 import { linksOfCategories, listOfficeCategories, type OfficeCategory } from '@/server/admin/site/categories'
 import { listStandingCollections, type OfficeStandingCollection } from '@/server/admin/site/collections'
 import { listPickedCollections, type OfficePickedCollection } from '@/server/admin/site/picked-collections'
+import { getShopStatus } from '@/server/shop-status'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Chip } from '@/ui/admin/StatusChip'
@@ -44,7 +45,7 @@ export default function CategoriesScreen() {
 
 async function CategoriesList() {
   const staff = await requireStaff('content.view', PATH)
-  const [rows, picked, standing] = await Promise.all([listOfficeCategories(), listPickedCollections(), listStandingCollections()])
+  const [rows, picked, standing, shop] = await Promise.all([listOfficeCategories(), listPickedCollections(), listStandingCollections(), getShopStatus()])
   const links = await linksOfCategories(rows)
   const canEdit = can(staff.role, 'content.edit')
 
@@ -94,7 +95,7 @@ async function CategoriesList() {
             { key: 'items', header: 'Published products', width: '14%', cell: (row) => countLabel(row.published.length, 'product') },
             ...(canEdit
               ? [
-                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficeCategory) => <CategoryVisibility category={row} links={links.get(row.path ?? '') ?? []} compact /> },
+                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficeCategory) => <CategoryVisibility category={row} links={links.get(row.path ?? '') ?? []} shopOpen={shop.mode === 'open'} compact /> },
                   {
                     key: 'order',
                     header: 'Position',

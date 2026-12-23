@@ -401,6 +401,14 @@ test('a size chart for another garment: added, used by a product, seen in its si
   const lengths = named.getByRole('textbox', { name: /^Kurta length/ })
   for (let row = 0; row < (await lengths.count()); row++) await lengths.nth(row).fill(String(98 + row * 2))
   await expectNoOverflow(page, 'Size guide with an added chart')
+  // What is refused is said beside its cell, once, until the cell is corrected.
+  await lengths.first().fill('long')
+  const refused = named.getByRole('alert')
+  await main(page).getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(refused).toHaveCount(1)
+  await expect(lengths.first()).toBeFocused()
+  await lengths.first().fill('98')
+  await expect(refused).toHaveCount(0)
   await save(page, 'Size charts')
 
   await openOffice(page, '/admin/products/the-denim-shirt/details')

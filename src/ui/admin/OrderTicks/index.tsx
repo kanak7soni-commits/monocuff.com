@@ -16,8 +16,8 @@ import styles from './OrderTicks.module.css'
 const Ticked = createContext<{ ticked: ReadonlySet<string>; toggle: (number: string) => void }>({ ticked: new Set(), toggle: () => {} })
 
 export interface OrderTicksProps {
-  /** The orders on this page of the list. `ready`: not on hold, and its parcel not coming back. */
-  orders: readonly { number: string; status: OrderStatus; ready: boolean }[]
+  /** The orders on this page of the list. `ready`: not on hold, and its parcel not coming back. `seenParcel`: what is in its parcel and on its label (parcelSeen, src/lib/order-changes.ts). */
+  orders: readonly { number: string; status: OrderStatus; ready: boolean; seenParcel: string }[]
   /** Staff who pack and dispatch. */
   canFulfil: boolean
   /** Managers and owners download orders. */
@@ -38,7 +38,8 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
   // Only what the page shows now: an order that has left the list since is no longer ticked.
   const ticked = orders.filter((o) => chosen.has(o.number))
   const numbers = ticked.map((o) => o.number)
-  const toPack = ticked.filter((o) => o.ready && o.status === 'confirmed').map((o) => o.number)
+  const packable = ticked.filter((o) => o.ready && o.status === 'confirmed')
+  const toPack = packable.map((o) => o.number)
   const toDispatch = ticked.filter((o) => o.ready && o.status === 'packed').map((o) => o.number)
   const toPrint = ticked.filter((o) => o.status !== 'pending_payment' && o.status !== 'cancelled').map((o) => o.number)
   // A cancelled order has no parcel, but keeps the invoice it had.
@@ -56,6 +57,7 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
     start(async () => {
       const form = new FormData()
       form.set('orders', toPack.join(','))
+      form.set('seen', JSON.stringify(Object.fromEntries(packable.map((o) => [o.number, o.seenParcel]))))
       const result = await markManyPackedAction(form).catch(() => ({ ok: false as const, message: NO_ANSWER }))
       // The ticks there were when the button was pressed go with the message, not with the list once it is read again: an order ticked meanwhile keeps its tick.
       if (result.ok) {
@@ -115,7 +117,7 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
               </Button>
             ) : null}
             {canDownload ? (
-              <a href={hrefForOrders('/admin/orders/export', numbers)} download className={styles.download}>
+              <a href={hrefForOrders('/admin/orders/export', numbers)} className={styles.download}>
                 Download
               </a>
             ) : null}

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import type { Paise } from '@/lib/money'
-import { nameInColour } from '@/lib/product-display'
+import { nameInColour, soldOutAnswer } from '@/lib/product-display'
 import { cutRelaxed, type GarmentMeasurement } from '@/lib/size-chart'
 import { startingSize, type SizeSystem } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
@@ -69,7 +69,6 @@ export interface BuyBoxProps {
 const UNKNOWN_STOCK = 99
 
 const SELECT_SIZE = 'Please choose a size.'
-const AVAILABLE_SIZE = 'Sold out. Please choose another size.'
 
 /**
  * The buy box of the Product and MProduct boards: named colour swatches, size buttons with the
@@ -163,7 +162,7 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
       return
     }
     if (chosen.stock <= 0) {
-      setError(AVAILABLE_SIZE)
+      setError(soldOutAnswer({ sizes, otherColour: colours.some((c) => c.id !== colour?.id && !c.soldOut) }))
       focusSizes()
       return
     }

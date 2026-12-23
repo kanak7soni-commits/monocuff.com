@@ -31,6 +31,7 @@ import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import { productHistoryDetail } from '@/lib/product-history'
+import { saleSeen } from '@/lib/sale'
 import { priceInShop, priceState } from '../price-words'
 import { ChangeAddress } from '../../_shell/ChangeAddress'
 import { DeleteProduct, DuplicateProduct } from './CopyAndDelete'
@@ -40,6 +41,7 @@ import styles from './product.module.css'
 import { notOnShopLine, productBanner, publishWhileOffLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
 import { officeLowStock } from '@/server/admin/stock'
+import { getShopStatus } from '@/server/shop-status'
 import { getShopScope } from '@/server/site/sides'
 
 type Params = Promise<{ slug: string }>
@@ -74,13 +76,15 @@ async function ProductOffice({ params }: { params: Params }) {
   const staff = await requireStaff('products.view', `/admin/products/${raw}`)
   const product = await getOfficeProduct(slug)
   if (!product) notFound()
-  const [history, options, scope, places, low] = await Promise.all([
+  const [history, options, scope, places, low, shop] = await Promise.all([
     productHistory(product.id),
     productFormOptions(),
     getShopScope(),
     product.status === 'active' ? whereProductShown(product.slug) : [],
     officeLowStock(),
+    getShopStatus(),
   ])
+  const shopOpen = shop.mode === 'open'
   // Its side off (spec/SIDES.md §20.7): kept and editable, not on sale until the side is on again.
   const closed = scope.closed && product.side === scope.closed ? scope.closed : null
   const may = {
@@ -140,7 +144,7 @@ async function ProductOffice({ params }: { params: Params }) {
       <div className={styles.layout}>
         <div className={styles.aside}>
           <AdminSection title="Status">
-            <StatusPanel product={product} mayEdit={may.edit} mayPublish={may.publish} mayDelete={may.create && !product.everPublished} closed={closed} places={places} />
+            <StatusPanel product={product} mayEdit={may.edit} mayPublish={may.publish} mayDelete={may.create && !product.everPublished} closed={closed} places={places} shopOpen={shopOpen} />
           </AdminSection>
           <AdminSection id="price" title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
             <div className={styles.stack}>
@@ -184,7 +188,7 @@ async function ProductOffice({ params }: { params: Params }) {
               ) : null
             }
           >
-            <VariantsTable product={product} low={low} mayEdit={may.edit} mayAdjust={may.adjust} />
+            <VariantsTable product={product} low={low} mayEdit={may.edit} mayAdjust={may.adjust} shopOpen={shopOpen} />
           </AdminSection>
 
           <div className={styles.twoUp}>
@@ -267,19 +271,26 @@ async function ProductOffice({ params }: { params: Params }) {
 /** A sale set to start or to end by itself, with a way to cancel it, and the page that sets one. */
 function SaleDates({ product, now, mayPrice }: { product: OfficeProduct; now: Date; mayPrice: boolean }) {
   const { nextSale, saleEndsAt } = product
+  const hidden = { products: product.slug, seen: JSON.stringify({ [product.slug]: saleSeen({ regular: product.price, price: product.salePrice ?? product.price, endsAt: saleEndsAt, next: nextSale }) }) }
   return (
     <>
       {nextSale ? (
         <p>
           A sale at <span className="price">{formatINR(nextSale.price)}</span> is set to start. {discountDates(nextSale, now)}.
+          {product.salePrice !== null ? (
+            <>
+              {' '}
+              It replaces the current sale{nextSale.endsAt ? <>, and the price returns to <span className="price">{formatINR(product.price)}</span> when it ends</> : null}.
+            </>
+          ) : null}
         </p>
       ) : saleEndsAt ? (
         <p>The sale ends automatically. {discountDates({ startsAt: null, endsAt: saleEndsAt }, now)}.</p>
       ) : null}
       {mayPrice ? (
         <div className={styles.saleDates}>
-          {nextSale ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling sale" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
-          {saleEndsAt ? <ActionButton label="Remove the end date" pendingLabel="Removing end date" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
+          {nextSale ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling sale" action={clearSaleDatesAction} hidden={hidden} variant="secondary" /> : null}
+          {saleEndsAt ? <ActionButton label="Remove the end date" pendingLabel="Removing end date" action={clearSaleDatesAction} hidden={hidden} variant="secondary" /> : null}
           {product.price ? <Link href={`/admin/products/sale?products=${product.slug}`}>Set a sale with dates</Link> : null}
         </div>
       ) : null}
@@ -289,8 +300,8 @@ function SaleDates({ product, now, mayPrice }: { product: OfficeProduct; now: Da
 
 /* ───────────────────────── Status ───────────────────────── */
 
-function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }: { product: OfficeProduct; mayEdit: boolean; mayPublish: boolean; mayDelete: boolean; closed: Side | null; places: readonly Place[] }) {
-  const waitingInStock = product.variants.filter((v) => v.stock > 0 && v.offered).reduce((sum, v) => sum + v.waiting, 0)
+function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places, shopOpen }: { product: OfficeProduct; mayEdit: boolean; mayPublish: boolean; mayDelete: boolean; closed: Side | null; places: readonly Place[]; shopOpen: boolean }) {
+  const waitingInStock = product.variants.filter((v) => v.stock > 0 && v.offered).reduce((sum, v) => sum + v.waiting - v.waitingForSms, 0)
   const hiddenWith = product.category.hidden ? product.category.name : null
   const statusLine =
     product.status === 'active'
@@ -328,7 +339,7 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }
         {product.stockTotal === 0 ? <p>No size is in stock. It will show as sold out until stock is added.</p> : null}
         {waitingInStock ? (
           <p>
-            A message will be queued for {waitingInStock === 1 ? '1 customer' : `${waitingInStock} customers`} whose size is in stock.
+            A message will be queued for {waitingInStock === 1 ? '1 customer' : `${waitingInStock} customers`} whose size is in stock{shopOpen ? '' : ', once the shop is open'}.
           </p>
         ) : null}
       </ConfirmDialog>
@@ -414,7 +425,7 @@ function ShownIn({ places }: { places: readonly Place[] }) {
 
 /* ───────────────────────── Sizes and stock ───────────────────────── */
 
-function VariantsTable({ product, low, mayEdit, mayAdjust }: { product: OfficeProduct; low: number; mayEdit: boolean; mayAdjust: boolean }) {
+function VariantsTable({ product, low, mayEdit, mayAdjust, shopOpen }: { product: OfficeProduct; low: number; mayEdit: boolean; mayAdjust: boolean; shopOpen: boolean }) {
   const several = product.colours.length > 1
   const colourOf = (v: OfficeVariant) => product.colours.find((c) => c.id === v.colourId)
   const rows = [...product.variants].sort((a, b) => {
@@ -465,7 +476,7 @@ function VariantsTable({ product, low, mayEdit, mayAdjust }: { product: OfficePr
                 width: '13rem',
                 cell: (v: OfficeVariant) => (
                   <span className={styles.adjustCell}>
-                    <StockAdjust variantId={v.id} stock={v.stock} toPack={v.toPack} waiting={v.waiting} inShop={product.status === 'active' && v.offered} title={title(v)} />
+                    <StockAdjust variantId={v.id} stock={v.stock} toPack={v.toPack} waiting={v.waiting - v.waitingForSms} inShop={product.status === 'active' && v.offered} shopOpen={shopOpen} title={title(v)} />
                     {/* One colour in one size, when there is a choice of both and neither is hidden whole: Sky, but not in 3XL. */}
                     {mayEdit && several && product.sizes.length > 1 && (v.offered || v.hidden) ? (
                       <ShowOrHide slug={product.slug} part={{ variantId: String(v.id) }} name={title(v)} hidden={v.hidden} />

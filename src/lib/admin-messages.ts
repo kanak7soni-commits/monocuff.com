@@ -45,7 +45,7 @@ export const MESSAGE_PROBLEMS = {
   setup: 'The provider did not accept the shop’s account or sending address.',
   quota: 'The provider’s sending limit has been reached.',
   unavailable: 'The provider did not respond.',
-  late: 'The message could not be sent within a day.',
+  late: 'The message could not be sent in time.',
   'off-sale': 'The item is no longer in the shop.',
 } as const
 export type MessageProblem = keyof typeof MESSAGE_PROBLEMS

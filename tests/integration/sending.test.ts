@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { asc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { messageState } from '@/lib/admin-messages'
+import { addDays, endOfDay } from '@/lib/dates'
 import { sendMessageAgain, sendTestEmail, sendingStatus } from '@/server/admin/messages'
 import { changeProductAddress } from '@/server/admin/products'
 import { db } from '@/server/db/client'
@@ -231,6 +232,19 @@ describe('trouble', () => {
     expect((await row(code.id)).problem).toBe('late')
     expect((await row(fresh.id)).sentAt).not.toBeNull()
     expect([messageState(await row(old.id)), messageState(await row(code.id))]).toEqual(['failed', 'failed'])
+  })
+
+  it('says that a parcel is out for delivery today on that day only', async () => {
+    const { taken, senders } = service()
+    // The last moment of yesterday in India: less than a day ago, whatever the time is now.
+    const yesterday = endOfDay(addDays(new Date(), -1))
+    const gone = await written({ template: 'out-for-delivery', subject: 'Yesterday', createdAt: yesterday })
+    const shipped = await written({ template: 'order-shipped', subject: 'Dispatched', createdAt: yesterday })
+    const today = await written({ template: 'out-for-delivery', subject: 'Today' })
+    expect(await sendDueMessages({ senders, now: true })).toMatchObject({ sent: 2, failed: 1, waiting: 0 })
+    expect(taken).toHaveLength(2)
+    expect(await row(gone.id)).toMatchObject({ problem: 'late', sentAt: null })
+    for (const message of [shipped, today]) expect((await row(message.id)).sentAt).not.toBeNull()
   })
 
   it('gives up a message whose next try would come too late', async () => {

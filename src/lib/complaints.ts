@@ -7,6 +7,7 @@
 import { formatStamp } from './admin-format'
 import { inSentence, istDateTimeValue } from './admin-orders'
 import { asSeen } from './admin-products'
+import { istDay } from './dates'
 
 export const COMPLAINT_CHANNELS = [
   { value: 'email', label: 'Email' },
@@ -33,6 +34,12 @@ export function answerBy(receivedAt: Date): Date {
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   const due = new Date(Date.UTC(year, month, Math.min(date, lastDay)))
   return new Date(`${due.toISOString().slice(0, 10)}T${time}:00+05:30`)
+}
+
+/** The day a customer can still be promised the answer by, or null once it has gone. */
+export function answerDue({ receivedAt }: { receivedAt: Date }, now = new Date()): Date | null {
+  const by = answerBy(receivedAt)
+  return istDay(by) >= istDay(now) ? by : null
 }
 
 /** The details the form to correct a complaint is opened with, sent back with it: a change a colleague has saved since is never written over unseen. */

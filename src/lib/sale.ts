@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { readPeriod, type PeriodFields } from './admin-discounts'
-import { MAX_PRICE, parseRupees } from './admin-products'
+import { asSeen, MAX_PRICE, parseRupees } from './admin-products'
 import { formatINR, type Paise } from './money'
 import { lowestPriceBefore, wasPriceIfSaved, type OfferedPrice } from './prior-price'
 
@@ -33,9 +33,26 @@ export interface SaleProduct {
   history: readonly OfferedPrice[]
 }
 
+/** A sale set to start later. */
+export interface SaleToCome {
+  price: Paise
+  startsAt: Date
+  endsAt: Date | null
+}
+
 /** When the sale a product is in ends by itself, or null. A product keeps one end (products.sale_ends_at): while a sale is to come it is that sale's, as only a sale without an end can have another to come. */
 export function saleEnd(product: { saleStartsAt: Date | null; saleEndsAt: Date | null }): Date | null {
   return product.saleStartsAt ? null : product.saleEndsAt
+}
+
+/**
+ * What Set a sale showed of a product, sent back with the form and compared under the product's lock: its
+ * prices, the end of the sale it is in, and the sale to come. A sale a colleague set meanwhile is then never
+ * replaced unseen, and the same sale is never set twice: its own price would be the lowest of the 30 days
+ * before, and the "was" price would go.
+ */
+export function saleSeen({ regular, price, endsAt, next }: Pick<SaleProduct, 'regular' | 'price' | 'endsAt'> & { next: SaleToCome | null }): string {
+  return asSeen(regular, price, endsAt?.getTime() ?? null, next?.price ?? null, next?.startsAt.getTime() ?? null, next?.endsAt?.getTime() ?? null)
 }
 
 /** Why the sale cannot be set on a product, or null. `startsAt` is null for a sale that starts now. */

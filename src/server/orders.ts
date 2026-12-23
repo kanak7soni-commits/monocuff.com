@@ -22,7 +22,7 @@ import { REFUND_DUE, whyRefundDue } from '@/lib/refunds'
 import { limitedReturnsIn, promisedReturns } from '@/lib/return-terms'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
-import { unavailableRefusal } from '@/lib/no-longer-available'
+import { goneItem, unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
 import { RETURN_WAYS } from '@/lib/site/settings'
 import { istDay } from '@/lib/working-days'
@@ -426,7 +426,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   if (input.expected) {
     const sellable = new Set(cart.lines.map((l) => l.variantId))
     const gone = cart.unavailable.filter((l) => input.expected!.lines.some((e) => e.variantId === l.variantId) && !sellable.has(l.variantId))
-    if (gone.length) return unavailableResult(gone.map((l) => l.title), t.total)
+    if (gone.length) return unavailableResult(gone.map(goneItem), t.total)
     // The bag changed in another tab (a size swapped at the same price, a quantity), or a piece is
     // back on sale: the page is drawn again with the bag as it is.
     if (!sameLineSet(input.expected.lines, cart.lines)) {
@@ -669,7 +669,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       // The rare race between the check above and the transaction: the bag as it is now.
       const gone = result.becameUnavailable
       const now = await getCart()
-      const names = cart.lines.filter((l) => gone.includes(l.variantId)).map((l) => l.title)
+      const names = cart.lines.filter((l) => gone.includes(l.variantId)).map((l) => goneItem(now.unavailable.find((u) => u.id === l.id) ?? l))
       if (!now.lines.length) return unavailableResult([], null)
       return unavailableResult(names, await totalNow(now))
     }

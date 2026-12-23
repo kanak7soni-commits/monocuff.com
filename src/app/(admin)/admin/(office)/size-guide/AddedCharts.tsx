@@ -83,11 +83,11 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
             <p className={styles.note}>{use ? `Used by ${use}.` : 'Not used yet. Choose it as the size system of a category or a product.'}</p>
             <div className={styles.pair}>
               <Field id={`${chartId}-name`} label="Chart name" hint="Shown on the size guide page, for example Kurta sizes." error={problemFor(`${base}.name`)}>
-                {(p) => <TextInput {...p} value={chart.name} maxLength={ADDED_CHART_LIMITS.name} autoComplete="off" onChange={(e) => update(at, (c) => ({ ...c, name: e.target.value }))} onBlur={leave(`${base}.name`)} />}
+                {(p) => <TextInput {...p} name={`${base}.name`} value={chart.name} maxLength={ADDED_CHART_LIMITS.name} autoComplete="off" onChange={(e) => update(at, (c) => ({ ...c, name: e.target.value }))} onBlur={leave(`${base}.name`)} />}
               </Field>
               <Field id={`${chartId}-drawing`} label="Drawing" hint="Shown beside How to measure in the size guide." error={problemFor(`${base}.drawing`)}>
                 {(p) => (
-                  <Select {...p} value={chart.drawing} onChange={(e) => update(at, (c) => ({ ...c, drawing: e.target.value === 'shirt' ? 'shirt' : '' }))}>
+                  <Select {...p} name={`${base}.drawing`} value={chart.drawing} onChange={(e) => update(at, (c) => ({ ...c, drawing: e.target.value === 'shirt' ? 'shirt' : '' }))}>
                     <option value="">None</option>
                     <option value="shirt">Shirt, laid flat</option>
                   </Select>
@@ -108,6 +108,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                     {(p) => (
                       <TextInput
                         {...p}
+                        name={`${base}.columns.${index}.label`}
                         value={column.label}
                         maxLength={24}
                         autoComplete="off"
@@ -118,7 +119,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                   </Field>
                   <Field id={`${chartId}-unit-${index}`} label="Unit" error={problemFor(`${base}.columns.${index}.unit`)}>
                     {(p) => (
-                      <Select {...p} value={column.unit} onChange={(e) => update(at, (c) => ({ ...c, columns: changed(c.columns, index, (old) => ({ ...old, unit: unitOf(e.target.value as AddedChartColumn['unit']).value })) }))}>
+                      <Select {...p} name={`${base}.columns.${index}.unit`} value={column.unit} onChange={(e) => update(at, (c) => ({ ...c, columns: changed(c.columns, index, (old) => ({ ...old, unit: unitOf(e.target.value as AddedChartColumn['unit']).value })) }))}>
                         {UNITS.map((unit) => (
                           <option key={unit.value} value={unit.value}>
                             {unit.label}
@@ -188,7 +189,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                     const sizePath = `${base}.sizes.${index}.size`
                     return (
                       <tr key={index}>
-                        <Cell id={`${chartId}-size-${index}`} heading="Size" label={`Size, row ${index + 1}`} value={row.size} maxLength={12} text problem={problemFor(sizePath)} onBlur={leave(sizePath)} onChange={(value) => update(at, (c) => ({ ...c, sizes: changed(c.sizes, index, (old) => ({ ...old, size: value })) }))} />
+                        <Cell id={`${chartId}-size-${index}`} name={sizePath} heading="Size" label={`Size, row ${index + 1}`} value={row.size} maxLength={12} text problem={problemFor(sizePath)} onBlur={leave(sizePath)} onChange={(value) => update(at, (c) => ({ ...c, sizes: changed(c.sizes, index, (old) => ({ ...old, size: value })) }))} />
                         {chart.columns.map((column, place) => {
                           const path = `${base}.sizes.${index}.values.${place}`
                           const label = column.label.trim() || `Measurement ${place + 1}`
@@ -196,6 +197,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                             <Cell
                               key={place}
                               id={`${chartId}-value-${index}-${place}`}
+                              name={path}
                               heading={`${label}${unitOf(column.unit).suffix}`}
                               label={`${label}${unitOf(column.unit).words}, size ${size}`}
                               value={row.values[place] ?? ''}
@@ -247,7 +249,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
             )}
 
             <Field id={`${chartId}-note`} label="How to measure" optional hint="Shown above the measurements in the size guide, for example where to measure the waist." error={problemFor(`${base}.note`)}>
-              {(p) => <Textarea {...p} value={chart.note} rows={3} maxLength={ADDED_CHART_LIMITS.note} onChange={(e) => update(at, (c) => ({ ...c, note: e.target.value }))} onBlur={leave(`${base}.note`)} />}
+              {(p) => <Textarea {...p} name={`${base}.note`} value={chart.note} rows={3} maxLength={ADDED_CHART_LIMITS.note} onChange={(e) => update(at, (c) => ({ ...c, note: e.target.value }))} onBlur={leave(`${base}.note`)} />}
             </Field>
             {readOnly ? null : use ? (
               <p className={styles.note}>To remove this chart, first choose another size system for everything that uses it.</p>
@@ -280,6 +282,8 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
 
 interface CellProps {
   id: string
+  /** Its path in the document ("added.0.sizes.2.size"), as every field here is named, so that its problem goes once it is corrected. */
+  name: string
   heading: string
   label: string
   value: string
@@ -291,11 +295,12 @@ interface CellProps {
   onChange: (value: string) => void
 }
 
-function Cell({ id, heading, label, value, maxLength, text, problem, onBlur, onChange }: CellProps) {
+function Cell({ id, name, heading, label, value, maxLength, text, problem, onBlur, onChange }: CellProps) {
   return (
     <td data-label={heading} data-invalid={problem ? true : undefined}>
       <input
         id={id}
+        name={name}
         className={text ? `${styles.input} ${styles.sizeInput}` : `${styles.input} num`}
         value={value}
         autoComplete="off"

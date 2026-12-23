@@ -10,6 +10,7 @@ import { readSale, saleFormSchema } from '@/lib/sale'
 import { changePrices, changeProducts, type BulkChange } from '@/server/admin/bulk'
 import type { Permission } from '@/server/admin/permissions'
 import { clearSaleDates, endSale, setSale } from '@/server/admin/sales'
+import { seenOfEach } from '@/server/admin/seen-of-each'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 import { expireCatalogue } from '@/server/admin/shop-cache'
 import { dateChangedPages } from '@/server/admin/site/page-dates'
@@ -25,8 +26,8 @@ import { wordsOfDatedPages } from '@/server/site'
 
 export type BulkResult = AdminResult<{ outcomes?: ProductOutcome[] }>
 
-/** What became of the products, and how several are counted: "3 products `done`. 2 were `already`." */
-type Changed = AdminFailure | { ok: true; outcomes: ProductOutcome[]; done: string; already?: string }
+/** What became of the products, and how several are counted: "3 products `done`. 2 were `already`." With `named`, those refused are named after them. */
+type Changed = AdminFailure | { ok: true; outcomes: ProductOutcome[]; done: string; already?: string; named?: true }
 
 const RELOAD = 'Please reload the page.'
 const productsField = z
@@ -46,14 +47,21 @@ async function run(permission: Permission, form: FormData, change: (staff: Staff
   expireCatalogue()
   await dateChangedPages(words)
   refresh()
-  const { outcomes, done, already } = result
+  const { outcomes, done, already, named } = result
   // One product says exactly what happened; several are counted, the ones that were so already apart.
   if (outcomes.length === 1 && outcomes[0]!.ok) return { ok: true, outcomes, message: outcomeLine(outcomes[0]!) }
   // With every one refused, their reasons say it all.
   const same = already ? outcomes.filter((outcome) => outcome.already).length : 0
   const changed = outcomes.filter((outcome) => outcome.ok).length - same
   if (!changed && !same) return { ok: true, outcomes }
-  return { ok: true, outcomes, message: `${countLabel(changed, 'product')} ${done}.${same ? ` ${same} ${same === 1 ? 'was' : 'were'} ${already}.` : ''}` }
+  const refusals = named ? outcomes.filter((outcome) => !outcome.ok).map((outcome) => ` ${outcomeLine(outcome)}`) : []
+  return { ok: true, outcomes, message: `${countLabel(changed, 'product')} ${done}.${same ? ` ${same} ${same === 1 ? 'was' : 'were'} ${already}.` : ''}${refusals.join('')}` }
+}
+
+/** The same for a button or a dialog, which has no list to show what became of each: with every one refused nothing has changed, and the reasons are the answer. */
+function answerOf(outcomes: ProductOutcome[], done: string): Changed {
+  if (outcomes.some((outcome) => outcome.ok)) return { ok: true, outcomes, done, named: true }
+  return { ok: false, message: outcomes.map(outcomeLine).join(' '), ...(outcomes.some((outcome) => outcome.conflict) ? { conflict: true } : {}) }
 }
 
 const CHANGES: Record<string, { permission: Permission; done: string; already: string; change: BulkChange }> = {
@@ -109,42 +117,34 @@ export async function changeProductsAction(_previous: unknown, form: FormData): 
   return chosen ? changed(chosen.permission, chosen.change, chosen) : refused(RELOAD)
 }
 
-/** Sets a sale on the products: `kind` with `percent` or `price`, and `startDate`, `startTime`, `endDate` and `endTime` in Indian time, or blank. */
+/** Sets a sale on the products: `kind` with `percent` or `price`, `startDate`, `startTime`, `endDate` and `endTime` in Indian time, or blank, and `seen`, the prices and sales the page was opened with. */
 export async function setSaleAction(_previous: unknown, form: FormData): Promise<BulkResult> {
   const read = readSale(saleFormSchema.parse(Object.fromEntries(form)), new Date())
   if (!read.ok) return { ok: false, message: 'Please check the details.', fieldErrors: read.errors }
-  return run('products.price', form, async (staff, slugs) => ({ ok: true, outcomes: await setSale(staff, slugs, read.sale), done: read.sale.startsAt ? 'set to go on sale' : 'now on sale' }))
+  const seen = seenOfEach.safeParse(form.get('seen'))
+  if (!seen.success) return refused(RELOAD)
+  return run('products.price', form, async (staff, slugs) => ({ ok: true, outcomes: await setSale(staff, slugs, read.sale, seen.data), done: read.sale.startsAt ? 'set to go on sale' : 'now on sale' }))
 }
-
-/** What Change price showed of each product's price (`asSeen`), by its address. */
-const seenField = z
-  .string()
-  .max(40_000)
-  .transform((value, context) => {
-    try {
-      return JSON.parse(value) as unknown
-    } catch {
-      context.addIssue({ code: 'custom', message: RELOAD })
-      return z.NEVER
-    }
-  })
-  .pipe(z.record(z.string(), z.string()))
 
 /** Raises or lowers the prices of the products: `direction`, `kind` with `percent` or `amount`, `ending`, and `seen`, the prices the page was opened with. */
 export async function changePricesAction(_previous: unknown, form: FormData): Promise<BulkResult> {
   const { change, errors } = readPriceChange(priceChangeSchema.parse(Object.fromEntries(form)))
   if (!change) return { ok: false, message: 'Please check the details.', fieldErrors: errors }
-  const seen = seenField.safeParse(form.get('seen'))
+  const seen = seenOfEach.safeParse(form.get('seen'))
   if (!seen.success) return refused(RELOAD)
   return run('products.price', form, async (staff, slugs) => ({ ok: true, outcomes: await changePrices(staff, slugs, change, seen.data), done: 'given a new price' }))
 }
 
-/** Ends the sale the products are in. */
+/** Ends the sale the products are in, as the page showed it (`seen`). */
 export async function endSaleAction(_previous: unknown, form: FormData): Promise<BulkResult> {
-  return run('products.price', form, async (staff, slugs) => ({ ok: true, outcomes: await endSale(staff, slugs), done: 'no longer on sale' }))
+  const seen = seenOfEach.safeParse(form.get('seen'))
+  if (!seen.success) return refused(RELOAD)
+  return run('products.price', form, async (staff, slugs) => answerOf(await endSale(staff, slugs, seen.data), 'no longer on sale'))
 }
 
-/** Cancels a product's scheduled sale, or removes the date its sale ends. */
+/** Cancels a product's scheduled sale, or removes the date its sale ends, as the page showed it (`seen`). */
 export async function clearSaleDatesAction(_previous: unknown, form: FormData): Promise<BulkResult> {
-  return run('products.price', form, async (staff, slugs) => ({ ok: true, outcomes: await Promise.all(slugs.map((slug) => clearSaleDates(staff, slug))), done: 'changed' }))
+  const seen = seenOfEach.safeParse(form.get('seen'))
+  if (!seen.success) return refused(RELOAD)
+  return run('products.price', form, async (staff, slugs) => answerOf(await Promise.all(slugs.map((slug) => clearSaleDates(staff, slug, seen.data))), 'changed'))
 }

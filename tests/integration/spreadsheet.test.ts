@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { salesSeen } from './sale-form'
 import { asBrowser, newBrowser } from './setup'
 import { endSaleAction, setSaleAction } from '@/app/actions/admin/bulk'
 import { applySheetAction, checkSheetAction, type SheetAnswer } from '@/app/actions/admin/spreadsheet'
@@ -136,9 +137,9 @@ describe('a file downloaded before the shop changed', () => {
       return cells.map((cell, i) => typed?.[head[i]!] ?? cell)
     })])
   }
-  const sale = (action: typeof setSaleAction, fields: Record<string, string>) => {
+  const sale = async (action: typeof setSaleAction, fields: Record<string, string>) => {
     const form = new FormData()
-    for (const [name, value] of Object.entries(fields)) form.set(name, value)
+    for (const [name, value] of Object.entries({ ...fields, seen: await salesSeen(fields.products!.split(',')) })) form.set(name, value)
     return asBrowser(owner, () => action(null, form))
   }
 

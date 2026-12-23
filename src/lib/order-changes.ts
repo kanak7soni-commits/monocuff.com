@@ -117,3 +117,9 @@ export function itemSeen(line: { size: string; quantity: number }): string {
 export function itemsSeen(lines: readonly { id: number; size: string; quantity: number }[]): string {
   return asSeen(...[...lines].sort((a, b) => a.id - b.id).flatMap((l) => [l.id, l.size, l.quantity]))
 }
+
+/** Mark as packed and Mark as dispatched: what is in the parcel, and what its label says. */
+export function parcelSeen(order: { shippingAddress: NamedAddress; mobile: string }, lines: Parameters<typeof itemsSeen>[0]): string {
+  const { shippingAddress: to } = order
+  return asSeen(to.fullName, addressInline(to), to.landmark ?? '', order.mobile, itemsSeen(lines))
+}

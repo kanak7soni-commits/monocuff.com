@@ -8,6 +8,7 @@ import { variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { getStockVariant, officeLowStock, type StockMovementEntry } from '@/server/admin/stock'
+import { getShopStatus } from '@/server/shop-status'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
@@ -50,6 +51,7 @@ async function StockVariant({ params }: { params: Params }) {
   if (!variant) notFound()
   const title = variantTitle(variant.productName, variant.size, variant.colours > 1 ? variant.colourName : null)
   const now = new Date()
+  const shopOpen = (await getShopStatus()).mode === 'open'
 
   return (
     <>
@@ -102,7 +104,7 @@ async function StockVariant({ params }: { params: Params }) {
                 hint: variant.waitingSince
                   ? [
                       `First request: ${formatDay(variant.waitingSince, now)}.`,
-                      variant.waiting > variant.waitingForSms ? 'A message is queued for each customer when the size is back in stock.' : null,
+                      variant.waiting > variant.waitingForSms ? `A message is queued for each customer when the size is back in stock${shopOpen ? '' : ' and the shop is open'}.` : null,
                       variant.waitingForSms ? `${countLabel(variant.waitingForSms, 'customer')} gave a mobile number and will be notified once an SMS provider is connected.` : null,
                     ]
                       .filter(Boolean)
@@ -113,7 +115,7 @@ async function StockVariant({ params }: { params: Params }) {
           />
           {can(staff.role, 'stock.adjust') ? (
             <AdminSection title="Adjust stock">
-              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} toPack={variant.toPack} waiting={variant.waiting - variant.waitingForSms} inShop={variant.productStatus === 'active' && variant.offered} title={title} />
+              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} toPack={variant.toPack} waiting={variant.waiting - variant.waitingForSms} inShop={variant.productStatus === 'active' && variant.offered} shopOpen={shopOpen} title={title} />
             </AdminSection>
           ) : null}
         </div>

@@ -260,20 +260,23 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     </div>
   )
 
-  // Where a customer goes on from an order given up: to the one placed since (its confirmation, or its payment while that is open), or back to checkout.
-  const onward = (
-    <div className={styles.actions}>
-      {replacedBy ? (
-        <Button href={`/order/${replacedBy}`} fullWidth>
-          View your new order
-        </Button>
-      ) : (
-        <Button href="/checkout" fullWidth>
-          Return to checkout
-        </Button>
-      )}
-    </div>
-  )
+  // Where a customer goes on from an order given up: to the one placed since (its confirmation, or its payment while that is open), or back to checkout, once the shop takes orders.
+  const onward =
+    view.notTaking && !replacedBy ? (
+      <ShopStatusNotice status={view.notTaking} />
+    ) : (
+      <div className={styles.actions}>
+        {replacedBy ? (
+          <Button href={`/order/${replacedBy}`} fullWidth>
+            View your new order
+          </Button>
+        ) : (
+          <Button href="/checkout" fullWidth>
+            Return to checkout
+          </Button>
+        )}
+      </div>
+    )
 
   let panel: ReactNode
   if (placed || status === 'captured') {
@@ -297,7 +300,7 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
           {status === 'failed' ? <>order {number} had been cancelled.</> : <>{replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order {number} has been cancelled.</>}{' '}
           {view.refunded ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method ${view.refundTime}.`}
         </p>
-        {replaced || replacedBy ? null : <p className={styles.p}>Your items are still in your bag. Please return to checkout to place your order again.</p>}
+        {replaced || replacedBy ? null : <p className={styles.p}>Your items are still in your bag.{view.notTaking ? '' : ' Please return to checkout to place your order again.'}</p>}
         {onward}
         {help}
       </Panel>
@@ -324,8 +327,8 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     panel = (
       <Panel headingRef={headingRef} title="Your payment session has expired" tone="error">
         <p className={styles.p}>
-          You have not been charged. Your items are no longer reserved, but they are still in your bag. Please return to checkout to
-          place your order again.
+          You have not been charged. Your items are no longer reserved, but they are still in your bag.
+          {view.notTaking ? '' : ' Please return to checkout to place your order again.'}
         </p>
         {onward}
         {help}
@@ -384,7 +387,7 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
   } else if (status === 'expired') {
     panel = (
       <Panel headingRef={headingRef} title={view.method === 'upi' ? 'This payment request has expired' : 'This payment has timed out'} tone="error">
-        <p className={styles.p}>You have not been charged. Please try again or choose another payment method.</p>
+        <p className={styles.p}>You have not been charged.{view.notTaking ? '' : ' Please try again or choose another payment method.'}</p>
         <dl className={styles.kv}>
           <div>
             <dt>Amount</dt>

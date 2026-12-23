@@ -97,19 +97,38 @@ describe('invoice numbers', () => {
     expect(numbers.sort()).toEqual([1, 2, 3, 4].map((n) => documentNumber('SF', year, last + n)))
   })
 
-  it('start again on 1 April, and can be moved on by the owner only, never back', async () => {
+  it('start again on 1 April, and are set by the owner only, to any number above the last one used', async () => {
     const order = await place([{ id: (await oxford()).id }])
     const april = new Date('2031-03-31T19:00:00Z')
     expect(await db.transaction((tx) => issueInvoice(tx, order.id, april))).toBe('SF/2031-32/0001')
 
     const { last } = await invoiceCounter()
+    expect(await invoiceCounter()).toEqual({ year, last, used: last })
     expect(await changeNextInvoiceNumber(await actor('manager'), { next: '900' })).toMatchObject({ ok: false })
     const owner = await actor('owner')
     expect(await changeNextInvoiceNumber(owner, { next: String(last) })).toMatchObject({ ok: false, fieldErrors: { next: `Number ${last} is already used. Enter ${last + 1} or higher.` } })
-    expect(await changeNextInvoiceNumber(owner, { next: '5000' })).toMatchObject({ ok: true, message: `The next invoice will be SF/${year}/5000.` })
+    // Typed wrong, it can be put right until an invoice has it: not from a page opened before, which showed another.
+    const opened = { seen: String(last + 1), seenYear: year }
+    expect(await changeNextInvoiceNumber(owner, { next: '50000', ...opened })).toMatchObject({ ok: true, message: `The next invoice will be SF/${year}/50000.` })
+    expect(await invoiceCounter()).toEqual({ year, last: 49_999, used: last })
+    expect(await changeNextInvoiceNumber(owner, { next: '600', ...opened })).toEqual({
+      ok: false,
+      conflict: true,
+      message: `The next invoice number has changed since you opened this page. It is now SF/${year}/50000.`,
+    })
+    expect(await changeNextInvoiceNumber(owner, { next: '5000', seen: '50000', seenYear: year })).toMatchObject({ ok: true, message: `The next invoice will be SF/${year}/5000.` })
     const next = await place([{ id: (await oxford()).id }])
     await markPacked(owner, { number: next.number })
     expect((await orderOf(next.number)).invoiceNumber).toBe(`SF/${year}/5000`)
+    const used = { seen: '5001', seenYear: year }
+    expect(await changeNextInvoiceNumber(owner, { next: '5000', ...used })).toMatchObject({ ok: false, fieldErrors: { next: 'Number 5000 is already used. Enter 5001 or higher.' } })
+    // A page opened before 1 April knows nothing of the new year's numbers.
+    expect(await changeNextInvoiceNumber(owner, { next: '5400', ...used }, april)).toEqual({
+      ok: false,
+      conflict: true,
+      message: 'The financial year 2031-32 has begun since you opened this page, and its invoices start again from 1.',
+    })
+    expect(await invoiceCounter(april)).toEqual({ year: '2031-32', last: 1, used: 1 })
   })
 
   it('carry the prefix, PAN, note and signatory of the day they were issued', async () => {

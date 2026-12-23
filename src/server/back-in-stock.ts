@@ -7,8 +7,10 @@ import { notifyRequests, productColours, products, siteDocuments, variants } fro
 import { sendBackInStock } from './messages'
 import { categoryShown, coloursOffered, variantOffered } from './off-shop'
 import { reaches } from './senders'
+import { startingDocument } from './site/starting-content'
 import { checked } from './site/stored'
-import { sidesSettingsSchema } from '@/lib/site/settings'
+import { sidesSettingsSchema, statusSettingsSchema } from '@/lib/site/settings'
+import { statusAt } from '@/lib/site/shop-status'
 
 /**
  * The requests that can be answered now: those left with an email address while only emails are sent,
@@ -21,6 +23,18 @@ function answerable(): SQL | undefined {
   return reaches('sms') ? sql`not ${byEmail}` : sql`false`
 }
 
+/*
+ * The requests waiting for one size, counted in a query that reads its row of variants (Stock, a
+ * product's page). The id is written out in full ("variants"."id"): Drizzle leaves a column bare in the
+ * select list of a query on one table, and a bare "id" would be the subquery's own row's id.
+ */
+const sizeId = sql`${variants}.${sql.identifier('id')}`
+export const requestsWaiting = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${sizeId} and n.notified_at is null)::int`
+/** Those of them left with a mobile number, which wait for an SMS service while only emails are sent. */
+export const requestsWaitingForSms = reaches('sms')
+  ? sql<number>`0`
+  : sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${sizeId} and n.notified_at is null and n.contact not like '%@%')::int`
+
 /**
  * Answers the Notify me requests waiting for sizes that are in stock again (ADMIN.md, screen 6):
  * one back-in-stock message per customer and size, and every waiting request of theirs for it
@@ -29,12 +43,15 @@ function answerable(): SQL | undefined {
  * archived product's requests wait until it is published, those of a side that is off until the side
  * is turned on again (spec/SIDES.md §16), and those of a hidden category until it is shown
  * (STITCHFORD.md §4.6; showing it answers them in its own transaction), and those of a colour or a
- * size not offered until it is again. One left where no service of the shop's reaches waits as well.
+ * size not offered until it is again. One left where no service of the shop's reaches waits as well,
+ * and so do all of them while the shop is closed or takes no orders: a customer told then could not
+ * buy the item, and would not be told again.
  *
  * Called wherever a size can come back: the office's stock adjustments, restocked returns,
  * cancelled orders, publishing and a category shown again (src/server/admin), and the order engine
  * when an unpaid order's pieces go back on the shelf (src/server/orders.ts). What none of them could
- * answer, the scheduled job does (`answerWaitingRequests`). Returns how many messages were written.
+ * answer is answered when the shop is opened, and by the scheduled job (`answerWaitingRequests`).
+ * Returns how many messages were written.
  */
 export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], scope?: ShopScope): Promise<number> {
   if (!variantIds.length) return 0
@@ -53,7 +70,7 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
     .innerJoin(products, eq(products.id, variants.productId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(and(inArray(variants.id, [...new Set(variantIds)]), gt(variants.stock, 0), eq(products.status, 'active'), inArray(products.side, sides), categoryShown, variantOffered))
-  if (!sizes.length) return 0
+  if (!sizes.length || !(await takesOrders(tx))) return 0
   // Marked under the row locks of the update, so two changes at the same moment cannot both send.
   const requests = await tx
     .update(notifyRequests)
@@ -81,8 +98,9 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
 
 /**
  * Answers the requests still waiting for a size that is in stock: those left with a mobile number once
- * the shop sends SMS, and any whose size came back in a way nothing answered. Run by the scheduled job
- * (/api/cron/expire-orders). Returns how many messages were written.
+ * the shop sends SMS, those whose size came back while the shop was not taking orders, and any whose
+ * size came back in a way nothing answered. Run when the shop is opened in the office (Shop status) and by
+ * the scheduled job (/api/cron/expire-orders). Returns how many messages were written.
  */
 export async function answerWaitingRequests(): Promise<number> {
   const waiting = await db
@@ -102,4 +120,10 @@ export function queuedMessages(count: number): string {
 export async function sidesIn(tx: Tx): Promise<ShopScope> {
   const [row] = await tx.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.sides'))
   return scopeOf(checked(sidesSettingsSchema, row?.published, () => ({ women: false, men: true }), 'settings.sides'))
+}
+
+/** Whether customers can order now, read in the transaction (never cached): the shop is open, or its planned closing has not begun. */
+async function takesOrders(tx: Tx): Promise<boolean> {
+  const [row] = await tx.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.status'))
+  return statusAt(checked(statusSettingsSchema, row?.published, () => startingDocument('settings.status'), 'settings.status'), new Date()).mode === 'open'
 }

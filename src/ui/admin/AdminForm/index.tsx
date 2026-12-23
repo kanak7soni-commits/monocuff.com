@@ -177,7 +177,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
         ? null
         : allChanged
           ? NOT_SAVED
-          : [result.message, ...Object.values(errors).filter((m) => m !== result.message)].join(' ')
+          : [...new Set([result.message, ...Object.values(errors)])].join(' ')
       : null
 
   return { onSubmit, pending, result, errors, problem }

@@ -26,6 +26,7 @@ import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
 import { asSeen } from '@/lib/admin-products'
+import { goneItem } from '@/lib/no-longer-available'
 import { galleryForColour } from '@/lib/product-photos'
 import type { CollectionsDocument } from '@/lib/site/content'
 import type { SizeCharts } from '@/lib/site/size-charts'
@@ -690,7 +691,7 @@ describe('colours and sizes offered or not', () => {
       await asBrowser(shopper, async () => {
         const bag = (await getCart())!
         expect(bag.lines).toEqual([])
-        expect(bag.unavailable).toHaveLength(1)
+        expect(bag.unavailable.map(goneItem)).toEqual(['The Oxford Shirt in White'])
         expect(await addToBag(white.id)).toMatchObject({ ok: false })
         expect((await getWishlistView()).pieces[0]).toMatchObject({ colour: expect.not.objectContaining({ name: 'White' }) })
       })
@@ -710,7 +711,11 @@ describe('colours and sizes offered or not', () => {
     expect(await offer({ size: 'S' }, false)).toEqual({ ok: true, message: 'Size S is now hidden from the shop.' })
     expect((await inShop()).sizes).toEqual(before.sizes.filter((s) => s !== 'S'))
     const m = await variantOf(slug, 'White', 'M')
+    const shopper = newBrowser()
+    await asBrowser(shopper, async () => expect(await addToBag(m.id)).toMatchObject({ ok: true }))
     expect(await offer({ variantId: String(m.id) }, false)).toEqual({ ok: true, message: 'White, size M is now hidden from the shop.' })
+    // The colour is still sold, so the size is what the bag names as gone.
+    expect((await asBrowser(shopper, getCart))!.unavailable.map(goneItem)).toEqual(['The Oxford Shirt in White in size M (40)'])
     const white = async () => (await getProduct(slug))!.variants.filter((v) => v.colourId === m.colourId).map((v) => v.size)
     const some = before.sizes.filter((s) => s !== 'S' && s !== 'M')
     expect(await white()).toEqual(some)

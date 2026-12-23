@@ -160,7 +160,9 @@ export function CollectionEditor(props: CollectionEditorProps) {
   const removeRow = () => {
     const removed = row
     edit((current) => ({ ...current, lookRows: current.lookRows.filter((_, i) => i !== rowIndex) }))
-    if (removed) toast({ message: 'Shop the look removed. Save the draft or publish to keep this change.', action: { label: 'Undo', onClick: () => edit((current) => ({ ...current, lookRows: [...current.lookRows, removed] })) } })
+    // In place of one added since: a collection has one.
+    const restored = (rows: LookRow[], back: LookRow) => [...rows.filter((r) => r.side !== back.side || r.slug !== back.slug), back]
+    if (removed) toast({ message: 'Shop the look removed. Save the draft or publish to keep this change.', action: { label: 'Undo', onClick: () => edit((current) => ({ ...current, lookRows: restored(current.lookRows, removed) })) } })
   }
 
   const empty = emptyCollection(collection, resolveFacts(value, values), MEN_ONLY)

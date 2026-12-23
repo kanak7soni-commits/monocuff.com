@@ -100,6 +100,13 @@ export function sizeSoldOut(size: string): string {
   return size === ONE_SIZE ? 'This item is sold out.' : `Size ${size} is sold out.`
 }
 
+/** What Add to bag answers when the size chosen is sold out, with the choice there still is: another size, another colour, or neither. */
+export function soldOutAnswer({ sizes, otherColour }: { sizes: readonly { stock: number }[]; otherColour: boolean }): string {
+  if (sizes.some((size) => size.stock > 0)) return 'Sold out. Please choose another size.'
+  if (!otherColour) return 'This item is sold out.'
+  return `This colour is sold out${sizes.length > 1 ? ' in all sizes' : ''}. Please choose another colour.`
+}
+
 /** What is said under a line of the bag that holds more than is left, with what to do about it; null while it can be ordered. */
 export function bagStockNote(line: { size: string; stock: number; quantity: number }): string | null {
   if (line.stock <= 0) return `${sizeSoldOut(line.size)} Please remove this item to continue.`

@@ -859,7 +859,7 @@ side is closed, a story for a closed side only, are not shown) and every pick be
 | Pick or band | When it is not shown, or holds fewer | Function |
 |---|---|---|
 | The look | pieces not shown leave it; one left: "Shop the Oxford Shirt"; none: the caption stands alone. The caption's model line comes from the first piece shown | `shownPicks`, `heroModelLine` |
-| The primary button | "Shop new arrivals" to the side's New in, so the page keeps its one filled button; none when the owner wrote none | `primaryLink` |
+| The primary button | "Shop new arrivals" to the side's New in, or while that is hidden or empty the next best place (`shopLink`), so the page keeps its one filled button; none when the owner wrote none. A link to an empty New in is treated as one to a page not shown | `primaryLink`, `homePicks` |
 | The secondary link | left out (the button stands alone); with one side open, the one-side link when written | `secondaryLink` |
 | The photograph beside Shop by category | the newest piece shown in the first category of the index that holds one, cropped at the centre; with none, or when the owner chose no photograph, the index takes the full width. A library photograph's link to somewhere not shown is left out | `homePicks` (`categoryPicture`) |
 | Shop by fabric | 4 or more: as built; 2 or 3: the heading and a note in the columns the swatches leave from 768 px; 1: the same, the note beside the swatch on phones | `fabricsForm`, `FABRICS_NOTE` |

@@ -59,6 +59,8 @@ export interface CartLineView {
   /** Its share of the bag's discount, for all its units. */
   discount: Paise
   image: { src: string; width: number; height: number; alt: string; position?: string }
+  /** This size was taken off the shop, and its product and colour were not: it is then named with its size (`goneItem`). */
+  sizeGone?: boolean
   /** Sold as not returnable, or for exchange only, now (src/lib/return-terms.ts, itemReturns). */
   noReturns?: boolean
   exchangeOnly?: boolean
@@ -172,7 +174,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   // What the customer's own order still waiting for its payment holds is theirs: checking out again
   // releases it first, so the bag never tells them that items they have reserved are sold out.
   const held = rows.some((r) => r.variant.stock < r.line.quantity) ? await heldByUnpaidOrders(viewer) : new Map<number, number>()
-  const views = rows.map(({ line, variant, product, colour, colours, sizeCount }): CartLineView => {
+  const views = rows.map(({ line, variant, product, colour, colours, sizeCount, offered, categoryHidden }): CartLineView => {
     const stock = variant.stock + (held.get(variant.id) ?? 0)
     // The colour in the bag, photographed in that colour when it has its own photographs.
     const img = leadPhotographs(
@@ -202,6 +204,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       image: img
         ? { src: img.src, width: img.width, height: img.height, alt: img.alt, ...(img.position ? { position: img.position } : {}) }
         : { src: '/images/products/placeholders/shirt.svg', width: 200, height: 300, alt: product.name },
+      ...(!offered && !colour.hidden && isProductShown({ ...product, categoryHidden }, live) ? { sizeGone: true } : {}),
       ...itemReturns({ details: product.details, onSale: product.priorPrice !== null }, rules),
     }
   })

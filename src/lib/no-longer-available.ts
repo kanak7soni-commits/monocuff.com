@@ -7,6 +7,7 @@
  */
 
 import { formatINR, type Paise } from './money'
+import { sizeAfterColour } from './sizes'
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 
 /** The refusal of any step with such a piece (add to bag, wishlist, Notify me, a quantity). */
@@ -23,6 +24,14 @@ export function bagGroupSentence(count: number): string {
 /** The wishlist's group sentence. */
 export function wishlistGroupSentence(count: number): string {
   return count === 1 ? 'This item is no longer available. It stays in your wishlist until you remove it.' : 'These items are no longer available. They stay in your wishlist until you remove them.'
+}
+
+/**
+ * What an item of a bag is called once it can no longer be ordered: with its size, when that alone was
+ * taken off the shop and its colour is still sold ("The Linen Shirt in White in size M (40)").
+ */
+export function goneItem(line: { title: string; sizeLabel: string; sizeGone?: boolean }): string {
+  return line.sizeGone ? `${line.title} in ${sizeAfterColour(line.sizeLabel)}` : line.title
 }
 
 /** Checkout's note under the order summary: "Not included: the Linen Shirt, which is no longer available. It stays in your bag until you remove it." */

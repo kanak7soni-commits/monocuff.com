@@ -248,6 +248,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
             </p>
             <input
               id={`${formId}-tracking`}
+              name="wordmarkTracking"
               type="range"
               min={0}
               max={0.6}

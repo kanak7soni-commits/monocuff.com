@@ -332,8 +332,8 @@ type ComplaintContact = { email: string | null; mobile: string | null; number: s
 /** By email when there is an address, and otherwise by SMS. */
 const toComplainant = ({ email, mobile }: ComplaintContact): Recipient => (email ? { email } : { mobile })
 
-/** A complaint acknowledged with its reference number, the day it will be answered by, and a copy as it was recorded (/legal/grievance). */
-export async function sendComplaintAcknowledged(to: ComplaintContact, input: { answerBy: string; words: string }, via: MessageWriter = db) {
+/** A complaint acknowledged with its reference number, the day it will be answered by (null once that has gone), and a copy as it was recorded (/legal/grievance). */
+export async function sendComplaintAcknowledged(to: ComplaintContact, input: { answerBy: string | null; words: string }, via: MessageWriter = db) {
   await write(await getSettings(), say.complaintAcknowledged({ number: to.number, ...input }), toComplainant(to), via)
 }
 

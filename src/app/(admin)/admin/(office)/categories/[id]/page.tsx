@@ -18,6 +18,7 @@ import { pickedProducts } from '@/server/admin/site/products'
 import { listOfficeFabrics } from '@/server/admin/site/fabrics'
 import { menuLinksTo } from '@/server/admin/site/menu-links'
 import { placesSentence, type Place } from '@/server/admin/site/usage'
+import { getShopStatus } from '@/server/shop-status'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
@@ -56,7 +57,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const category = await getOfficeCategory(id)
   if (!category) notFound()
   const canEdit = can(staff.role, 'content.edit')
-  const [links, menus, fabrics, charts, words, facts, [first]] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : { lists: [], shown: [] }, listOfficeFabrics(), getSizeCharts(), readDocument('collections'), currentFacts(), pickedProducts(category.published.slice(0, 1).map((p) => p.slug))])
+  const [shop, links, menus, fabrics, charts, words, facts, [first]] = await Promise.all([getShopStatus(), categoryLinks(category), category.path ? menuLinksTo(category.path) : { lists: [], shown: [] }, listOfficeFabrics(), getSizeCharts(), readDocument('collections'), currentFacts(), pickedProducts(category.published.slice(0, 1).map((p) => p.slug))])
   // The words customers see beside its heading: the published introduction, else its description.
   const key = collectionKey('men', category.slug)
   const shownWords = collectionIntroduction('men', category.slug, category.description, words.published)
@@ -130,7 +131,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
             </p>
           ) : null}
           <div className={styles.buttons}>
-            {canEdit ? <CategoryVisibility category={category} links={links} /> : null}
+            {canEdit ? <CategoryVisibility category={category} links={links} shopOpen={shop.mode === 'open'} /> : null}
             <Button href={`/admin/preview/collections/${category.side}/${category.slug}?from=category`} variant="text">
               Preview the page
             </Button>

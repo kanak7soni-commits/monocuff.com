@@ -4,7 +4,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { nameInSentence, sentenceName, type SpecialCollection } from '@/lib/listing'
 import type { ShopScope, Side } from '@/lib/sides'
 import type { HomeLink } from '@/lib/site/home'
-import { getCategories } from './catalog'
+import { getCategories, hasNewItems } from './catalog'
 import { readPickedCollections, readStandingCollections, type PickedCollection, type StandingCollection } from './listing-paths'
 
 /*
@@ -35,15 +35,16 @@ export async function getPickedCollections(): Promise<PickedCollection[]> {
 
 /**
  * Where the shop sends a customer who has nothing in front of them (an empty bag or wishlist, a home
- * page button whose address is off the shop): New in; hidden, All products; hidden too, the first
- * category with items, or the home page.
+ * page button whose address is off the shop or empty): New in; hidden or empty, All products; hidden
+ * too, the first category with items; with no items at all, the home page.
  */
 export async function shopLink(side: Side, scope?: ShopScope): Promise<HomeLink> {
-  const standing = await getStandingCollections()
+  const [standing, categories, arrivals] = await Promise.all([getStandingCollections(), getCategories(side, scope), hasNewItems(side, scope)])
   const shown = (slug: SpecialCollection) => standing.find((collection) => collection.slug === slug && !collection.hidden)
-  if (shown('new-in')) return { label: 'Shop new arrivals', href: `/${side}/new-in` }
+  if (shown('new-in') && arrivals) return { label: 'Shop new arrivals', href: `/${side}/new-in` }
+  const category = categories.find((c) => c.count > 0)
+  if (!category) return { label: 'Continue shopping', href: '/' }
   const all = shown('all')
   if (all) return { label: `Shop ${nameInSentence(all.name)}`, href: `/${side}/all` }
-  const category = (await getCategories(side, scope)).find((c) => c.count > 0)
-  return category ? { label: `Shop ${sentenceName(category)}`, href: `/${side}/${category.slug}` } : { label: 'Continue shopping', href: '/' }
+  return { label: `Shop ${sentenceName(category)}`, href: `/${side}/${category.slug}` }
 }

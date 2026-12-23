@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, avg, count, desc, eq, lt, or, sql } from 'drizzle-orm'
+import { and, avg, count, desc, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { cacheLife, cacheTag, revalidateTag } from 'next/cache'
 import { FITS, type Fit } from '@/lib/review-words'
 import { fitSummary, rejectionReason, reviewerName, reviewSchema, REVIEWS_FIRST, REVIEWS_MORE, type ReviewInput, type ReviewStatus } from '@/lib/reviews'
@@ -123,6 +123,9 @@ export interface OwnReview {
   told: string | null
 }
 
+/** A product in the shop, or one the customer has already reviewed (in a query that joins their review). */
+const reviewable = or(eq(products.status, 'active'), isNotNull(reviews.id))
+
 const own = (row: { status: ReviewStatus; rejection: string | null }): OwnReview => ({ status: row.status, told: rejectionReason(row.rejection)?.told ?? null })
 
 export interface ReviewableLine {
@@ -134,8 +137,9 @@ export interface ReviewableLine {
 
 /**
  * The items of a customer's delivered order they can review, one line for each product, with what
- * became of a review they wrote. Products no longer in the catalogue are left out. None while the
- * shop does not show reviews (Settings, Policies).
+ * became of a review they wrote. A product no longer in the shop is left out, unless they have
+ * reviewed it: their review can be changed or removed at any time, as the terms promise. None while
+ * the shop does not show reviews (Settings, Policies).
  */
 export async function reviewableLines(userId: string, orderNumber: string): Promise<ReviewableLine[]> {
   if (!(await reviewsOffered())) return []
@@ -145,7 +149,7 @@ export async function reviewableLines(userId: string, orderNumber: string): Prom
     .innerJoin(orders, eq(orders.id, orderLines.orderId))
     .innerJoin(products, eq(products.id, orderLines.productId))
     .leftJoin(reviews, and(eq(reviews.productId, products.id), eq(reviews.userId, userId)))
-    .where(and(eq(orders.number, orderNumber), eq(orders.userId, userId), eq(orders.status, 'delivered'), eq(products.status, 'active')))
+    .where(and(eq(orders.number, orderNumber), eq(orders.userId, userId), eq(orders.status, 'delivered'), reviewable))
     .orderBy(orderLines.id)
   const seen = new Set<number>()
   return rows
@@ -181,7 +185,7 @@ export async function getReviewForm(orderNumber: string, orderLineId: number): P
     .innerJoin(orders, eq(orders.id, orderLines.orderId))
     .innerJoin(products, eq(products.id, orderLines.productId))
     .leftJoin(reviews, and(eq(reviews.productId, products.id), eq(reviews.userId, user.id)))
-    .where(and(eq(orderLines.id, orderLineId), eq(orders.number, orderNumber), eq(orders.userId, user.id), eq(orders.status, 'delivered'), eq(products.status, 'active')))
+    .where(and(eq(orderLines.id, orderLineId), eq(orders.number, orderNumber), eq(orders.userId, user.id), eq(orders.status, 'delivered'), reviewable))
   if (!row) return null
   const { line, order, review } = row
   return {
@@ -204,6 +208,11 @@ export async function getReviewForm(orderNumber: string, orderLineId: number): P
 export type ReviewResult = { ok: true; message: string } | { ok: false; message: string; fieldErrors?: Partial<Record<keyof ReviewInput, string>> }
 
 const THANKS = 'Thank you for your review. We will publish it once it has been checked.'
+/** Sent again as it was, once staff have decided: there is nothing new to read. */
+const UNCHANGED = {
+  published: 'Your review is published, and you have not changed it. Please change it before submitting it again.',
+  rejected: 'Your review was not published, and you have not changed it. Please change it before submitting it again.',
+}
 const DAY = 86_400
 
 /** Saves the signed-in customer's review of an item delivered to them, and sends it to staff to check. */
@@ -228,7 +237,7 @@ export async function submitReview(orderNumber: unknown, orderLineId: unknown, r
   const { rating, title, body, fit } = parsed.data
   const words = { rating, title: title || null, body, fit: form.sized ? fit : null }
   const facts = { name: form.signed, city: form.city, sizeLabel: form.sizeLabel, colourName: form.colourName, orderLineId: form.orderLineId }
-  const unpublished = await db.transaction(async (tx) => {
+  const saved = await db.transaction(async (tx): Promise<'waiting' | 'unpublished' | keyof typeof UNCHANGED> => {
     const [before] = await tx
       .select()
       .from(reviews)
@@ -237,19 +246,20 @@ export async function submitReview(orderNumber: unknown, orderLineId: unknown, r
     if (!before) {
       // Sent twice at the same moment (a double click): the second finds the first and adds nothing.
       await tx.insert(reviews).values({ productId: form.productId, userId: user.id, ...words, ...facts, writtenAt: now }).onConflictDoNothing()
-      return false
+      return 'waiting'
     }
-    // Sent again with nothing changed: it keeps its place, published or waiting.
-    if ((Object.keys(words) as (keyof typeof words)[]).every((key) => before[key] === words[key])) return false
+    // Sent again with nothing changed: it keeps its place, and the customer reads which that is.
+    if ((Object.keys(words) as (keyof typeof words)[]).every((key) => before[key] === words[key])) return before.status === 'pending' ? 'waiting' : before.status
     await tx
       .update(reviews)
       .set({ ...words, ...facts, status: 'pending', rejection: null, decidedAt: null, decidedBy: null, writtenAt: now, version: before.version + 1 })
       .where(eq(reviews.id, before.id))
     if (before.status === 'published') await recountReviews(tx, form.productId)
-    return before.status === 'published'
+    return before.status === 'published' ? 'unpublished' : 'waiting'
   })
+  if (saved === 'published' || saved === 'rejected') return { ok: false, message: UNCHANGED[saved] }
   // A published review that was changed leaves the shop until staff have read it again.
-  if (unpublished) expireReviews()
+  if (saved === 'unpublished') expireReviews()
   return { ok: true, message: THANKS }
 }
 

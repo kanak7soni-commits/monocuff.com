@@ -4,7 +4,7 @@ import type { Discount } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import { customerFields, newOrderFigures, pastLimits, type CustomerFields, type NewOrderChoices, type NewOrderLine } from '@/lib/new-order'
 import { cashToCollect, collectedPhrase, handedOverAtStall, paidOnDelivery, returnsFromAccount, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
-import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
+import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures, parcelSeen } from '@/lib/order-changes'
 import { deliveryHeadline, statusSentence, timelineFor } from '@/lib/order-status'
 import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, dateToPutBack, deliveryStays, isLateScan, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
 import { priceLine } from '@/lib/pricing'
@@ -183,6 +183,22 @@ describe('what Edit details and the item steps are opened with', () => {
     const [a, b] = [{ id: 4, size: 'M', quantity: 1 }, { id: 5, size: 'L', quantity: 1 }] as const
     expect(itemsSeen([b, a])).toBe(itemsSeen([a, b]))
     expect(itemsSeen([a])).not.toBe(itemsSeen([a, b]))
+  })
+
+  it('tells a parcel by its items and by all that its label says, and by nothing else of the order', () => {
+    const items = [{ id: 4, size: 'M', quantity: 1 }] as const
+    const parcels = [
+      parcelSeen(order, items),
+      parcelSeen(order, [{ id: 4, size: 'L', quantity: 1 }]),
+      parcelSeen(order, [...items, { id: 5, size: 'M', quantity: 1 }]),
+      parcelSeen({ ...order, mobile: '+919820041999' }, items),
+      parcelSeen({ ...order, shippingAddress: office }, items),
+      parcelSeen({ ...order, shippingAddress: { ...to, fullName: 'Another Name' } }, items),
+      parcelSeen({ ...order, shippingAddress: { ...to, landmark: 'Opposite the park' } }, items),
+    ]
+    expect(new Set(parcels).size).toBe(parcels.length)
+    const later = { ...order, email: '', estimatedDelivery: '2026-10-31' }
+    expect(parcelSeen(later, items)).toBe(parcels[0])
   })
 })
 

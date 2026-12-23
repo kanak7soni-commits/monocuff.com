@@ -11,13 +11,13 @@ import { accountOrder } from '@/app/(shop)/account/orders-data'
 import { asSeen } from '@/lib/admin-products'
 import { istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
-import { billingShown, detailsSeen, itemSeen, itemsSeen } from '@/lib/order-changes'
+import { billingShown, detailsSeen, itemSeen, itemsSeen, parcelSeen } from '@/lib/order-changes'
 import { listActions } from '@/server/admin/audit'
 import { createOrder } from '@/server/admin/new-order'
 import { cancelItem, changeItemSize, correctOrder, holdOrder, releaseHold } from '@/server/admin/order-changes'
 import { changeParcel, markReturnedToUs, recordAttempt, removeTrackingUpdate, reportLost, undoDelivered } from '@/server/admin/order-parcels'
-import { addTrackingEvent, cancelOrder, getOrderDetail, markPacked, shipOrder } from '@/server/admin/orders'
-import { dispatchMany } from '@/server/admin/orders-together'
+import { addTrackingEvent, cancelOrder, getOrderDetail, listOrders, markPacked, shipOrder } from '@/server/admin/orders'
+import { dispatchMany, markManyPacked, ordersToDispatch } from '@/server/admin/orders-together'
 import { issueRefund } from '@/server/admin/refunds'
 import { db } from '@/server/db/client'
 import { orderLines, rateLimitHits, refunds, shipments } from '@/server/db/schema'
@@ -141,6 +141,40 @@ describe('a page opened before someone else’s change', () => {
     expect((await orderOf(order.number)).status).toBe('confirmed')
     const now = await linesOf(order.id)
     expect(await cancelOrder(await actor('owner'), { ...old, restock: now.map((x) => x.id).join(','), seen: itemsSeen(now) })).toMatchObject({ ok: true, restocked: 2 })
+  })
+
+  it('an order is neither packed nor dispatched from a page opened before its size or its address was changed', async () => {
+    const l = await shirt('L')
+    await setStock(l.id, 5)
+    const order = await place([{ id: (await shirt('M')).id }])
+    const { number } = order
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    const shown = async () => parcelSeen(await orderOf(number), await linesOf(order.id))
+    // Size M is on the packing table; the customer has asked for L meanwhile.
+    const m = await shown()
+    const [line] = await linesOf(order.id)
+    expect(await changeItemSize(arjun, { number, line: line!.id, quantity: '1', variant: String(l.id), restock: 'on' })).toMatchObject({ ok: true })
+    expect(await markPacked(neha, { number, seenParcel: m })).toMatchObject(CHANGED)
+    expect(await markManyPacked(neha, [number], { [number]: m })).toEqual({ ok: false, message: `Order ${number} has been changed since you opened this page. Please check its items and address first.` })
+    expect(await orderOf(number)).toMatchObject({ status: 'confirmed', invoiceNumber: null })
+    const listed = (await listOrders({ numbers: [number] })).rows[0]!
+    expect(listed).toMatchObject({ items: 1, seenParcel: await shown() })
+    expect(await markManyPacked(neha, [number], { [number]: listed.seenParcel })).toMatchObject({ ok: true, notDone: [] })
+
+    // The label is printed; then the address is corrected.
+    const label = await shown()
+    expect(await correctOrder(arjun, await details(number, elsewhere))).toMatchObject({ ok: true })
+    const arrives = (await orderOf(number)).estimatedDelivery
+    const dispatch = { number, carrier: 'Delhivery', awb: nextAwb(), arrives, seen: arrives }
+    expect(await shipOrder(neha, { ...dispatch, seenParcel: label })).toMatchObject(CHANGED)
+    expect(await dispatchMany(neha, [{ ...dispatch, seenParcel: label }])).toMatchObject({
+      ok: false,
+      errors: { [number]: { awb: 'This order has been changed since you opened this page. Please check the items and the label first.' } },
+    })
+    expect((await orderOf(number)).status).toBe('packed')
+    const [row] = await ordersToDispatch([number])
+    expect(await dispatchMany(neha, [{ ...dispatch, seenParcel: row!.seenParcel }])).toMatchObject({ ok: true, errors: {} })
   })
 
   it('Change courier or AWB, and the delivery date sent with a dispatch, never put old ones back', async () => {

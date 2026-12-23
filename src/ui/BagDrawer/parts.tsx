@@ -6,7 +6,7 @@ import { addToBagAction, removeLineAction } from '@/app/actions/bag'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
 import { payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
-import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
+import { bagGroupSentence, goneItem, justUnavailable } from '@/lib/no-longer-available'
 import type { Totals } from '@/lib/pricing'
 import { returnsLine, type ReturnTerms } from '@/lib/return-terms'
 import type { CartLineView, CartView } from '@/server/cart'
@@ -94,8 +94,10 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
   }
 
   /** A line that had left the bag, or the shop, before it was pressed. */
-  const gone = (line: CartLineView, next: CartView) =>
-    say({ text: next.unavailable.some((l) => l.id === line.id) ? justUnavailable(line.title) : `${line.title} is no longer in your bag.` })
+  const gone = (line: CartLineView, next: CartView) => {
+    const off = next.unavailable.find((l) => l.id === line.id)
+    say({ text: off ? justUnavailable(goneItem(off)) : `${line.title} is no longer in your bag.` })
+  }
 
   function onLineChange(next: CartView, change?: BagLineChange) {
     setCart(next)
@@ -157,7 +159,7 @@ export function useJustUnavailable(cart: CartView | null): string | null {
   const [seen, setSeen] = useState(() => ({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: null as string | null }))
   if (cart !== seen.cart) {
     const moved = cart ? cart.unavailable.filter((line) => seen.lines.has(line.id)) : []
-    setSeen({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: moved.length ? moved.map((line) => justUnavailable(line.title)).join(' ') : null })
+    setSeen({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: moved.length ? moved.map((line) => justUnavailable(goneItem(line))).join(' ') : null })
   }
   return seen.message
 }

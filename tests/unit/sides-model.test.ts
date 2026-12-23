@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { defaultShareImage, pageMetadata, siteMetadata } from '@/lib/metadata'
-import { bagGroupSentence, justUnavailable, NO_LONGER_AVAILABLE, notIncludedNote, unavailableRefusal, wishlistGroupSentence } from '@/lib/no-longer-available'
+import { bagGroupSentence, goneItem, justUnavailable, NO_LONGER_AVAILABLE, notIncludedNote, unavailableRefusal, wishlistGroupSentence } from '@/lib/no-longer-available'
 import { productCrumbs } from '@/lib/product-page'
 import { sidesSettingsSchema } from '@/lib/site/settings'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
@@ -294,6 +294,12 @@ describe('pieces no longer available (§13, §14)', () => {
     expect(wishlistGroupSentence(1)).toBe('This item is no longer available. It stays in your wishlist until you remove it.')
     expect(wishlistGroupSentence(3)).toBe('These items are no longer available. They stay in your wishlist until you remove them.')
     expect(justUnavailable('The Linen Shirt')).toBe('The Linen Shirt is no longer available, so it is not included in your total.')
+  })
+
+  it('names an item with its size when that alone is gone', () => {
+    const line = { title: 'The Linen Shirt in White', sizeLabel: 'Size M (40)' }
+    expect(goneItem(line)).toBe('The Linen Shirt in White')
+    expect(goneItem({ ...line, sizeGone: true })).toBe('The Linen Shirt in White in size M (40)')
   })
 
   it('notes at checkout what it leaves out', () => {

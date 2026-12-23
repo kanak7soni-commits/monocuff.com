@@ -82,6 +82,7 @@ test('an order corrected after its answer was lost says that it has been placed 
   await items.getByLabel('Search items').fill('Oxford Shirt White')
   await items.getByRole('list', { name: 'Sizes of the Oxford Shirt, White' }).getByRole('button', { name: /in stock$/ }).first().click()
   await items.getByRole('button', { name: 'Continue with 1 item' }).click()
+  await expect(items).toBeHidden()
   const mobile = `98117 ${String(Date.now()).slice(-5)}`
   await form.getByLabel('Mobile number').fill(mobile)
   await expect(form.getByText('New customer.')).toBeVisible()

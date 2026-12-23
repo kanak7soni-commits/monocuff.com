@@ -8,7 +8,7 @@ import { addressShown, homeSections, introFor, journalBand, linkShown, NEW_IN_SH
 import { photographCreditLine } from '@/lib/site/media'
 import type { ShopScope, Side } from '@/lib/sides'
 import { store } from '@/theme/store'
-import { getCategories, listProducts, type ProductCardData } from '../catalog'
+import { getCategories, hasNewItems, listProducts, type ProductCardData } from '../catalog'
 import { getStandingCollection, shopLink } from '../standing-collections'
 import { getDocument, getMedia, getSettings } from './index'
 import { shownAddresses, shownProductSlugs, shownStories } from './shown'
@@ -70,7 +70,7 @@ export interface HomePicks {
   newIn: ProductCardData[]
   /** The picture beside Shop by category, or none (the index then takes the full width). */
   feature: CategoryPicture | null
-  /** The page's one filled button: the editor's, or `shopLink` ("Shop new arrivals") when its address is not shown; none when there is no button. */
+  /** The page's one filled button: the editor's, or `shopLink` ("Shop new arrivals") when its address is not shown, or is New in with no items; none when there is no button. */
   primary: (HomeLink & { standIn: boolean }) | null
   /** The second link in the words for this state, or none when its address is not shown. */
   secondary: HomeLink | null
@@ -157,13 +157,20 @@ async function featureStandIn(side: Side, shown: ReadonlySet<string>, scope: Sho
   return null
 }
 
+/** The addresses the page's buttons and links may lead to: those shown on the shop, but for New in while it has no items. */
+async function pageAddresses(side: Side, scope: ShopScope): Promise<ShownAddresses> {
+  const [addresses, arrivals] = await Promise.all([shownAddresses(scope), hasNewItems(side, scope)])
+  if (arrivals || !addresses.collections) return addresses
+  return { ...addresses, collections: new Set([...addresses.collections].filter((path) => path !== `/${side}/new-in`)) }
+}
+
 /**
  * The picks of a side's home page (published, or a draft for the preview), shown as the shop sells
  * in `scope` (the live scope on the shop; the proposed one in the office's preview of a side turned
  * off or on, SIDES.md §20.8).
  */
 export async function homePicks(side: Side, home: HomeDocument, scope: ShopScope): Promise<HomePicks> {
-  const [slugs, stories, addresses] = await Promise.all([shownProductSlugs(scope), shownStories(scope), shownAddresses(scope)])
+  const [slugs, stories, addresses] = await Promise.all([shownProductSlugs(scope), shownStories(scope), pageAddresses(side, scope)])
   const shown = new Set(slugs)
   const [newIn, feature, standIn, sections] = await Promise.all([
     newInShown(home, side, shown, scope),

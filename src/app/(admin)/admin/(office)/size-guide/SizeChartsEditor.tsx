@@ -251,11 +251,11 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
                       return (
                         <div key={index} className={styles.measure}>
                           <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="For example Hem width. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
-                            {(p) => <TextInput {...p} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={leave(`${base}.label`)} />}
+                            {(p) => <TextInput {...p} name={`${base}.label`} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={leave(`${base}.label`)} />}
                           </Field>
                           <Field id={`${formId}-${chart.key}-unit-${index}`} label="Unit" error={form.errors[`${base}.unit`]}>
                             {(p) => (
-                              <Select {...p} value={column.unit} onChange={(e) => setMeasurement(chart, index, { unit: e.target.value === 'in' ? 'in' : 'cm' })}>
+                              <Select {...p} name={`${base}.unit`} value={column.unit} onChange={(e) => setMeasurement(chart, index, { unit: e.target.value === 'in' ? 'in' : 'cm' })}>
                                 <option value="cm">Centimetres</option>
                                 <option value="in">Inches</option>
                               </Select>

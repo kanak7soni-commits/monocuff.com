@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { acknowledgeComplaintAction, addComplaintNoteAction } from '@/app/actions/admin/complaints'
 import { formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateTimeValue } from '@/lib/admin-orders'
-import { acknowledgeBy, answerBy, channelLabel, complaintDue, complaintSeen, complaintState } from '@/lib/complaints'
+import { acknowledgeBy, answerBy, answerDue, channelLabel, complaintDue, complaintSeen, complaintState } from '@/lib/complaints'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { isReached } from '@/lib/updates'
 import { formatMobile } from '@/server/auth'
@@ -100,7 +100,7 @@ async function Complaint({ params }: { params: Params }) {
       />
       {reached || state === 'answered' ? null : (
         <Notice tone="info" className={styles.notice}>
-          This complaint has no email address, so messages do not reach the customer. Please give them the reference number and the date of the answer by phone, and send the answer in writing. You can also add an email address in Edit details.
+          This complaint has no email address, so messages do not reach the customer. Please give them the reference number{answerDue(c, now) ? ' and the date of the answer' : ''} by phone, and send the answer in writing. You can also add an email address in Edit details.
         </Notice>
       )}
       <div className={styles.grid}>

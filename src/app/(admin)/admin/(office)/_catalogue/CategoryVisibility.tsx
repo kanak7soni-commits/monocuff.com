@@ -16,6 +16,8 @@ export interface CategoryVisibilityProps {
   category: Pick<OfficeCategory, 'id' | 'name' | 'path' | 'hidden' | 'published'>
   /** What links to its page, the menus apart. */
   links: readonly Place[]
+  /** Whether customers can order now: while they cannot, those waiting for a size are told once the shop is open. */
+  shopOpen: boolean
   /** In a list's row the buttons read "Show" and "Hide"; screen readers hear which category. */
   compact?: boolean
 }
@@ -25,7 +27,7 @@ export interface CategoryVisibilityProps {
  * from the shop", each asked first, with what customers will see or no longer see: the category's
  * page, its links and its products, by name. Used in the list of categories and on a category's page.
  */
-export function CategoryVisibility({ category, links, compact = false }: CategoryVisibilityProps) {
+export function CategoryVisibility({ category, links, shopOpen, compact = false }: CategoryVisibilityProps) {
   const { name, path, published } = category
   const products = countLabel(published.length, 'product')
   const id = String(category.id)
@@ -44,7 +46,7 @@ export function CategoryVisibility({ category, links, compact = false }: Categor
             <p>
               Customers will see the page at {path}, any link to it in the menus and on other pages, the category in Shop by category and in search, and its {products}: {productNames(published)}.
             </p>
-            <p>A message will be queued for each customer who asked to be notified about a size that is now in stock.</p>
+            <p>A message will be queued for each customer who asked to be notified about a size that is now in stock{shopOpen ? '' : ', once the shop is open'}.</p>
           </>
         ) : (
           <>

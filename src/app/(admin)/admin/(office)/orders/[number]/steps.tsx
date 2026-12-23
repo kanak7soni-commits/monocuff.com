@@ -35,7 +35,7 @@ import { asSeen } from '@/lib/admin-products'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatINR } from '@/lib/money'
 import { COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/office-orders'
-import { itemSeen, itemsSeen } from '@/lib/order-changes'
+import { itemSeen, itemsSeen, parcelSeen } from '@/lib/order-changes'
 import { arrivalLabel } from '@/lib/order-summary'
 import { isDispatched } from '@/lib/order-status'
 import { ATTEMPT_REASONS, dateToPutBack, deliveryStays, removableScan, stateAfter } from '@/lib/parcels'
@@ -176,7 +176,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
 
       {held && can(role, 'orders.fulfil') ? <ActionButton label="Release from hold" pendingLabel="Releasing" action={releaseHoldAction} hidden={{ number: n }} /> : null}
 
-      {step === 'pack' ? <ActionButton label="Mark as packed" pendingLabel="Marking as packed" action={markPackedAction} hidden={{ number: n }} /> : null}
+      {step === 'pack' ? <ActionButton label="Mark as packed" pendingLabel="Marking as packed" action={markPackedAction} hidden={{ number: n, seenParcel: parcelSeen(order, detail.lines) }} /> : null}
 
       {step === 'ship' ? (
         <ConfirmDialog
@@ -184,7 +184,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           title={back ? 'Send again' : 'Mark as dispatched'}
           confirmLabel={`Mark order ${n} as dispatched`}
           pendingLabel="Saving"
-          hidden={{ number: n, seen: order.estimatedDelivery }}
+          hidden={{ number: n, seen: order.estimatedDelivery, seenParcel: parcelSeen(order, detail.lines) }}
           action={shipOrderAction}
           fields={[
             { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(couriers).map((c) => ({ value: c, label: c })), defaultValue: carriers(couriers)[0] },

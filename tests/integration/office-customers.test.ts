@@ -16,7 +16,7 @@ import { customerFile } from '@/server/admin/customer-file'
 import { customerNotesFor, exportCustomers, getCustomer, listCustomers } from '@/server/admin/customers'
 import { messagesAbout, mobilesOf, writeToCustomer } from '@/server/admin/messages'
 import { correctOrder } from '@/server/admin/order-changes'
-import { cancelOrder } from '@/server/admin/orders'
+import { cancelOrder, getOrderDetail } from '@/server/admin/orders'
 import { bookReturn, saveRefundAccount } from '@/server/admin/return-changes'
 import { addToBag } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
@@ -420,6 +420,18 @@ describe('consents, notes and writing to a customer', () => {
     expect((await messagesAbout(guest.number, [guest.email, guest.mobile])).map((m) => m.template)).toContain('written')
     expect(await writeToCustomer(neha, { about: 'order', ref: 'SF-9999', subject: 'Hello there', body: 'Hello' })).toMatchObject({ ok: false })
     expect((await mobilesOf([guest.email])).get(guest.email)).toBe(guest.mobile)
+  })
+})
+
+describe('a replacement sent free of charge', () => {
+  it('is neither counted among a customer’s orders nor their last one', async () => {
+    const customer = await account()
+    const placed = await order(customer, 'cod')
+    if (!placed.ok) throw new Error(placed.message)
+    const bought = await orderOf(placed.orderNumber)
+    await db.insert(orders).values({ ...bought, id: undefined, number: 'SF-8801', invoiceNumber: null, source: 'replacement', paymentMethod: null, total: 0, placedAt: new Date(bought.placedAt!.getTime() + 3_600_000) })
+    expect((await listCustomers({ q: customer.mobile })).rows).toMatchObject([{ id: customer.id, orders: 1, lastOrderAt: bought.placedAt }])
+    expect((await getOrderDetail(placed.orderNumber))!.account).toMatchObject({ id: customer.id, orders: 1 })
   })
 })
 

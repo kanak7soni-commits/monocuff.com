@@ -7,10 +7,9 @@ import { ledgerReason, shortShelfLine, stockDelta, variantTitle, type AdjustReas
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
 import { categories, notifyRequests, orderLines, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
-import { notifyBackInStock, queuedMessages } from '../back-in-stock'
+import { notifyBackInStock, queuedMessages, requestsWaiting as waitingCount, requestsWaitingForSms as waitingForSms } from '../back-in-stock'
 import { categoryShown, variantOffered } from '../off-shop'
 import { transactOnce } from '../once'
-import { reaches } from '../senders'
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
@@ -106,15 +105,8 @@ export async function piecesToPack(reader: Tx | typeof db, variantIds: readonly 
   return out
 }
 
-/*
- * Ids written out in full ("variants"."id") in these subqueries: Drizzle leaves a column bare in
- * the select list of a query on one table, and a bare "id" would be the subquery's own row's id.
- */
+// Ids written out in full in these subqueries too (src/server/back-in-stock.ts says why).
 const variantIdColumn = sql`${variants}.${sql.identifier('id')}`
-const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null)::int`
-const waitingForSms = reaches('sms')
-  ? sql<number>`0`
-  : sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null and n.contact not like '%@%')::int`
 const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')})::int`
 const hiddenWith = sql<string | null>`(select hc.name from ${categories} hc where hc.id = ${products}.${sql.identifier('category_id')} and hc.hidden)`
 

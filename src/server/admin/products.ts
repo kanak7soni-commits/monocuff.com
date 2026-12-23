@@ -41,7 +41,6 @@ import { db, type Tx } from '../db/client'
 import {
   categories,
   fabrics,
-  notifyRequests,
   orderLines,
   productColours,
   productImages,
@@ -67,7 +66,7 @@ import { can, type Permission } from './permissions'
 import { changedSince, type ProductResult } from './product-changes'
 import { Refusal, transact } from './tx'
 import { refusalFor, type StaffViewer } from './session'
-import { queuedMessages } from '../back-in-stock'
+import { queuedMessages, requestsWaiting, requestsWaitingForSms } from '../back-in-stock'
 import { expireAddresses, followAddress, keepOldAddress, movedLine } from './site/addresses'
 import { placesSentence, whereProductShown } from './site/usage'
 import { moveStock } from '../stock-movements'
@@ -251,8 +250,9 @@ export interface OfficeVariant {
   hidden: boolean
   /** Offered in the shop: neither it, its size nor its colour is hidden. */
   offered: boolean
-  /** Notify me requests still waiting for this size. */
+  /** Notify me requests still waiting for this size, and those of them that wait for an SMS service. */
   waiting: number
+  waitingForSms: number
   /** Pieces sold and still on the shelf, for the count (./stock.ts). */
   toPack: ToPack
 }
@@ -368,8 +368,8 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
         hidden: variants.hidden,
         sizeHidden: variants.sizeHidden,
         sold: variantSold,
-        // "variants"."id" in full: in this query on one table a bare "id" would be the request's own.
-        waiting: sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants}.${sql.identifier('id')} and n.notified_at is null)::int`,
+        waiting: requestsWaiting,
+        waitingForSms: requestsWaitingForSms,
       })
       .from(variants)
       .where(eq(variants.productId, p.id))
@@ -427,7 +427,7 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
       return { size, hidden: rows.every((v) => v.sizeHidden), deletable: sizes.length > 1 && !kept(rows) }
     }),
     variants: variantRows.map((v) => ({
-      ...{ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku, stock: v.stock, sort: v.sort, waiting: v.waiting, hidden: v.hidden },
+      ...{ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku, stock: v.stock, sort: v.sort, waiting: v.waiting, waitingForSms: v.waitingForSms, hidden: v.hidden },
       offered: offered(v),
       toPack: toPack.get(v.id) ?? { quantity: 0, orders: [] },
     })),

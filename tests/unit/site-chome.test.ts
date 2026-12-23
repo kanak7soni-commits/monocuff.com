@@ -409,6 +409,8 @@ describe('the chalk-marked word', () => {
     expect(headlineWords('Shirts for summer and travel')).toEqual(['Shirts', 'for', 'summer', 'and', 'travel'])
     expect(headlineWords('Linen, washed: “softly”. Men’s hand-rolled hems')).toEqual(['Linen', 'washed', 'softly', 'Men’s', 'hand-rolled', 'hems'])
     expect(headlineWords('The shirt, the shirt')).toEqual(['The', 'shirt', 'the'])
+    // The vowels of Hindi are marks on their letters, and belong to the word; those of an emoji do not.
+    expect(headlineWords('नई कमीज़ें आ गईं। ❤️ winter❤️')).toEqual(['नई', 'कमीज़ें', 'आ', 'गईं', 'winter'])
     expect(chalkProblem('Shirts for summer and travel', 'travel')).toBeNull()
     expect(chalkProblem('Shirts for summer and travel', 'Travel')).toMatch(/must match a word in the headline/)
     expect(chalkProblem('Shirts for summer and travel', 'trav')).toMatch(/must match a word in the headline/)
@@ -427,6 +429,10 @@ describe('the chalk-marked word', () => {
     expect(splitHeadline('Travelling light, travel far', 'travel')).toEqual({ before: 'Travelling light, ', word: 'travel', after: ' far' })
     expect(splitHeadline('The linen shirt', 'linen')).toEqual({ before: 'The ', word: 'linen', after: ' shirt' })
     expect(splitHeadline('The linen shirt', 'denim')).toBeNull()
+    expect(splitHeadline('नई कमीज़ें आ गईं', 'कमीज़ें')).toEqual({ before: 'नई ', word: 'कमीज़ें', after: ' आ गईं' })
+    // Never a part of a word, whatever mark follows it.
+    expect(splitHeadline('नई कमीज़ें आ गईं', 'कमीज')).toBeNull()
+    expect(splitHeadline('❤️winter', 'winter')).toEqual({ before: '❤️', word: 'winter', after: '' })
   })
 })
 

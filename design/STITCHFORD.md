@@ -552,7 +552,8 @@ WELCOME10 (10% off a first order, up to ₹200).
 ## 7. Customer reviews (new)
 
 - Verified buyers only: from Account, Orders, a delivered line, "Write a review". One review per
-  product per customer; they can edit it, and an edit goes back to moderation.
+  product per customer; they can edit it, and an edit goes back to moderation. A review sent again unchanged
+  is told where it stands; one can be changed or removed after the product has left the shop.
 - Fields: rating 1–5 (required), title (optional, 80 characters), text (required, 20–1,500
   characters), size bought (from the order), fit (runs small, true to size, runs large).
 - Moderation in the office (Reviews section, Catalogue group): pending, published, rejected;
@@ -674,7 +675,9 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   credit notes (§5): one for every refund on an invoiced order, a refund without a return included, and
   for the whole of what is left when an order is cancelled after it was packed.
 - **The next invoice number.** Trial orders take invoice numbers too. Clear the sample data (Settings,
-  Store details) and check the next number (Settings, Contact and legal) before the first real sale.
+  Store details) and check the next number (Settings, Contact and legal) before the first real sale. It may
+  be any number above the last one used this financial year, and is changed only as the page showed it: an
+  invoice issued meanwhile, a colleague's change or a new financial year asks for the latest version.
 - **Promises kept by hand** (no office screen does them yet):
   - the return of an item received in an exchange, within the window from the original delivery. The help
     page asks the customer to call or message customer care; staff refund it on the order and correct the
@@ -783,7 +786,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Shop status**, for managers and owners: Open, Not taking orders or Closed, with a message, an optional
   time to begin and an optional time to open again (Indian time). Until it begins the shop is open, and
   the Overview says when it will change. Not taking orders keeps browsing, the wishlist and the
-  bag; the server refuses new orders and new payments, and a payment already begun may finish.
+  bag; the server refuses new orders and new payments, and a payment already begun may finish. Meanwhile
+  the payment page shows the message where it leads back to checkout, and customers waiting for an item to
+  be back in stock are written to once they can order it.
   Closed answers every shop page with 503 and one page (the wordmark, a heading of the owner's, the
   message, when the shop opens again, customer care), which Preview shows before it is saved, while
   signing in, the account, order tracking, payment callbacks and the help and legal pages keep
@@ -935,9 +940,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   sheet, or one to a label of 100 by 150 mm. GST invoices print together for up to 100 orders, one to a
   sheet. The picking list leaves out orders on hold, which the Overview lists with the reason for each.
 - **Customers can cancel online** (off to start with): the whole order, until it is packed. The items
-  return to stock and a refund due is recorded. The FAQs and the terms follow the setting. A replacement
-  is cancelled by customer care. Where no button is offered, the order's page asks the customer to contact
-  customer care before dispatch, and says that cancelling is free of charge.
+  return to stock, and a refund due is recorded and the office told of it. The FAQs and the terms follow the
+  setting. A replacement is cancelled by customer care. Where no button is offered, the order's page asks the
+  customer to contact customer care before dispatch, and says that cancelling is free of charge.
 
 ### 13.6 Returns, refunds and GST (Shop, Returns; Settings, Policies, Contact and legal)
 
@@ -1066,6 +1071,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   address opens the first colour, and is the only one given to search engines.
 - **Sales with dates** may be set on several products at once, as a percentage (to the whole rupee) or
   one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
+  A sale replaces the product's sale of the moment for good, and the form says so. It is set, ended or
+  cancelled only over the price and sale the page showed.
 - **Size charts** can be added for other garments. The size guide shows an added chart only while a
   product in the shop uses it, and a chart in use cannot be removed. It opens in inches, for every size
   system except one size. Garment measurements on a product page are the product's own: a change to a
@@ -1146,8 +1153,11 @@ rules below are the ones a builder must keep; the screens' own words say the res
   reminds a customer who pays in cash of the amount to keep ready (`cashToCollect`,
   `src/lib/office-orders.ts`, which the order's page and the address label use too). An order with nothing
   left to pay is never asked for cash.
-- **Back in stock** is sent only while its own product is on sale, whatever its words say, and whether or
-  not that product has been given another web address since.
+- **Back in stock** is sent only while its own product is on sale and the shop takes orders, whatever its
+  words say, and whether or not that product has been given another web address since.
+- **A message is sent while it is true.** Out for delivery is not sent after its day, a sign-in code after its
+  ten minutes, or any other message more than a day late: the order's page says that it could not be sent in
+  time. A complaint acknowledged after the day of its answer names no day.
 - **Six messages may be switched off:** Out for delivery, Order delivered, Return picked up, Exchange
   completed, Return received and Exchange received. All others are always sent, each with the reason. A
   message that is off is never queued, and no page or office line promises it (`sendsMessage`,

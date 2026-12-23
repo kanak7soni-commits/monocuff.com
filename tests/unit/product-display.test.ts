@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { startingSettings } from '@/lib/site/starting-settings'
 import {
   bagStockNote,
+  soldOutAnswer,
   stockRefusal,
   cardImageSizes,
   cardLabel,
@@ -103,6 +104,14 @@ describe('stock in words', () => {
     expect(stockRefusal([{ ...oxford, ...oneSize, ...oneColour }])).toBe('The Oxford Shirt is now sold out. Please remove it from your bag.')
     expect(stockRefusal([linen])).toBeNull()
     expect(stockRefusal([])).toBeNull()
+  })
+
+  it('advises only what is left to choose when the size chosen is sold out', () => {
+    const [gone, left] = [{ stock: 0 }, { stock: 3 }]
+    expect(soldOutAnswer({ sizes: [gone, left], otherColour: true })).toBe('Sold out. Please choose another size.')
+    expect(soldOutAnswer({ sizes: [gone, gone], otherColour: true })).toBe('This colour is sold out in all sizes. Please choose another colour.')
+    expect(soldOutAnswer({ sizes: [gone], otherColour: true })).toBe('This colour is sold out. Please choose another colour.')
+    expect(soldOutAnswer({ sizes: [gone], otherColour: false })).toBe('This item is sold out.')
   })
 
   it('adds up each size across colours', () => {

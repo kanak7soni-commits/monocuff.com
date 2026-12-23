@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { bodyForStaff, countLabel, formatDay, formatStamp } from '@/lib/admin-format'
-import { ADMIN_HOME, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
+import { ADMIN_HOME, adminPageOf, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { dateParam, hrefWith, lastPage, oneOf, pageParam, pageWindow, param, sortParam } from '@/lib/admin-query'
 import { invalid, refusalSummary, refused } from '@/lib/admin-result'
 import { rowIdIn } from '@/lib/ids'
@@ -46,6 +46,18 @@ describe('where the office sign-in returns to', () => {
     expect(adminSignInHref('/admin')).toBe('/admin/sign-in')
     expect(adminSignInHref(null)).toBe('/admin/sign-in')
     expect(adminSignInHref('//evil.example')).toBe('/admin/sign-in')
+  })
+
+  it('goes to the page a file is downloaded from, with its filters, and never to the file', () => {
+    for (const [file, page] of [
+      ['/admin/orders/export?status=packed&q=iyer', '/admin/orders?status=packed&q=iyer'],
+      ['/admin/orders/gst/export?month=2026-11', '/admin/orders/gst?month=2026-11'],
+      ['/admin/products/spreadsheet/file?q=oxford', '/admin/products/spreadsheet?q=oxford'],
+      ['/admin/customers/919876543210/data', '/admin/customers/919876543210'],
+    ]) {
+      expect(adminPageOf(file!)).toBe(page)
+    }
+    for (const page of ['/admin', '/admin/orders?status=packed', '/admin/orders/SF-0421', '/admin/export', '/admin/customers/data']) expect(adminPageOf(page)).toBe(page)
   })
 
   it('tells office paths and sections apart', () => {

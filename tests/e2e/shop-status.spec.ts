@@ -419,6 +419,18 @@ test('Overview: the items of an unpaid order are released, and the customer’s 
   await expect(main(page).getByRole('button', { name: `Release the items of order ${order!.number}` })).toHaveCount(0)
   expect(await stock()).toBe(held + 1)
   expect(await db`select status from orders where id = ${order!.id}`).toMatchObject([{ status: 'cancelled' }])
+
+  // Where the customer was paying: back to checkout, or the shop's message while it takes no orders.
+  const next = main(shopper).getByRole('link', { name: 'Return to checkout' })
+  await shopper.reload()
+  await expect(next).toBeVisible()
+  await openOffice(page, SCREENS['settings.status'])
+  await tick(main(page).getByRole('radio', { name: 'Not taking orders' }))
+  await save(page, 'Shop status')
+  await shopper.reload()
+  await expect(main(shopper).getByText(/^We are not currently accepting new orders/)).toBeVisible()
+  await expect(next).toHaveCount(0)
+  await expect(main(shopper)).not.toContainText('return to checkout')
 })
 
 test('fixed pages can be edited but not removed or taken off the shop', async ({ page }) => {

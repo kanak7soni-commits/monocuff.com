@@ -19,6 +19,9 @@ function standing(row: SaleRow): string {
   return row.priorPrice === null ? 'Not listed: its price was as low in the last 30 days' : 'Listed in Sale'
 }
 
+/** What the page showed of each product's price and sale, sent back with its buttons. */
+const seenOf = (rows: readonly SaleRow[]) => JSON.stringify(Object.fromEntries(rows.map((row) => [row.slug, row.seen])))
+
 /** Every product with a sale price or with a sale to come, each ended or cancelled here, and all of them at once (owners and managers). */
 export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]; now: Date; canPrice: boolean }) {
   const running = sales.filter((row) => row.salePrice !== null)
@@ -44,7 +47,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
             confirmLabel="End every sale"
             pendingLabel="Ending sales"
             cancelLabel="Keep the sales"
-            hidden={{ products: running.map((row) => row.slug).join(',') }}
+            hidden={{ products: running.map((row) => row.slug).join(','), seen: seenOf(running) }}
             action={endSaleAction}
           >
             <p>Each product returns to its regular price immediately. Orders already placed keep the price customers paid.</p>
@@ -103,7 +106,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
                           confirmLabel="End the sale"
                           pendingLabel="Ending sale"
                           cancelLabel="Keep the sale"
-                          hidden={{ products: row.slug }}
+                          hidden={{ products: row.slug, seen: seenOf([row]) }}
                           action={endSaleAction}
                         >
                           <p>
@@ -111,7 +114,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
                           </p>
                         </ConfirmDialog>
                       ) : null}
-                      {row.next ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling sale" action={clearSaleDatesAction} hidden={{ products: row.slug }} variant="secondary" /> : null}
+                      {row.next ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling sale" action={clearSaleDatesAction} hidden={{ products: row.slug, seen: seenOf([row]) }} variant="secondary" /> : null}
                     </span>
                   ),
                 },

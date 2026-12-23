@@ -9,6 +9,7 @@ import { asBrowser, jar, newBrowser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, stockOf, variant, type Placed } from './office-orders'
 import InvoicePage from '@/app/(print)/invoice/[number]/page'
 import { accountOrder, isActiveReturn, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
+import AccountPage from '@/app/(shop)/account/page'
 import OrderPage from '@/app/(shop)/account/orders/[number]/page'
 import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
@@ -25,7 +26,7 @@ import { bookReturn, changeReturnItem, closeReturn, getBookable, sendBackRefused
 import { cancelReturn, getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
+import { orderLines, outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
 import { getOrderForViewer } from '@/server/orders'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { signInAs } from '@/server/session'
@@ -611,6 +612,32 @@ describe('an order whose returns are arranged with customer care', () => {
     expect(await tracked(order)).toMatchObject({ deliverTo: null, returnsByCare: true, returnTerms: { noAddress: true } })
     expect(await page(order, OrderPage)).toMatch(/Contact details Meera Iyer Mobile [+0-9 ]+ Delivery Handed over at our stall/)
     expect(await page(order, InvoicePage)).toMatch(/Billed to Meera Iyer Maharashtra State code 27 Contact details Mobile [+0-9 ]+ meera/)
+  })
+})
+
+describe('the account’s earlier orders', () => {
+  it('offer to take back only what was sold with returns or exchanges', async () => {
+    const [linen, oxford] = [await variant('the-linen-shirt', 'White', 'M'), await variant('the-oxford-shirt', 'Sky', 'M')]
+    for (const size of [linen, oxford]) await setStock(size.id, 5)
+    const order = await place([{ id: linen.id }, { id: oxford.id }])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    const sold = (slug: string, as: { noReturns?: boolean; exchangeOnly?: boolean }) =>
+      db.update(orderLines).set({ noReturns: false, exchangeOnly: false, ...as }).where(and(eq(orderLines.orderId, order.id), eq(orderLines.productSlug, slug)))
+    const offered = async () => /(?:Return|Exchange) (?:items|the [A-Za-z ]+?)(?: from order SF-\d+)? (?:Returns|Exchanges) accepted until/.exec(await page(order, AccountPage))?.[0] ?? null
+    await savePolicies({ exchangesOn: true })
+    expect(await offered()).toBe(`Return items from order ${order.number} Returns accepted until`)
+    await sold('the-linen-shirt', { noReturns: true })
+    expect(await offered()).toBe('Return the Oxford Shirt Returns accepted until')
+    await sold('the-oxford-shirt', { exchangeOnly: true })
+    expect(await offered()).toBe('Exchange the Oxford Shirt Exchanges accepted until')
+    // With exchanges off, or nothing returnable at all, the order's own page says when an item can still be sent back.
+    await savePolicies({ exchangesOn: false })
+    expect(await offered()).toBeNull()
+    await savePolicies({ exchangesOn: true })
+    await sold('the-oxford-shirt', { noReturns: true })
+    expect(await offered()).toBeNull()
   })
 })
 

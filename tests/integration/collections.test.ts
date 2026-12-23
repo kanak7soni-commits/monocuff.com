@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { salesSeen } from './sale-form'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { moveProductAction, renameCollectionAction, restoreAutomaticOrderAction, setCollectionHiddenAction } from '@/app/actions/admin/site/collections'
 import { addCategoryAction, addCategoryLinkAction, setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
@@ -216,7 +217,8 @@ describe('the order of a collection’s products', () => {
     })
 
     it('keeps them in Sale too', async () => {
-      expect(await act(setSaleAction, { products: ['the-oxford-shirt', 'the-linen-shirt', TEES[0]!].join(','), kind: 'percent', percent: '20' })).toMatchObject({ ok: true })
+      const reduced = ['the-oxford-shirt', 'the-linen-shirt', TEES[0]!]
+      expect(await act(setSaleAction, { products: reduced.join(','), kind: 'percent', percent: '20', seen: await salesSeen(reduced) })).toMatchObject({ ok: true })
       const [a, b, ...rest] = shirtsOf(await order('sale'))
       const own = [a!, TEES[0]!, b!, ...rest]
       await arrange('sale', own)
@@ -278,6 +280,24 @@ describe('New in, Sale and All products', () => {
 
     expect(await show('new-in', false)).toMatchObject({ ok: true })
     expect(await nav()).toContain('New in')
+    expect(await shopLink('men')).toEqual({ label: 'Shop new arrivals', href: '/men/new-in' })
+  })
+
+  it('sends nobody to a New in with no items', async () => {
+    const home = { ...(await getDocument('home.men')), primary: { label: 'Shop new arrivals', href: '/men/new-in' }, secondary: { label: 'See what is new', href: '/men/new-in' }, secondaryOneSide: undefined }
+    const picked = await db.select({ id: products.id }).from(products).where(eq(products.isNew, true))
+    expect(await homePicks('men', home, MEN_ONLY)).toMatchObject({ primary: { ...home.primary, standIn: false }, secondary: home.secondary })
+    await db.update(products).set({ isNew: false })
+    try {
+      const oxford = { label: 'Shop Oxford shirts', href: '/men/oxford-shirts' }
+      expect(await shopLink('men')).toEqual(oxford)
+      expect(await homePicks('men', home, MEN_ONLY)).toMatchObject({ newIn: [], primary: { ...oxford, standIn: true }, secondary: null })
+      await show('all', false)
+      expect(await shopLink('men')).toEqual({ label: 'Shop all products', href: '/men/all' })
+    } finally {
+      await show('all', true)
+      await db.update(products).set({ isNew: true }).where(inArray(products.id, picked.map((row) => row.id)))
+    }
     expect(await shopLink('men')).toEqual({ label: 'Shop new arrivals', href: '/men/new-in' })
   })
 

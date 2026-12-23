@@ -5,6 +5,7 @@ import { refused } from '@/lib/admin-result'
 import { DOCUMENTS, documentTag, SETTINGS_TAG, STORIES_TAG, type DocumentDefinition, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import type { PathList } from '@/lib/catalogue-changes'
 import { HISTORY_PAGE, restoredNote, STARTING_CONTENT_NOTE } from '@/lib/site/versions'
+import { answerWaitingRequests, queuedMessages } from '../../back-in-stock'
 import { db, type Tx } from '../../db/client'
 import { siteDocuments } from '../../db/schema'
 import { wordsOfDatedPages } from '../../site'
@@ -235,7 +236,23 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
     expireSiteContent(tags, lists)
   }
   if (result.ok && words) await dateChangedPages(words)
-  return result
+  return result.ok && live ? { ...result, message: `${result.message}${await toldOnceOpen(key)}` } : result
+}
+
+/**
+ * The customers waiting for a size that came back while the shop was not taking orders are told when
+ * Shop status is saved and the shop is open: " 2 messages have been queued …" for the answer, or
+ * nothing. Should it fail, the status is saved all the same, and the scheduled job tells them.
+ */
+async function toldOnceOpen(key: DocumentKey): Promise<string> {
+  if (key !== 'settings.status') return ''
+  try {
+    const told = await answerWaitingRequests()
+    return told ? ` ${queuedMessages(told)} to say an item is in stock.` : ''
+  } catch (error) {
+    console.error('[site] The customers waiting for a size could not be told once the shop was open; the scheduled job will try again.', error)
+    return ''
+  }
 }
 
 /**
@@ -403,6 +420,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
     const { tags, lists } = invalidation(key)
     expireSiteContent(tags, lists)
     await dateChangedPages(words)
+    return { ...result, message: `${result.message}${await toldOnceOpen(key)}` }
   }
   return result
 }

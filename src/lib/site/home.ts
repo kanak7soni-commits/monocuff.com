@@ -23,7 +23,8 @@ export function homeKey(side: Side): 'home.women' | 'home.men' {
 
 /* ───────────────────────── The headline and its chalk mark ───────────────────────── */
 
-const EDGE = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu
+/** What stands at either end of a word and is no part of it. The marks on a letter are: most vowels of Hindi are written so ("कमीज़ें"). */
+const EDGE = /^[^\p{L}\p{N}]+|(?:[^\p{L}\p{M}\p{N}]\p{M}*)+$/gu
 
 /**
  * The words of a headline a chalk mark can go under, in order and each once, as written: spaces
@@ -44,7 +45,8 @@ export function chalkProblem(text: string, chalk: string): string | null {
   return null
 }
 
-const isWordCharacter = (character: string | undefined) => Boolean(character && /[\p{L}\p{N}]/u.test(character))
+const ENDS_IN_A_WORD = /[\p{L}\p{N}]\p{M}*$/u
+const STARTS_IN_A_WORD = /^[\p{L}\p{M}\p{N}]/u
 
 /**
  * The headline split around its underlined word: the first place the word stands whole ("every" in
@@ -58,9 +60,8 @@ export function splitHeadline(text: string, chalk: string): { before: string; wo
   while (from <= text.length) {
     const at = text.indexOf(word, from)
     if (at < 0) return null
-    if (!isWordCharacter(text[at - 1]) && !isWordCharacter(text[at + word.length])) {
-      return { before: text.slice(0, at), word, after: text.slice(at + word.length) }
-    }
+    const [before, after] = [text.slice(0, at), text.slice(at + word.length)]
+    if (!ENDS_IN_A_WORD.test(before) && !STARTS_IN_A_WORD.test(after)) return { before, word, after }
     from = at + 1
   }
   return null

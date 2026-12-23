@@ -153,7 +153,7 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
 
       <OrderTicks
         key={hrefWith(PATH, params, {})}
-        orders={rows.map((o) => ({ number: o.number, status: o.status, ready: !o.held && !isComingBack(o) }))}
+        orders={rows.map((o) => ({ number: o.number, status: o.status, ready: !o.held && !isComingBack(o), seenParcel: o.seenParcel }))}
         canFulfil={can(staff.role, 'orders.fulfil')}
         canDownload={mayDownload}
       >
@@ -264,7 +264,7 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
       {mayDownload ? (
         <p className={styles.downloads}>
           {total ? (
-            <a href={hrefWith(`${PATH}/export`, params, { page: null })} download>
+            <a href={hrefWith(`${PATH}/export`, params, { page: null })}>
               Download {active ? 'these' : 'all'} orders as a spreadsheet
             </a>
           ) : null}

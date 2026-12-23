@@ -149,7 +149,7 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
       {can(staff.role, 'orders.export') ? (
         <p className={styles.downloads}>
           {total ? (
-            <a href={hrefWith(`${PATH}/export`, params, { page: null })} download>
+            <a href={hrefWith(`${PATH}/export`, params, { page: null })}>
               Download {active ? 'these' : 'all'} returns as a spreadsheet
             </a>
           ) : null}

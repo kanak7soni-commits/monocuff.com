@@ -24,15 +24,15 @@ export type TogetherResult = AdminResult<{
   notDone: { number: string; why: string }[]
 }>
 
-/** Mark packed, for each order ticked. Needs orders.fulfil. */
-export async function markManyPacked(actor: Actor, numbers: readonly string[]): Promise<TogetherResult> {
+/** Mark packed, for each order ticked. `seen`: the parcel of each as the list was read (parcelSeen, by order number). Needs orders.fulfil. */
+export async function markManyPacked(actor: Actor, numbers: readonly string[], seen: Readonly<Record<string, string>> = {}): Promise<TogetherResult> {
   const no = denied(actor, 'orders.fulfil')
   if (no) return no
   if (!numbers.length) return refused('Tick the orders to mark as packed.')
   const notDone: { number: string; why: string }[] = []
   for (const number of numbers.slice(0, MOST_AT_ONCE)) {
-    const result = await markPacked(actor, { number })
-    if (!result.ok) notDone.push({ number, why: result.message })
+    const result = await markPacked(actor, { number, seenParcel: seen[number] })
+    if (!result.ok) notDone.push({ number, why: result.conflict ? `Order ${number} has been changed since you opened this page. Please check its items and address first.` : result.message })
   }
   const done = numbers.length - notDone.length
   if (!done) return refused(notDone.map((n) => n.why).join(' '))
@@ -49,6 +49,8 @@ export interface OrderToDispatch {
   /** The amount the courier collects; null for an order already paid, or free of charge. */
   collect: Paise | null
   estimatedDelivery: string
+  /** What is in its parcel and on its label (parcelSeen). */
+  seenParcel: string
   /** Whether a message can reach its customer: staff give the others the tracking number by phone. */
   reached: boolean
 }
@@ -64,6 +66,7 @@ export async function ordersToDispatch(numbers?: readonly string[]): Promise<Ord
     express: o.deliveryMethod === 'express',
     collect: cashToCollect(o),
     estimatedDelivery: o.estimatedDelivery,
+    seenParcel: o.seenParcel,
     reached: isReached(customerReach(o, settings)),
   }))
 }
@@ -73,8 +76,9 @@ export interface DispatchRow {
   carrier: string
   awb: string
   arrives: string
-  /** The delivery date the table showed: a row whose date someone else has changed since is not dispatched with the old one. */
+  /** The delivery date and the parcel the table was read with: a row someone else has changed since is not dispatched with the old date, or an old address or size. */
   seen?: string
+  seenParcel?: string
   code?: string
 }
 
@@ -99,7 +103,7 @@ export async function dispatchMany(actor: Actor, rows: readonly DispatchRow[], n
   for (const row of ready) {
     const result = await shipOrder(actor, row, now)
     if (!result.ok) {
-      errors[row.number] = result.fieldErrors ?? { awb: result.message }
+      errors[row.number] = result.fieldErrors ?? { awb: result.conflict ? 'This order has been changed since you opened this page. Please check the items and the label first.' : result.message }
       continue
     }
     done += 1

@@ -613,6 +613,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: ['complaintNumber', 'answerDate', 'complaint'],
     keep: ['complaintNumber', 'answerDate', 'complaint'],
+    sometimes: ['answerDate'],
     always: 'The law requires a complaint to be acknowledged.',
   },
   'complaint-answered': {

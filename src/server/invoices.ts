@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { itemsOfRefund } from '@/lib/admin-orders'
 import { creditForRefund, creditNoteRows, type CreditedPart, type CreditNoteRow } from '@/lib/credit-note'
 import { documentNumber, financialYear } from '@/lib/invoice'
@@ -19,9 +19,9 @@ import { getSettings } from './site'
  * An invoice is issued once, when the order is packed (`issueInvoice`), and a credit note for what a
  * refund or a cancellation takes off an invoice already issued (`creditRefund`, `creditCancelled`).
  * Each series has one counter for a financial year (`document_counters`), locked while the next
- * number is taken, inside the caller's transaction: a number is never used twice, never goes back,
- * and one taken by a transaction that fails is given to the next. The owner sets the invoices'
- * prefix (Settings, Contact and legal) and may move the next number on (`setNextInvoiceNumber`).
+ * number is taken, inside the caller's transaction: a number is never used twice, and one taken by a
+ * transaction that fails is given to the next. The owner sets the invoices' prefix (Settings, Contact
+ * and legal) and may set the next number to any that is above the last one used (`setNextInvoiceNumber`).
  */
 
 type Kind = (typeof documentCounters.$inferSelect)['kind']
@@ -168,27 +168,47 @@ export async function creditCancelled(tx: Tx, orderId: string, refundId: string 
 
 /* ───────────────────────── The next number ───────────────────────── */
 
-/** The financial year now and the last invoice number used in it (0 for none). */
-export async function invoiceCounter(now = new Date(), tx: Tx | typeof db = db): Promise<{ year: string; last: number }> {
+export interface InvoiceCounter {
+  /** The financial year now: "2026-27". */
+  year: string
+  /** The number before the next one (0 for none). */
+  last: number
+  /** The highest number an invoice of the year has (0 for none): below `last` once the owner has moved the next number on. */
+  used: number
+}
+
+const thisYears = (year: string) => and(eq(documentCounters.kind, 'invoice'), eq(documentCounters.year, year))
+
+/** The highest number given to an invoice of a financial year, whatever its prefix (`documentNumber`, src/lib/invoice.ts). */
+async function highestUsed(year: string, tx: Tx | typeof db): Promise<number> {
+  const part = (n: number) => sql`split_part(${orders.invoiceNumber}, '/', ${sql.raw(String(n))})`
+  const [row] = await tx
+    .select({ used: sql<number | null>`max(${part(3)}::int)` })
+    .from(orders)
+    .where(sql`${part(2)} in (${year}, ${year.slice(2)})`)
+  return row?.used ?? 0
+}
+
+/** Where the invoices' numbers stand this financial year. */
+export async function invoiceCounter(now = new Date(), tx: Tx | typeof db = db): Promise<InvoiceCounter> {
   const year = financialYear(now)
-  const [counter] = await tx
-    .select({ last: documentCounters.last })
-    .from(documentCounters)
-    .where(and(eq(documentCounters.kind, 'invoice'), eq(documentCounters.year, year)))
-  return { year, last: counter?.last ?? 0 }
+  const [[counter], used] = await Promise.all([tx.select({ last: documentCounters.last }).from(documentCounters).where(thisYears(year)), highestUsed(year, tx)])
+  return { year, last: counter?.last ?? 0, used }
+}
+
+/** The same under the counter's lock, which every invoice waits for: nothing is numbered until the caller has finished. */
+export async function lockInvoiceCounter(tx: Tx, now = new Date()): Promise<InvoiceCounter> {
+  const year = financialYear(now)
+  await tx.insert(documentCounters).values({ kind: 'invoice', year, last: 0 }).onConflictDoNothing()
+  const [counter] = await tx.select({ last: documentCounters.last }).from(documentCounters).where(thisYears(year)).for('update')
+  return { year, last: counter!.last, used: await highestUsed(year, tx) }
 }
 
 /**
- * Moves the invoices' next number of this year on, as when invoices were issued elsewhere before.
- * Never to one used already: false when `next` is not above the last.
+ * Sets the invoices' next number of this year: on, as when invoices were issued elsewhere before, or
+ * back, when it was moved too far. The caller holds the counter (`lockInvoiceCounter`) and has checked that
+ * `next` is above every number used.
  */
-export async function setNextInvoiceNumber(tx: Tx, next: number, now = new Date()): Promise<boolean> {
-  const year = financialYear(now)
-  await tx.insert(documentCounters).values({ kind: 'invoice', year, last: 0 }).onConflictDoNothing()
-  const moved = await tx
-    .update(documentCounters)
-    .set({ last: next - 1 })
-    .where(and(eq(documentCounters.kind, 'invoice'), eq(documentCounters.year, year), lt(documentCounters.last, next)))
-    .returning({ last: documentCounters.last })
-  return moved.length > 0
+export async function setNextInvoiceNumber(tx: Tx, year: string, next: number): Promise<void> {
+  await tx.update(documentCounters).set({ last: next - 1 }).where(thisYears(year))
 }

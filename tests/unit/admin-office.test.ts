@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { historyCsv, historyDetail, HISTORY_SECTIONS } from '@/lib/admin-history'
 import { browserName } from '@/lib/admin-staff'
-import { acknowledgeBy, answerBy, complaintDue, complaintNumberFor, complaintState, isComplaintNumber } from '@/lib/complaints'
+import { acknowledgeBy, answerBy, answerDue, complaintDue, complaintNumberFor, complaintState, isComplaintNumber } from '@/lib/complaints'
 import { generateRecoveryCode } from '@/lib/staff-account'
 
 describe('the browsers staff are signed in on', () => {
@@ -67,6 +67,11 @@ describe('a complaint’s two dates', () => {
     expect(acknowledgeBy(received)).toEqual(at('2027-02-02T10:12:00'))
     expect(answerBy(received)).toEqual(at('2027-02-28T10:12:00'))
     expect(answerBy(at('2026-12-05T00:30:00'))).toEqual(at('2027-01-05T00:30:00'))
+  })
+
+  it('promise the answer until the end of its day', () => {
+    expect(answerDue({ receivedAt: received }, at('2027-02-28T23:30:00'))).toEqual(at('2027-02-28T10:12:00'))
+    expect(answerDue({ receivedAt: received }, at('2027-03-01T00:00:00'))).toBeNull()
   })
 
   it('say what is due next, and when it is late', () => {

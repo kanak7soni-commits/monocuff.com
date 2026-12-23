@@ -14,7 +14,7 @@ import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
 import type { ShopRules } from '@/lib/shop-rules'
-import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
+import { goneItem, notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { ORDER_ANSWER_LOST, totalChangedRefusal } from '@/lib/checkout-changes'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -399,7 +399,7 @@ export function CheckoutForm({
 
   // Pieces in the bag whose side is turned off are left out of the order and the summary; a quiet note
   // says so, always in view (SIDES.md §13.2). Nothing has failed, so it is not an alert.
-  const notIncluded = cart.unavailable.length ? notIncludedNote(cart.unavailable.map((line) => line.title)) : null
+  const notIncluded = cart.unavailable.length ? notIncludedNote(cart.unavailable.map(goneItem)) : null
   const note = (className: string | undefined) =>
     notIncluded ? (
       <p className={className}>

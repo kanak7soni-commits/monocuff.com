@@ -245,6 +245,36 @@ describe('a review', () => {
     expect(await reviewOf(zoya)).toMatchObject({ status: 'pending', rejection: null })
   })
 
+  it('says where it stands when it is sent again as it was, once staff have decided', async () => {
+    const farhan = await buyer('Farhan Ali')
+    await write(farhan)
+    await publish(farhan)
+    const published = await reviewOf(farhan)
+    expect(await write(farhan)).toEqual({ ok: false, message: 'Your review is published, and you have not changed it. Please change it before submitting it again.' })
+    expect(await reviewOf(farhan)).toEqual(published)
+    expect(await as('owner', () => rejectReviewAction(null, formOf({ id: published!.id, version: published!.version, status: published!.status, reason: 'personal' })))).toMatchObject({ ok: true })
+    expect(await write(farhan)).toEqual({ ok: false, message: 'Your review was not published, and you have not changed it. Please change it before submitting it again.' })
+    expect(await write(farhan, { rating: 3 })).toMatchObject({ ok: true, message: expect.stringContaining('once it has been checked') })
+    expect(await asBrowser(farhan.browser, () => removeReviewAction(farhan.order, farhan.line))).toMatchObject({ ok: true })
+  })
+
+  it('can still be changed and removed by its customer once the product has left the shop, and no new one is asked for', async () => {
+    const [wrote, waited] = [await buyer('Leela Menon'), await buyer('Dev Shah')]
+    await write(wrote)
+    await db.update(products).set({ status: 'archived' }).where(eq(products.id, productId))
+    try {
+      expect((await reviewableLines(wrote.id, wrote.order)).map((l) => l.review?.status)).toContain('pending')
+      expect((await reviewableLines(waited.id, waited.order)).filter((l) => l.orderLineId === waited.line)).toEqual([])
+      expect(await asBrowser(waited.browser, () => getReviewForm(waited.order, waited.line))).toBeNull()
+      expect(await write(wrote, { rating: 2 })).toMatchObject({ ok: true })
+      expect(await reviewOf(wrote)).toMatchObject({ rating: 2, version: 2 })
+      expect(await asBrowser(wrote.browser, () => removeReviewAction(wrote.order, wrote.line))).toMatchObject({ ok: true })
+      expect(await reviewOf(wrote)).toBeUndefined()
+    } finally {
+      await db.update(products).set({ status: 'active' }).where(eq(products.id, productId))
+    }
+  })
+
   it('is taken off the shop by staff, or removed by its customer, and the average follows', async () => {
     const row = (await reviewOf(meera))!
     expect(await as('owner', () => rejectReviewAction(null, formOf({ id: row.id, version: row.version, status: row.status, reason: 'request' })))).toMatchObject({ ok: true })

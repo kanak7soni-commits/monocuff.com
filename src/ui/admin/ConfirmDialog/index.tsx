@@ -15,6 +15,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
+import { useHiddenAsOpened } from './useHiddenAsOpened'
 import styles from './ConfirmDialog.module.css'
 
 /** A Server Action from src/app/actions/admin/*: (previous result, the form's fields) → result. */
@@ -189,8 +190,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const conflictRef = useRef<HTMLDivElement>(null)
-  // What the page showed (`seen`) is kept as the dialog was opened, like the values its fields began with: the page behind may be read again meanwhile, and what it shows then was never read here.
-  const [seen] = useState(hidden.seen)
+  const sent = useHiddenAsOpened(hidden)
   const [result, setResult] = useState<AdminResult | null>(null)
   const [pending, startTransition] = useTransition()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
@@ -229,7 +229,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
 
   return (
     <OfficeForm ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
-      {Object.entries(seen === undefined ? hidden : { ...hidden, seen }).map(([name, value]) => (
+      {sent.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {children ? <div className={styles.body}>{children}</div> : null}

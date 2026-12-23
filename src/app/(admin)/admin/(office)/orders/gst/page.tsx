@@ -56,7 +56,7 @@ async function Gst({ searchParams }: { searchParams: Promise<SearchParamsRecord>
         <Totals totals={invoices} />
         {figures.count ? (
           <p className={styles.downloads}>
-            <a href={`${PATH}/export?month=${month}`} download>
+            <a href={`${PATH}/export?month=${month}`}>
               Download invoices for {label}
             </a>
           </p>
@@ -66,7 +66,7 @@ async function Gst({ searchParams }: { searchParams: Promise<SearchParamsRecord>
         <Totals totals={credited} />
         {figures.creditNotes ? (
           <p className={styles.downloads}>
-            <a href={`${PATH}/export?month=${month}&part=credit-notes`} download>
+            <a href={`${PATH}/export?month=${month}&part=credit-notes`}>
               Download credit notes for {label}
             </a>
           </p>

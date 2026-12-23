@@ -54,6 +54,8 @@ export interface ProductOutcome {
   message: string
   /** It was so already ("already in New in"), and was left as it is. */
   already?: boolean
+  /** Refused, as someone else has changed since what the page showed of it. */
+  conflict?: true
 }
 
 /** The outcome in a sentence that names its product. */

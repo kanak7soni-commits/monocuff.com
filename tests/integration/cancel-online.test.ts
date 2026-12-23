@@ -8,6 +8,7 @@ import { listActions } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
 import { holdOrder } from '@/server/admin/order-changes'
 import { getOrderDetail, markPacked } from '@/server/admin/orders'
+import { saveOfficeAddress } from '@/server/admin/office-notices'
 import { payRefund } from '@/server/admin/refunds'
 import { readDocument } from '@/server/admin/site/documents'
 import { cancelOwnOrder, cancelTrackedOrder } from '@/server/cancel-online'
@@ -103,6 +104,15 @@ describe('Cancelling an order online', () => {
     expect(await payRefund(owner, { refundId: detail.refunds[0]!.id, method: 'original' })).toMatchObject({ ok: true })
     expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { refund: 'Your payment has been refunded in full.' } })
     expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toEqual({ ok: false, message: 'This order has already been cancelled.' })
+  })
+
+  it('tells the office of the refund due, and of none where nothing was paid', async () => {
+    await allow()
+    expect(await saveOfficeAddress(owner, { email: 'refunds@stitchford.com', refundDue: 'on' })).toMatchObject({ ok: true })
+    const [paid, cash] = [await place('card'), await place('cod')]
+    for (const order of [cash, paid]) expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toMatchObject({ ok: true })
+    const notices = await db.select().from(outbox).where(eq(outbox.recipient, 'refunds@stitchford.com'))
+    expect(notices).toMatchObject([{ template: 'office-refund', subject: `Refund due on order ${paid.number}`, body: expect.stringContaining('The customer cancelled the order.') }])
   })
 
   it('works in Track an order with the order number and its mobile number, on hold or not', async () => {

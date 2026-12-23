@@ -85,7 +85,7 @@ export function DispatchTable({ orders, carriers, askCode, today, told }: Dispat
     if (pending) return
     setProblem(null)
     start(async () => {
-      const result = await dispatchManyAction(orders.map((o) => ({ number: o.number, seen: o.estimatedDelivery, ...row(o) }))).catch(() => ({
+      const result = await dispatchManyAction(orders.map((o) => ({ number: o.number, seen: o.estimatedDelivery, seenParcel: o.seenParcel, ...row(o) }))).catch(() => ({
         ok: false as const,
         message: NO_ANSWER,
         errors: undefined,

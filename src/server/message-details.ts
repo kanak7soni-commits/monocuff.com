@@ -810,9 +810,9 @@ export const accountClosed = (input: { hadAccount: boolean }): Written => ({ kin
 
 /* ───────────────────────── Complaints ───────────────────────── */
 
-export const complaintAcknowledged = (input: { number: string; answerBy: string; words: string }): Written => ({
+export const complaintAcknowledged = (input: { number: string; answerBy: string | null; words: string }): Written => ({
   kind: 'complaint-acknowledged',
-  details: { complaintNumber: input.number, answerDate: input.answerBy, complaint: input.words },
+  details: { complaintNumber: input.number, answerDate: input.answerBy ?? '', complaint: input.words },
 })
 
 export const complaintAnswered = (input: { number: string; answer: string }): Written => ({ kind: 'complaint-answered', details: { complaintNumber: input.number, answer: input.answer } })

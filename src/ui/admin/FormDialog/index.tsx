@@ -9,6 +9,7 @@ import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
+import { useHiddenAsOpened } from '@/ui/admin/ConfirmDialog/useHiddenAsOpened'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
 import styles from './FormDialog.module.css'
@@ -128,8 +129,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const conflictRef = useRef<HTMLDivElement>(null)
-  // What the page showed (`seen`) is kept as the dialog was opened, like the values its fields began with: the page behind may be read again meanwhile, and what it shows then was never read here.
-  const [seen] = useState(hidden.seen)
+  const sent = useHiddenAsOpened(hidden)
   const [result, setResult] = useState<AdminResult | null>(null)
   const [pending, startTransition] = useTransition()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
@@ -162,7 +162,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
 
   return (
     <OfficeForm ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
-      {Object.entries(seen === undefined ? hidden : { ...hidden, seen }).map(([name, value]) => (
+      {sent.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {intro ? <div className={styles.intro}>{intro}</div> : null}

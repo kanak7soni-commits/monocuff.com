@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { and, asc, desc, eq, gt } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { salesSeen } from './sale-form'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { changePricesAction, changeProductsAction, clearSaleDatesAction, endSaleAction, setSaleAction, type BulkResult } from '@/app/actions/admin/bulk'
 import { updatePriceAction } from '@/app/actions/admin/products'
@@ -60,8 +61,11 @@ beforeEach(() => {
   cache.lives = []
 })
 
-function act(action: (previous: null, form: FormData) => Promise<BulkResult>, fields: Record<string, string>, browser = owner): Promise<BulkResult> {
+const ABOUT_A_SALE: readonly unknown[] = [setSaleAction, endSaleAction, clearSaleDatesAction]
+/** Sends a form of the office: one about a sale with the prices and sales its page shows now, unless a test opened the page earlier (`seen`). */
+async function act(action: (previous: null, form: FormData) => Promise<BulkResult>, fields: Record<string, string>, browser = owner): Promise<BulkResult> {
   const form = new FormData()
+  if (ABOUT_A_SALE.includes(action)) form.set('seen', await salesSeen(fields.products!.split(',')))
   for (const [name, value] of Object.entries(fields)) form.set(name, value)
   return asBrowser(browser, () => action(null, form))
 }
@@ -149,6 +153,52 @@ describe('a sale on several products', () => {
       vi.useRealTimers()
     }
     await act(endSaleAction, { products: OXFORD })
+  })
+
+  it('is set only over the price and the sale the page showed', async () => {
+    await start()
+    const { price } = await row(OXFORD)
+    const sale = { products: `${OXFORD},${LINEN}`, kind: 'percent', percent: '30', seen: await salesSeen([OXFORD, LINEN]) }
+    // A colleague puts one of the two on sale meanwhile.
+    expect(await act(setSaleAction, { products: OXFORD, kind: 'price', price: String((price - 100_00) / 100) })).toMatchObject({ ok: true })
+    const theirs = await row(OXFORD)
+    expect(await act(setSaleAction, sale)).toMatchObject({
+      ok: true,
+      message: '1 product now on sale.',
+      outcomes: [{ slug: OXFORD, ok: false, message: 'Its price or sale has changed since you opened this page. Check the prices below, then set the sale again.' }, { slug: LINEN, ok: true }],
+    })
+    expect(await row(OXFORD)).toMatchObject({ price: theirs.price, compareAtPrice: price, priorPrice: price })
+    // Sent twice, the second changes nothing: the sale's own price would be the lowest of the 30 days before, and the "was" price would go.
+    const linen = await row(LINEN)
+    expect(linen.priorPrice).not.toBeNull()
+    expect(await act(setSaleAction, { ...sale, products: LINEN })).toMatchObject({ outcomes: [{ slug: LINEN, ok: false }] })
+    expect(await row(LINEN)).toMatchObject({ price: linen.price, priorPrice: linen.priorPrice })
+    expect(await act(setSaleAction, { ...sale, seen: 'none' })).toEqual({ ok: false, message: 'Please reload the page.' })
+  })
+
+  it('is ended or cancelled only as the page showed it', async () => {
+    await start()
+    const { price } = await row(OXFORD)
+    const changed = 'The price or sale of The Oxford Shirt has changed since you opened this page.'
+    const [starts, ends] = [hours(1), hours(30)]
+    await act(setSaleAction, { products: OXFORD, kind: 'price', price: String((price - 200_00) / 100), ...at('start', starts), ...at('end', ends) })
+    const planned = await salesSeen([OXFORD])
+    // "Cancel the scheduled sale", pressed once it has begun, would take its end away and leave it on.
+    await settleSales(new Date(starts.getTime() + 1_000))
+    expect(await act(clearSaleDatesAction, { products: OXFORD, seen: planned })).toEqual({ ok: false, conflict: true, message: changed })
+    expect(await row(OXFORD)).toMatchObject({ price: price - 200_00, saleEndsAt: ends })
+
+    // "End every sale", when a colleague has set another on one of the products since: theirs goes on.
+    await act(setSaleAction, { products: LINEN, kind: 'percent', percent: '20' })
+    const running = await salesSeen([OXFORD, LINEN])
+    await act(setSaleAction, { products: OXFORD, kind: 'price', price: String((price - 300_00) / 100), ...at('end', hours(50)) })
+    expect(await act(endSaleAction, { products: `${OXFORD},${LINEN}`, seen: running })).toMatchObject({ ok: true, message: `1 product no longer on sale. ${changed}` })
+    expect(await row(OXFORD)).toMatchObject({ price: price - 300_00, compareAtPrice: price })
+    expect((await row(LINEN)).compareAtPrice).toBeNull()
+    // With nothing changed, the button itself says why.
+    expect(await act(endSaleAction, { products: OXFORD, seen: running })).toEqual({ ok: false, conflict: true, message: changed })
+    expect(await act(endSaleAction, { products: OXFORD })).toMatchObject({ ok: true })
+    expect((await row(OXFORD)).price).toBe(price)
   })
 
   it('replaces the sale to come of a product on sale without an end, as the page says it will', async () => {

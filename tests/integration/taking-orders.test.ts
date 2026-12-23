@@ -15,10 +15,12 @@ import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { releaseUnpaidOrder } from '@/server/admin/orders'
 import { readDocument } from '@/server/admin/site/documents'
+import { adjustStock } from '@/server/admin/stock'
+import { answerWaitingRequests } from '@/server/back-in-stock'
 import { addToBag, getCart } from '@/server/cart'
 import { getStock } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { orders, products, rateLimitHits, siteDocuments, staff, staffActions, variants } from '@/server/db/schema'
+import { notifyRequests, orders, outbox, products, rateLimitHits, siteDocuments, staff, staffActions, variants } from '@/server/db/schema'
 import { applyPaymentOutcome, getOrderForViewer, placeOrder, retryPayment } from '@/server/orders'
 import { readShopStatus } from '@/server/shop-status'
 import { getPaymentPage } from '@/server/payment-page'
@@ -142,6 +144,30 @@ describe('a shop that is not taking orders', () => {
     // Neither time may be in the past when it is saved.
     const past = { ...closing, startsAt: new Date(Date.now() - HOUR).toISOString() }
     expect(await saveStatus('manager', past)).toMatchObject({ ok: false, fieldErrors: { startsAt: 'Choose a date and time in the future, or leave the field blank.' } })
+  })
+
+  it('tells customers that a size is in stock again only once they can order it', async () => {
+    const size = await variantOf('the-oxford-shirt', 'S')
+    const [arjun] = await db.select().from(staff).where(eq(staff.email, EMAIL.manager))
+    const waits = (contact: string) => db.insert(notifyRequests).values({ variantId: size, contact })
+    const told = async (contact: string) => (await db.select().from(outbox).where(and(eq(outbox.recipient, contact), eq(outbox.template, 'back-in-stock')))).length
+    const received = () => adjustStock(arjun!, { variantId: size, reason: 'received', quantity: 5, expected: null, note: null })
+    await db.update(variants).set({ stock: 0 }).where(eq(variants.id, size))
+    await setStatus({ mode: 'paused', message })
+    await waits('waits@example.in')
+    expect(await received()).toMatchObject({ ok: true, notified: 0 })
+    expect(await answerWaitingRequests()).toBe(0)
+    // Another message for the closed shop opens nothing.
+    expect(await saveStatus('manager', { mode: 'paused', message: 'We are counting stock until Friday.', opensAt: null })).toEqual(expect.objectContaining({ ok: true, message: expect.not.stringContaining('queued') }))
+    expect(await told('waits@example.in')).toBe(0)
+    expect(await saveStatus('manager', { mode: 'open', message: '', opensAt: null })).toMatchObject({ ok: true, message: expect.stringMatching(/ 1 message has been queued for a customer to say an item is in stock\.$/) })
+    expect(await told('waits@example.in')).toBe(1)
+
+    // Until a planned closing begins, the shop is open, and they are told at once.
+    await setStatus({ mode: 'closed', message, startsAt: new Date(Date.now() + 2 * HOUR).toISOString() })
+    await waits('soon@example.in')
+    expect(await received()).toMatchObject({ ok: true, notified: 1 })
+    expect(await told('soon@example.in')).toBe(1)
   })
 
   it('is set by managers and owners, never to open at a time already past', async () => {

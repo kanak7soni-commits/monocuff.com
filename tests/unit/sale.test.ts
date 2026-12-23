@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NEW_SALE, readSale, saleEnd, saleOutcome, salePriceOf, saleProblem, type SaleProduct } from '@/lib/sale'
+import { NEW_SALE, readSale, saleEnd, saleOutcome, salePriceOf, saleProblem, saleSeen, type SaleProduct } from '@/lib/sale'
 
 const DAY = 86_400_000
 const now = new Date('2026-12-01T06:00:00Z')
@@ -22,6 +22,21 @@ describe('a sale on several products', () => {
     const running = { ...product, onSale: true, endsAt: new Date(now.getTime() + DAY) }
     expect(saleProblem(running, 799_00, new Date(now.getTime() + 2 * DAY))).toContain('End that sale first')
     expect(saleProblem(running, 799_00, null)).toBeNull()
+  })
+
+  it('is told apart from another by its price, its dates and the regular price', () => {
+    const later = (days: number) => new Date(now.getTime() + days * DAY)
+    const shown = { regular: 999_00, price: 799_00, endsAt: later(3), next: null }
+    const others = [
+      { ...shown, regular: 1_049_00 },
+      { ...shown, price: 749_00 },
+      { ...shown, endsAt: later(4) },
+      { ...shown, endsAt: null },
+      ...[later(9), null].map((endsAt) => ({ ...shown, endsAt: null, next: { price: 699_00, startsAt: later(5), endsAt } })),
+      { ...shown, endsAt: null, next: { price: 699_00, startsAt: later(6), endsAt: later(9) } },
+    ]
+    expect(new Set([shown, ...others].map(saleSeen)).size).toBe(8)
+    expect(saleSeen({ ...shown, endsAt: later(3) })).toBe(saleSeen(shown))
   })
 
   it('knows whose end a product keeps: the sale it is in, or the one to come', () => {

@@ -39,8 +39,8 @@ export interface AccountOrder {
   estimatedDelivery: string
   lines: (LineItemData & { orderLineId: number; productSlug: string })[]
   returns: AccountReturn[]
-  /** Lines with something left to return, and how many. */
-  returnable: { orderLineId: number; name: string; quantity: number }[]
+  /** Lines with something left to return, how many, and whether the item is sold as not returnable or for exchange only (src/lib/return-terms.ts). */
+  returnable: { orderLineId: number; name: string; quantity: number; noReturns: boolean; exchangeOnly: boolean }[]
   deliveredAt: Date | null
   /** The last day of the return window; null until delivered. */
   returnsCloseOn: Date | null
@@ -98,7 +98,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   const returnable = order.lines
     .map((l) => {
       const taken = returns.flatMap((r) => r.lines).filter((rl) => rl.orderLineId === l.id).reduce((n, rl) => n + rl.quantity, 0)
-      return { orderLineId: l.id, name: l.name, quantity: l.quantity - taken }
+      return { orderLineId: l.id, name: l.name, quantity: l.quantity - taken, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly }
     })
     .filter((l) => l.quantity > 0)
   const deliveredAt = deliveredOn(order)
