@@ -76,6 +76,8 @@ export interface PaymentOptionsProps {
   codLeavesOut: string | null
   /** Whether cash on delivery is available at the order's PIN code (`codAtPin`). */
   codAtPin: boolean
+  /** The cards accepted, as the owner lists them ("RuPay, Visa and Mastercard"); null when the list names none. */
+  cardNames: string | null
   netbankingBanks: readonly string[]
   errors?: Record<string, string>
   /** Distinguishes ids when a page has two sets of options. */
@@ -99,6 +101,7 @@ export function PaymentOptions({
   codTotals,
   codLeavesOut,
   codAtPin,
+  cardNames,
   netbankingBanks,
   errors = {},
   idPrefix,
@@ -178,7 +181,7 @@ export function PaymentOptions({
       <RadioCard
         {...radio('card')}
         title={<span className={styles.method}>Credit or debit card</span>}
-        description="RuPay, Visa, Mastercard and American Express"
+        description={cardNames}
       >
         <p className={styles.secure}>
           <Icon name="lock" size={16} className={styles.lock} />

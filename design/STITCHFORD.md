@@ -739,7 +739,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Menus.** Each link shows on computers and phones, on one of them, or is hidden. The panel a menu
   link opens on computers shows nothing beside it, the category's first product, a chosen product or a
   photograph with words. Item counts and the newsletter can each be turned off, and up to six social
-  media pages show in the footer, the phone menu and the structured data.
+  media pages show in the footer, the phone menu and the structured data. The cards among the footer's
+  payment methods are the one list of cards accepted: checkout, the payment page and the terms of sale
+  name the same ones (`cardNames`, `src/lib/pay-methods.ts`).
 - **Colours** can be typed as codes. Filled buttons have a colour of their own (`--button`), which
   starts as the ink; their words take the light surface or the ink, whichever is easier to read.
   Chosen sizes, checkboxes and switches stay in the ink. Every pair is checked for contrast, on the
@@ -1099,3 +1101,24 @@ rules below are the ones a builder must keep; the screens' own words say the res
   page ("made in India", "badge", "composition") lead to Products. Policies, Delivery, and Menus and
   footer start with links to their sections.
 - **A form waits until its page is ready** (`OfficeForm`), so nothing typed early is lost.
+
+## 14. Ideas for later
+
+None of these is needed to open the shop. Each was considered while the office was built and left out;
+the list tells whoever works on the shop next what is not there.
+
+- **Colours in lists.** A list filtered by colour shows each product in its first colour, and a product
+  page always opens in its first colour. A card could show the colour asked for, and open the page in it.
+- **Home page and menus.** The owner's own pictures for the categories, reviews on the home page, video,
+  and the owner's own links in a menu panel.
+- **Catalogue.** A product published at a set time, a last day for a whole page, pictures for colour
+  swatches, a cost price with the margin in Sales figures, and lists of more than 600 products
+  (`MAX_PAGE`, `src/lib/listing.ts`).
+- **Orders.** An order taken by telephone that waits for an online payment, and a reason when a customer
+  cancels online.
+- **Returns.** Photographs sent with a request, and one rule for the whole shop that items are exchanged
+  only (each product, and the Sale, can have it now).
+- **Customers.** Newsletters written and sent from the office, an invitation to review after delivery, the
+  shop's reply to a review, and a list of the words customers search for.
+- **Words and papers.** The search titles of the fixed pages (the bag, search, checkout), the labels of the
+  shop's own buttons, and a picture of a signature on the invoice.

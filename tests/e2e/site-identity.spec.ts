@@ -208,7 +208,7 @@ test('WhatsApp switched off, a toll-free telephone number and the CIN: every pag
   await shop.close()
 })
 
-test('Menus and footer: a social page added, a link hidden, a panel on a link, and the newsletter switched off', async ({ page, browser }, testInfo) => {
+test('Menus and footer: a social page added, a link hidden, a panel on a link, a card no longer accepted, and the newsletter switched off', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
   await openAsOwner(page, '/admin/site/menus')
 
@@ -227,6 +227,9 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   const newsletter = page.getByRole('switch', { name: 'Offer the newsletter' })
   await expect(newsletter).toHaveAttribute('aria-checked', 'true')
   await newsletter.click()
+  const marks = page.getByRole('group', { name: 'Payment methods', exact: true })
+  await marks.getByRole('button', { name: 'Remove Amex', exact: true }).click()
+  await expect(marks.getByRole('textbox')).toHaveCount(6)
   await publishMenus(page)
   await noSidewaysScroll(page)
 
@@ -246,6 +249,19 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
     await nav.getByRole('link', { name: 'Linen shirts', exact: true }).first().hover()
     await expect(shop.getByRole('banner').locator('[id^="mega-men-"] a[href^="/products/"]').filter({ visible: true }).first()).toBeVisible()
   }
+  // The cards accepted are named once: in the footer, in the terms and at checkout.
+  if (!isPhone) await expect(shop.getByRole('contentinfo').getByText('Amex', { exact: true })).toHaveCount(0)
+  await shop.goto('/legal/terms')
+  await expect(shop.getByRole('main').getByText('Credit and debit cards: RuPay, Visa and Mastercard', { exact: true })).toBeVisible()
+  await shop.goto('/products/the-oxford-shirt')
+  await expect(async () => {
+    await shop.getByRole('group', { name: /^Size(: \S+)?$/ }).getByRole('button', { name: /^M( |$)/ }).click()
+    await expect(shop.getByRole('group', { name: 'Size: M' })).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 30_000 })
+  await shop.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).first().click()
+  await expect(shop.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
+  await shop.goto('/checkout')
+  await expect(shop.getByRole('radio', { name: 'Credit or debit card', exact: true })).toHaveAccessibleDescription('RuPay, Visa and Mastercard')
 
   await restoreStarting(page)
   await shop.goto('/')

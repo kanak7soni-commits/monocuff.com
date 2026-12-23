@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
+import { cardNames } from '@/lib/pay-methods'
 import { isTestPayments } from '@/server/env'
 import { getPaymentPage } from '@/server/payment-page'
 import { NETBANKING_BANKS } from '@/server/payments/types'
@@ -40,7 +41,7 @@ export default function PaymentPage({ params }: { params: Params }) {
 async function PaymentContent({ params }: { params: Params }) {
   const { paymentId } = await params
   await connection()
-  const view = await getPaymentPage(paymentId)
+  const [view, settings] = await Promise.all([getPaymentPage(paymentId), getSettings()])
   if (!view) notFound()
   if (view.status === 'captured' || view.method === 'cod' || ['confirmed', 'packed', 'shipped', 'out_for_delivery', 'delivered'].includes(view.order.status)) {
     redirect(`/order/${view.order.number}`)
@@ -50,6 +51,7 @@ async function PaymentContent({ params }: { params: Params }) {
       key={view.paymentId}
       view={view}
       testMode={isTestPayments}
+      cardNames={cardNames(settings.menus.footer.acceptedPayments)}
       netbankingBanks={[...NETBANKING_BANKS]}
     />
   )

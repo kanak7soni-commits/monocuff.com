@@ -25,7 +25,7 @@ const priced = (price: number, rules = STARTING_RULES) => {
   return { online: totals(lines, rules), cod: totals(lines, rules, { payment: 'cod' }) }
 }
 
-const render = (value: PaymentState, total = 88_300_00, { rules = STARTING_RULES, codAtPin = true, codTotal = total, codLeavesOut = null as string | null } = {}) =>
+const render = (value: PaymentState, total = 88_300_00, { rules = STARTING_RULES, codAtPin = true, codTotal = total, codLeavesOut = null as string | null, cardNames = 'RuPay and Visa' as string | null } = {}) =>
   renderToStaticMarkup(
     h(PaymentOptions, {
       value,
@@ -34,6 +34,7 @@ const render = (value: PaymentState, total = 88_300_00, { rules = STARTING_RULES
       codTotals: priced(codTotal, rules).cod,
       codLeavesOut,
       codAtPin,
+      cardNames,
       netbankingBanks: ['HDFC Bank', 'ICICI Bank'],
       idPrefix: 'co',
       legend: 'Payment method',
@@ -63,6 +64,13 @@ describe('PaymentOptions', () => {
       expect(markup).toContain(`aria-labelledby="co-pm-${key}-title"`)
       expect(markup).toMatch(new RegExp(`id="co-pm-${key}-title"[^>]*><span[^>]*>${name}</span></span>`))
     }
+  })
+
+  it('names the cards the shop lists, and leaves the line out when the list names none', () => {
+    expect(render(state())).toMatch(/id="co-pm-card-note"[^>]*>RuPay and Visa</)
+    const none = render(state(), 699_00, { cardNames: null })
+    expect(none).toContain('id="co-pm-card-title"')
+    expect(none).not.toContain('co-pm-card-note')
   })
 })
 

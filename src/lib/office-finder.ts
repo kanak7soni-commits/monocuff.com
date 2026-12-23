@@ -95,7 +95,7 @@ const PARTS: Partial<Record<AdminSectionKey, readonly Part[]>> = {
     { id: 'menus-phone', title: 'Phone menu', words: 'mobile navigation' },
     { id: 'menus-search', title: 'Popular searches', words: 'suggestions' },
     { id: 'menus-social', title: 'Social media', words: 'pages instagram facebook youtube' },
-    { id: 'menus-footer', title: 'Footer', words: 'newsletter columns payment methods bottom of the page links' },
+    { id: 'menus-footer', title: 'Footer', words: 'newsletter columns payment methods cards accepted visa mastercard rupay amex bottom of the page links' },
   ],
   'site-announcement': [
     { id: 'announcement-usual', title: 'Usual announcement', words: 'banner bar text words message short phones link' },

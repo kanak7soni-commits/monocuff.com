@@ -82,6 +82,8 @@ export interface CheckoutWords {
   /** The optional parts offered (Settings, Policies): delivery instructions, and a GSTIN. */
   instructions: boolean
   gstin: boolean
+  /** The cards accepted, as the footer's payment methods name them (Site, Menus and footer); null when they name none. */
+  cards: string | null
 }
 
 /** Server field error keys in the order the fields appear, with the element each one focuses and its label. */
@@ -677,6 +679,7 @@ export function CheckoutForm({
                 codTotals={priced.cod}
                 codLeavesOut={priced.leftOutInCash}
                 codAtPin={cashAtPin}
+                cardNames={words.cards}
                 netbankingBanks={netbankingBanks}
                 errors={errors}
                 idPrefix="co"

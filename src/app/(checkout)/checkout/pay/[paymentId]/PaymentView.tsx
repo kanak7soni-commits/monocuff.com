@@ -41,6 +41,8 @@ export interface PaymentViewProps {
   view: PaymentPageView
   /** Payments go through the built-in test gateway: show the "Test payment" controls. */
   testMode: boolean
+  /** The cards accepted, as the footer's payment methods name them (Site, Menus and footer); null when they name none. */
+  cardNames: string | null
   netbankingBanks: string[]
 }
 
@@ -50,7 +52,7 @@ export interface PaymentViewProps {
  * moves on to the confirmation once the money is in, and offers "Try again" and other payment
  * methods when an attempt fails or runs out of time.
  */
-export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProps) {
+export function PaymentView({ view, testMode, cardNames, netbankingBanks }: PaymentViewProps) {
   const router = useRouter()
   const [status, setStatus] = useState<Status>(view.status)
   const [failureReason, setFailureReason] = useState(view.failureReason)
@@ -305,6 +307,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       <ChooseAnother
         headingRef={headingRef}
         view={view}
+        cardNames={cardNames}
         netbankingBanks={netbankingBanks}
         busy={retrying}
         error={retryError}
@@ -584,6 +587,7 @@ function Countdown({ secondsLeft, label, prefix, quiet = false }: { secondsLeft:
 /** Another payment method for the same order, cash on delivery among them when it is allowed. */
 function ChooseAnother({
   view,
+  cardNames,
   netbankingBanks,
   busy,
   error,
@@ -595,6 +599,7 @@ function ChooseAnother({
   headingRef,
 }: {
   view: PaymentPageView
+  cardNames: string | null
   netbankingBanks: string[]
   busy: boolean
   error: { message: string; field?: string } | null
@@ -635,6 +640,7 @@ function ChooseAnother({
         codTotals={view.codTotals}
         codLeavesOut={view.codLeavesOut}
         codAtPin={view.codAtPin}
+        cardNames={cardNames}
         netbankingBanks={netbankingBanks}
         errors={errors}
         idPrefix="retry"

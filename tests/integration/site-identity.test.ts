@@ -30,7 +30,7 @@ import { categories, contentPages, contentRevisions, journalStories, newsletterS
 import { sendOrderConfirmation } from '@/server/messages'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
 import { placeOrder } from '@/server/orders'
-import { getAnnouncement, getDocument, getSettings, listPages, listStories } from '@/server/site'
+import { getAnnouncement, getDocument, getPage, getSettings, listPages, listStories } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { fileStorage, UPLOADS_PATH } from '@/server/storage'
 import { store as startingStore } from '@/theme/store'
@@ -460,6 +460,17 @@ describe('the menus', () => {
   it('refuse a panel’s product that is not in the shop', async () => {
     const saved = await saveSite('settings.menus', (menus) => ({ ...menus, nav: { ...menus.nav, men: menus.nav.men.map((link, i) => (i === 0 ? { ...link, panel: { kind: 'product', slug: 'no-such-shirt' } } : link)) } }))
     expect(saved).toMatchObject({ ok: false, fieldErrors: { 'nav.men.0.panel.slug': expect.any(String) } })
+  })
+
+  it('name the cards accepted once for the footer and the terms of sale', async () => {
+    const terms = async () => JSON.stringify(await getPage('/legal/terms'))
+    expect(await terms()).toContain('Credit and debit cards: RuPay, Visa, Mastercard and American Express')
+    const marks = (acceptedPayments: string[]) => saveSite('settings.menus', (menus) => ({ ...menus, footer: { ...menus.footer, acceptedPayments } }))
+    expect(await marks(['UPI', 'Visa', 'RuPay', 'Net banking'])).toMatchObject({ ok: true })
+    expect((await getSettings()).menus.footer.acceptedPayments).toEqual(['UPI', 'Visa', 'RuPay', 'Net banking'])
+    expect(await terms()).toContain('Credit and debit cards: Visa and RuPay"')
+    expect(await marks(['UPI', 'Cards'])).toMatchObject({ ok: true })
+    expect(await terms()).toContain('Credit and debit cards"')
   })
 })
 

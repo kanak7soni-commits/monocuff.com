@@ -14,7 +14,7 @@ import { hourLabel } from '@/content/facts'
 import { formatFullDate } from '@/lib/dates'
 import { clothingRatesPhrase, type ClothingGst } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
-import { listed, payByPhrase } from '@/lib/pay-methods'
+import { cardsListed, listed, payByPhrase } from '@/lib/pay-methods'
 import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryListed, cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { refundTimes } from '@/lib/refunds'
@@ -223,6 +223,13 @@ export const FACTS = [
     description: 'A phrase to complete “You can pay by …”, for example “UPI, credit or debit card, net banking or cash on delivery”. It lists only the methods you offer.',
     group: 'Policies',
     compute: (s) => payByPhrase(s.policies),
+  },
+  {
+    name: 'cardsListed',
+    label: 'Cards, in a list',
+    description: 'For a list of payment methods, for example “Credit and debit cards: RuPay, Visa, Mastercard and American Express”. It names the cards in the footer’s payment methods.',
+    group: 'Policies',
+    compute: (s) => cardsListed(s.menus.footer.acceptedPayments),
   },
   { name: 'upiMax', label: 'Maximum UPI payment', description: 'The maximum payment accepted by UPI, for example ₹1,00,000.', group: 'Policies', compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
   { name: 'codMax', label: 'Maximum cash on delivery order', description: 'The maximum order value for cash on delivery, for example ₹3,000. It includes delivery, but not the cash on delivery fee.', group: 'Policies', compute: (s) => formatINR(s.policies.codMaxOrder) },

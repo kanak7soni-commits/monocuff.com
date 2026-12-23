@@ -3,7 +3,7 @@ import { effectiveMethod, usableMethods } from '@/app/(checkout)/checkout/Paymen
 import { blocksOnShop, type OffShop } from '@/content/text'
 import type { Block } from '@/content/types'
 import { orderTotals, paidInCash } from '@/lib/order-summary'
-import { ALL_PAY_METHODS, codAtPin, marksOffered, offeredMethods, payByPhrase, payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
+import { ALL_PAY_METHODS, cardNames, cardsListed, codAtPin, marksOffered, offeredMethods, payByPhrase, payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
 import { totals } from '@/lib/pricing'
 import { cashOnDeliveryListed, cashOnDeliveryPhrase } from '@/lib/product-display'
 import { asListItem, asTableRow, blockWhenLine, storedListItem, storedTableRow } from '@/lib/site/block-editing'
@@ -103,6 +103,18 @@ describe('what the shop says about paying', () => {
     })
     expect(marksOffered(footer, ['upi']).acceptedPayments).toEqual(['UPI', 'BNPL'])
     expect(marksOffered({ acceptedPayments: ['Visa'], acceptedPaymentsSentence: 'We accept Visa.' }, ['cod'])).toEqual({ acceptedPayments: [], acceptedPaymentsSentence: 'We accept cash on delivery.' })
+  })
+
+  it('names the cards from the footer’s marks, in the owner’s order and each once', () => {
+    const { acceptedPayments } = startingSettings.menus.footer
+    expect(cardNames(acceptedPayments)).toBe('RuPay, Visa, Mastercard and American Express')
+    expect(cardsListed(acceptedPayments)).toBe('Credit and debit cards: RuPay, Visa, Mastercard and American Express')
+    expect(cardNames(['UPI', 'Visa, Master Card', 'RuPay', 'VISA', 'Amex', 'American Express', 'Diners'])).toBe('Visa, Mastercard, RuPay, American Express and Diners Club')
+    expect(cardsListed(['RuPay'])).toBe('Credit and debit cards: RuPay')
+    // Marks that name none, words of the owner's own among them: the cards are not listed.
+    expect(cardNames(['UPI', 'Credit cards', '{{paymentMethods}}', 'Net banking'])).toBeNull()
+    expect(cardsListed(['UPI', 'Credit cards'])).toBe('Credit and debit cards')
+    expect(cardsListed([])).toBe('Credit and debit cards')
   })
 
   const blocks: Block[] = [

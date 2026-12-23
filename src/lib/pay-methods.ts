@@ -85,7 +85,7 @@ export function codAtPin(pin: string, excluded: readonly string[]): boolean {
 /** The words that name each way in a footer mark or sentence, the card schemes among them. */
 const NAMES: Readonly<Record<PayMethod, RegExp>> = {
   upi: /\bupi\b/i,
-  card: /\b(rupay|visa|mastercard|maestro|amex|american express|diners|discover|jcb|(credit|debit)( and debit| or debit)? cards?|cards?)\b/i,
+  card: /\b(rupay|visa|master ?card|maestro|amex|american express|diners|discover|jcb|(credit|debit)( and debit| or debit)? cards?|cards?)\b/i,
   netbanking: /\bnet ?banking\b/i,
   cod: /\b(cash on delivery|cod)\b/i,
 }
@@ -110,4 +110,37 @@ export function marksOffered(footer: PaymentMarks, offered: readonly PayMethod[]
   if (!namesOff(footer.acceptedPaymentsSentence)) return { acceptedPayments: marks, acceptedPaymentsSentence: footer.acceptedPaymentsSentence }
   const words = marks.length ? marks.map(spoken) : offered.map((m) => PAY_BY_WORDS[m])
   return { acceptedPayments: marks, acceptedPaymentsSentence: `We accept ${listed(words, 'and')}.` }
+}
+
+/* ───────────────────────── The cards accepted ───────────────────────── */
+
+/** Every card scheme a footer mark can name, and each as checkout and the terms write it. */
+const SCHEMES = /\b(?:rupay|visa|master ?card|maestro|amex|american express|diners(?: club)?|discover|jcb)\b/gi
+const SCHEME_NAMES: Readonly<Record<string, string>> = {
+  rupay: 'RuPay',
+  visa: 'Visa',
+  mastercard: 'Mastercard',
+  maestro: 'Maestro',
+  amex: 'American Express',
+  americanexpress: 'American Express',
+  diners: 'Diners Club',
+  dinersclub: 'Diners Club',
+  discover: 'Discover',
+  jcb: 'JCB',
+}
+
+/**
+ * The cards named in the footer's payment marks, in the owner's order ("RuPay, Visa, Mastercard and
+ * American Express"): the one list that checkout and the terms follow too. Null when the marks name
+ * none ("Credit cards"). Only the names of schemes are read, so nothing else in a mark is said twice.
+ */
+export function cardNames(marks: readonly string[]): string | null {
+  const names = marks.flatMap((mark) => [...mark.matchAll(SCHEMES)].map((m) => SCHEME_NAMES[m[0].toLowerCase().replace(' ', '')]!))
+  return names.length ? listed([...new Set(names)], 'and') : null
+}
+
+/** Cards in a list of the ways to pay: "Credit and debit cards: RuPay, Visa, Mastercard and American Express". */
+export function cardsListed(marks: readonly string[]): string {
+  const names = cardNames(marks)
+  return names ? `Credit and debit cards: ${names}` : 'Credit and debit cards'
 }

@@ -11,7 +11,7 @@ import { NETBANKING_BANKS } from '@/server/payments/types'
 import { mobileNumberHint, sendsOnWhatsapp } from '@/server/senders/updates'
 import { readShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
-import { withoutCash } from '@/lib/pay-methods'
+import { cardNames, withoutCash } from '@/lib/pay-methods'
 import { returnTerms } from '@/lib/return-terms'
 import { signInHref } from '@/lib/sign-in'
 import { shopRules } from '@/lib/shop-rules'
@@ -137,6 +137,7 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
         mobileHint: mobileNumberHint(settings),
         instructions: settings.policies.deliveryNotesOn,
         gstin: settings.policies.gstinOn,
+        cards: cardNames(settings.menus.footer.acceptedPayments),
       }}
     />
   )

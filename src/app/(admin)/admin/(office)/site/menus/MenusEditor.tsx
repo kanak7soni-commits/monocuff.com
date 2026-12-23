@@ -457,7 +457,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
 
             <RepeatList<string>
               legend="Payment methods"
-              hint="Shown at the bottom of the footer, in order. Up to 10, each up to 20 characters."
+              hint="Shown at the bottom of the footer, in order. The cards you list are also named at checkout and in the terms of sale. Up to 10, each up to 20 characters."
               items={value.footer.acceptedPayments}
               onChange={(items, order) => {
                 update((v) => ({ ...v, footer: { ...v.footer, acceptedPayments: items } }))
