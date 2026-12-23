@@ -696,8 +696,10 @@ itself, and is guarded:
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be
   changed but not removed, and belongs to one account; changing it signs them out everywhere, and the
-  old and the new one are told. No cash on delivery (`cod_blocks`, by account and contact; src/server/cod-blocks.ts tells
-  checkout), withdrawing a consent, notes (`orders.note`; shown on their orders too).
+  old and the new one are told. No cash on delivery (`cod_blocks`, by contact; src/server/cod-blocks.ts tells
+  checkout): stopped for the number and address they use now, and lifted from every contact it was put on
+  and every other that is theirs alone (`codContacts`, which the page reads too). Withdrawing a consent,
+  notes (`orders.note`; shown on their orders too).
   `customerFile` is a copy of their data as one page. **Erasing** has one way, src/server/customer-data.ts:
   `customerPerson` (everything that is theirs), `stillNeeded` (an order, return, refund, parcel or complaint
   still open: nothing is erased yet), `eraseCustomer`. Orders, returns, invoices and answered complaints stay.

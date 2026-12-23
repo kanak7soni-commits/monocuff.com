@@ -8,7 +8,7 @@ import { pageWindow, type SortState } from '@/lib/admin-query'
 import { rupees, sum, type Paise } from '@/lib/money'
 import { stateByCode } from '@/lib/states'
 import { formatMobile } from '../auth'
-import { codBlocked } from '../cod-blocks'
+import { codBlocked, codContacts } from '../cod-blocks'
 import { customerPerson, guestOrdersOf, guestOrdersOfAccounts, whoseNumber } from '../customer-data'
 import { db } from '../db/client'
 import { addresses, customerNotes, newsletterSubscribers, notifyRequests, orders, productColours, products, returnLines, returns, staff, users, variants } from '../db/schema'
@@ -351,7 +351,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
     email ? db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)).limit(1) : [],
     notifyRequestsOf(contacts, 50),
     customerNotesFor(user?.id ?? null, mobile),
-    codBlocked(contacts),
+    customerPerson(db, user ? { userId: user.id } : { mobile: mobile! }).then((person) => person !== null && codBlocked(codContacts(person))),
   ])
 
   const orderIds = [...own, ...guest].map((o) => o.id)

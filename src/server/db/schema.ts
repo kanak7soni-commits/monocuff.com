@@ -460,7 +460,8 @@ export const users = pgTable(
 
 /**
  * Who is not offered cash on delivery (the customer's page in the office), by mobile number in E.164 or
- * lower-case email address, so it holds for an account and for a guest alike.
+ * lower-case email address, so it holds for an account and for a guest alike. The contacts stopped in
+ * one step have the same time, by which they are lifted together (src/server/cod-blocks.ts).
  */
 export const codBlocks = pgTable('cod_blocks', {
   contact: text('contact').primaryKey(),
