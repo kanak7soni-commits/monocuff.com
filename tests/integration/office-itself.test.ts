@@ -188,9 +188,11 @@ describe('what needs attention', () => {
       expect(await order(paid.number)).toContain(`This payment was received ${why}. ${formatINR(paid.total)} is due to the customer.`)
       expect(await dialogs(paid.number)).toContain(`Refund this payment\nReceived ${why}.\n`)
     }
-    // "Order cancelled" is a reason once it is.
-    expect(await dialogs(twice.number)).not.toContain('Order cancelled')
-    expect(await dialogs(neverPlaced.number)).toContain('Order cancelled')
+    // The reasons offered are true of it too: "Order cancelled" once it is, "Duplicate payment" once it had been placed without this one.
+    const reasons = async (number: string) => (await dialogs(number)).split('\n').filter((words) => ['Duplicate payment', 'Order cancelled', 'Other reason'].includes(words))
+    expect(await reasons(twice.number)).toEqual(['Duplicate payment', 'Other reason'])
+    expect(await reasons(cancelledSince.number)).toEqual(['Duplicate payment', 'Order cancelled', 'Other reason'])
+    expect(await reasons(neverPlaced.number)).toEqual(['Order cancelled', 'Other reason'])
 
     // Cancelling the order records both refunds, each with its own reason.
     expect(await cancelOrder(actor.manager, { number: twice.number, reason: 'customer' })).toMatchObject({ ok: true })

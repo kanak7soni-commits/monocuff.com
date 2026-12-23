@@ -344,7 +344,10 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
   const manager = can(role, 'refunds.issue')
   const pending = refunds.filter((r) => r.status === 'pending')
   const told = await refundTold(order)
-  const why = whyRefundDue(order.placedAt !== null)
+  // Of a payment to give back: how it came, and what can be recorded as the reason (a duplicate only when the order was placed without it).
+  const placed = order.placedAt !== null
+  const why = whyRefundDue(placed)
+  const dueReasons = refundReasonsFor(order).filter((r) => (r.value === 'duplicate_payment' && placed) || r.value === 'cancelled' || r.value === 'other')
   // One primary button per view: paying a refund leads only when the order has no next step.
   const payVariant = nextOrderStep(order.status) ? 'secondary' : 'primary'
   return (
@@ -429,7 +432,7 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
                       maxNote={`Received ${why}.`}
                       paidBy={payment.method}
                       {...refundsBack(payment)}
-                      reasons={refundReasonsFor(order).filter((r) => r.value === 'duplicate_payment' || r.value === 'cancelled' || r.value === 'other')}
+                      reasons={dueReasons}
                     />
                   ) : (
                     <p className={styles.muted}>A manager or owner can refund it.</p>
