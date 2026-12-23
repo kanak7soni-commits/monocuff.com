@@ -6,8 +6,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { enoughLeft, heldExchangeSize, misfitOf, onlyLeft, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
-import { refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
-import { courierChargePhrase, courierChargeSentence, itemChoices, itemReturnsNote, returnFeeFor, returnsLine, sentenceCase, type CourierCharge, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { feesBeside, refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
+import { courierChargePhrase, courierChargeSentence, itemChoices, itemReturnsNote, REFUND_LIMIT, refundsInTurn, returnRefund, returnsLine, sentenceCase, type CourierCharge, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { updatesPhrase, type ByMobile } from '@/lib/updates'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -94,6 +94,8 @@ export interface ReturnRequestProps {
   helpLabel: string
   /** The order's fees not refunded yet (paise): a return refunds the items, not these, unless the fault is ours (STITCHFORD.md §5). */
   fees: OrderFees
+  /** The most a return booked now can refund (paise): what is left of what was paid for the order. */
+  refundable: number
 }
 
 interface Choice {
@@ -104,11 +106,12 @@ interface Choice {
   exchangeSize: string | null
 }
 
-/** A return just booked: its number, its day (null when the customer sends it) and its items as they were chosen (the order's own lines have none left since). */
+/** A return just booked: its number, its day (null when the customer sends it), and its items and what could be refunded as they were then (the order has less of both left since). */
 interface Done {
   returnNumber: string
   pickup: string | null
   rows: { line: ReturnLineOption; choice: Choice }[]
+  refundable: number
   /** "UPI ID an••••@okaxis": where the refund goes, when the customer gave the account. */
   account: string | null
 }
@@ -185,6 +188,8 @@ interface OutcomeProps {
   line: ReturnLineOption
   choice: Choice
   reason: ReturnReason | undefined
+  /** What is refunded for it (paise). */
+  amount: number
   /** "your card ending 4417" */
   refundTo: string
   /** The new size is sent once the item has been collected, or received when the customer sends it, rather than handed over at the pickup. */
@@ -196,7 +201,7 @@ interface OutcomeProps {
 }
 
 /** Refund or exchange, for one item: what its reason and the terms it was sold on allow. */
-function Outcome({ line, choice, reason, refundTo, after, sent, error, uid, onChange }: OutcomeProps) {
+function Outcome({ line, choice, reason, amount, refundTo, after, sent, error, uid, onChange }: OutcomeProps) {
   const inStock = sizesFor(line, reason)
   const sizes = enoughLeft(inStock, choice.quantity)
   const few = fewLeft(inStock, choice.quantity)
@@ -216,9 +221,13 @@ function Outcome({ line, choice, reason, refundTo, after, sent, error, uid, onCh
         disabled={!refundOffered}
         disabledReason={refundOffered ? undefined : 'Available only if the item is faulty, delivered late or not what you ordered.'}
         description={
-          <>
-            <span className="price">{formatINR(refundOf(line, choice.quantity))}</span> to {refundTo}
-          </>
+          amount ? (
+            <>
+              <span className="price">{formatINR(amount)}</span> to {refundTo}
+            </>
+          ) : (
+            'No refund is due for this item.'
+          )
         }
       />
       <RadioCard
@@ -380,13 +389,14 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const open = lines.filter((l) => l.available > 0)
   const rows = done?.rows ?? open.filter((l) => chosen[l.orderLineId]).map((line) => ({ line, choice: chosen[line.orderLineId]! }))
   const refunds = rows.filter((r) => r.choice.resolution === 'refund')
+  const items = rows.map((r) => ({ paid: refundOf(r.line, r.choice.quantity), refund: r.choice.resolution === 'refund', fault: Boolean(reasonOf(r.choice.reason)?.fault) }))
+  const refundable = done?.refundable ?? props.refundable
+  const amounts = refundsInTurn(items, refundable)
+  const due = returnRefund(items, terms.fee, refundable)
+  const nothingDue = refunds.length > 0 && due.amount === 0
   // The order's delivery and cash on delivery fees are not part of a return's refund, unless a
   // reason puts the fault with us (damaged, not as described, the wrong item): then they are refunded too.
-  const feesNote = returnFeesNote(props.fees, refunds.filter((r) => reasonOf(r.choice.reason)?.fault).length)
-  const fee = returnFeeFor(
-    terms.fee,
-    rows.map((r) => ({ refund: r.choice.resolution === 'refund', fault: Boolean(reasonOf(r.choice.reason)?.fault) })),
-  )
+  const feesNote = returnFeesNote(feesBeside(props.fees, due.amount, refundable), items.filter((i) => i.refund && i.fault).length)
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
   // "size M of the Oxford Shirt and size L of the Poplin Shirt"; "the new size" until every size is chosen.
   const newSizes = exchanges.every((r) => r.choice.exchangeSize) ? exchanges.map((r) => ({ size: sizeName(r.line, r.choice.exchangeSize), of: r.line.shortName })) : null
@@ -401,12 +411,11 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const exchangeSentence = after
     ? `We will dispatch ${exchangeItems} once ${sent ? 'we have received' : 'the courier has collected'} ${exchanged}, free of charge.`
     : `The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : exchanged}, free of charge.`
-  const refundTotal = Math.max(0, refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0) - fee)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
-  const asksAccount = props.account !== null && refunds.length > 0
+  const asksAccount = props.account !== null && due.amount > 0
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
-  const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}, and then issue your refund${done?.account ? ` to ${done.account}` : ''}.`
+  const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}${nothingDue ? '' : `, and then issue your refund${done?.account ? ` to ${done.account}` : ''}`}.`
   const pieces = names(rows.map((r) => r.line.shortName))
   const firstCheckbox = `${uid}-line-${open[0]?.orderLineId ?? 0}`
 
@@ -542,7 +551,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
         refundAccount: asksAccount ? accountToSend(account) : null,
       })
       if (result.ok) {
-        setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows, account: asksAccount ? givenAccount(account) : null })
+        setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows, refundable, account: asksAccount ? givenAccount(account) : null })
         onBooked()
         return
       }
@@ -558,6 +567,10 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
     }
   }
 
+  // Under the total: how the new sizes arrive, or where the refund goes, how soon and what limits it.
+  const totalNote = allExchange
+    ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, ${after ? `dispatched once ${sent ? 'we have received' : 'the courier has collected'} ${pieces}` : `delivered when the courier collects ${pieces}`}.`
+    : [due.amount ? `To ${refund.destination}, ${refund.timing}.` : '', due.limited ? REFUND_LIMIT : '', exchanges.length && !sent ? 'Exchanges are free.' : ''].filter(Boolean).join(' ')
   const summary = (
     <section aria-labelledby={`${uid}-h-summary`} className={styles.summary}>
       <div className={styles.summaryHead}>
@@ -617,14 +630,14 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             </div>
             <div className={styles.totalRow}>
               <dt>Doorstep pickup</dt>
-              <dd>{fee ? 'Included' : 'Free'}</dd>
+              <dd>{due.fee ? 'Included' : 'Free'}</dd>
             </div>
           </>
         )}
-        {fee ? (
+        {due.fee ? (
           <div className={styles.totalRow}>
             <dt>Return fee</dt>
-            <dd className="price">-{formatINR(fee)}</dd>
+            <dd className="price">-{formatINR(due.fee)}</dd>
           </div>
         ) : null}
         {allExchange ? (
@@ -635,17 +648,11 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
         ) : (
           <div className={`${styles.totalRow} ${styles.grand}`}>
             <dt>Refund</dt>
-            <dd className="price">{formatINR(refundTotal)}</dd>
+            <dd className="price">{formatINR(due.amount)}</dd>
           </div>
         )}
       </dl>
-      {rows.length ? (
-        <p className={styles.totalNote}>
-          {allExchange
-            ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, ${after ? `dispatched once ${sent ? 'we have received' : 'the courier has collected'} ${pieces}` : `delivered when the courier collects ${pieces}`}.`
-            : `To ${refund.destination}, ${refund.timing}.${exchanges.length && !sent ? ' Exchanges are free.' : ''}`}
-        </p>
-      ) : null}
+      {rows.length && totalNote ? <p className={styles.totalNote}>{totalNote}</p> : null}
       {rows.length && !allExchange && feesNote ? <p className={styles.totalNote}>{feesNote}</p> : null}
     </section>
   )
@@ -816,7 +823,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                           />
                         )}
                       </Field>
-                      {terms.exchanges ? <Outcome {...{ line, choice, uid }} reason={reasonOf(choice.reason)} refundTo={refund.destination} after={after} sent={sent} error={lineErrors[`${line.orderLineId}-size`]} onChange={(change) => update(line.orderLineId, change)} /> : null}
+                      {terms.exchanges ? <Outcome {...{ line, choice, uid }} reason={reasonOf(choice.reason)} amount={amounts[rows.findIndex((r) => r.line === line)]!} refundTo={refund.destination} after={after} sent={sent} error={lineErrors[`${line.orderLineId}-size`]} onChange={(change) => update(line.orderLineId, change)} /> : null}
                     </div>
                   ) : null}
                 </li>
@@ -888,6 +895,8 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             <p className={styles.panel}>
               {exchangeSentence} {unfit}
             </p>
+          ) : nothingDue ? (
+            <p className={styles.panel}>No refund is due for this return.</p>
           ) : props.account ? (
             <RefundAccountFields
               id={`${uid}-account`}

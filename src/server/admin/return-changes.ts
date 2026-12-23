@@ -15,6 +15,7 @@ import {
   nextReturnStep,
   normaliseAwb,
   RETURN_CLOSE_REASONS,
+  returnEnded,
   type ReturnCloseReason,
   type ReturnFacts,
 } from '@/lib/admin-orders'
@@ -45,14 +46,14 @@ import {
 import { exchangeOffered } from '../off-shop'
 import { addressSchema, snapshot } from '../orders'
 import { lookupPinCode } from '../pincode'
-import { deliveredOn, exchangeVariant, insertReturn, problemWithItems, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
+import { deliveredOn, exchangeVariant, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { can } from './permissions'
 import { returnToldAfter } from './order-step'
 import type { Actor } from './refunds'
-import { allExchanged, denied, linesOf, lockReturn, recount, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes } from './returns'
+import { allExchanged, denied, linesOf, lockReturn, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes } from './returns'
 import { transact } from './tx'
 
 /*
@@ -153,6 +154,8 @@ export interface BookableReturn {
   terms: ReturnTerms
   reasons: ReturnReason[]
   lines: BookableLine[]
+  /** The most a return booked now can refund. */
+  refundable: number
   /** The days staff can choose, and the one offered first (Settings, Policies, First pickup day). */
   pickupDates: string[]
   firstPickup: string
@@ -202,6 +205,7 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
     terms: orderReturnTerms(order, settings.policies),
     reasons: found.reasons,
     lines,
+    refundable: await leftToRefund(order.id),
     pickupDates: found.pickupDates,
     firstPickup: found.firstPickup,
   }
@@ -394,7 +398,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
     await tx.update(returnLines).set({ exchangeSize: size }).where(eq(returnLines.id, line.id))
-    const after = ret.status !== 'refunded' ? await recount(tx, ret, order) : size ? ret : await refundOneMore(tx, ret, order, line.id)
+    const after = ret.status !== 'refunded' ? (await recountReturns(tx, order)).get(ret.id)! : size ? ret : await refundOneMore(tx, ret, order, line.id)
     await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size })
     await sendReturnChanged(
       recipient(ret, order, await linesOf(tx, ret.id)),
@@ -421,9 +425,11 @@ async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$infer
     .update(returnLines)
     .set({ refundId: paid.at(-1)!.id })
     .where(and(eq(returnLines.returnId, ret.id), ne(returnLines.id, lineId), isNull(returnLines.exchangeSize), isNull(returnLines.refundId), sql`${returnLines.accepted} is distinct from false`))
-  const { refundAmount } = await recount(tx, ret, order)
-  const [after] = await tx.update(returns).set(refundAmount > 0 ? { status: 'received' } : { refundAmount: ret.refundAmount }).where(eq(returns.id, ret.id)).returning()
-  return after!
+  await tx.update(returns).set({ status: 'received' }).where(eq(returns.id, ret.id))
+  const after = (await recountReturns(tx, order)).get(ret.id)!
+  if (after.refundAmount > 0) return after
+  const [asBefore] = await tx.update(returns).set({ status: ret.status, refundAmount: ret.refundAmount }).where(eq(returns.id, ret.id)).returning()
+  return asBefore!
 }
 
 /* ───────────────────────── The pickup ───────────────────────── */
@@ -660,6 +666,7 @@ export async function closeReturn(actor: Actor, raw: unknown, now = new Date()):
     // Refunded once for its other items, it stays refunded for those.
     const before = (await refundsPaid(tx, ret.id)).reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)
     await tx.update(returns).set(before ? { status: 'refunded', refundAmount: before } : { status: 'closed', refundAmount: 0 }).where(eq(returns.id, ret.id))
+    await recountReturns(tx, order)
     await recordAction(tx, actor, 'return.closed', 'return', ret.number, { ...why, ...(ret.refundAmount ? { value: ret.refundAmount } : {}) })
     return { ok: true, message: `Return ${ret.number} closed without a refund${ret.refundAmount ? ` of ${formatINR(ret.refundAmount)}` : ''}.` }
   })
@@ -680,7 +687,7 @@ export async function saveRefundAccount(actor: Actor, raw: unknown): Promise<Adm
     const found = await lockReturn(tx, parsed.data.number)
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
-    if (ret.status === 'refunded' || ret.status === 'exchanged' || ret.status === 'closed' || ret.status === 'cancelled') return refused(`${returnIs(ret)}, so no refund is due.`)
+    if (returnEnded(ret.status)) return refused(`${returnIs(ret)}, so no refund is due.`)
     await tx.update(returns).set({ refundAccount: account }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.account_saved', 'return', ret.number, { order: order.number, account: maskedAccount(account) })
     return { ok: true, message: 'Refund account saved.' }

@@ -14,7 +14,7 @@ import { getReturnDetail } from '@/server/admin/returns'
 import { removeCategory } from '@/server/admin/site/categories'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { categories, discounts, orderLines, orders, outbox, products, rateLimitHits, returnLines, returns, shipments, staff, staffActions, users, variants } from '@/server/db/schema'
+import { categories, discounts, orderLines, orders, outbox, payments, products, rateLimitHits, returnLines, returns, shipments, staff, staffActions, users, variants } from '@/server/db/schema'
 import { getProductOffers } from '@/server/discounts'
 import { applyPaymentOutcome, placeOrder } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
@@ -315,6 +315,7 @@ describe('a return', () => {
       const { order, lines } = await orderOf(await placeOrder(checkout(customer!.mobile!.slice(3))))
       const at = new Date(Date.now() - 2 * 86_400_000)
       await db.update(orders).set({ status: 'delivered', paymentStatus: 'paid' }).where(eq(orders.id, order.id))
+      await db.update(payments).set({ status: 'captured' }).where(eq(payments.orderId, order.id))
       await db
         .insert(shipments)
         .values({ orderId: order.id, carrier: 'Delhivery', awb: `DL${order.number.slice(3)}00000`, events: [{ at: at.toISOString(), label: 'Delivered', location: 'Bengaluru' }] })

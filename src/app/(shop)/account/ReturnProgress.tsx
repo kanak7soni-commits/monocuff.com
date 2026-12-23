@@ -36,8 +36,8 @@ const LATEST = { requested: 0, pickup_scheduled: 0, picked_up: 0, received: 1, r
 /** How soon this return's refund arrives, by where it goes. */
 const withinOf = (ret: AccountReturn, p: Promised) => refundWithin(returnRefundTiming(ret.refundAccount, ret.paidWith?.method), p)
 
-/** Checked, with no refund due: every item is exchanged, was not accepted or was not in the parcel. */
-const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || (ret.status === 'received' && ret.refundAmount === 0)
+/** With no refund due: every item is exchanged, was not accepted or was not in the parcel, or all that was paid for the order is refunded without it. */
+const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || ret.refundAmount === 0
 const refusedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.accepted === false)
 /** The items whose new size is the customer's: sent for those that came and were accepted, or handed over at the pickup, before the parcel was opened. */
 const exchangedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.exchangeSize && (l.inReturn || ret.exchangeAt === 'pickup'))
@@ -79,12 +79,14 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
   }
   const refused = refusedLines(ret).length > 0
   if (noRefund(ret) && (ret.resolution === 'refund' || refused)) {
+    const received = { label: 'Return received', when: null }
+    if (LATEST[ret.status] === 0) return inOrder([first, received], 0)
     // What is sent to the customer, the parcels already on their way first.
     const parcels = [
       ...(ret.exchangeAt === 'after' && exchangedLines(ret).length ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? dayOf(ret.newSize.sentOn) : null }] : []),
       ...(refused && !ret.notWanted ? [{ label: 'Sent back to you', at: ret.sentBack?.at ?? null }] : []),
     ].sort((a, b) => Number(!a.at) - Number(!b.at))
-    return inOrder([first, { label: 'Return received', when: null }, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatDayMonth(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
+    return inOrder([first, received, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatDayMonth(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
   }
   if (ret.resolution === 'exchange') {
     if (ret.exchangeAt === 'after') {
@@ -363,7 +365,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
 
 /** A return that has ended, in one line on its order's page: what became of each item. `free` for a replacement, of which nothing is ever refunded. */
 export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolean }) {
-  const refunded = ret.lines.filter((l) => l.inReturn && !l.exchangeSize)
+  const returned = ret.lines.filter((l) => l.inReturn && !l.exchangeSize)
   const exchanged = ret.lines.filter((l) => l.inReturn && l.exchangeSize)
   return (
     <>
@@ -372,12 +374,13 @@ export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolea
         free ? 'closed.' : 'closed, with no refund due.'
       ) : ret.status === 'refunded' ? (
         <>
-          <Amount value={ret.refundAmount} /> refunded for {items(refunded)}
+          <Amount value={ret.refundAmount} /> refunded for {items(returned)}
           {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}
           {ret.returnFee ? <Typeset text={`, ${afterReturnFee(ret.returnFee)}`} /> : null}.
         </>
       ) : null}
       {exchanged.length ? `${ret.status === 'exchanged' ? 'e' : ' E'}xchange completed for ${items(exchanged)}.` : null}
+      {ret.status === 'exchanged' && returned.length && !free ? ` No refund was due for ${items(returned)}.` : null}
       <NotAccepted ret={ret} />
       <CourierPaid ret={ret} />
     </>

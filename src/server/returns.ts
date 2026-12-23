@@ -1,17 +1,19 @@
 import 'server-only'
 
-import { and, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, ne, notExists, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
 import { z } from 'zod'
+import { inReturn, RETURN_ENDS, returnEnded } from '@/lib/admin-orders'
 import { addDays, endOfDay, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
 import { onlyLeft } from '@/lib/exchange-size'
 import { returnNumberFor } from '@/lib/ids'
+import { sum } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
 import { orderReturnDays, orderReturnTerms } from '@/lib/invoice'
 import { returnsThroughCare } from '@/lib/office-orders'
 import { needsRefundAccount, ownRefundAccountFields, payeeOf } from '@/lib/refund-account'
 import { feesLeft, maskedAccount, type RefundPayee } from '@/lib/refunds'
-import { EXCHANGE_ONLY_SENTENCE, itemChoices, itemReturnsSentence, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { EXCHANGE_ONLY_SENTENCE, isOurFault, itemChoices, itemReturnsSentence, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
 import { db, type Tx } from './db/client'
@@ -57,7 +59,7 @@ export const parcelToSend = or(
 )!
 
 /** A return with something still to be done for the customer: not completed, or completed but for a parcel to send. */
-export const returnOpen = or(notInArray(returns.status, ['refunded', 'exchanged', 'closed', 'cancelled']), parcelToSend)!
+export const returnOpen = or(notInArray(returns.status, [...RETURN_ENDS]), parcelToSend)!
 
 export interface ReturnableLine {
   orderLineId: number
@@ -144,11 +146,71 @@ export async function returnableLines(order: { id: string; lines: readonly (type
   })
 }
 
+/* ───────────────────────── What a return refunds ───────────────────────── */
+
+/** What was received for an order, less the refunds recorded on it. A payment that came too late is never `captured`: it is owed back by itself, whatever is returned. */
+async function leftOfPayments(orderId: string, tx: Tx | typeof db): Promise<number> {
+  const total = (amount: AnyColumn) => ({ paise: sql<number>`coalesce(sum(${amount}), 0)::int` })
+  const [[received], [refunded]] = await Promise.all([
+    tx.select(total(payments.amount)).from(payments).where(and(eq(payments.orderId, orderId), eq(payments.status, 'captured'))),
+    tx
+      .select(total(refunds.amount))
+      .from(refunds)
+      .leftJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(and(eq(refunds.orderId, orderId), or(isNull(refunds.paymentId), eq(payments.status, 'captured')))),
+  ])
+  return Math.max(0, received!.paise - refunded!.paise)
+}
+
+/** An order's returns still to be refunded, the first booked first. Not one whose refund is recorded and still to be paid: it is among the order's refunds. */
+async function openReturns(orderId: string, tx: Tx | typeof db) {
+  const recorded = tx.select({ id: refunds.id }).from(refunds).where(and(eq(refunds.returnId, returns.id), eq(refunds.status, 'pending')))
+  return tx
+    .select()
+    .from(returns)
+    .where(and(eq(returns.orderId, orderId), notInArray(returns.status, [...RETURN_ENDS]), notExists(recorded)))
+    .orderBy(asc(returns.createdAt), asc(returns.number))
+}
+
+/** What can be refunded for another return of an order: what is left of its payments, less what its open returns are to refund. */
+export async function leftToRefund(orderId: string): Promise<number> {
+  const [left, open] = await Promise.all([leftOfPayments(orderId, db), openReturns(orderId, db)])
+  return Math.max(0, left - sum(open.map((r) => r.refundAmount)))
+}
+
+/**
+ * Counts again what each open return of an order refunds, whenever the items of one, or the refunds on the order,
+ * change: what was paid for every unit to be refunded (accepted, or not yet received) and not refunded before, less
+ * the fee the order was sold with, and never more than is left of what was received for the order, the first return
+ * booked coming first. The fee is taken once, from the first refund of a return, and not charged when the fault is
+ * ours. Stored with each return; the answer holds them by id.
+ */
+export async function recountReturns(tx: Tx, order: Pick<typeof orders.$inferSelect, 'id' | 'returnFee'>): Promise<Map<string, typeof returns.$inferSelect>> {
+  const counted = new Map<string, typeof returns.$inferSelect>()
+  let left = await leftOfPayments(order.id, tx)
+  for (const ret of await openReturns(order.id, tx)) {
+    const lines = await tx.select().from(returnLines).where(eq(returnLines.returnId, ret.id))
+    const feeTaken = lines.some((l) => l.refundId)
+    const items = lines.filter((l) => inReturn(l) && !l.refundId).map((l) => ({ paid: l.paid, refund: !l.exchangeSize, fault: isOurFault(l) }))
+    const due = returnRefund(items, feeTaken ? 0 : order.returnFee, left)
+    const [updated] = await tx
+      .update(returns)
+      .set({ refundAmount: due.amount, fee: feeTaken ? ret.fee : due.fee, resolution: lines.every((l) => l.exchangeSize) ? 'exchange' : 'refund' })
+      .where(eq(returns.id, ret.id))
+      .returning()
+    counted.set(ret.id, updated!)
+    left -= due.amount
+  }
+  return counted
+}
+
+/* ───────────────────────── Asking for a return ───────────────────────── */
+
 export async function getReturnable(orderNumber: string, now = new Date()) {
   const order = await getOrderForViewer(orderNumber)
   if (!order) return null
   const closes = returnsCloseOn(order)
-  const [lines, { policies, delivery }] = await Promise.all([returnableLines(order), getSettings()])
+  const [lines, refundable, { policies, delivery }] = await Promise.all([returnableLines(order), leftToRefund(order.id), getSettings()])
   const terms: ReturnTerms = orderReturnTerms(order, policies)
   return {
     order,
@@ -158,6 +220,8 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
     terms,
     /** When the new size of an exchange arrives (Settings, Policies): without a pickup there is no visit at which to hand it over. */
     exchangeAt: terms.by === 'customer' ? ('after' as const) : policies.exchangeHandover,
+    /** The most a return booked now can refund. */
+    refundable,
     /** The order's fees, refunded too when the fault is ours, unless an earlier return gave them back. */
     fees: feesLeft({ delivery: order.deliveryFee, cod: order.codFee }, order.refunds.map((r) => ({ delivery: r.deliveryFee, cod: r.codFee }))),
     /** Paid in cash: the refund needs a UPI ID or a bank account to go to. */
@@ -281,7 +345,7 @@ function accountErrors(issues: readonly { path: readonly PropertyKey[]; message:
 
 /** While the account of a return's refund can still be given or changed: something is to be refunded, and no refund of it is recorded yet. */
 export function takesRefundAccount(ret: Pick<typeof returns.$inferSelect, 'status' | 'refundAmount' | 'refundAccount'>, paidBy: Parameters<typeof needsRefundAccount>[0], refundWaiting: boolean): boolean {
-  return ['requested', 'pickup_scheduled', 'picked_up', 'received'].includes(ret.status) && ret.refundAmount > 0 && !refundWaiting && (ret.refundAccount !== null || needsRefundAccount(paidBy))
+  return !returnEnded(ret.status) && ret.refundAmount > 0 && !refundWaiting && (ret.refundAccount !== null || needsRefundAccount(paidBy))
 }
 
 const ownAccountSchema = z.object({ returnNumber: z.string() }).and(ownRefundAccountFields)
@@ -392,8 +456,6 @@ export async function insertReturn(
     if (!bought || item.quantity > bought.quantity - before.quantity) return { ok: false, message: GONE }
     paid.set(item.orderLineId, refundFor(bought, item.quantity, before))
   }
-  const refunded = items.filter((l) => !l.exchangeSize).reduce((t, l) => t + paid.get(l.orderLineId)!, 0)
-  const fee = returnFeeFor(order.returnFee, items.map((l) => ({ refund: !l.exchangeSize && paid.get(l.orderLineId)! > 0, fault: l.reason.fault })))
 
   const [{ n }] = (await tx.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
   const returnNumber = returnNumberFor(n)
@@ -404,10 +466,10 @@ export async function insertReturn(
       number: returnNumber,
       orderId: order.id,
       status: 'pickup_scheduled',
-      resolution: items.every((l) => l.exchangeSize) ? 'exchange' : 'refund',
+      // Counted from its items, below.
+      resolution: 'refund',
       refundTo: 'original',
-      refundAmount: Math.max(0, refunded - fee),
-      fee,
+      refundAmount: 0,
       pickupDate: booking.pickupDate,
       pickupAddress: booking.pickupAddress,
       sentBy,
@@ -433,7 +495,7 @@ export async function insertReturn(
     })),
   )
   await noticeReturnBooked(tx, { number: returnNumber, orderNumber: locked!.number, quantity: items.reduce((n, l) => n + l.quantity, 0) })
-  return { ok: true, ret: ret! }
+  return { ok: true, ret: (await recountReturns(tx, order)).get(ret!.id)! }
 }
 
 /** A size of the same item in the same colour, and how many are in stock now: what an exchange can send. The size bought itself only when the fault is ours. */

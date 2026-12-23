@@ -467,7 +467,10 @@ Track an order read the order at request time and show the new state on their ne
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items accepted, less the order's return
-  fee if it has one; its dialog has a tick to refund the delivery and cash on delivery fees too,
+  fee if it has one, and never more than is left of what was received for the order: its open returns
+  share that, the first booked coming first, and are counted again (`recountReturns`,
+  src/server/returns.ts) whenever an item, a return or a refund of the order changes. The dialog of a
+  return's refund has a tick to refund the delivery and cash on delivery fees too,
   ticked to start with when a reason marked Our fault (Settings, Policies; kept on
   `return_lines.our_fault`) is among the items, and a tick for the customer's own courier charge, up to
   the limit the order was placed with (`courierChargeOf`, src/lib/return-terms.ts; all of it when the fault is

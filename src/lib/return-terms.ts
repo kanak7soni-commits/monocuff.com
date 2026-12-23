@@ -5,7 +5,7 @@
  * here, so a change is made once. Pure: no request, no database, safe anywhere. Money in paise.
  */
 
-import { formatINR, type Paise } from './money'
+import { formatINR, sum, type Paise } from './money'
 import { textWithoutPickup } from './site/pickup'
 import type { PoliciesSettings, ReturnWay } from './site/settings'
 
@@ -13,7 +13,7 @@ import type { PoliciesSettings, ReturnWay } from './site/settings'
 export interface ReturnTerms {
   /** Days from delivery. */
   days: number
-  /** Taken from the refund of a return; 0 for free returns. Never charged when the fault is ours (`returnFeeFor`). */
+  /** Taken from the refund of a return; 0 for free returns. Never charged when the fault is ours (`returnRefund`). */
   fee: Paise
   /** An item can be exchanged for another size. */
   exchanges: boolean
@@ -286,10 +286,37 @@ export function mayBeDamaged(reason: string): boolean {
   return /damag|fault|defect|torn|broken|stain/i.test(reason)
 }
 
-/** The fee of one return, taken from its refund: none when nothing is refunded, nor when any item in it came back through our fault. */
-export function returnFeeFor(fee: Paise, lines: readonly { refund: boolean; fault: boolean }[]): Paise {
-  return lines.some((l) => l.fault) || !lines.some((l) => l.refund) ? 0 : fee
+/** An item of a return, for working out its refund: what was paid for it, whether it is refunded or exchanged, and whether the fault is ours. */
+export interface ItemBack {
+  paid: Paise
+  refund: boolean
+  fault: boolean
 }
+
+/**
+ * What a return refunds: what was paid for its items, less the return fee (none when any item came back through our
+ * fault), and never more than `left`, what can still be refunded of the money received for its order. Where that is the
+ * limit, the fee is not what makes the refund less, so none is taken.
+ */
+export function returnRefund(items: readonly ItemBack[], fee: Paise, left: Paise): { amount: Paise; fee: Paise; limited: boolean } {
+  const paid = sum(items.filter((i) => i.refund).map((i) => i.paid))
+  const charged = paid === 0 || items.some((i) => i.fault) ? 0 : fee
+  const due = Math.max(0, paid - charged)
+  return due > left ? { amount: left, fee: 0, limited: true } : { amount: due, fee: charged, limited: false }
+}
+
+/** What each of those items comes to out of what is left, the first coming first. An item exchanged leaves the rest to the others. */
+export function refundsInTurn(items: readonly Omit<ItemBack, 'fault'>[], left: Paise): Paise[] {
+  let rest = left
+  return items.map(({ paid, refund }) => {
+    const amount = Math.min(paid, rest)
+    if (refund) rest -= amount
+    return amount
+  })
+}
+
+/** Said to the customer beside a refund limited so. */
+export const REFUND_LIMIT = 'Your refund is limited to the amount you paid for this order, less any refund already issued or due.'
 
 /** What a refund was less by for the return's fee: all of it, or less when staff left some out as a gesture. `paid` is the price of its items, `refunded` what was given back of it. */
 export const feeDeducted = (fee: Paise, paid: Paise, refunded: Paise): Paise => Math.min(fee, Math.max(0, paid - refunded))

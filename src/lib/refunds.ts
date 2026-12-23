@@ -253,6 +253,11 @@ export interface OrderFees {
   cod: Paise
 }
 
+/** The order's fees that can be given back with a return's refund: all of them, or none when less than that is left to refund on the order. */
+export function feesBeside(fees: OrderFees, refund: Paise, left: Paise): OrderFees {
+  return refund + fees.delivery + fees.cod > left ? { delivery: 0, cod: 0 } : fees
+}
+
 /** What can still be given back of the fees an order was charged, after its refunds so far. */
 export function feesLeft(charged: OrderFees, refunded: readonly OrderFees[]): OrderFees {
   const left = (fee: keyof OrderFees) => Math.max(0, charged[fee] - refunded.reduce((t, r) => t + r[fee], 0))

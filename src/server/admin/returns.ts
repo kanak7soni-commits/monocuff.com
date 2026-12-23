@@ -11,6 +11,7 @@ import {
   isReturnNumber,
   istDateValue,
   istDayStart,
+  itemsOfRefund,
   likePattern,
   lineTitle,
   orderNumberFromSearch,
@@ -19,6 +20,7 @@ import {
   newSizesToSend,
   nextReturnStep,
   RETURN_CANCEL_REASONS,
+  returnEnded,
   returnNumberFromSearch,
   returnStands,
   type ReturnCancelReason,
@@ -28,16 +30,16 @@ import { countLabel } from '@/lib/admin-format'
 import { dateParam, oneOf, pageWindow, param, sortParam, type SearchParamsRecord, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
-import { formatINR, type Paise } from '@/lib/money'
+import { formatINR, sum, type Paise } from '@/lib/money'
 import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
 import { feesLeft, refundRoute, refundSummary, type OrderFees, type RefundPayee, type RefundRoute, type RefundSummary } from '@/lib/refunds'
-import { courierChargeOf, isOurFault, returnFeeFor, type CourierCharge } from '@/lib/return-terms'
+import { courierChargeOf, isOurFault, type CourierCharge } from '@/lib/return-terms'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
 import { sendReturnCancelled, sendReturnPickedUp, sendReturnReceived } from '../messages'
 import { noticeRefundDue } from '../office-notices'
-import { deliveredOn, paidForReturned, parcelToSend, returnsCloseOn } from '../returns'
+import { deliveredOn, paidForReturned, parcelToSend, recountReturns, returnsCloseOn } from '../returns'
 import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
@@ -302,6 +304,8 @@ export interface ReturnDetail {
   refunds: RefundView[]
   /** What the order's payments took and what can still be refunded. */
   money: RefundSummary
+  /** Less is left to refund on the order than is due for the items, so the return refunds that. */
+  limited: boolean
   /** Internal notes on this return, newest first. */
   notes: { id: number; body: string; createdAt: Date; staffName: string }[]
   /** The staff member who booked it, when the customer did not. */
@@ -416,10 +420,16 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       paymentRows.map((p) => ({ id: p.id, amount: p.amount, method: p.method, taken: paymentTook(p), refundDue: paymentRefundDue(p) })),
       allRefunds.map((r) => ({ paymentId: r.paymentId, amount: r.amount, status: r.status })),
     ),
+    limited: isLimited(ret, lineRows.map(({ line }) => line), allRefunds.some((r) => r.returnId === ret.id && r.status === 'processed')),
     notes,
     bookedBy: booker?.name ?? null,
     history,
   }
+}
+
+/** Whether what is left to refund on its order limits what a return still open refunds (recountReturns, ../returns.ts). `before`: a refund of it has been paid, with the fee. */
+function isLimited(ret: ReturnRow, lines: readonly (typeof returnLines.$inferSelect)[], before: boolean): boolean {
+  return !returnEnded(ret.status) && ret.refundAmount + (before ? 0 : ret.fee) < sum(itemsOfRefund(lines, null).map((l) => l.paid))
 }
 
 /** What is repaid of the courier's charge for a stored return, read with its items. */
@@ -504,26 +514,6 @@ export async function refundDue(tx: Tx, order: typeof orders.$inferSelect, ret: 
 
 /** Whether everything in the return is exchanged: the customer then reads "exchange". */
 export const allExchanged = (lines: Awaited<ReturnType<typeof linesOf>>) => lines.every(({ line }) => line.exchangeSize)
-
-/**
- * What is due for the return now, from its lines: what was paid for every unit to be refunded (accepted,
- * or not yet received) and not refunded before, less the fee the order was sold with. The fee is taken
- * once, from the first refund, and not charged when the fault is ours. Stored with the return, after
- * its lines were changed.
- */
-export async function recount(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect): Promise<ReturnRow> {
-  const lines = await linesOf(tx, ret.id)
-  const kept = lines.filter(({ line }) => inReturn(line))
-  const due = kept.filter(({ line }) => !line.exchangeSize && !line.refundId).reduce((t, { line }) => t + line.paid, 0)
-  const fee = returnFeeFor(order.returnFee, kept.map(({ line }) => ({ refund: !line.exchangeSize && line.paid > 0, fault: isOurFault(line) })))
-  const feeTaken = kept.some(({ line }) => line.refundId)
-  const [updated] = await tx
-    .update(returns)
-    .set({ refundAmount: Math.max(0, feeTaken ? due : due - fee), fee, resolution: allExchanged(lines) ? 'exchange' : 'refund' })
-    .where(eq(returns.id, ret.id))
-    .returning()
-  return updated!
-}
 
 /** The refunds paid for the return so far, oldest first. */
 export async function refundsPaid(tx: Tx, returnId: string): Promise<(typeof refunds.$inferSelect)[]> {
@@ -731,7 +721,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         .where(eq(returnLines.id, l.line.id))
     }
     await tx.update(returns).set({ status: 'received', receivedAt: now }).where(eq(returns.id, ret.id))
-    const after = await recount(tx, ret, order)
+    const after = (await recountReturns(tx, order)).get(ret.id)!
     const pieces = restocked.filter((r) => r.variantId !== null).reduce((n, r) => n + r.quantity, 0)
     await recordAction(tx, actor, 'return.received', 'return', ret.number, {
       order: order.number,
@@ -901,9 +891,12 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
           .limit(1)
         if (waiting) return `A refund of ${formatINR(waiting.amount)} is already due for return ${ret.number}. Pay that refund on this page instead.`
         // The return fee may be left out, as a gesture; the items' value never exceeded. A refund paid before took the fee already.
-        const max = ret.refundAmount > 0 ? ret.refundAmount + ((await refundsPaid(tx, ret.id)).length ? 0 : ret.fee) : 0
+        const before = (await refundsPaid(tx, ret.id)).length > 0
+        const max = ret.refundAmount > 0 ? ret.refundAmount + (before ? 0 : ret.fee) : 0
         if (input.amount > max) {
-          return { field: 'amount', message: `The maximum refund for this return is ${formatINR(max)}, the value of the items returned for a refund.` }
+          const lines = (await linesOf(tx, ret.id)).map(({ line }) => line)
+          const why = isLimited(ret, lines, before) ? `the amount available to refund on order ${ref.orderNumber}` : 'the value of the items returned for a refund'
+          return { field: 'amount', message: `The maximum refund for this return is ${formatINR(max)}, ${why}.` }
         }
         if (input.amount < ret.refundAmount && !input.lowerBecause) {
           return { field: 'lowerBecause', message: 'Enter why the amount is lower. The customer reads this.' }
@@ -1009,6 +1002,7 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
     if (ret.status === 'cancelled') return refused(`Return ${ret.number} is already cancelled.`)
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so it can no longer be cancelled.`)
     await tx.update(returns).set({ status: 'cancelled' }).where(eq(returns.id, ret.id))
+    await recountReturns(tx, order)
     await recordAction(tx, actor, 'return.cancelled', 'return', ret.number, {
       order: order.number,
       reason: input.reason,

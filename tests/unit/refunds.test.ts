@@ -1,6 +1,6 @@
 /** What is said of refunds (src/lib/refunds.ts): payments that came too late, and what an amount holds. */
 import { describe, expect, it } from 'vitest'
-import { feesLeft, receivedTooLate, REFUND_DUE, refundInWords, returnFeesNote } from '@/lib/refunds'
+import { feesBeside, feesLeft, receivedTooLate, REFUND_DUE, refundInWords, returnFeesNote } from '@/lib/refunds'
 
 describe('a payment received after its order was given up', () => {
   it('is the amount to refund, and nothing while no money came', () => {
@@ -29,5 +29,9 @@ describe('the order’s fees', () => {
     expect(left).toEqual({ delivery: 79_00, cod: 0 })
     expect(returnFeesNote(left, 1)).toBe('We will also refund the ₹79 delivery charge once we have checked the item.')
     expect(returnFeesNote(feesLeft(charged, [charged]), 1)).toBeNull()
+  })
+  it('are offered with a refund only when all of them can be refunded beside it', () => {
+    expect(feesBeside(charged, 1_199_00, 1_327_00)).toEqual(charged)
+    expect(feesBeside(charged, 1_199_00, 1_326_99)).toEqual({ delivery: 0, cod: 0 })
   })
 })

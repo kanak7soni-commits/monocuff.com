@@ -694,6 +694,7 @@ export interface OutcomeChanged {
   item: ReturnedItem
   exchangeSize: string | null
   received: boolean
+  /** What the return is to refund now; null when nothing is due. */
   refund: Refund | null
 }
 
@@ -701,7 +702,7 @@ export const returnChanged = (_: SiteSettings, to: AboutReturn, input: OutcomeCh
   kind: 'return-changed',
   details: {
     ...about(to),
-    changes: `${sentenceCase(itemsInFull([input.item]))} will be ${input.exchangeSize ? `exchanged for size ${input.exchangeSize}` : 'refunded instead of exchanged'}.`,
+    changes: `${sentenceCase(itemsInFull([input.item]))} will ${input.exchangeSize ? `be exchanged for size ${input.exchangeSize}` : input.refund ? 'be refunded instead of exchanged' : 'no longer be exchanged'}.`,
     refundSentence: input.refund ? `${input.received ? 'We' : 'Once we have received and checked your parcel, we'} will refund ${refundInWords(input.refund)} to ${input.refund.destination}.` : '',
   },
 })

@@ -458,8 +458,10 @@ another category.
   delivery and COD fees are not refunded. When the reason is the shop's fault (an item faulty, not as
   described, not what was ordered, or late), nothing is deducted and those fees are refunded too, as
   the help page and the terms promise: the return page says so for those reasons, and the office's
-  refund includes the fees, ticked to start with. An order cancelled before dispatch is refunded
-  everything taken, fees included. Size exchanges stay free.
+  refund includes the fees, ticked to start with. A return never refunds more than is left of what was
+  received for its order (less cash was collected at the door, or some of it is refunded already), and no
+  page or message promises more; the return page says so when that is what limits it. An order cancelled
+  before dispatch is refunded everything taken, fees included. Size exchanges stay free.
 - Dispatch: standard orders leave the next working day; the cut-off hour belongs to express, whose
   orders leave the same day when placed before it, and applies only while express is on. While
   express is off, no page, fact menu or message offers or promises express or next-day delivery,
