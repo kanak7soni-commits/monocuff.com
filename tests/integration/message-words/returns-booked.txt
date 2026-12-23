@@ -274,6 +274,21 @@ Stitchford customer care
 
 Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. We will refund ₹1,598 to your card ending 4417. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
+════ return changed, with nothing to refund
+
+── return-changed, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 has been updated
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will no longer be exchanged.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-changed, sms to +919820041873
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will no longer be exchanged. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
 ════ return changed to another size
 
 ── return-changed, email to ananya.rao@gmail.com

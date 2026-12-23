@@ -159,6 +159,10 @@ export function orderStands(status: OrderStatus): string {
 export type ReturnStatus = 'requested' | 'pickup_scheduled' | 'picked_up' | 'received' | 'refunded' | 'exchanged' | 'closed' | 'cancelled'
 export type ReturnStep = 'pick_up' | 'receive' | 'refund' | 'send_new_size' | 'send_back' | 'exchange' | 'close'
 
+/** The states a return ends in. One refunded can still have a parcel to send the customer (`parcelToSend`, src/server/returns.ts). */
+export const RETURN_ENDS = ['refunded', 'exchanged', 'closed', 'cancelled'] as const satisfies readonly ReturnStatus[]
+export const returnEnded = (status: ReturnStatus): boolean => RETURN_ENDS.some((end) => end === status)
+
 /** What decides a return's next step. */
 export interface ReturnFacts {
   status: ReturnStatus

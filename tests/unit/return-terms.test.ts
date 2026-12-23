@@ -16,8 +16,9 @@ import {
   limitedReturnsIn,
   promisedReturns,
   promisedWay,
+  refundsInTurn,
   returnCostSentence,
-  returnFeeFor,
+  returnRefund,
   returnsAndExchangesPhrase,
   returnsClause,
   returnsLine,
@@ -168,13 +169,34 @@ describe('items sold on other terms', () => {
   })
 })
 
-describe('the fee of one return', () => {
-  it('is taken once from a refund, and never for our fault or an exchange', () => {
-    expect(returnFeeFor(99_00, [{ refund: true, fault: false }, { refund: true, fault: false }])).toBe(99_00)
-    expect(returnFeeFor(99_00, [{ refund: false, fault: false }])).toBe(0)
-    expect(returnFeeFor(99_00, [{ refund: true, fault: false }, { refund: true, fault: true }])).toBe(0)
-    expect(returnFeeFor(99_00, [])).toBe(0)
+describe('what a return refunds', () => {
+  const [linen, oxford] = [{ paid: 1_199_00, refund: true, fault: false }, { paid: 999_00, refund: true, fault: false }]
+  const PLENTY = 10_000_00
+  it('is what was paid for its items less one fee, and none for our fault, an exchange or a free item', () => {
+    expect(returnRefund([linen, oxford], 99_00, PLENTY)).toEqual({ amount: 2_099_00, fee: 99_00, limited: false })
+    expect(returnRefund([linen, { ...oxford, refund: false }], 99_00, PLENTY)).toEqual({ amount: 1_100_00, fee: 99_00, limited: false })
+    expect(returnRefund([linen, { ...oxford, fault: true }], 99_00, PLENTY)).toEqual({ amount: 2_198_00, fee: 0, limited: false })
+    expect(returnRefund([{ ...linen, refund: false }], 99_00, PLENTY)).toEqual({ amount: 0, fee: 0, limited: false })
+    expect(returnRefund([{ ...linen, paid: 0 }], 99_00, 0)).toEqual({ amount: 0, fee: 0, limited: false })
+    expect(returnRefund([], 99_00, PLENTY)).toEqual({ amount: 0, fee: 0, limited: false })
+    // Never below nothing.
+    expect(returnRefund([{ ...linen, paid: 50_00 }], 99_00, PLENTY)).toEqual({ amount: 0, fee: 99_00, limited: false })
   })
+  it('is never more than is left of what was received for the order, and then the fee is not what limits it', () => {
+    expect(returnRefund([linen], 99_00, 1_100_00)).toEqual({ amount: 1_100_00, fee: 99_00, limited: false })
+    expect(returnRefund([linen], 99_00, 1_099_00)).toEqual({ amount: 1_099_00, fee: 0, limited: true })
+    expect(returnRefund([linen], 0, 0)).toEqual({ amount: 0, fee: 0, limited: true })
+  })
+  it('shares out what is left among the items refunded, the first coming first', () => {
+    expect(refundsInTurn([linen, oxford], PLENTY)).toEqual([1_199_00, 999_00])
+    expect(refundsInTurn([linen, oxford], 1_500_00)).toEqual([1_199_00, 301_00])
+    expect(refundsInTurn([linen, oxford], 500_00)).toEqual([500_00, 0])
+    // One that is exchanged says what it would refund, and leaves the rest to the other.
+    expect(refundsInTurn([{ ...linen, refund: false }, oxford], 1_500_00)).toEqual([1_199_00, 999_00])
+  })
+})
+
+describe('the fee of one return', () => {
   it('is what the refund was less by, however much of it staff gave back', () => {
     expect(feeDeducted(99_00, 799_00, 700_00)).toBe(99_00)
     expect(feeDeducted(99_00, 799_00, 799_00)).toBe(0)

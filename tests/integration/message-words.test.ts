@@ -322,6 +322,7 @@ const returnsBooked: Case[] = [
   ['return changed to a refund', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: REFUND })],
   ['return changed to a refund, less the return fee', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: LESS_FEE })],
   ['return changed to a refund, already received', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: true, refund: REFUND })],
+  ['return changed, with nothing to refund', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: null })],
   ['return changed to another size', (m) => m.sendReturnChanged(aboutExchange, { item: SKY_M, exchangeSize: 'L', received: false, refund: null })],
   ['pickup changed', (m) => m.sendPickupChanged(aboutReturn, { pickup: 'Saturday 31 October', address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false })],
   ['pickup booked in place of the customer’s courier', (m) => m.sendPickupChanged(aboutExchange, { pickup: 'Saturday 31 October', address: '12 Hill Road, Bandra West, Mumbai 400050', booked: true })],

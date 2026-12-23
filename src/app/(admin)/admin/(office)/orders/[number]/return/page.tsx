@@ -80,6 +80,7 @@ async function BookReturn({ params }: { params: Params }) {
           told={customerTold(returnReach(found.order, settings), [], ['the return number'])}
           reasons={found.reasons}
           terms={found.terms}
+          refundable={found.refundable}
           firstPickup={found.firstPickup}
           pickupDates={found.pickupDates.map((day) => ({ value: day, label: formatWeekdayDate(new Date(`${day}T12:00:00+05:30`)) }))}
           closedOn={found.open ? null : formatWeekdayDate(found.closesOn)}

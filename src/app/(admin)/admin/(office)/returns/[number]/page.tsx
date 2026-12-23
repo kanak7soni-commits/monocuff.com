@@ -7,7 +7,7 @@ import { addReturnNoteAction, changeReturnItemAction, saveRefundAccountAction } 
 import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { auditDetail, canCancelReturn, capitalise, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep } from '@/lib/admin-orders'
+import { auditDetail, canCancelReturn, capitalise, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { formatWeekdayDate } from '@/lib/dates'
 import { enoughLeft } from '@/lib/exchange-size'
@@ -106,7 +106,7 @@ async function ReturnOffice({ params }: { params: Params }) {
   const exchanges = detail.lines.filter((l) => l.exchangeSize)
   const kind = exchanges.length === detail.lines.length ? 'exchange' : 'return'
   const waiting = canCancelReturn(ret.status)
-  const ended = ret.status === 'refunded' || ret.status === 'exchanged' || ret.status === 'closed' || ret.status === 'cancelled'
+  const ended = returnEnded(ret.status)
   const facts = { ...ret, lines: detail.lines }
   // An item changed to a refund after the others were refunded: only its amount is still due.
   const refundedBefore = !ended && detail.refunds.some((r) => r.status === 'processed')
@@ -284,14 +284,14 @@ async function ReturnOffice({ params }: { params: Params }) {
             />
           </AdminSection>
 
-          {ret.refundAmount > 0 || detail.refunds.length ? (
+          {ret.refundAmount > 0 || detail.refunds.length || detail.limited ? (
             <AdminSection title="Refund">
               <KeyValue
                 items={[
                   {
                     label: refundedBefore ? 'Still to be refunded' : 'Refund amount',
                     value: ret.refundAmount ? <Amount value={ret.refundAmount} /> : 'None',
-                    hint: ret.refundAmount && ret.fee && !refundedBefore ? `After the return fee of ${formatINR(ret.fee)}` : undefined,
+                    hint: detail.limited ? 'Limited to the amount available to refund on the order' : ret.refundAmount && ret.fee && !refundedBefore ? `After the return fee of ${formatINR(ret.fee)}` : undefined,
                   },
                   // Once a refund is recorded, the table below says where it went.
                   ...(ret.refundAmount && !ended && !detail.refunds.some((r) => r.status === 'pending') ? [{ label: 'Refund to', value: ret.refundAccount ? maskedAccount(ret.refundAccount) : capitalise(order.refundsTo) }] : []),

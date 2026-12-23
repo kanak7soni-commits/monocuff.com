@@ -32,6 +32,7 @@ import { creditRefund } from '../invoices'
 import { sendRefundIssued } from '../messages'
 import { noticeRefundDue } from '../office-notices'
 import { REFUND_DUE, paymentProvider } from '../orders'
+import { recountReturns } from '../returns'
 import { getSettings } from '../site'
 import { recordAction, THE_CUSTOMER } from './audit'
 import { tellByPhone } from './order-step'
@@ -379,7 +380,8 @@ export type RecordedRefund = { ok: true; refund: RefundRow } | { ok: false; mess
 
 /**
  * Records a refund for a locked order inside the caller's transaction, as pending, after checking
- * it against what is left to refund: on the whole order, and on the payment it goes against. Used
+ * it against what is left to refund: on the whole order, and on the payment it goes against. What the
+ * order's other returns are to refund follows (recountReturns). Used
  * by cancelling (src/server/admin/orders.ts), returns (./returns.ts) and issueRefund below.
  */
 export async function recordRefund(tx: Tx, actor: Actor | null, order: typeof orders.$inferSelect, input: NewRefund): Promise<RecordedRefund> {
@@ -428,6 +430,7 @@ export async function recordRefund(tx: Tx, actor: Actor | null, order: typeof or
       staffId: actor?.id ?? null,
     })
     .returning()
+  await recountReturns(tx, order)
   await recordAction(tx, actor, 'refund.issued', 'order', order.number, {
     refund: refund!.id,
     amount: input.amount,
@@ -636,6 +639,7 @@ export async function withdrawRefund(actor: Actor, raw: unknown): Promise<AdminR
     const { order, refund } = locked
     if (refund.status !== 'pending') return refused('This refund has already been paid, so it cannot be withdrawn.')
     await tx.delete(refunds).where(eq(refunds.id, refund.id))
+    await recountReturns(tx, order)
     await recordAction(tx, actor, 'refund.withdrawn', 'order', order.number, { amount: refund.amount, reason: refund.reason, note: reason })
     return { ok: true, message: `Refund of ${formatINR(refund.amount)} withdrawn from order ${order.number}.` }
   })

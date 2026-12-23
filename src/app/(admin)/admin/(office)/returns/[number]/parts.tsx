@@ -30,7 +30,7 @@ import {
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { accountInFull, feesInWords, maskedAccount } from '@/lib/refunds'
+import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { customerTold, isReached, type Reach } from '@/lib/updates'
@@ -78,12 +78,15 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   const exchanges = lines.filter((l) => l.exchangeSize)
   // The pickup is the end of an exchange whose new sizes the courier hands over.
   const completes = exchanges.length === lines.length && ret.exchangeAt === 'pickup'
-  const amount = Math.min(ret.refundAmount, money.refundable)
+  // A second payment owed back is not the return's to refund.
+  const left = money.refundable - money.due
+  const amount = Math.min(ret.refundAmount, left)
   // An item changed to a refund after the others were refunded: the return fee was taken then.
   const refundedBefore = detail.refunds.some((r) => r.status === 'processed')
-  const max = Math.min(ret.refundAmount + (refundedBefore ? 0 : ret.fee), money.refundable)
+  const max = Math.min(ret.refundAmount + (refundedBefore ? 0 : ret.fee), left)
   const refundFirst = step === 'refund' ? 'primary' : 'secondary'
-  const feeWords = feesInWords(order.fees)
+  const fees = feesBeside(order.fees, amount, left)
+  const feeWords = feesInWords(fees)
   const fault = lines.some((l) => l.ourFault && !l.exchangeSize && inReturn(l))
   const { courierCharge } = detail
   const reimbursed = courierCharge.fault || courierCharge.cap > 0
@@ -157,7 +160,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               cashOnDelivery={order.paymentMethod === 'cod'}
               intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded. ${customerTold(reach, ['the amount', 'when to expect it'])}`}
             />
-          ) : money.refundable > 0 ? (
+          ) : left > 0 ? (
             <RefundDialog
               // What it starts with follows the return: an item changed, or an account saved, starts it again.
               key={`${amount} ${ret.refundAccount ? accountMark(ret.refundAccount) : ''}`}
@@ -169,17 +172,19 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               amount={amount}
               max={max}
               maxNote={
-                refundedBefore
-                  ? 'This is what was paid for the items not refunded yet.'
-                  : ret.fee
-                    ? `The return fee of ${formatINR(ret.fee)} has been deducted from the amount.`
-                    : 'This is what was paid for the items accepted.'
+                detail.limited
+                  ? 'This is the amount available to refund on the order.'
+                  : refundedBefore
+                    ? 'This is what was paid for the items not refunded yet.'
+                    : ret.fee
+                      ? `The return fee of ${formatINR(ret.fee)} has been deducted from the amount.`
+                      : 'This is what was paid for the items accepted.'
               }
               paidBy={order.paymentMethod}
               {...order.refundsBack}
               intro={`The return will be marked as refunded. ${customerTold(reach, ['the amount', 'where it will be paid', 'when to expect it'])}`}
               forReturn={{
-                fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
+                fees: feeWords ? { words: feeWords, amount: fees.delivery + fees.cod, due: fault } : null,
                 courierCharge: ret.courierPaidAt || !reimbursed ? null : courierCharge,
                 sentByCustomer: ret.sentBy === 'customer',
                 // In full only here, for the staff who make the transfer; the return page shows it in part.
@@ -253,7 +258,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           hidden={{ number: n }}
           action={closeReturnAction}
           fields={[
-            { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CLOSE_REASONS.filter((r) => r.value !== 'not_wanted'), defaultValue: ret.refundAmount > 0 || order.replaces ? 'refunded' : 'other' },
+            { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CLOSE_REASONS.filter((r) => r.value !== 'not_wanted'), defaultValue: ret.refundAmount > 0 || detail.limited || order.replaces ? 'refunded' : 'other' },
             { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
           ]}
         >

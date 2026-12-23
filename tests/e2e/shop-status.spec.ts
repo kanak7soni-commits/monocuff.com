@@ -438,8 +438,9 @@ test('an exchange suggests the next size with enough left: smaller when it was t
   await openCheckout(page)
   await fillCheckout(page, '400050', /Mumbai/)
   const number = await placeInCash(page)
-  // Ananya's, and delivered yesterday.
+  // Ananya's, delivered and paid for yesterday.
   const [order] = await db<{ id: string }[]>`update orders set user_id = ${ananya!.id}, status = 'delivered' where number = ${number} returning id`
+  await db`update payments set status = 'captured' where order_id = ${order!.id}`
   await db`insert into shipments (order_id, carrier, awb, events) values (${order!.id}, 'Delhivery', ${`7731${String(Date.now()).slice(-7)}`}, ${db.json([{ at: new Date(Date.now() - 86_400_000).toISOString(), label: 'Delivered', location: 'Mumbai' }])})`
 
   const customer = await shopperOf(page)

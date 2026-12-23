@@ -12,15 +12,17 @@ import { accountOrder, nothingToReturn, returnNotes } from '@/app/(shop)/account
 import OrderPage from '@/app/(shop)/account/orders/[number]/page'
 import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
-import { istDateValue, nextReturnStep } from '@/lib/admin-orders'
+import { istDateTimeValue, istDateValue, nextReturnStep } from '@/lib/admin-orders'
 import { formatDayMonth } from '@/lib/dates'
 import type { Paise } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { createOrder } from '@/server/admin/new-order'
-import { changeReturnItem, closeReturn, sendBackRefused, sendNewSize } from '@/server/admin/return-changes'
-import { getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
+import { markDelivered } from '@/server/admin/orders'
+import { issueRefund } from '@/server/admin/refunds'
+import { changeReturnItem, closeReturn, getBookable, sendBackRefused, sendNewSize } from '@/server/admin/return-changes'
+import { cancelReturn, getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
 import { outbox, products, rateLimitHits, users } from '@/server/db/schema'
@@ -129,24 +131,28 @@ async function request(items: Items, policies: Partial<PoliciesSettings>): Promi
   await packAndShip(order.number, nextAwb())
   await deliver(order.number)
   await openAccount(order)
+  return { order, number: await ask(order, items.map((item) => item.wants)) }
+}
+
+/** The customer asks for a return of an order's items, each as it is wanted: null for one that is kept. Its number. */
+async function ask(order: Placed, wants: readonly (Item['wants'] | null)[]): Promise<string> {
+  const outcome = { refund: { resolution: 'refund' }, exchange: { resolution: 'exchange', exchangeSize: 'L' } }
   const asked = await asBrowser(order.browser, async () => {
     const info = (await getReturnable(order.number))!
-    const wants = { refund: { resolution: 'refund' }, exchange: { resolution: 'exchange', exchangeSize: 'L' } }
     return requestReturn({
       orderNumber: order.number,
-      lines: info.lines.map((l, i) => ({ orderLineId: l.orderLineId, quantity: l.quantity, reason: 'Too small', ...wants[items[i]!.wants] })),
+      lines: info.lines.flatMap((l, i) => (wants[i] ? [{ orderLineId: l.orderLineId, quantity: l.quantity, reason: 'Too small', ...outcome[wants[i]] }] : [])),
       pickupDate: info.pickupDates[0],
       refundTo: 'original',
     })
   })
-  if (!asked.ok) throw new Error(asked.message)
-  return { order, number: asked.returnNumber }
+  return done(asked).returnNumber
 }
 
 const detailOf = async (number: string) => (await getReturnDetail(number))!
 
 /** The courier has collected the parcel, and staff check what is in it. */
-async function check(number: string, items: Items) {
+async function check(number: string, items: readonly Item[]) {
   const lines = (await detailOf(number)).lines.map((l, i) => {
     const { booked = 1, came = booked, refusal } = items[i]!
     return { id: l.id, received: came, restock: false, accepted: !refusal, refusal }
@@ -392,6 +398,91 @@ describe('a return with a fee', () => {
     }
     expect((await told(refund.order))['return-refunded']).toContain('We have refunded ₹981.34 for your Stitchford return RT-0')
     expect((await told(fault.order))['return-scheduled']).not.toContain('fee')
+  })
+})
+
+describe('a return of an order with less left to refund than its items came to', () => {
+  const LIMIT = 'Your refund is limited to the amount you paid for this order, less any refund already issued or due.'
+
+  it('refunds what was collected at the door, and never says more', async () => {
+    await savePolicies({ returnFee: 100_00 })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await place([await variant('the-linen-shirt', 'White', 'M')], { method: 'cod' })
+    await packAndShip(order.number, nextAwb())
+    done(await markDelivered(neha, { number: order.number, at: istDateTimeValue(new Date()), collected: '500' }))
+    await openAccount(order)
+    const form = await page(order, ReturnPage)
+    expect(form).toContain('₹500 to a UPI ID or bank account in your name')
+    expect(form).toMatch(new RegExp(`Refund ₹500 To a UPI ID or bank account in your name, [^.]+\\. ${LIMIT}`))
+    // The fee is not what makes the refund less, and the cash on delivery fee could not be refunded either.
+    expect(form).not.toMatch(/Return fee|cash on delivery fee/)
+    expect(await getBookable(order.number)).toMatchObject({ refundable: 500_00 })
+
+    const number = await ask(order, ['refund'])
+    expect((await told(order))['return-scheduled']).not.toContain('fee')
+    expect((await card(order)).says).toContain('will then refund ₹500 to a UPI ID or bank account in your name.')
+    const promised = 'refund ₹500 to your UPI ID or bank account'
+    done(await markPickedUp(neha, { number }))
+    expect((await told(order))['return-picked-up']).toContain(`and then ${promised}.`)
+    const [line] = (await detailOf(number)).lines
+    expect(await markReceived(neha, { number, lines: [{ id: line!.id, restock: false }] })).toMatchObject({ ok: true, message: expect.stringContaining('Next, refund ₹500.') })
+    expect((await told(order))['return-received']).toContain(`We will then ${promised} and notify you`)
+    const refund = { number, method: 'upi', upiId: 'meera@okaxis', reference: 'UTR500' }
+    expect(await refundReturn(arjun, { ...refund, amount: '1199' })).toMatchObject({ ok: false, fieldErrors: { amount: `The maximum refund for this return is ₹500, the amount available to refund on order ${order.number}.` } })
+    done(await refundReturn(arjun, { ...refund, amount: '500' }))
+    expect((await told(order))['return-refunded']).toContain('We have refunded ₹500 for your Stitchford return RT-0')
+    expect((await onOrder(order)).line).toBe('Return RT-0: ₹500 refunded for the Linen Shirt on [today].')
+  })
+
+  it('follows each refund recorded on the order, and leaves what another of its returns is to refund', async () => {
+    await savePolicies({ returnFee: 0 })
+    const arjun = await actor('manager')
+    const order = await place([await variant('the-linen-shirt', 'White', 'M'), await variant('the-oxford-shirt', 'Sky', 'M')])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    expect(order.total).toBe(1_799_00)
+    const first = await ask(order, ['refund', null])
+    expect((await card(order)).says).toContain('will then refund ₹981.34 to your card ending 1111.')
+    done(await issueRefund(arjun, { number: order.number, amount: '1000', reason: 'goodwill', method: 'original' }))
+    expect((await card(order)).says).toContain('will then refund ₹799 to your card ending 1111.')
+
+    // The first return is to refund all that is left, so the other item is taken back for nothing more, and it is said so.
+    expect(await page(order, ReturnPage)).toMatch(new RegExp(`Your refund No refund is due for this return\\. .* Refund ₹0 ${LIMIT} Request pickup .* We will check the item within 2 working days of receiving it\\.`))
+    const second = await ask(order, [null, 'refund'])
+    expect(await card(order)).toEqual({
+      says: expect.stringMatching(/^Your pickup is booked: The courier will collect the Oxford Shirt on [^.]+\.$/),
+      steps: expect.stringMatching(/^Pickup booked [^,]+, between 10 am and 6 pm, Return received$/),
+    })
+    expect((await detailOf(second)).limited).toBe(true)
+    done(await cancelReturn(arjun, { number: first, reason: 'customer' }))
+    expect((await card(order)).says).toContain('will then refund ₹799 to your card ending 1111.')
+    done(await markPickedUp(await actor('assistant'), { number: second }))
+    await check(second, [came('refund')])
+    await finish(second)
+    expect((await told(order))['return-refunded']).toContain('We have refunded ₹799 for your Stitchford return RT-0')
+  })
+
+  it('promises no refund once all that was paid has been refunded', async () => {
+    await savePolicies({ returnFee: 0, exchangeHandover: 'pickup' })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await place([await variant('the-linen-shirt', 'White', 'M'), await variant('the-oxford-shirt', 'Sky', 'M')])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    done(await issueRefund(arjun, { number: order.number, amount: '1799', reason: 'goodwill', method: 'original' }))
+    const number = await ask(order, ['exchange', 'exchange'])
+    const [linen] = (await detailOf(number)).lines
+    done(await changeReturnItem(neha, { number, lineId: linen!.id, outcome: 'refund' }))
+    expect((await told(order))['return-changed']).toBe('Your Stitchford return RT-0 has been updated. The Linen Shirt in White, size M, will no longer be exchanged.')
+    done(await markPickedUp(neha, { number }))
+    expect((await card(order)).says).toBe('Your return is on its way to us: The courier collected the Linen Shirt and the Oxford Shirt on [today] and delivered the Oxford Shirt in size L.')
+    await check(number, [came('refund'), came('exchange')])
+    expect(await card(order)).toEqual({ says: 'We have checked your return: We have received the Linen Shirt and the Oxford Shirt.', steps: 'Picked up [today], Return received' })
+    expect(await page(order, ReturnPage)).toContain('size M (40) Return received. Track your return')
+    done(await markExchanged(neha, { number }))
+    expect((await onOrder(order)).line).toBe('Return RT-0: exchange completed for the Oxford Shirt. No refund was due for the Linen Shirt.')
+    expect(await page(order, ReturnPage)).toContain('size M (40) Returned. ₹981.34')
   })
 })
 

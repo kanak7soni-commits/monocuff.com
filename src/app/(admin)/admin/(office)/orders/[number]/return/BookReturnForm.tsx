@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { bookReturnAction } from '@/app/actions/admin/returns'
 import { formatINR } from '@/lib/money'
-import { courierChargePhrase, itemChoices, itemReturnsNote, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { courierChargePhrase, itemChoices, itemReturnsNote, refundsInTurn, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
@@ -49,6 +49,8 @@ export interface BookReturnFormProps {
   lines: BookableItem[]
   reasons: ReturnReason[]
   terms: ReturnTerms
+  /** The most this return can refund: what is left to refund on the order. */
+  refundable: number
   pickupDates: { value: string; label: string }[]
   /** The day offered first (Settings, Policies, First pickup day). */
   firstPickup: string
@@ -69,7 +71,7 @@ export interface BookReturnFormProps {
 }
 
 /** The items, why each comes back and what is given for it, then how the parcel reaches us. */
-export function BookReturnForm({ number, lines, reasons, terms, pickupDates, firstPickup, closedOn, mayExcept, customer, hasAddress, replaces, returnTo, told }: BookReturnFormProps) {
+export function BookReturnForm({ number, lines, reasons, terms, refundable, pickupDates, firstPickup, closedOn, mayExcept, customer, hasAddress, replaces, returnTo, told }: BookReturnFormProps) {
   const id = useId()
   const router = useRouter()
   const [chosen, setChosen] = useState<Record<number, Chosen>>({})
@@ -85,8 +87,12 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, fir
   const e = form.errors
   const rows = lines.filter((l) => chosen[l.id])
   const faultOf = (words: string) => Boolean(reasons.find((r) => r.words === words)?.fault)
-  const refunded = rows.filter((l) => chosen[l.id]!.outcome === 'refund').reduce((t, l) => t + (l.refunds[chosen[l.id]!.quantity - 1] ?? 0), 0)
-  const fee = returnFeeFor(terms.fee, rows.map((l) => ({ refund: chosen[l.id]!.outcome === 'refund', fault: faultOf(chosen[l.id]!.reason) })))
+  const items = rows.map((l) => {
+    const c = chosen[l.id]!
+    return { paid: l.refunds[c.quantity - 1] ?? 0, refund: c.outcome === 'refund', fault: faultOf(c.reason) }
+  })
+  const amounts = refundsInTurn(items, refundable)
+  const due = returnRefund(items, terms.fee, refundable)
   // Taken against the policy: after the window, or an item sold on other terms for a reason that is not our fault.
   const against = rows.some((l) => {
     const c = chosen[l.id]!
@@ -176,7 +182,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, fir
                     <Field id={`${id}-outcome-${line.id}`} label="Refund or exchange" hint={sizes.length ? undefined : 'No size is in stock to exchange it for.'} error={e[`outcome-${line.id}`]}>
                       {(p) => (
                         <Select {...p} name={`outcome-${line.id}`} value={c.outcome} onChange={(event) => change(line.id, { outcome: event.currentTarget.value })}>
-                          <option value="refund">{replaces ? `Refund on order ${replaces}` : `Refund ${formatINR(line.refunds[c.quantity - 1] ?? 0)}`}</option>
+                          <option value="refund">{replaces ? `Refund on order ${replaces}` : `Refund ${formatINR(amounts[rows.indexOf(line)]!)}`}</option>
                           {sizes.map(({ size, stock }) => (
                             <option key={size} value={size} disabled={stock < c.quantity}>
                               Exchange for size {size}
@@ -197,12 +203,13 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, fir
         </ul>
         {rows.length && !replaces ? (
           <p className={styles.total}>
-            Refund once received: <span className="price">{formatINR(Math.max(0, refunded - fee))}</span>
-            {fee ? (
+            Refund once received: <span className="price">{formatINR(due.amount)}</span>
+            {due.fee ? (
               <>
-                , after the return fee of <span className="price">{formatINR(fee)}</span>
+                , after the return fee of <span className="price">{formatINR(due.fee)}</span>
               </>
             ) : null}
+            {due.limited ? ', limited to the amount available to refund on this order' : null}
           </p>
         ) : null}
       </AdminSection>

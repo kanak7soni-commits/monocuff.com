@@ -203,6 +203,7 @@ async function ReturnContent({ params }: { params: Params }) {
         helpHref={help}
         helpLabel={helpLabel}
         fees={info.fees}
+        refundable={info.refundable}
       />
     </div>
   )
@@ -274,11 +275,11 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
     case 'refunded':
       return { text: `Returned. Refund issued${ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.`, link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
     case 'exchanged':
-      return { text: `Exchanged${exchanged ? ` for size ${exchanged}` : ''}.`, link: null }
+      return { text: exchanged ? `Exchanged for size ${exchanged}.` : 'Returned.', link: null }
     case 'closed':
       return { text: 'Returned. This return is closed.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
     case 'received':
-      return { text: exchanged ? 'Return received.' : 'Return received. We are checking the item and will then issue your refund.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
+      return { text: exchanged || !ret.refundAmount ? 'Return received.' : 'Return received. We are checking the item and will then issue your refund.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
     case 'picked_up':
       return { text: 'Picked up by the courier and on its way to us.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
     default:
