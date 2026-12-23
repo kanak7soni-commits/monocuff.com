@@ -9,6 +9,7 @@ import { getAnnouncement, getDocument, getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { getStandingCollection } from '@/server/standing-collections'
 import { getWishlist } from '@/server/wishlist'
+import { givenName } from '@/lib/given-name'
 import { editorialImage } from '@/lib/images'
 import { sentenceName } from '@/lib/listing'
 import { linksOn } from '@/lib/site/menus'
@@ -305,7 +306,7 @@ async function BagCount({ mode }: { mode?: 'auto' | 'link' }) {
 async function Account() {
   const user = await settled(getSignedInUser())
   if (!user.ok) return <Link href="/account">Account</Link>
-  return <AccountButton signedIn={Boolean(user.value)} firstName={firstNameOf(user.value?.name)} />
+  return <AccountButton signedIn={Boolean(user.value)} firstName={givenName(user.value?.name)} />
 }
 
 /** The Wishlist link, and what the viewer has saved for every heart on the page (search results, cards). */
@@ -324,10 +325,6 @@ async function MenuAccount({ trackHref }: { trackHref: string }) {
   const [user, saved] = await Promise.all([settled(getSignedInUser()), settled(wishlist())])
   if (!user.ok || !saved.ok) return <MenuAccountLinks signedIn={false} wishlistCount={0} trackHref={trackHref} />
   return <MenuAccountLinks signedIn={Boolean(user.value)} wishlistCount={saved.value.length} trackHref={trackHref} />
-}
-
-function firstNameOf(name: string | null | undefined): string | null {
-  return name?.trim().split(/\s+/)[0] || null
 }
 
 /** `current`: inside the request-time boundary, the link is marked as the page when it is (Wishlist board). */

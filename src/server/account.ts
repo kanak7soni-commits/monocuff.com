@@ -17,6 +17,7 @@ import { guestOrdersOf } from './customer-data'
 import { db } from './db/client'
 import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { leaveNewsletter, subscribe } from './newsletter'
+import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, typedLine } from './orders'
 import { lookupPinCode } from './pincode'
 import { reaches } from './senders'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
@@ -94,13 +95,13 @@ export async function getAccountDetails(): Promise<AccountDetails | null> {
 }
 
 const detailsSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your full name.').max(80, 'Enter a name of up to 80 characters.').optional(),
+  name: typedLine('name', 80, 2, 'Enter your full name.').optional(),
   email: z
     .string()
     .trim()
     .toLowerCase()
     .max(254)
-    .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Enter an email address, for example name@example.in.')
+    .refine((v) => v === '' || z.string().email().safeParse(v).success, EMAIL_PROBLEM)
     .optional(),
   whatsappUpdates: z.boolean().optional(),
   newsletter: z.boolean().optional(),
@@ -271,27 +272,21 @@ export async function addOrder(rawNumber: unknown, now = new Date()): Promise<Ad
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-const addressSchema = z.object({
+/** An address of the account: one an order may be sent to, with the mobile number of whoever receives it. */
+const savedAddressSchema = addressSchema.extend({
   id: z.string().regex(UUID).optional().nullable(),
-  fullName: z.string().trim().min(2, 'Enter the full name.').max(80),
-  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
-  pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit PIN code, for example 400050.'),
-  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120),
-  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120),
-  landmark: z.string().trim().max(120).optional().nullable(),
-  city: z.string().trim().min(2, 'Enter the city.').max(60),
-  stateCode: z.string().refine((c) => !!stateByCode(c), 'Choose a state.'),
+  mobile: z.string().refine((m) => !!normaliseMobile(m), MOBILE_PROBLEM),
   makeDefault: z.boolean().optional(),
 })
 
-export type AddressInput = z.input<typeof addressSchema>
+export type AddressInput = z.input<typeof savedAddressSchema>
 export type AddressesResult = { ok: true; addresses: SavedAddress[]; savedId?: string } | Failure
 
 /** Adds an address, or changes one of the customer's own (`id`). The first address is the default. */
 export async function saveAddress(raw: unknown): Promise<AddressesResult> {
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
-  const parsed = addressSchema.safeParse(raw)
+  const parsed = savedAddressSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
 

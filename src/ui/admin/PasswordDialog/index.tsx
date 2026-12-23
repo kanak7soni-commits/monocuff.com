@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
+import { givenName } from '@/lib/given-name'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
@@ -223,7 +224,7 @@ function Reveal({ password, name, message, onDone }: { password: string; name: s
     }
   }
 
-  const first = name.split(/\s+/)[0] ?? name
+  const first = givenName(name) ?? name
   return (
     <div className={styles.reveal}>
       <h3 ref={headingRef} tabIndex={-1} className={styles.revealTitle}>

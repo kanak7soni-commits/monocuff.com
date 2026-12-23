@@ -71,6 +71,7 @@ describe('what the shop shows', () => {
     expect(reviewerName('  Dr. Meera   Lakshmi Iyer ')).toBe('Meera I.')
     expect(reviewerName('Meera')).toBe('Meera')
     expect(reviewerName('Kabir de Souza')).toBe('Kabir S.')
+    expect(reviewerName('R. Venkatesh')).toBe('Venkatesh R.')
     expect(reviewerName('मीरा अय्यर')).toBe('मीरा अ.')
     expect(reviewerName('')).toBe('Customer')
     // An honorific on its own is a name.

@@ -6,6 +6,7 @@ import { connection } from 'next/server'
 import { Suspense, type ReactNode } from 'react'
 import { courierInSentence, parcelCodeKind, parcelCourier, usualCourier } from '@/lib/courier'
 import { dispatchDate } from '@/lib/delivery'
+import { givenName } from '@/lib/given-name'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR } from '@/lib/money'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
@@ -127,7 +128,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: deliveredOn(order), outOn: outForDeliveryOn(order.shipment?.events), parcel: order.shipment?.state }
   const comingBack = isComingBack(state)
   const codeKind = parcelCodeKind(parcel, settings.delivery.deliveryCode)
-  const firstName = order.shippingAddress.fullName.trim().split(/\s+/)[0] ?? ''
+  const firstName = givenName(order.shippingAddress.fullName) ?? ''
   const mobile = formatMobile(order.mobile)
   const placedAt = order.placedAt ?? order.createdAt
   const dispatchBy = dispatchDay(order, dispatchDate(placedAt, rules, order.deliveryMethod))

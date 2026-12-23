@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm'
 import { bagFigures, type DiscountWords } from '@/lib/bag-pricing'
+import { givenName } from '@/lib/given-name'
 import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { CartView } from './cart'
@@ -59,11 +60,6 @@ function typedMobile(e164: string | null | undefined): string {
   return /^\d{10}$/.test(digits) ? `${digits.slice(0, 5)} ${digits.slice(5)}` : ''
 }
 
-function firstNameOf(name: string | null | undefined): string | null {
-  const first = name?.trim().split(/\s+/)[0]
-  return first ? first : null
-}
-
 export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
   const viewer = await getViewer()
   if (!viewer) return EMPTY
@@ -87,7 +83,7 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
     const email = user.email ?? (await lastOrder(ne(orders.email, '')))?.email ?? ''
     return {
       userId: user.id,
-      firstName: firstNameOf(user.name) ?? firstNameOf(address?.fullName),
+      firstName: givenName(user.name) ?? givenName(address?.fullName),
       mobile: typedMobile(user.mobile ?? saved?.mobile),
       email,
       whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),

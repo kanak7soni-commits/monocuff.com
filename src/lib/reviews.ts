@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod'
+import { nameParts } from './given-name'
 import { BODY_MAX, BODY_MIN, FITS, TITLE_MAX, type Fit } from './review-words'
 
 export const REVIEW_STATUSES = ['pending', 'published', 'rejected'] as const
@@ -93,15 +94,11 @@ export function fitSummary(counts: Record<Fit, number>): string | null {
   return `${who} say it runs ${agreed}. Please consider a size ${agreed === 'small' ? 'up' : 'down'}.`
 }
 
-const HONORIFICS = /^(mr|mrs|ms|miss|dr|prof|shri|sri|smt|kum)\.?$/i
-
 /** How a review is signed: a first name and an initial, "Meera I."; never the whole name. */
 export function reviewerName(fullName: string): string {
-  const words = line(fullName).split(' ').filter(Boolean)
-  while (words.length > 1 && HONORIFICS.test(words[0]!)) words.shift()
-  const [first, ...rest] = words
-  if (!first) return 'Customer'
-  const last = rest.at(-1)
+  const name = nameParts(fullName)
+  if (!name) return 'Customer'
+  const last = name.others.at(-1)
   const initial = last ? [...last.replace(/[^\p{L}\p{M}]/gu, '')][0] : undefined
-  return initial ? `${first} ${initial.toUpperCase()}.` : first
+  return initial ? `${name.given} ${initial.toUpperCase()}.` : name.given
 }

@@ -4,6 +4,7 @@ import Image from 'next/image'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { givenName } from '@/lib/given-name'
 import { formatINR, type Paise } from '@/lib/money'
 import { lineDetail } from '@/ui/OrderSummary'
 import { signInHref, signsInWith } from '@/lib/sign-in'
@@ -39,7 +40,7 @@ export async function requireAccount(next: string): Promise<AccountUser> {
   return {
     id: user.id,
     name: user.name,
-    firstName: user.name?.trim().split(/\s+/)[0] || null,
+    firstName: givenName(user.name),
     mobile: user.mobile,
     signsInWith: signsInWith(user),
   }

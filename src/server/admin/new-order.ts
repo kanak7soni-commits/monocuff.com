@@ -29,7 +29,7 @@ import { addresses, orderLines, orders, payments, users, type AddressSnapshot } 
 import { getOffers } from '../discounts'
 import { issueInvoice } from '../invoices'
 import { sendOrderConfirmation, sendStallReceipt } from '../messages'
-import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, nextOrderNumber, paymentProvider, snapshot } from '../orders'
+import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, nextOrderNumber, paymentProvider, snapshot, typedLine } from '../orders'
 import { settleSales } from '../sale-dates'
 import { sendsOnWhatsapp } from '../senders/updates'
 import { getSettings } from '../site'
@@ -125,7 +125,7 @@ const newOrderSchema = z
       .max(50, 'Add up to 50 different items.'),
     mobile: z.string().refine((m) => !!normaliseMobile(m), MOBILE_PROBLEM),
     email: z.string().trim().toLowerCase().max(254, EMAIL_PROBLEM).email(EMAIL_PROBLEM).or(z.literal('')),
-    fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
+    fullName: typedLine('name', 80, 2, 'Enter the full name.'),
     deliveryMethod: z.enum(['standard', 'express']).default('standard'),
     waiveFees: z.boolean().default(false),
     /** In rupees, as typed; blank for none. */

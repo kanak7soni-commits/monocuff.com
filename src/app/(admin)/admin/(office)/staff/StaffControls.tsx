@@ -3,6 +3,7 @@
 import { useId } from 'react'
 import { addStaffAction, changeStaffRoleAction, deactivateStaffAction, reactivateStaffAction, resetStaffPasswordAction, updateStaffAction } from '@/app/actions/admin/staff'
 import { roleWithArticle } from '@/lib/admin-staff'
+import { givenName } from '@/lib/given-name'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { FormDialog } from '@/ui/admin/FormDialog'
 import { PasswordDialog } from '@/ui/admin/PasswordDialog'
@@ -113,7 +114,7 @@ function devices(n: number): string {
  * temporary password it was showing, which is never shown again.
  */
 export function StaffMemberActions({ id, name, role, active, sessions, roles, lastOwner }: StaffMemberActionsProps) {
-  const first = name.split(/\s+/)[0] ?? name
+  const first = givenName(name) ?? name
   const signedOut = sessions ? ` ${first} is signed in on ${devices(sessions)} and will be signed out immediately.` : ''
 
   return (

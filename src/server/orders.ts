@@ -64,6 +64,7 @@ import { recordStockMovements } from './stock-movements'
 import { expireStaleOrders, releaseUnpaidOrdersOf, retryingTransaction } from './unpaid-orders'
 import { testGateway } from './payments/test-gateway'
 import { isUpiId } from '@/lib/refund-account'
+import { holdsLink, oneLine } from '@/lib/typed-words'
 import { NETBANKING_BANKS, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
 
 export { REFUND_DUE }
@@ -120,14 +121,23 @@ export function paymentProvider(): PaymentProvider {
 
 /* ───────────────────────── Checkout input ───────────────────────── */
 
-/** An address as checkout and the office (New order, Edit details) take it. */
+/** A line a customer types: the name, or a line of the address. The shop repeats it in messages to the address typed with it, so it holds no line break and no link (src/lib/typed-words.ts). */
+export const typedLine = (what: string, max: number, min = 0, missing?: string) =>
+  z
+    .string()
+    .overwrite(oneLine)
+    .min(min, missing)
+    .max(max, `Please keep the ${what} to ${max} characters.`)
+    .refine((line) => !holdsLink(line), `Enter the ${what} without a web or email address.`)
+
+/** An address as checkout, the account and the office (New order, Edit details) take it. */
 export const addressSchema = z.object({
-  fullName: z.string().trim().min(2, 'Enter the full name.').max(80),
+  fullName: typedLine('name', 80, 2, 'Enter the full name.'),
   pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit PIN code, for example 400050.'),
-  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120),
-  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120),
-  landmark: z.string().trim().max(120).optional().nullable(),
-  city: z.string().trim().min(2, 'Enter the city.').max(60),
+  line1: typedLine('address', 120, 3, 'Enter the flat or house number and building.'),
+  line2: typedLine('address', 120, 3, 'Enter the street, area or locality.'),
+  landmark: typedLine('landmark', 120).optional().nullable(),
+  city: typedLine('city', 60, 2, 'Enter the city.'),
   stateCode: z.string('Choose a state.').refine((c) => !!stateByCode(c), 'Choose a state.'),
 })
 

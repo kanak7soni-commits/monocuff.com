@@ -189,6 +189,49 @@ describe('a piece not yet on the shop (a draft)', () => {
   })
 })
 
+describe('the words a stranger types into an order', () => {
+  /* The confirmation goes to whatever email address was typed: nobody may have the shop send somebody a message, or a link, of their own. */
+  const MEERA = { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', city: 'Bengaluru', stateCode: '29' }
+  let mobile = 9_900_020_000
+  async function order(address: Partial<typeof MEERA & { landmark: string }>, billingAddress?: Partial<typeof MEERA>) {
+    await addToBag(await variantId('the-band-collar-linen', 'L'))
+    return placeOrder({
+      mobile: String(++mobile),
+      email: `someone.${mobile}@example.in`,
+      whatsappUpdates: false,
+      newsletter: false,
+      address: { ...MEERA, ...address },
+      billingSame: !billingAddress,
+      billingAddress: billingAddress ? { ...MEERA, ...billingAddress } : undefined,
+      deliveryMethod: 'standard',
+      payment: { method: 'cod' },
+    })
+  }
+
+  it('are refused with a web address in them, beside the field', async () => {
+    await asBrowser(newBrowser(), async () => {
+      expect(await order({ fullName: 'https://refunds.example/claim' })).toMatchObject({ ok: false, fieldErrors: { 'address.fullName': 'Enter the name without a web or email address.' } })
+      expect(await order({ line1: 'Your refund is ready: www.refunds.example', landmark: 'claim@refunds.example' })).toMatchObject({
+        ok: false,
+        fieldErrors: { 'address.line1': 'Enter the address without a web or email address.', 'address.landmark': 'Enter the landmark without a web or email address.' },
+      })
+      expect(await order({}, { fullName: 'www.refunds.example' })).toMatchObject({ ok: false, fieldErrors: { 'billingAddress.fullName': 'Enter the name without a web or email address.' } })
+    })
+  })
+
+  it('cannot begin a paragraph of their own in its messages, nor become a link there', async () => {
+    await asBrowser(newBrowser(), async () => {
+      const placed = await order({ fullName: 'Customer.\n\nYour\u00a0refund\u00a0is\u00a0ready.', line2: 'Ashok Nagar\n\nVisit refunds.example/claim' })
+      if (!placed.ok) throw new Error(placed.message)
+      const [stored] = await db.select({ to: orders.shippingAddress, email: orders.email }).from(orders).where(eq(orders.number, placed.orderNumber))
+      expect(stored!.to).toMatchObject({ fullName: 'Customer. Your refund is ready.', line2: 'Ashok Nagar Visit refunds.example/claim' })
+      const [message] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.recipient, stored!.email), eq(outbox.template, 'order-confirmed')))
+      expect(message!.body.startsWith(`Thank you, Your. Your Stitchford order ${placed.orderNumber} is confirmed`)).toBe(true)
+      expect(message!.body).toContain('\nDelivery address: Customer. Your refund is ready., 22 Lavelle Road, Ashok Nagar Visit refunds. example/claim, Bengaluru, Karnataka 560001')
+    })
+  })
+})
+
 describe('the test payment controls', () => {
   async function unpaidOrder() {
     await addToBag(await variantId('the-band-collar-linen', 'L'))

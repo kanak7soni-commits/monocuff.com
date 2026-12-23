@@ -11,6 +11,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { feesPhrase, itemNames, notInParcel, piecesInSentence } from '@/lib/order-summary'
+import { givenName } from '@/lib/given-name'
 import { mobileEnding } from '@/lib/order-status'
 import { productHref } from '@/lib/product-address'
 import { refundedTo, refundInWords, refundWithin, type RefundAmount, type RefundRoute } from '@/lib/refunds'
@@ -20,6 +21,7 @@ import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
 import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
+import { inMessage } from '@/lib/typed-words'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { reaches } from './senders'
 import { mobileChannel } from './senders/updates'
@@ -149,7 +151,6 @@ function codeByEmail(s: SiteSettings, to: Pick<OrderRecipient, 'mobile' | 'whats
   return `${sent} to your mobile number ending ${mobileEnding(to.mobile)}. ${SHARE_CODE}`
 }
 
-const firstName = (name: string) => name.split(' ')[0] ?? name
 /** For money still to be paid back; "notify you", as this is read in an email, an SMS and on WhatsApp alike. */
 const willRefund = (s: SiteSettings, refund: Refund) =>
   `We will refund ${refundInWords(refund)} ${refundedTo(refund)} ${refundWithin(refund.timing, s.policies.promises)}, and notify you when the refund has been issued.`
@@ -216,12 +217,12 @@ function orderSummaryText({ items, discount, deliveryFee, codFee, total, express
   return [
     SUMMARY_OPENS,
     ...amounts.map(([label, amount]) => `${label}: ${amount === 0 ? 'Free' : formatINR(amount)}`),
-    ...(address.line1 ? [`Delivery address: ${address.fullName}, ${addressInline(address)}${and(address.landmark, ` (landmark: ${address.landmark})`)}`] : []),
+    ...(address.line1 ? [`Delivery address: ${inMessage(`${address.fullName}, ${addressInline(address)}${and(address.landmark, ` (landmark: ${address.landmark})`)}`)}`] : []),
   ].join('\n')
 }
 
 export function orderConfirmed(s: SiteSettings, input: Confirmed): Written {
-  const sending = { firstName: firstName(input.name), orderNumber: input.orderNumber, deliveryDate: input.arrives, usualCourier: usualCourier(s.delivery) }
+  const sending = { firstName: givenName(input.name) ?? '', orderNumber: input.orderNumber, deliveryDate: input.arrives, usualCourier: usualCourier(s.delivery) }
   if (input.replaces) return { kind: 'replacement-confirmed', details: { ...sending, replacedOrder: input.replaces } }
   const total = formatINR(input.total)
   const fees = feesPhrase(input)
@@ -255,7 +256,7 @@ export interface StallSale {
 export const stallReceipt = (s: SiteSettings, input: StallSale): Written => ({
   kind: 'stall-receipt',
   details: {
-    firstName: firstName(input.name),
+    firstName: givenName(input.name) ?? '',
     orderNumber: input.orderNumber,
     total: formatINR(input.total),
     paidBy: input.paid,
@@ -366,7 +367,7 @@ export function invoiceText(invoice: InvoiceForMessage): string {
   return [
     `${INVOICE_OPENS} ${invoice.number}, dated ${invoice.date}`,
     `Sold by ${invoice.seller.legalName}, ${invoice.seller.registeredOffice}. GSTIN ${invoice.seller.gstin}.${invoice.seller.cin ? ` CIN ${invoice.seller.cin}.` : ''}`,
-    `Billed to ${invoice.billedTo}${invoice.gstin ? `, GSTIN ${invoice.gstin}` : ''}. Place of supply: ${invoice.placeOfSupply}.`,
+    `Billed to ${inMessage(invoice.billedTo)}${invoice.gstin ? `, GSTIN ${invoice.gstin}` : ''}. Place of supply: ${invoice.placeOfSupply}.`,
     ...rows,
     `Taxable value ${formatInvoiceAmount(invoice.totals.taxable)}, ${tax}. Total ${formatInvoiceAmount(invoice.total)} (${amountInWords(invoice.total).toLowerCase()}), GST included.`,
   ].join('\n')

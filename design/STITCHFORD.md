@@ -807,6 +807,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Limits.** An hour takes at most 10 orders from one customer, 10 for one mobile number and 100 from one
   network (`ORDERS_AN_HOUR`, src/server/orders.ts): stock is held, and messages are sent, as soon as an
   order is placed.
+- **Names and addresses** a customer types hold no web or email address and no line break, and a message repeats
+  them so that no mail program makes a link of them (`src/lib/typed-words.ts`): the confirmation goes to whatever
+  email address was typed, and nobody can have the shop send another person a message of their own. A customer is
+  greeted by the given name, "Venkatesh" for "R. Venkatesh" (`src/lib/given-name.ts`).
 - **Working days.** The weekdays of dispatch and of the courier, the days an order takes to prepare
   (one to start with; none means the same day before a cut-off hour) and named holidays. Every date
   customers read is counted in them (`src/lib/working-days.ts`): dispatch, delivery and return pickups.
