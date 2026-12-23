@@ -1,0 +1,312 @@
+/*
+ * Catalogue, Categories and Fabrics; Shop, Newsletter: lists and forms grouped with hairlines and
+ * spacing, never boxes (DESIGN.md §6), one primary button per view, usable at 390 px.
+ */
+
+.lead {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: start;
+  margin-bottom: var(--s-6);
+}
+
+.note {
+  max-width: 46rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* A section's sentences and its action, spaced apart (Catalogue, Categories: On the shop). */
+.stack {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
+}
+
+/* Buttons side by side (Show or hide, and Preview the page). */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+
+.note a,
+.inlineLink {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.address {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+}
+
+.state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+/* What a new category needs before customers find it (Catalogue, Categories, Ready for the shop). */
+.ready {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.readyPoint {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-height: 60px;
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.readyDone {
+  color: var(--positive);
+}
+
+.readyMissing {
+  color: var(--ink-muted);
+}
+
+.readyName {
+  font-family: var(--font-body);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.readySays,
+.readyAction {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.readySays {
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  .readyPoint {
+    grid-template-columns: 20px 7rem minmax(0, 1fr) auto;
+    column-gap: var(--s-4);
+  }
+
+  .readySays,
+  .readyAction {
+    grid-column: auto;
+  }
+}
+
+/* A product in a collection's list: its photograph, name and fabric. */
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.productPhoto {
+  flex: none;
+  width: 48px;
+  height: 60px;
+  background: var(--surface-sunk);
+}
+
+.productImage {
+  display: block;
+  width: 48px;
+  height: 60px;
+  object-fit: cover;
+}
+
+.productWords {
+  display: grid;
+  min-width: 0;
+}
+
+/* Up and Down in a list's row: quiet buttons with a 44 px target, their words shown from 768 px. */
+.order {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--line);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.control:disabled {
+  color: var(--ink-muted);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.control span {
+  display: none;
+}
+
+.up {
+  transform: rotate(180deg);
+}
+
+/* The position chosen for a row, under its buttons. */
+.place {
+  margin-top: var(--s-2);
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+  color: var(--negative);
+  font-size: var(--fs-small);
+}
+
+/* The editors */
+.form {
+  display: grid;
+  gap: var(--s-5);
+  max-width: 46rem;
+}
+
+.fields {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Each part of a form apart from the next by a hairline. */
+.group {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}
+
+.groupTitle {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.groupText {
+  max-width: 42rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.pair {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.addressNote {
+  margin-bottom: var(--s-4);
+}
+
+.addressLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  margin-bottom: var(--s-4);
+}
+
+.addressPrefix {
+  color: var(--ink-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.history {
+  margin-top: var(--s-8);
+}
+
+@media (min-width: 768px) {
+  .control span {
+    display: inline;
+  }
+
+  /* From the top, so that two fields stay level when only one has a hint, or a longer one. */
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* What a change in the History changed: a line for each name or text, with Put back beside it. */
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-3);
+  max-width: 48em;
+}
+
+/* The words customers see now, above the form that changes the rest. */
+.shownWords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  max-width: 44em;
+  margin-bottom: var(--s-5);
+}

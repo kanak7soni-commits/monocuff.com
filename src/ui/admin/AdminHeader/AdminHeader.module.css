@@ -1,0 +1,182 @@
+.header {
+  background-color: var(--ground);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 60px;
+  padding: 6px var(--s-4);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The brand. */
+.start {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The wordmark over the office's name on phones; side by side, with a hairline between, from 768 px. */
+.brand {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--target-min);
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--ink);
+}
+
+.brand:hover .office {
+  text-decoration: underline;
+}
+
+.wordmark {
+  --wordmark-height: 18px;
+  --wordmark-room: calc(100vw - 220px);
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
+}
+
+.office {
+  font-size: var(--fs-small);
+  line-height: 1.2;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.staff {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.2;
+  text-align: right;
+}
+
+/* The narrowest phones have no room for the name beside the search: it is still read out. */
+@media (max-width: 359.98px) {
+  .who {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+.name {
+  max-width: 14ch;
+  overflow: hidden;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.shopLink,
+.password {
+  display: none;
+}
+
+.signOutForm {
+  display: flex;
+}
+
+.signOut {
+  min-height: var(--target-min);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.signOut:hover {
+  border-color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 768px) {
+  .bar {
+    min-height: 64px;
+    padding: 8px var(--s-6);
+  }
+
+  .brand {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--s-4);
+  }
+
+  .wordmark {
+    --wordmark-height: 20px;
+    --wordmark-room: calc(100vw - 620px);
+  }
+
+  .office {
+    padding-left: var(--s-4);
+    border-left: 1px solid var(--hairline);
+    font-size: var(--fs-ui);
+  }
+
+  .staff {
+    gap: var(--s-5);
+  }
+
+  .end {
+    gap: var(--s-2);
+  }
+
+  .shopLink,
+  .password {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    font-size: var(--fs-ui);
+    white-space: nowrap;
+  }
+
+  .name {
+    max-width: 22ch;
+  }
+}
+
+@media (min-width: 1080px) {
+  .bar {
+    padding-inline: var(--s-6) var(--s-7);
+  }
+
+  .end {
+    gap: var(--s-6);
+  }
+}

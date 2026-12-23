@@ -1,0 +1,18 @@
+.amount {
+  max-width: 16rem;
+}
+
+.bank {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.upper {
+  text-transform: uppercase;
+}
+
+.savedAccount {
+  overflow-wrap: anywhere;
+  user-select: all;
+}

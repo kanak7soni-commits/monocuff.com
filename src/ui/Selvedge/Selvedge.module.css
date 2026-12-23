@@ -1,0 +1,26 @@
+/*
+ * 1 px of ink, the garment's edge, and under it a row of stitches: 12 px of thread, then 6 px under
+ * the fabric. The row repeats from the left, so an edge that grows across (the drawer's) shows more
+ * stitches and never moves the ones already there.
+ */
+.selvedge {
+  flex: none;
+  width: 100%;
+  height: 5px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--thread) 0 12px, transparent 12px 18px) 0 3px / 100% 1px no-repeat,
+    var(--surface);
+}
+
+.inverse {
+  background:
+    linear-gradient(var(--inverse-text), var(--inverse-text)) 0 0 / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--inverse-thread) 0 12px, transparent 12px 18px) 0 3px / 100% 1px no-repeat;
+}
+
+@media (forced-colors: active) {
+  .selvedge {
+    border-top: 1px solid CanvasText;
+  }
+}

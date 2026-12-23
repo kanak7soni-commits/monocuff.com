@@ -1,0 +1,44 @@
+/* Shop, Newsletter: the counts and the download above the list, apart by spacing and a hairline. */
+.summary {
+  display: grid;
+  gap: var(--s-4);
+  justify-items: start;
+  margin-bottom: var(--s-6);
+  padding-bottom: var(--s-5);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.where {
+  max-width: 72ch;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-body);
+  margin-bottom: var(--s-5);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-6);
+  color: var(--ink-muted);
+}
+
+.counts strong {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.rowActions {
+  display: grid;
+  justify-items: start;
+}

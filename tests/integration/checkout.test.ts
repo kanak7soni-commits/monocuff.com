@@ -1,0 +1,532 @@
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { jar } from './setup'
+import { db } from '@/server/db/client'
+import { addresses, orders, outbox, payments, products, refunds, users, variants } from '@/server/db/schema'
+import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
+import { paymentStatusAction } from '@/app/actions/payments'
+import { addToBag, getCart } from '@/server/cart'
+import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
+import { setOrderWhatsappUpdates } from '@/server/order-updates'
+import { applyPaymentOutcome, getOrderForViewer, listOrdersForUser, placeOrder, REFUND_DUE } from '@/server/orders'
+import { getPaymentPage } from '@/server/payment-page'
+import { testGateway } from '@/server/payments/test-gateway'
+import type { PaymentChoice } from '@/server/payments/types'
+import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
+import { signInAs } from '@/server/session'
+import { STARTING_RULES } from '@/lib/shop-rules'
+
+const env = { ...process.env }
+
+beforeAll(() => {
+  execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env, stdio: 'pipe' })
+})
+
+beforeEach(() => jar.clear())
+
+/** A size of a product, in its first colour. */
+async function variantId(slug: string, size: string) {
+  const [row] = await db
+    .select({ id: variants.id, stock: variants.stock })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(and(eq(products.slug, slug), eq(variants.size, size)))
+    .orderBy(asc(variants.id))
+  if (!row) throw new Error(`no variant ${slug} ${size}`)
+  return row
+}
+
+const address = {
+  fullName: 'Meera Iyer',
+  pin: '560001',
+  line1: '22 Lavelle Road',
+  line2: 'Ashok Nagar',
+  landmark: '',
+  city: 'Bengaluru',
+  stateCode: '29',
+}
+
+function checkout(payment: unknown, overrides: Record<string, unknown> = {}) {
+  return {
+    mobile: '99000 12345',
+    email: 'meera.iyer@example.in',
+    whatsappUpdates: true,
+    newsletter: false,
+    address,
+    billingSame: true,
+    deliveryMethod: 'standard',
+    payment,
+    ...overrides,
+  }
+}
+
+/** Runs `fn` as another browser (its own cookie jar), then restores this one. */
+async function asStranger<T>(fn: () => Promise<T>): Promise<T> {
+  const saved = new Map(jar)
+  jar.clear()
+  try {
+    return await fn()
+  } finally {
+    jar.clear()
+    for (const [k, v] of saved) jar.set(k, v)
+  }
+}
+
+describe('getCheckoutDefaults', () => {
+  it('is empty for a first-time visitor', async () => {
+    expect(await getCheckoutDefaults()).toEqual({
+      userId: null,
+      firstName: null,
+      mobile: '',
+      email: '',
+      whatsappUpdates: false,
+      address: null,
+      source: null,
+    })
+  })
+
+  it('fills in a signed-in customer’s details and default address', async () => {
+    const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
+    await signInAs(ananya!.id)
+    const defaults = await getCheckoutDefaults()
+    expect(defaults).toMatchObject({
+      userId: ananya!.id,
+      firstName: 'Ananya',
+      mobile: '98200 41873',
+      email: 'ananya.rao@gmail.com',
+      source: 'account',
+      address: {
+        fullName: 'Ananya Rao',
+        pin: '400050',
+        city: 'Mumbai',
+        stateCode: '27',
+      },
+    })
+    expect(defaults.address!.line1.length).toBeGreaterThan(2)
+    // Consent is never assumed: only a choice the customer made is carried over.
+    expect(defaults.whatsappUpdates).toBe(Boolean(ananya!.marketingWhatsappConsentAt))
+  })
+
+  it('remembers a guest’s details from the last order placed in the same browser', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'L')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    expect(placed.ok).toBe(true)
+    const defaults = await getCheckoutDefaults()
+    expect(defaults).toMatchObject({
+      userId: null,
+      mobile: '99000 12345',
+      email: 'meera.iyer@example.in',
+      whatsappUpdates: true,
+      source: 'previous-order',
+      address: { fullName: 'Meera Iyer', pin: '560001', city: 'Bengaluru', stateCode: '29', landmark: '' },
+    })
+    // Another browser sees none of it.
+    expect((await asStranger(getCheckoutDefaults)).source).toBeNull()
+  })
+})
+
+describe('getDeliveryTotals', () => {
+  it('prices the bag for each delivery method and way to pay as the order will be priced', async () => {
+    // The Linen Shirt, ₹1,199: free standard delivery (₹999 or more).
+    const linen = await variantId('the-linen-shirt', 'M')
+    await addToBag(linen.id)
+    const cart = await getCart()
+    const { standard, express } = await getDeliveryTotals(cart, STARTING_RULES)
+    expect(standard.online.total).toBe(cart.totals.total)
+    expect(standard.online).toMatchObject({ deliveryFee: 0, codFee: 0, total: 1_199_00 })
+    // Cash on delivery adds its ₹49 fee, with 5% GST inside it (the shirt's rate).
+    expect(standard.cod).toMatchObject({ deliveryFee: 0, codFee: 49_00, codFeeTax: 2_33, total: 1_248_00 })
+    expect(standard.cod.tax - standard.online.tax).toBe(2_33)
+    // Express is switched off to start with (STITCHFORD.md §5): nothing priced for it.
+    expect(express).toBeNull()
+    const on = await getDeliveryTotals(cart, { ...STARTING_RULES, expressOn: true })
+    expect(on.express!.online).toMatchObject({ delivery: 'express', deliveryFee: 149_00, deliveryFeeTax: 7_10, total: 1_348_00 })
+    expect(on.express!.cod.total).toBe(1_397_00)
+    // A shirt is well within the cash-on-delivery and UPI limits.
+    expect(standard.online.codAvailable).toBe(true)
+    expect(standard.online.upiAvailable).toBe(true)
+    // Over the limit for cash, the totals say so.
+    const strict = await getDeliveryTotals(cart, { ...STARTING_RULES, codMaxOrder: 1_000_00 })
+    expect(strict.standard.online.codAvailable).toBe(false)
+    // EMI is not offered (STITCHFORD.md §5): no figure for it, whatever the total.
+    expect(standard.online).not.toHaveProperty('emiFrom')
+  })
+
+  it('charges ₹79 for delivery below ₹999 of goods, and says how much more makes it free', async () => {
+    jar.clear()
+    const cuban = await variantId('the-cuban-collar-shirt', 'L')
+    await addToBag(cuban.id)
+    const cart = await getCart()
+    expect(cart.totals).toMatchObject({ subtotal: 699_00, deliveryFee: 79_00, deliveryFeeTax: 3_76, freeDeliveryShortfall: 300_00, total: 778_00 })
+    const { standard } = await getDeliveryTotals(cart, STARTING_RULES)
+    expect(standard.online.total).toBe(778_00)
+    expect(standard.cod.total).toBe(827_00)
+  })
+
+  it('is zero for an empty bag', async () => {
+    const { standard } = await getDeliveryTotals({ lines: [] }, STARTING_RULES)
+    expect(standard.online.total).toBe(0)
+    expect(standard.cod.total).toBe(0)
+  })
+})
+
+describe('EMI, which the shop does not offer (STITCHFORD.md §5)', () => {
+  const emi = { method: 'emi', bank: 'HDFC Bank', months: 6 }
+
+  it('is refused when an order is placed, before anything is held or charged', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const ordersBefore = await db.select({ id: orders.id }).from(orders)
+    const paymentsBefore = await db.select({ id: payments.id }).from(payments)
+    const refused = await placeOrderAction(checkout(emi))
+    expect(refused).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose a payment method.' } })
+    expect(await db.select({ id: orders.id }).from(orders)).toHaveLength(ordersBefore.length)
+    expect(await db.select({ id: payments.id }).from(payments)).toHaveLength(paymentsBefore.length)
+    // The stock is untouched and the bag still holds the shirt.
+    expect((await variantId('the-oxford-shirt', 'M')).stock).toBe(shirt.stock)
+    expect((await getCart()).lines).toHaveLength(1)
+  })
+
+  it('is refused as another way to pay for a placed order', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'card' }))
+    if (!placed.ok) throw new Error(placed.message)
+    await applyPaymentOutcome(placed.paymentId!, { kind: 'failed', reason: 'Declined by the bank' })
+    const attempts = await db.select({ id: payments.id }).from(payments).where(eq(payments.orderId, (await getOrderForViewer(placed.orderNumber))!.id))
+    expect(await retryPaymentAction(placed.orderNumber, emi)).toEqual({ ok: false, message: 'Choose a payment method.' })
+    expect(await db.select({ id: payments.id }).from(payments).where(eq(payments.orderId, (await getOrderForViewer(placed.orderNumber))!.id))).toHaveLength(attempts.length)
+    // Another way the shop takes still works.
+    expect((await retryPaymentAction(placed.orderNumber, { method: 'netbanking', bank: 'HDFC Bank' })).ok).toBe(true)
+  })
+
+  it('is refused by the payment gateway too, should a choice ever reach it', async () => {
+    const start = (choice: unknown) =>
+      testGateway.start({
+        paymentId: '00000000-0000-4000-8000-000000000000',
+        orderNumber: 'TEST-1',
+        amount: 999_00,
+        choice: choice as PaymentChoice,
+        customer: { name: 'Meera Iyer', email: 'meera.iyer@example.in', mobile: '+919900012345' },
+        payee: { upiId: 'shop@icici', name: 'A shop' },
+      })
+    await expect(start(emi)).rejects.toThrow(/does not take emi payments/)
+    await expect(start({ method: 'card' })).resolves.toMatchObject({ next: { kind: 'redirect' } })
+  })
+})
+
+describe('gift wrap and gift notes, which the shop does not offer (STITCHFORD.md §5)', () => {
+  it('places an order sent with a gift note as any other, keeping nothing of it', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'card' }, { giftNote: 'Happy birthday, with love' }))
+    if (!placed.ok) throw new Error(placed.message)
+    // Neither the order nor the bag has anywhere to keep gift wrap or a note.
+    const [order] = (await db.execute(sql`select * from orders where number = ${placed.orderNumber}`)) as unknown as Record<string, unknown>[]
+    expect(Object.keys(order!).filter((column) => /gift/.test(column))).toEqual([])
+    const [cart] = (await db.execute(sql`select * from carts limit 1`)) as unknown as Record<string, unknown>[]
+    expect(Object.keys(cart!).filter((column) => /gift/.test(column))).toEqual([])
+    expect(JSON.stringify(await getOrderForViewer(placed.orderNumber))).not.toContain('Happy birthday')
+  })
+})
+
+describe('getPaymentPage', () => {
+  it('describes a UPI request for the shopper who placed it, and no one else', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'S')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    const view = await getPaymentPage(placed.paymentId!)
+    expect(view).toMatchObject({
+      method: 'upi',
+      flow: 'collect',
+      status: 'pending',
+      upiId: 'meera@okhdfcbank',
+      amount: 999_00,
+      qr: null,
+      hostedPageUrl: null,
+      methodDetail: 'UPI, meera@okhdfcbank',
+      payee: 'Stitchford Clothing Private Limited',
+      order: { number: placed.orderNumber, payable: true, city: 'Bengaluru', pin: '560001', itemCount: 1 },
+    })
+    expect(new Date(view!.expiresAt!).getTime()).toBeGreaterThan(Date.now())
+    expect(view!.order.lines[0]).toMatchObject({ name: 'The Oxford Shirt', quantity: 1 })
+    expect(view!.order.lines[0]).not.toHaveProperty('href')
+    expect(view!.order.totals.total).toBe(999_00)
+
+    expect(await asStranger(() => getPaymentPage(placed.paymentId!))).toBeNull()
+    expect(await getPaymentPage('not-a-payment')).toBeNull()
+
+    // Once the time to approve has passed, the page shows it as expired.
+    await db.update(payments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(payments.id, placed.paymentId!))
+    expect((await getPaymentPage(placed.paymentId!))!.status).toBe('expired')
+  })
+
+  it('draws the QR code for a UPI QR payment, which holds no payment link while payments are tests', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'L')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok || placed.next.kind !== 'scan_qr') throw new Error('expected a QR code payment')
+    const view = await getPaymentPage(placed.paymentId!)
+    expect(view!.flow).toBe('qr')
+    expect(view!.qr!.payload).toBe(placed.next.qrPayload)
+    expect(view!.qr!.payload).toMatch(new RegExp(`^Test payment for order ${placed.orderNumber} .*No money is taken\\.$`))
+    expect(view!.qr!.payload).not.toContain('upi:')
+    expect(view!.qr!.path).toMatch(/^M4 4h7v1h-7z/)
+    expect(view!.qr!.viewBox).toBeGreaterThan(21)
+  })
+
+  it('points card payments at the provider’s secure page and reports the outcome', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'L')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'card' }))
+    if (!placed.ok) throw new Error(placed.message)
+    expect((await getPaymentPage(placed.paymentId!))!.hostedPageUrl).toBe(`/pay/test/${placed.paymentId}`)
+    await applyPaymentOutcome(placed.paymentId!, { kind: 'failed', reason: 'Declined by the bank' })
+    const failed = await getPaymentPage(placed.paymentId!)
+    expect(failed).toMatchObject({ status: 'failed', failureReason: 'Declined by the bank', order: { payable: true } })
+  })
+
+  it('shows an order whose time to pay has run out as expired and no longer payable', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'L')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'card' }))
+    if (!placed.ok) throw new Error(placed.message)
+    await db.update(orders).set({ paymentDueBy: new Date(Date.now() - 1000) }).where(eq(orders.number, placed.orderNumber))
+    const view = await getPaymentPage(placed.paymentId!)
+    expect(view).toMatchObject({ status: 'expired', order: { payable: false } })
+  })
+})
+
+describe('setOrderWhatsappUpdates', () => {
+  it('lets the shopper switch delivery updates to WhatsApp, and no one else', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'S')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'cod' }, { whatsappUpdates: false }))
+    if (!placed.ok) throw new Error(placed.message)
+    // Cash on delivery: the confirmation asks for the amount in cash, rather than confirming a payment.
+    const [sms] = await db
+      .select({ body: outbox.body })
+      .from(outbox)
+      .where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'sms')))
+      .orderBy(desc(outbox.createdAt))
+      .limit(1)
+    expect(sms!.body).toContain(`Your Stitchford order ${placed.orderNumber} is confirmed and will arrive on `)
+    // The Oxford Shirt at ₹999 travels free; paying in cash adds the ₹49 fee (STITCHFORD.md §5).
+    expect(sms!.body).toContain('The total is ₹1,048, including ₹49 for cash on delivery, with free delivery. Please keep this amount ready in cash for the courier.')
+
+    expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
+      ok: false,
+      message: 'We could not find this order. Please reload the page and try again.',
+    })
+    expect(await setOrderWhatsappUpdates(placed.orderNumber, true)).toEqual({ ok: true, whatsappUpdates: true })
+    const [row] = await db.select({ whatsapp: orders.whatsappUpdates }).from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(row!.whatsapp).toBe(true)
+
+    await db.update(orders).set({ status: 'delivered' }).where(eq(orders.number, placed.orderNumber))
+    expect((await setOrderWhatsappUpdates(placed.orderNumber, false)).ok).toBe(false)
+  })
+})
+
+describe('creating an account after a guest order', () => {
+  it('keeps the order with an account made with the mobile number it was placed with', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56780' }))
+    if (!placed.ok) throw new Error(placed.message)
+
+    // As on the confirmation page's "Create an account": a new account with the same number.
+    const [meera] = await db.insert(users).values({ mobile: '+919123456780' }).returning()
+    await signInAs(meera!.id)
+
+    const order = await getOrderForViewer(placed.orderNumber)
+    expect(order?.userId).toBe(meera!.id)
+    expect((await listOrdersForUser(meera!.id)).map((o) => o.number)).toContain(placed.orderNumber)
+    // The next checkout starts from the order's details.
+    expect(await getCheckoutDefaults()).toMatchObject({
+      userId: meera!.id,
+      firstName: 'Meera',
+      mobile: '91234 56780',
+      email: 'meera.iyer@example.in',
+      source: 'account',
+      address: { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', city: 'Bengaluru', stateCode: '29' },
+    })
+  })
+
+  it('takes the name, email address and first saved address from the latest of them, and never over what the account has', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    const number = '+919123456782'
+    await addToBag(shirt.id)
+    expect(await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56782', email: 'earlier@example.in' }))).toMatchObject({ ok: true })
+    await addToBag(shirt.id)
+    expect(await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56782', email: 'Kabir.Rao@example.in', address: { ...address, fullName: 'Kabir Rao', line1: '7 Cubbon Road' } }))).toMatchObject({ ok: true })
+    const [kabir] = await db.insert(users).values({ mobile: number }).returning()
+    await signInAs(kabir!.id)
+    const [after] = await db.select().from(users).where(eq(users.id, kabir!.id))
+    // To write to only: no code has confirmed the address.
+    expect(after).toMatchObject({ name: 'Kabir Rao', email: 'kabir.rao@example.in', emailVerifiedAt: null, marketingEmailConsentAt: null })
+    expect(await db.select().from(addresses).where(eq(addresses.userId, kabir!.id))).toMatchObject([{ fullName: 'Kabir Rao', mobile: number, line1: '7 Cubbon Road', pin: '560001', isDefault: true }])
+
+    // Another account has the address already, and this one has a name and an address of its own.
+    jar.clear()
+    await addToBag(shirt.id)
+    expect(await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56783', email: 'kabir.rao@example.in' }))).toMatchObject({ ok: true })
+    const [tara] = await db.insert(users).values({ mobile: '+919123456783', name: 'Tara Rao' }).returning()
+    await db.insert(addresses).values({ userId: tara!.id, fullName: 'Tara Rao', mobile: '+919123456783', pin: '400050', line1: '4 Hill Road', line2: 'Bandra West', city: 'Mumbai', stateCode: '27', isDefault: true })
+    await signInAs(tara!.id)
+    expect((await db.select().from(users).where(eq(users.id, tara!.id)))[0]).toMatchObject({ name: 'Tara Rao', email: null })
+    expect(await db.select().from(addresses).where(eq(addresses.userId, tara!.id))).toMatchObject([{ line1: '4 Hill Road' }])
+  })
+
+  it('does not hand a guest order to someone else who signs in on the same browser', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56781' }))
+    if (!placed.ok) throw new Error(placed.message)
+
+    const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
+    await signInAs(ananya!.id)
+
+    expect(await getOrderForViewer(placed.orderNumber)).toBeNull()
+    const [row] = await db.select({ userId: orders.userId }).from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(row!.userId).toBeNull()
+  })
+})
+
+describe('checking out the same bag again', () => {
+  it('withdraws the earlier unpaid order, so the items are held and paid for once', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'XL')
+    await addToBag(shirt.id)
+    const first = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    if (!first.ok) throw new Error(first.message)
+    // The shopper goes back from the UPI request and pays by card instead.
+    const second = await placeOrder(checkout({ method: 'card' }))
+    if (!second.ok) throw new Error(second.message)
+
+    const [after] = await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, shirt.id))
+    expect(after!.stock).toBe(shirt.stock - 1)
+    expect(await getOrderForViewer(first.orderNumber)).toMatchObject({ status: 'cancelled', paymentDueBy: null })
+    expect(await getPaymentPage(first.paymentId!)).toMatchObject({
+      status: 'cancelled',
+      failureReason: REPLACED_BY_NEW_ORDER,
+      order: { payable: false },
+    })
+    // Approving the withdrawn UPI request later confirms nothing, and marks the money for a refund.
+    await applyPaymentOutcome(first.paymentId!, { kind: 'captured' })
+    expect((await getOrderForViewer(first.orderNumber))!.status).toBe('cancelled')
+    expect((await getOrderForViewer(second.orderNumber))!.status).toBe('pending_payment')
+    const [late] = await db.select().from(payments).where(eq(payments.id, first.paymentId!))
+    expect(late!.status).toBe('cancelled')
+    expect(late!.events.map((e) => e.type)).toEqual(expect.arrayContaining(['captured', REFUND_DUE]))
+    // Its page says the payment will be refunded, and no longer that nothing was charged.
+    expect(await getPaymentPage(first.paymentId!)).toMatchObject({ status: 'cancelled', refundDue: true, refunded: false, order: { payable: false } })
+    expect(await paymentStatusAction(first.paymentId!)).toMatchObject({ status: 'cancelled', refundDue: true })
+    expect(await getPaymentPage(second.paymentId!)).toMatchObject({ refundDue: false, refunded: false })
+    // Once the refund is paid, the page says that.
+    await db.insert(refunds).values({ orderId: late!.orderId, paymentId: late!.id, amount: late!.amount, method: 'original', reason: REFUND_DUE, status: 'processed', processedAt: new Date() })
+    expect(await getPaymentPage(first.paymentId!)).toMatchObject({ refundDue: true, refunded: true })
+  })
+
+  it('keeps the earlier order open when the new one is refused', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'XL')
+    await addToBag(shirt.id)
+    const first = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    if (!first.ok) throw new Error(first.message)
+    const refused = await placeOrder(checkout({ method: 'card' }, { address: { ...address, stateCode: '27' } }))
+    expect(refused.ok).toBe(false)
+    expect((await getOrderForViewer(first.orderNumber))!.status).toBe('pending_payment')
+  })
+})
+
+describe('the fees on a placed order (STITCHFORD.md §5)', () => {
+  it('keeps the delivery fee and its GST with the order, and asks for the order’s total', async () => {
+    // The Cuban Collar Shirt, ₹699: ₹79 for delivery below ₹999, with 5% GST inside it.
+    const cuban = await variantId('the-cuban-collar-shirt', 'M')
+    await addToBag(cuban.id)
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    if (!placed.ok) throw new Error(placed.message)
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order).toMatchObject({ subtotal: 699_00, deliveryMethod: 'standard', deliveryFee: 79_00, deliveryFeeTax: 3_76, codFee: 0, codFeeTax: 0, feeGstRate: 5, total: 778_00 })
+    // The shirt's ₹33.29 and the fee's ₹3.76, as IGST (Bengaluru is not the seller's state).
+    expect(order).toMatchObject({ taxTotal: 33_29 + 3_76, igst: 33_29 + 3_76, cgst: 0, sgst: 0 })
+    // The payment asks for the order's total, and so do the payment page and the gateway.
+    const [payment] = await db.select().from(payments).where(eq(payments.id, placed.paymentId!))
+    expect(payment!.amount).toBe(778_00)
+    const page = await getPaymentPage(placed.paymentId!)
+    expect(page).toMatchObject({ amount: 778_00, order: { total: 778_00, totals: { deliveryFee: 79_00, codFee: 0, total: 778_00 } } })
+    await applyPaymentOutcome(placed.paymentId!, { kind: 'captured', detail: 'Test UPI' })
+    expect((await getOrderForViewer(placed.orderNumber))).toMatchObject({ status: 'confirmed', paymentStatus: 'paid', total: 778_00 })
+    // The confirmation says what the total holds.
+    const [email] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'email'))).orderBy(desc(outbox.createdAt)).limit(1)
+    expect(email!.body).toMatch(new RegExp(`order ${placed.orderNumber} is confirmed and will arrive on \\w+day \\d+ \\w+\\. The total is ₹778, including ₹79 for delivery\\.`))
+  })
+
+  it('adds the cash on delivery fee when the shopper goes back and pays in cash, replacing the unpaid order', async () => {
+    const cuban = await variantId('the-cuban-collar-shirt', 'XL')
+    await addToBag(cuban.id)
+    const first = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
+    if (!first.ok) throw new Error(first.message)
+    expect((await getOrderForViewer(first.orderNumber))).toMatchObject({ codFee: 0, total: 778_00 })
+    // Back at checkout, cash on delivery: the page shows ₹827 and the order is placed at it.
+    const shown = await getDeliveryTotals(await getCart(), STARTING_RULES)
+    expect(shown.standard.cod.total).toBe(827_00)
+    // What the page showed for paying online is not what cash costs: nothing is placed at the wrong total.
+    const stale = await placeOrder(checkout({ method: 'cod' }, { expected: { lines: [{ variantId: cuban.id, quantity: 1 }], total: 778_00 } }))
+    expect(stale).toMatchObject({ ok: false, changed: { total: 827_00 } })
+    const second = await placeOrder(checkout({ method: 'cod' }, { expected: { lines: [{ variantId: cuban.id, quantity: 1 }], total: 827_00 } }))
+    if (!second.ok) throw new Error(second.message)
+    expect(await getOrderForViewer(first.orderNumber)).toMatchObject({ status: 'cancelled' })
+    const cod = await getOrderForViewer(second.orderNumber)
+    expect(cod).toMatchObject({ status: 'confirmed', paymentMethod: 'cod', deliveryFee: 79_00, codFee: 49_00, codFeeTax: 2_33, total: 827_00, taxTotal: 33_29 + 3_76 + 2_33 })
+    expect(cod!.payments[0]).toMatchObject({ method: 'cod', amount: 827_00 })
+  })
+
+  it('drops the cash on delivery fee when the shopper pays online instead', async () => {
+    const cuban = await variantId('the-cuban-collar-shirt', 'S')
+    await addToBag(cuban.id)
+    const lines = [{ variantId: cuban.id, quantity: 1 }]
+    // Pay was pressed with cash on delivery's total, but the payment chosen is a card: refused, nothing held.
+    expect(await placeOrder(checkout({ method: 'card' }, { expected: { lines, total: 827_00 } }))).toMatchObject({ ok: false, changed: { total: 778_00 } })
+    const placed = await placeOrder(checkout({ method: 'card' }, { expected: { lines, total: 778_00 } }))
+    if (!placed.ok) throw new Error(placed.message)
+    expect(await getOrderForViewer(placed.orderNumber)).toMatchObject({ codFee: 0, total: 778_00 })
+  })
+
+  it('gives an order placed before the fees were kept the GST its express charge carried, at 18% (migration 0011)', async () => {
+    const migration = readFileSync('drizzle/0011_order_fees.sql', 'utf8')
+    const backfill = migration.split('--> statement-breakpoint').find((chunk) => chunk.includes('UPDATE "orders"'))
+    expect(backfill).toBeTruthy()
+    // As an older database holds it once the columns are added: a ₹750 express charge, its GST not yet kept.
+    // Run in a transaction that is rolled back, since the statement is for such databases only.
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.update(orders).set({ deliveryMethod: 'express', deliveryFee: 750_00, deliveryFeeTax: 0, feeGstRate: 18 }).where(eq(orders.number, 'SF-0396'))
+        await tx.execute(sql.raw(backfill!))
+        const [row] = await tx.select({ tax: orders.deliveryFeeTax, rate: orders.feeGstRate }).from(orders).where(eq(orders.number, 'SF-0396'))
+        // ₹750 at 18% inside it: ₹635.59 and ₹114.41, as the order was charged.
+        expect(row).toEqual({ tax: 114_41, rate: 18 })
+        tx.rollback()
+      }),
+    ).rejects.toThrow()
+    // Rolled back: the seeded order is as it was.
+    const [kept] = await db.select({ fee: orders.deliveryFee, tax: orders.deliveryFeeTax }).from(orders).where(eq(orders.number, 'SF-0396'))
+    expect(kept).toEqual({ fee: 0, tax: 0 })
+  })
+
+  it('does not change an order to cash on delivery before its total with the fee has been shown, and keeps the total of another online payment', async () => {
+    const cuban = await variantId('the-cuban-collar-shirt', 'XXL')
+    await addToBag(cuban.id)
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
+    if (!placed.ok) throw new Error(placed.message)
+    expect(await retryPaymentAction(placed.orderNumber, { method: 'cod' })).toMatchObject({ ok: false, changed: { total: 827_00 } })
+    const retried = await retryPaymentAction(placed.orderNumber, { method: 'card' })
+    if (!retried.ok) throw new Error(retried.message)
+    const [payment] = await db.select().from(payments).where(eq(payments.id, retried.paymentId!))
+    expect(payment!.amount).toBe(778_00)
+  })
+})

@@ -1,0 +1,84 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.heading {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.empty {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.list {
+  list-style: none;
+}
+
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--s-2);
+  padding-bottom: var(--s-4);
+}
+
+/* The line joining the marks, stopping at the last entry. */
+.entry:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  left: 9px;
+  width: 1px;
+  background: var(--hairline);
+}
+
+.mark {
+  justify-self: center;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  background: var(--ink);
+}
+
+.entry:not(:first-child) .mark {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.title {
+  font-weight: 500;
+}
+
+.by {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.detail {
+  overflow-wrap: anywhere;
+}
+
+.when {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+@media (forced-colors: active) {
+  .mark {
+    border: 1px solid CanvasText;
+  }
+}

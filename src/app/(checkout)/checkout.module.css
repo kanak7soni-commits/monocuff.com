@@ -1,0 +1,22 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.main {
+  flex: 1 0 auto;
+}
+
+/*
+ * While the page streams in behind its placeholder (marked aria-busy), main holds at least a
+ * screen's height: the checkout and the payment page are longer than a screen once they arrive,
+ * so the footer stays out of sight instead of jumping down the page.
+ */
+.main:has(> [aria-busy='true']) {
+  min-height: 100vh;
+}
+
+.main:focus {
+  outline: none;
+}

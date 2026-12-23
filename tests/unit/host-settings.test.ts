@@ -1,0 +1,63 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EXAMPLE_SESSION_SECRET, readHostSettings } from '@/lib/host-settings'
+
+/** The settings the shop runs on, as a host or .env.local gives them. */
+
+const SECRET = 'a-secret-of-our-own-a-secret-of-our-own'
+const HOSTED = { DATABASE_URL: 'postgres://shop:secret@db.example.in:5432/shop', SESSION_SECRET: SECRET, SITE_URL: 'https://www.example.in', NODE_ENV: 'production' }
+
+const problems = (env: Record<string, string | undefined>) => {
+  const read = readHostSettings(env)
+  return read.ok ? [] : read.problems
+}
+
+describe('the settings of a host', () => {
+  it('need a database and a secret; the rest has a value of its own, blank or left out', () => {
+    expect(readHostSettings({ DATABASE_URL: HOSTED.DATABASE_URL, SESSION_SECRET: SECRET, PAYMENT_PROVIDER: '', MESSAGE_PROVIDER: ' ', CRON_SECRET: '', EMAIL_FROM: '' })).toMatchObject({
+      ok: true,
+      settings: { SITE_URL: 'http://localhost:3000', PAYMENT_PROVIDER: 'test', MESSAGE_PROVIDER: 'outbox', NODE_ENV: 'development' },
+    })
+    expect(problems({})).toEqual([expect.stringContaining('DATABASE_URL is not set.'), expect.stringContaining('SESSION_SECRET is not set.')])
+  })
+
+  it('are refused with a sentence that names each one', () => {
+    const wrong = { SESSION_SECRET: 'short', SITE_URL: 'www.example.in', PAYMENT_PROVIDER: 'razorpay', MESSAGE_PROVIDER: 'smtp', EMAIL_FROM: 'orders', CRON_SECRET: 'short', DATABASE_URL: 'shop' }
+    const found = problems(wrong)
+    for (const name of Object.keys(wrong)) expect(found.filter((problem) => problem.includes(name)), name).toHaveLength(1)
+    expect(problems({ ...HOSTED, MESSAGE_PROVIDER: 'resend' })).toEqual(['RESEND_API_KEY is not set. MESSAGE_PROVIDER=resend needs the API key of the store’s Resend account.'])
+    // Nothing of a value is repeated: the words go to build logs.
+    expect(found.join(' ')).not.toMatch(/razorpay|smtp/)
+  })
+
+  it('refuse the secret of .env.example on a real address, and allow it on this computer', () => {
+    expect(readFileSync('.env.example', 'utf8')).toContain(`SESSION_SECRET=${EXAMPLE_SESSION_SECRET}\n`)
+    expect(problems({ ...HOSTED, SESSION_SECRET: EXAMPLE_SESSION_SECRET })).toEqual([expect.stringContaining('SESSION_SECRET is still the example')])
+    expect(problems({ ...HOSTED, SITE_URL: undefined, VERCEL_PROJECT_PRODUCTION_URL: 'shop.vercel.app', SESSION_SECRET: EXAMPLE_SESSION_SECRET })).toHaveLength(1)
+    expect(problems({ ...HOSTED, SITE_URL: 'http://localhost:3000', SESSION_SECRET: EXAMPLE_SESSION_SECRET })).toEqual([])
+  })
+})
+
+describe('the development site', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('answers this computer’s own addresses on its networks, so that a phone can open it; the real site has no such list', async () => {
+    const config = async (mode: string) => {
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', mode)
+      return (await import('../../next.config')).default
+    }
+    vi.doMock('node:os', () => ({
+      networkInterfaces: () => ({
+        lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
+        wlan0: [
+          { address: '192.168.1.20', family: 'IPv4', internal: false },
+          { address: 'fe80::1', family: 'IPv6', internal: false },
+        ],
+      }),
+    }))
+    expect((await config('development')).allowedDevOrigins).toEqual(['192.168.1.20'])
+    expect(await config('production')).not.toHaveProperty('allowedDevOrigins')
+    vi.doUnmock('node:os')
+  })
+})

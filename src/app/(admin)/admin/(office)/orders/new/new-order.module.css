@@ -1,0 +1,173 @@
+/* The form, and from 1080 px the order summary beside it, which stays in view. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5) var(--s-7);
+}
+
+.main {
+  min-width: 0;
+  max-width: 46rem;
+}
+
+.fields {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 30rem;
+}
+
+.tick {
+  margin-top: var(--s-4);
+}
+
+.choice {
+  margin-top: var(--s-5);
+}
+
+.summary {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--hairline);
+}
+
+.summaryTitle {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+@media (min-width: 1080px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  }
+
+  .summary {
+    position: sticky;
+    top: var(--s-5);
+    align-self: start;
+  }
+}
+
+.totals {
+  display: grid;
+  gap: var(--s-2);
+  font-size: var(--fs-ui);
+}
+
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.total {
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--hairline);
+  font-weight: 600;
+}
+
+/* Items: in the order, and found. */
+.lines,
+.results,
+.sizes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line,
+.result {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  padding-block: var(--s-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.result {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.thumb {
+  width: 56px;
+  height: 70px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}
+
+.text {
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.meta,
+.count,
+.why {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.why {
+  display: block;
+}
+
+.count {
+  margin-block: var(--s-2);
+}
+
+.problem {
+  color: var(--negative);
+  font-size: var(--fs-small);
+}
+
+.lineEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-2);
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
+.size {
+  display: grid;
+  justify-items: center;
+  min-width: 92px;
+  min-height: var(--target-min);
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-ui);
+  cursor: pointer;
+}
+
+.size:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.size:disabled {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.size:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.taken {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}

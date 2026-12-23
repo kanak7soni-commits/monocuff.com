@@ -1,0 +1,70 @@
+/* A campaign page: the photograph edge to edge, its words below it (never on it), then the sections. */
+.hero {
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  .photo {
+    aspect-ratio: 21 / 9;
+    max-height: 640px;
+  }
+}
+
+.page {
+  padding-bottom: var(--section-gap);
+}
+
+.credit {
+  padding-top: 12px;
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 920px;
+  padding-block: clamp(32px, 20px + 3vw, 64px) clamp(40px, 28px + 3vw, 72px);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-h1);
+}
+
+.intro {
+  max-width: 32em;
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+.intro a {
+  text-decoration: underline;
+}
+
+.action {
+  margin-top: 8px;
+}
+
+@media (max-width: 767.98px) {
+  .action {
+    align-self: stretch;
+    padding-block: 12px;
+    white-space: normal;
+  }
+}

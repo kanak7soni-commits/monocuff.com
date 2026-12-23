@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest'
+import {
+  deliveryHeadline,
+  isDispatched,
+  isInProgress,
+  isInTransit,
+  mobileEnding,
+  statusName,
+  statusSentence,
+  timelineFor,
+} from '@/lib/order-status'
+
+const ist = (local: string) => new Date(`${local}+05:30`)
+const monday = ist('2026-10-26T10:00:00')
+
+describe('order status wording', () => {
+  it('names each status in plain words', () => {
+    expect(statusName('confirmed')).toBe('Confirmed')
+    expect(statusName('shipped')).toBe('On its way')
+    expect(statusName('out_for_delivery')).toBe('Out for delivery')
+    expect(statusName('delivered')).toBe('Delivered')
+    expect(statusName('cancelled')).toBe('Cancelled')
+  })
+
+  it('groups statuses for the account', () => {
+    expect(isDispatched('packed')).toBe(false)
+    expect(isDispatched('shipped')).toBe(true)
+    expect(isDispatched('delivered')).toBe(true)
+    expect(isInProgress('confirmed')).toBe(true)
+    expect(isInProgress('delivered')).toBe(false)
+    expect(isInTransit('out_for_delivery')).toBe(true)
+    expect(isInTransit('packed')).toBe(false)
+  })
+
+  it('dates the delivery, says today when it is today, and says so when it is delayed', () => {
+    const shipped = { status: 'shipped' as const, estimatedDelivery: '2026-10-27' }
+    expect(deliveryHeadline(shipped, monday)).toBe('Arrives Tuesday 27 October')
+    expect(deliveryHeadline(shipped, ist('2026-10-27T21:00:00'))).toBe('Arrives today')
+    expect(deliveryHeadline(shipped, ist('2026-10-28T09:00:00'))).toBe('Delivery delayed')
+    expect(deliveryHeadline({ status: 'out_for_delivery', estimatedDelivery: '2026-10-29' }, monday)).toBe('Arrives today')
+    expect(deliveryHeadline({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:22:00') })).toBe(
+      'Delivered on Tuesday 6 October',
+    )
+    expect(deliveryHeadline({ status: 'cancelled', estimatedDelivery: '2026-10-06' })).toBe('Cancelled')
+  })
+
+  it('writes one sentence for an order row', () => {
+    expect(statusSentence({ status: 'confirmed', estimatedDelivery: '2026-10-29' }, monday)).toBe('Confirmed. Arrives Thursday 29 October.')
+    expect(statusSentence({ status: 'shipped', estimatedDelivery: '2026-10-26' }, monday)).toBe('On its way. Arrives today.')
+    expect(statusSentence({ status: 'shipped', estimatedDelivery: '2026-10-23' }, monday)).toBe(
+      'On its way. Delivery was expected on Friday 23 October and has been delayed.',
+    )
+    expect(statusSentence({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:00:00') })).toBe(
+      'Delivered on Tuesday 6 October.',
+    )
+  })
+
+  it('gives the last three digits of a mobile number', () => {
+    expect(mobileEnding('+919820041873')).toBe('873')
+  })
+})
+
+describe('the tracking timeline for an order', () => {
+  const placed = ist('2026-10-25T11:00:00')
+  const base = { placedAt: placed, createdAt: placed, estimatedDelivery: '2026-10-29' }
+
+  it('leads with the order being placed and shows packing and shipping ahead before dispatch', () => {
+    const t = timelineFor({ ...base, status: 'confirmed', shipmentEvents: null })!
+    expect(t.events).toEqual([{ at: placed.toISOString(), label: 'Order placed' }])
+    expect(t.upcoming).toEqual(['Packed', 'Dispatched', 'Out for delivery', 'Delivered'])
+    expect(timelineFor({ ...base, status: 'packed', shipmentEvents: [] })!.upcoming).toEqual(['Dispatched', 'Out for delivery', 'Delivered'])
+  })
+
+  it('shows a packed order as packed, done, when it knows when it was packed', () => {
+    const packedAt = ist('2026-10-26T15:30:00')
+    const t = timelineFor({ ...base, status: 'packed', shipmentEvents: null, packedAt })!
+    // Packed, with no place: Stitchford has no atelier to name (STITCHFORD.md §8).
+    expect(t.events).toEqual([
+      { at: placed.toISOString(), label: 'Order placed' },
+      { at: packedAt.toISOString(), label: 'Packed' },
+    ])
+    expect(t.upcoming).toEqual(['Dispatched', 'Out for delivery', 'Delivered'])
+    // Only while it is packed: a confirmed order is not packed yet.
+    expect(timelineFor({ ...base, status: 'confirmed', shipmentEvents: null, packedAt })!.events).toHaveLength(1)
+  })
+
+  it('uses the carrier’s scans once shipped, without repeating the order being placed', () => {
+    const scans = [
+      { at: placed.toISOString(), label: 'Order placed' },
+      { at: ist('2026-10-26T17:00:00').toISOString(), label: 'Dispatched with Delhivery' },
+    ]
+    const t = timelineFor({ ...base, status: 'shipped', shipmentEvents: scans })!
+    expect(t.events).toEqual(scans)
+    expect(t.upcoming).toBeUndefined()
+  })
+
+  it('leaves the delivery date an update replaced to the office', () => {
+    const attempted = { at: ist('2026-10-28T17:00:00').toISOString(), label: 'Delivery attempted', location: 'Bengaluru' }
+    const t = timelineFor({ ...base, status: 'shipped', shipmentEvents: [{ ...attempted, moved: { from: '2026-10-28', to: '2026-10-29' } }] })!
+    expect(t.events.at(-1)).toEqual(attempted)
+  })
+
+  it('ends a delivered order on its delivery day when no delivery scan is on record', () => {
+    const t = timelineFor({ ...base, status: 'delivered', estimatedDelivery: '2026-08-18', shipmentEvents: null })!
+    expect(t.events.map((e) => e.label)).toEqual(['Order placed', 'Delivered'])
+    expect(t.events[1]!.at).toBe(ist('2026-08-18T12:00:00').toISOString())
+  })
+
+  it('has no timeline for cancelled or unpaid orders', () => {
+    expect(timelineFor({ ...base, status: 'cancelled', shipmentEvents: null })).toBeNull()
+    expect(timelineFor({ ...base, status: 'pending_payment', shipmentEvents: null })).toBeNull()
+  })
+})

@@ -1,0 +1,150 @@
+import 'server-only'
+
+import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
+import { addDays } from '@/lib/dates'
+import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import { orderReturnTerms } from '@/lib/invoice'
+import type { ReturnTerms } from '@/lib/return-terms'
+import type { DeliveryCodeKind } from '@/lib/site/settings'
+import type { TrackingEvent } from '@/lib/tracking'
+import { trackingNumberNote, type Reach } from '@/lib/updates'
+import type { AccountReturn } from '@/server/account'
+import { getProductForOrder, getProductSlugs } from '@/server/catalog'
+import { customerReach } from '@/server/customer-reach'
+import { customerHasInvoice, returnsThroughCare } from '@/lib/office-orders'
+import type { listOrdersForUser, OrderView } from '@/server/orders'
+import { deliveredOn, returnsCloseOn } from '@/server/returns'
+import { sendsMessage } from '@/server/senders/updates'
+import { getSettings } from '@/server/site'
+import type { LineItemData } from './shared'
+
+/**
+ * Turns the customer's orders into what the account pages show: each line with a link while the
+ * piece is still sold, what can still be returned and until when, the delivery headline and the
+ * tracking steps. Pure apart from cached catalogue reads.
+ */
+
+type ListedOrder = Awaited<ReturnType<typeof listOrdersForUser>>[number]
+type AnyOrder = ListedOrder | OrderView
+
+export interface AccountOrder {
+  id: string
+  number: string
+  status: OrderStatus
+  placedAt: Date
+  total: number
+  estimatedDelivery: string
+  lines: (LineItemData & { orderLineId: number; productSlug: string })[]
+  returns: AccountReturn[]
+  /** Lines with something left to return, and how many. */
+  returnable: { orderLineId: number; name: string; quantity: number }[]
+  deliveredAt: Date | null
+  /** The last day of the return window; null until delivered. */
+  returnsCloseOn: Date | null
+  /** The return promise it was sold with: its days and fee, and whether exchanges are offered now. */
+  returnTerms: ReturnTerms
+  returnsOpen: boolean
+  /** Returns of this order are arranged with customer care (a replacement, a stall sale). */
+  returnsByCare: boolean
+  /** The customer has its GST invoice, to view and print (a replacement has none). */
+  invoice: boolean
+  /** "Arrives Tuesday 27 October", "Delivered on Tuesday 6 October" */
+  headline: string
+  /** "Confirmed. Arrives Thursday 29 October." */
+  sentence: string
+  timeline: { events: TrackingEvent[]; upcoming: string[] | undefined } | null
+  /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
+  parcel: ParcelCourier
+  deliveryCode: string | null
+  /** Whether and by whom this parcel's delivery code is sent. */
+  codeKind: DeliveryCodeKind
+  /** Which of its messages reach the customer: none for an order taken by phone without an email address, while only emails are sent. */
+  reach: Reach
+  /** Whether the code is sent again on the day of delivery. */
+  codeAgain: boolean
+  /** Before the courier has the parcel: "We will send your tracking number as soon as Delhivery collects your parcel." */
+  trackingNote: string
+}
+
+export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
+  const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
+  // What was bought, whatever the sides open (the after-sales read), and which pieces are on sale
+  // now: a line's name links to its page only while it is (spec/SIDES.md §15).
+  const [products, onSale, settings] = await Promise.all([
+    Promise.all(order.lines.map((l) => (l.productId ? getProductForOrder(l.productSlug) : Promise.resolve(null)))),
+    getProductSlugs(),
+    getSettings(),
+  ])
+  const { delivery, policies } = settings
+  const sold = new Set(onSale)
+  const lines = order.lines.map((l, i) => ({
+    id: l.id,
+    orderLineId: l.id,
+    productSlug: l.productSlug,
+    name: l.name,
+    fabricLine: l.fabricLine,
+    colourName: l.colourName,
+    sizeLabel: l.sizeLabel,
+    quantity: l.quantity,
+    unitPrice: l.unitPrice,
+    image: { src: l.imageSrc, alt: l.imageAlt },
+    noReturns: l.noReturns,
+    exchangeOnly: l.exchangeOnly,
+    href: products[i] && sold.has(l.productSlug) ? `/products/${l.productSlug}` : null,
+  }))
+  const returnable = order.lines
+    .map((l) => {
+      const taken = returns.flatMap((r) => r.lines).filter((rl) => rl.orderLineId === l.id).reduce((n, rl) => n + rl.quantity, 0)
+      return { orderLineId: l.id, name: l.name, quantity: l.quantity - taken }
+    })
+    .filter((l) => l.quantity > 0)
+  const deliveredAt = deliveredOn(order)
+  const closes = returnsCloseOn(order)
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: order.shipment?.state }
+  const reach = customerReach({ email: order.email, whatsapp: order.whatsappUpdates }, settings)
+  return {
+    id: order.id,
+    number: order.number,
+    status: order.status,
+    placedAt: order.placedAt ?? order.createdAt,
+    total: order.total,
+    estimatedDelivery: order.estimatedDelivery,
+    lines,
+    returns,
+    returnable,
+    deliveredAt,
+    returnsCloseOn: closes,
+    returnTerms: orderReturnTerms(order, policies),
+    returnsOpen: Boolean(closes && closes > now) && !returnsThroughCare(order),
+    returnsByCare: returnsThroughCare(order),
+    invoice: customerHasInvoice({ ...order, parcel: order.shipment?.state }),
+    headline: deliveryHeadline(state, now),
+    sentence: statusSentence(state, now),
+    timeline: timelineFor({
+      status: order.status,
+      placedAt: order.placedAt,
+      createdAt: order.createdAt,
+      estimatedDelivery: order.estimatedDelivery,
+      shipmentEvents: order.shipment?.events,
+      packedAt: packedOn(order),
+      parcel: order.shipment?.state,
+    }),
+    parcel: parcelCourier(order.shipment, delivery),
+    deliveryCode: order.shipment?.deliveryCode ?? null,
+    codeKind: parcelCodeKind(order.shipment, delivery.deliveryCode),
+    reach,
+    codeAgain: await sendsMessage('out-for-delivery'),
+    trackingNote: trackingNumberNote(reach, usualCourier(delivery)),
+  }
+}
+
+/** A return still worth showing at the top of the account: not cancelled, not yet credited, or with a parcel still to be sent to the customer or lately on its way. */
+export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
+  if (ret.status === 'cancelled') return false
+  const parcels = [ret.newSize ? new Date(`${ret.newSize.sentOn}T12:00:00+05:30`) : null, ret.sentBack?.at ?? null]
+  if (ret.toSend || parcels.some((sent) => sent && addDays(sent, 14) >= now)) return true
+  if (ret.status === 'exchanged' || ret.status === 'closed') return false
+  if (ret.status !== 'refunded') return true
+  if (ret.refundExpectedBy) return new Date(`${ret.refundExpectedBy}T23:59:59+05:30`) >= now
+  return Boolean(ret.refundedAt && addDays(ret.refundedAt, 14) >= now)
+}

@@ -1,0 +1,75 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-bottom: var(--s-6);
+}
+
+.crumbs {
+  font-size: var(--fs-small);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+
+.title {
+  font-size: clamp(28px, 25.8px + 0.56vw, 34px);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-heading);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.description {
+  max-width: 72ch;
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+@media (min-width: 768px) {
+  .row {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s-4) var(--s-6);
+  }
+
+  /* Many actions take a line of their own under the title, which keeps its width. */
+  .text {
+    flex: 1 1 20rem;
+  }
+
+  .actions {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+  }
+}

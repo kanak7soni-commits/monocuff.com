@@ -1,0 +1,102 @@
+/* The discount code at the foot of an order summary: a quiet text button until it is asked for. */
+.discount {
+  border-top: 1px solid var(--hairline);
+  padding-top: 6px;
+}
+
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  text-decoration-thickness: 2px;
+}
+
+.discount form {
+  padding: 8px 0 4px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+}
+
+.apply.apply {
+  flex: none;
+  padding-inline: 20px;
+}
+
+.entered {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.code {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 0;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.code > svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.applied {
+  color: var(--thread-text);
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+/* The codes shown in the shop that suit the bag, each under a hairline. */
+.codes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codes > li {
+  border-top: 1px solid var(--hairline);
+}
+
+.error {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 0 8px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--negative);
+}

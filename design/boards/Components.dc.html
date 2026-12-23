@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Components | Selvedge design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.sec{margin:0 64px;padding-top:40px;border-top:1px solid #C8CCD4;display:flex;flex-direction:column;gap:28px;min-width:0}
+.sec-h{margin:0;font-family:'Baskervville',Georgia,serif;font-weight:400;font-size:28px;line-height:1.15}
+.sec-p{margin:8px 0 0;max-width:46em;font-size:15px;line-height:1.6;color:#4A5470;text-wrap:pretty}
+.cap{font-size:13px;line-height:1.5;color:#4A5470;text-wrap:pretty}
+.sub-h{margin:0;font-size:15px;font-weight:600}
+.notch{background-image:linear-gradient(225deg,#A3302A 0 8px,transparent 8px)}
+.sz{height:58px;padding:0 4px;border:1px solid #77809A;background-color:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:15px;color:#1A2238}
+.sz-n{font-size:13px;font-weight:400;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lab{font-size:14px;font-weight:500}
+.opt{font-weight:400;color:#4A5470}
+.fld{height:50px;padding:0 14px;border:1px solid #77809A;border-radius:0;background:#F7F6F2;font-size:15px;width:100%}
+.help{font-size:13px;line-height:1.45;color:#4A5470;text-wrap:pretty}
+.chk{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45;cursor:pointer}
+.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:#1A2238;flex:none}
+.rad{width:18px;height:18px;margin:2px 0 0;accent-color:#1A2238;flex:none}
+.opt-row{display:grid;grid-template-columns:18px 1fr auto;gap:14px;align-items:start;padding:18px 20px}
+.opt-row+.opt-row{border-top:1px solid #C8CCD4}
+.sel{position:relative}.sel select{appearance:none;-webkit-appearance:none}.sel svg{position:absolute;right:16px;top:50%;margin-top:-4px;pointer-events:none}
+.tbtn{border:0;background:none;padding:0;min-height:24px;font-size:14px;color:#1A2238;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.fbtn{height:40px;padding:0 14px;border:1px solid #77809A;background:transparent;font-size:14px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.fbtn.on{border-color:#1A2238;background:#F7F6F2;font-weight:500}
+.fmenu{width:320px;background:#F7F6F2;border:1px solid #77809A;box-shadow:0 18px 40px -18px rgba(18,24,41,.45)}
+.fopt{width:100%;min-height:44px;padding:0 16px;border:0;background:transparent;display:flex;align-items:center;gap:12px;font-size:14px;text-align:left}
+.fbox{width:18px;height:18px;border:1px solid #77809A;display:grid;place-items:center;flex:none}
+.fbox.on{background:#1A2238;border-color:#1A2238}
+.ico{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:#4A5470;text-align:center}
+</style>
+</helmet>
+<div class="grain" style="width: 1440px; min-height: 7680px; display: flex; flex-direction: column; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <main style="flex: 1; display: flex; flex-direction: column; gap: 72px; padding-bottom: 0">
+
+    <header style="padding: 56px 64px 0; display: grid; grid-template-columns: 1fr 560px; gap: 64px; align-items: end">
+      <div>
+        <h1 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 88px; line-height: 0.95; letter-spacing: -0.025em">Components</h1>
+        <p style="margin: 12px 0 0; font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 28px">The shop's components, shown in each state</p>
+      </div>
+      <p style="margin: 0; font-size: 16px; line-height: 1.6; text-wrap: pretty">These are the parts every page is built from. Text, links and images change from page to page; structure and styles do not. Every control has a visible label and a 2 px focus ring, and no state relies on colour alone. Touch targets are at least 44 px on phones, and at least 24 px with space around them on desktop.</p>
+    </header>
+
+    <!-- HEADER -->
+    <section aria-labelledby="h-header" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="sec">
+        <div>
+          <h2 id="h-header" class="sec-h">Header</h2>
+          <p class="sec-p">One header on every shop page: the selvedge, the announcement line, the header row and the section row. The Women and Men switch at the left filters the whole shop. The current section is underlined in madder.</p>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span class="cap" style="padding: 0 64px">Women, with Coats &amp; jackets as the current section</span>
+        <div>
+  <div class="selvedge"></div>
+  <div style="min-height: 34px; padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: center; font-size: 13px; color: #4A5470; border-bottom: 1px solid #C8CCD4; text-align: center"><span>Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.</span><a href="#">Book a fitting</a></div>
+  <header style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 14px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center">
+    <div role="group" aria-label="Shop for" style="justify-self: start; display: inline-flex; border: 1px solid #77809A; height: 38px">
+      <button type="button" aria-pressed="true" style="border: 0; background: #1A2238; color: #F7F6F2; padding: 0 16px; font-size: 14px; font-weight: 500">Women</button>
+      <button type="button" aria-pressed="false" style="border: 0; background: transparent; padding: 0 16px; font-size: 14px">Men</button>
+    </div>
+    <a href="Home.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</a>
+    <div style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 22px; font-size: 14px">
+      <button type="button" aria-haspopup="dialog" style="display: flex; align-items: center; gap: 10px; width: 200px; height: 38px; padding: 0 12px; border: 1px solid #77809A; background: #F7F6F2; color: #4A5470; text-align: left"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg>Search</button>
+      <a href="Account.dc.html" class="navlink">Account</a>
+      <a href="Wishlist.dc.html" class="navlink">Wishlist</a>
+      <a href="Bag.dc.html" class="navlink" aria-label="Bag, 2 items" style="display: inline-flex; align-items: center; height: 38px; padding: 0 14px; background: #1A2238; color: #F7F6F2">Bag (2)</a>
+    </div>
+  </header>
+  <nav aria-label="Women's shop" style="border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 4.5vw, 64px); min-height: 50px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 34px; row-gap: 4px; align-items: center; font-size: 15px">
+      <a href="#" class="navlink">New in</a>
+      <a href="Collection.dc.html" class="navlink" aria-current="page" style="text-decoration: underline; text-decoration-color: #A3302A; text-underline-offset: 8px; text-decoration-thickness: 2px">Coats &amp; jackets</a>
+      <a href="#" class="navlink">Knitwear</a>
+      <a href="#" class="navlink">Shirts &amp; blouses</a>
+      <a href="#" class="navlink">Dresses</a>
+      <a href="#" class="navlink">Trousers &amp; skirts</a>
+      <a href="#" class="navlink">Accessories</a>
+      <a href="#" class="navlink">Fabrics</a>
+      <a href="Journal.dc.html" class="navlink">Journal</a>
+      <a href="#" class="navlink" style="color: #A3302A">Sale</a>
+    </div>
+  </nav>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span class="cap" style="padding: 0 64px">Men, with Journal as the current section. The choice is remembered. Search, the wishlist and the bag show women's and men's items together, and unisex items appear under both.</span>
+        <div>
+  <div class="selvedge"></div>
+  <div style="min-height: 34px; padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: center; font-size: 13px; color: #4A5470; border-bottom: 1px solid #C8CCD4; text-align: center"><span>Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.</span><a href="#">Book a fitting</a></div>
+  <header style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 14px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center">
+    <div role="group" aria-label="Shop for" style="justify-self: start; display: inline-flex; border: 1px solid #77809A; height: 38px">
+      <button type="button" aria-pressed="false" style="border: 0; background: transparent; padding: 0 16px; font-size: 14px">Women</button>
+      <button type="button" aria-pressed="true" style="border: 0; background: #1A2238; color: #F7F6F2; padding: 0 16px; font-size: 14px; font-weight: 500">Men</button>
+    </div>
+    <a href="Home.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</a>
+    <div style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 22px; font-size: 14px">
+      <button type="button" aria-haspopup="dialog" style="display: flex; align-items: center; gap: 10px; width: 200px; height: 38px; padding: 0 12px; border: 1px solid #77809A; background: #F7F6F2; color: #4A5470; text-align: left"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg>Search</button>
+      <a href="Account.dc.html" class="navlink">Account</a>
+      <a href="Wishlist.dc.html" class="navlink">Wishlist</a>
+      <a href="Bag.dc.html" class="navlink" aria-label="Bag, 2 items" style="display: inline-flex; align-items: center; height: 38px; padding: 0 14px; background: #1A2238; color: #F7F6F2">Bag (2)</a>
+    </div>
+  </header>
+  <nav aria-label="Men's shop" style="border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 4.5vw, 64px); min-height: 50px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 34px; row-gap: 4px; align-items: center; font-size: 15px">
+      <a href="#" class="navlink">New in</a>
+      <a href="#" class="navlink">Coats &amp; jackets</a>
+      <a href="#" class="navlink">Tailoring</a>
+      <a href="#" class="navlink">Knitwear</a>
+      <a href="#" class="navlink">Shirts</a>
+      <a href="#" class="navlink">Trousers</a>
+      <a href="#" class="navlink">Accessories</a>
+      <a href="#" class="navlink">Fabrics</a>
+      <a href="Journal.dc.html" class="navlink" aria-current="page" style="text-decoration: underline; text-decoration-color: #A3302A; text-underline-offset: 8px; text-decoration-thickness: 2px">Journal</a>
+      <a href="#" class="navlink" style="color: #A3302A">Sale</a>
+    </div>
+  </nav>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span class="cap" style="padding: 0 64px">Checkout and payment. There is no section row and no search, so the shopper stays in the purchase.</span>
+        <div>
+  <div class="selvedge"></div>
+  <header style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 18px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; border-bottom: 1px solid #C8CCD4">
+    <a href="Bag.dc.html" style="justify-self: start; font-size: 14px">Back to bag</a>
+    <a href="Home.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</a>
+    <span style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; align-items: center; font-size: 14px; color: #4A5470"><span style="display: inline-flex; align-items: center; gap: 8px"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" fill="none" stroke="#4A5470" stroke-width="1.5"></rect><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="#4A5470" stroke-width="1.5"></path></svg>Secure checkout</span><span>Need help? <a href="#">+91 22 6900 0418</a></span></span>
+  </header>
+        </div>
+      </div>
+
+      <div style="padding: 12px 64px 0; display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 56px; align-items: start">
+        <div style="width: 390px; border: 1px solid #C8CCD4; background-color: #F0F1F3">
+  <div class="selvedge"></div>
+  <div style="padding: 8px 16px; font-size: 13px; line-height: 1.4; color: #4A5470; text-align: center; border-bottom: 1px solid #C8CCD4">Order by 3 November for delivery before Diwali</div>
+  <header style="height: 60px; padding: 0 8px 0 4px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center">
+    <a href="MMenu.dc.html" style="justify-self: start; min-width: 44px; height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; text-decoration: none; font-size: 14px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6h15M2.5 10h15M2.5 14h15" stroke="#1A2238" stroke-width="1.4"></path></svg>Menu</a>
+    <a href="MHome.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 22px; letter-spacing: .3em; margin-right: -.3em">TENTER</a>
+    <div style="justify-self: end; display: flex; align-items: center; gap: 2px">
+      <button type="button" aria-label="Search" aria-haspopup="dialog" style="width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+      <a href="MBag.dc.html" aria-label="Bag, 2 items" style="height: 44px; padding: 0 12px; display: flex; align-items: center; background: #1A2238; color: #F7F6F2; text-decoration: none; font-size: 14px">Bag (2)</a>
+    </div>
+  </header>
+  <div role="group" aria-label="Shop for" style="margin: 0 16px 16px; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #77809A; height: 44px">
+    <button type="button" aria-pressed="false" style="border: 0; background: transparent; font-size: 14px">Women</button>
+    <button type="button" aria-pressed="true" style="border: 0; background: #1A2238; color: #F7F6F2; font-size: 14px; font-weight: 500">Men</button>
+  </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 22px; padding-top: 4px; max-width: 620px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h3 class="sub-h">Phone header</h3>
+            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">390 px wide. Menu, search and the bag each sit in a 44 px target. On landing pages the Women and Men switch sits directly below the header; on other pages it is in the menu.</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h3 class="sub-h">Bag count</h3>
+            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">The count is always in brackets, "Bag (2)", and screen readers hear "Bag, 2 items". The drawer and page title read "Your bag (2)".</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h3 class="sub-h">Announcement line</h3>
+            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">One message at a time, with one link. Until 3 November it carries the Diwali delivery date; after that, "Complimentary delivery and returns across India".</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUCT CARDS -->
+    <section aria-labelledby="h-cards" class="sec">
+      <div>
+        <h2 id="h-cards" class="sec-h">Product cards</h2>
+        <p class="sec-p">Two cards only: full for desktop grids and rails, compact for phones. A 2:3 photograph, at most one woven label, the wishlist button top right, the name with its italic fabric line, then the price. A stock line appears only when stock is low.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 390px; gap: 28px; align-items: start">
+        <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <span class="cap">Full card</span>
+        <article style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div style="position: relative">
+            <a href="Product.dc.html" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/4d757bc0f069a8b2f001f887e11a1eda" alt="Woman in an olive waxed-cotton trench coat, seen full length from the side" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <span class="woven" style="position: absolute; left: 10px; top: 10px">New season</span>
+            <button type="button" aria-label="Add the Field Trench to your wishlist" aria-pressed="false" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: rgba(247,246,242,.92); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <a href="Product.dc.html" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Field Trench</a>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in waxed cotton</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="price" style="font-size: 15px; font-weight: 500">₹42,500</span><span style="display: flex; gap: 5px; align-items: center"><span title="Loden" style="width: 12px; height: 12px; background: #5B5E45; outline: 1px solid #1A2238; outline-offset: 1px"></span><span title="Sand" style="width: 12px; height: 12px; background: #B9A27E"></span><span style="font-size: 13px; color: #4A5470; margin-left: 4px">2 colours</span></span></div>
+        </article>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <span class="cap">Full card, in the wishlist</span>
+        <article style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div style="position: relative">
+            <a href="Product.dc.html" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/24ac1d809b19889106b858d98b912e68" alt="Woman in the Ink Coat, a long black double-faced wool coat, seen full length" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <button type="button" aria-label="Add the Ink Coat to your wishlist" aria-pressed="true" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: rgba(247,246,242,.92); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="#1A2238" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <a href="Product.dc.html" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Ink Coat</a>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in double-faced wool</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="price" style="font-size: 15px; font-weight: 500">₹68,500</span><span style="display: flex; gap: 5px; align-items: center"><span title="Ink" style="width: 12px; height: 12px; background: #22273A; outline: 1px solid #1A2238; outline-offset: 1px"></span><span title="Loden" style="width: 12px; height: 12px; background: #5B5E45"></span><span title="Tobacco" style="width: 12px; height: 12px; background: #7A5A3A"></span><span style="font-size: 13px; color: #4A5470; margin-left: 4px">3 colours</span></span></div>
+        </article>
+          <span class="cap">The heart fills. Screen readers hear "Add the Ink Coat to your wishlist, pressed".</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <span class="cap">Full card, low stock</span>
+        <article style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div style="position: relative">
+            <a href="Product.dc.html" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/1fdc597e25d90f579b733c545878f36e" alt="Woman in a stone cotton trench coat, seen from the back in a white studio" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <span class="woven" style="position: absolute; left: 10px; top: 10px">Low stock</span>
+            <button type="button" aria-label="Add the Swing Trench to your wishlist" aria-pressed="false" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: rgba(247,246,242,.92); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <a href="Product.dc.html" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Swing Trench</a>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in cotton twill</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="price" style="font-size: 15px; font-weight: 500">₹47,500</span><span style="display: flex; gap: 5px; align-items: center"><span title="Stone" style="width: 12px; height: 12px; background: #C9BFA9; outline: 1px solid #1A2238; outline-offset: 1px"></span><span style="font-size: 13px; color: #4A5470; margin-left: 4px">Stone</span></span></div>
+          <span style="font-size: 13px; color: #A3302A">Only 1 left in S</span>
+        </article>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <span class="cap">Compact card, two to a row at 390 px</span>
+          <div style="width: 390px; padding: 16px; border: 1px solid #C8CCD4; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start">
+        <article style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+          <div style="position: relative">
+            <a href="MProduct.dc.html" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/66f56fdbe7ea3ca68d5f6c0c7c230646" alt="Man in a long loden overcoat walking past dried grasses" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <span class="woven" style="position: absolute; left: 6px; top: 6px; height: 20px; padding: 0 8px; font-size: 10px">New</span>
+            <button type="button" aria-label="Add the Reading Coat to your wishlist" aria-pressed="false" style="position: absolute; right: 0; top: 0; width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 32px; height: 32px; display: grid; place-items: center; background: rgba(247,246,242,.92)"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></span></button>
+          </div>
+          <a href="MProduct.dc.html" style="text-decoration: none; display: flex; flex-direction: column; gap: 1px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Reading Coat</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in loden wool</span></a>
+          <span class="price" style="font-size: 14px; font-weight: 500">₹59,500</span>
+          <span style="font-size: 13px; color: #A3302A">Only 1 left in 38</span>
+        </article>
+        <article style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+          <div style="position: relative">
+            <a href="MProduct.dc.html" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/45f8a4d91b8aaa15c61d2b0f47b04cc4" alt="Man in a moss-green lambswool crew-neck jumper and chinos" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <button type="button" aria-label="Add the Moss Crew to your wishlist" aria-pressed="true" style="position: absolute; right: 0; top: 0; width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 32px; height: 32px; display: grid; place-items: center; background: rgba(247,246,242,.92)"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="#1A2238" stroke="#1A2238" stroke-width="1.4"></path></svg></span></button>
+          </div>
+          <a href="MProduct.dc.html" style="text-decoration: none; display: flex; flex-direction: column; gap: 1px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Moss Crew</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in lambswool</span></a>
+          <span class="price" style="font-size: 14px; font-weight: 500">₹14,500</span>
+        </article>
+          </div>
+          <dl style="margin: 4px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; font-size: 13px; line-height: 1.45">
+            <dt style="color: #4A5470">Full</dt><dd style="margin: 0">Name 21 px, fabric line 16 px, price 15 px</dd>
+            <dt style="color: #4A5470">Compact</dt><dd style="margin: 0">Name 17 px, fabric line 14 px, price 14 px</dd>
+            <dt style="color: #4A5470">Both</dt><dd style="margin: 0">Wishlist target 44 px; one woven label at most</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUTTONS -->
+    <section aria-labelledby="h-buttons" class="sec">
+      <div>
+        <h2 id="h-buttons" class="sec-h">Buttons</h2>
+        <p class="sec-p">One filled ink button per view, for the main action. Other actions are outlined or set as text. Actions are buttons; going to another page is a link styled to match.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 28px; align-items: start">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" style="height: 52px; width: 100%; border: 0; background: #1A2238; color: #F7F6F2; font-size: 15px; font-weight: 500">Add to bag</button>
+          <span class="cap">Primary. One per view.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" style="height: 52px; width: 100%; border: 0; background: #121829; color: #F7F6F2; font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px">Add to bag</button>
+          <span class="cap">Primary, on hover: deeper ink and an underline</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" style="height: 52px; width: 100%; border: 0; background: #1A2238; color: #F7F6F2; font-size: 15px; font-weight: 500; outline: 2px solid #1A2238; outline-offset: 3px">Add to bag</button>
+          <span class="cap">Primary, with keyboard focus: a 2 px ink ring</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" aria-disabled="true" style="height: 52px; width: 100%; border: 0; background: #1A2238; color: #F7F6F2; font-size: 15px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 12px; cursor: progress"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="rgba(247,246,242,.3)" stroke-width="1.8"></circle><path d="M10 2.5a7.5 7.5 0 0 1 7.5 7.5" fill="none" stroke="#F7F6F2" stroke-width="1.8"></path></svg>Adding…</button>
+          <span class="cap">Loading. The label changes and the button keeps its width.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" aria-pressed="false" style="height: 52px; width: 100%; border: 1px solid #77809A; background: transparent; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg>Add to wishlist</button>
+          <span class="cap">Secondary, outlined</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" aria-pressed="true" style="height: 52px; width: 100%; border: 1px solid #77809A; background: transparent; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="#1A2238" stroke="#1A2238" stroke-width="1.4"></path></svg>In your wishlist</button>
+          <span class="cap">Secondary, pressed: the heart fills and the label changes</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div style="height: 52px; display: flex; align-items: center"><button type="button" class="tbtn" style="font-size: 15px">Move to wishlist</button></div>
+          <span class="cap">Text button, for small actions in a list, such as in the bag</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" disabled style="height: 52px; width: 100%; border: 1px dashed #77809A; background: transparent; color: #4A5470; font-size: 15px; cursor: not-allowed">Sold out</button>
+          <span class="cap">Disabled. Used only when every size is sold out, with Notify me beside it.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIZE PICKER -->
+    <section aria-labelledby="h-size" class="sec">
+      <div>
+        <h2 id="h-size" class="sec-h">Size picker</h2>
+        <p class="sec-p">Sizes are named as they are sold, with UK and EU equivalents on the line below. A low-stock size has a madder corner and says so in words. A sold-out size is dashed and offers Notify me.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 64px; align-items: start">
+
+        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+          <span class="cap">A size is chosen</span>
+          <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+            <legend style="padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 500">Size: <span style="font-weight: 400">S</span></legend>
+            <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+              <button type="button" aria-pressed="false" class="sz">XS</button>
+              <button type="button" aria-pressed="true" class="sz" style="border-color: #1A2238; background-color: #1A2238; color: #F7F6F2; font-weight: 600">S</button>
+              <button type="button" aria-pressed="false" aria-label="M, only 2 left" class="sz notch"><span>M</span><span class="sz-n" style="color: #A3302A">Only 2 left</span></button>
+              <button type="button" aria-pressed="false" aria-label="L, sold out" class="sz" style="border-style: dashed; color: #4A5470"><span>L</span><span class="sz-n">Sold out</span></button>
+              <button type="button" aria-pressed="false" class="sz">XL</button>
+            </div>
+            <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; font-size: 13px; line-height: 1.5; color: #4A5470">
+              <div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #1A2238">S is UK 8 and EU 36.</span><span>Relaxed fit. Take your usual size, or size down for a closer fit.</span></div>
+              <a href="SizeGuide.dc.html" style="flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #1A2238"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="7" width="17" height="6" fill="none" stroke="#1A2238" stroke-width="1.3"></rect><path d="M5 7v3M8.5 7v2M12 7v3M15.5 7v2" stroke="#1A2238" stroke-width="1.1"></path></svg>Size guide</a>
+            </div>
+          </fieldset>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+          <span class="cap">Add to bag was pressed before a size was chosen. Focus moves to the sizes.</span>
+          <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+            <legend style="padding: 0; margin-bottom: 12px; width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; font-size: 14px; font-weight: 500"><span>Size</span><span role="alert" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500; color: #A3302A"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A3302A" stroke-width="1.4"></circle><path d="M10 5.6v5.6" stroke="#A3302A" stroke-width="1.6"></path><circle cx="10" cy="14.2" r="1" fill="#A3302A"></circle></svg>Please select a size</span></legend>
+            <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; outline: 1px solid #A3302A; outline-offset: 5px">
+              <button type="button" aria-pressed="false" class="sz" style="outline: 2px solid #1A2238; outline-offset: 2px">XS</button>
+              <button type="button" aria-pressed="false" class="sz">S</button>
+              <button type="button" aria-pressed="false" aria-label="M, only 2 left" class="sz notch"><span>M</span><span class="sz-n" style="color: #A3302A">Only 2 left</span></button>
+              <button type="button" aria-pressed="false" aria-label="L, sold out" class="sz" style="border-style: dashed; color: #4A5470"><span>L</span><span class="sz-n">Sold out</span></button>
+              <button type="button" aria-pressed="false" class="sz">XL</button>
+            </div>
+            <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; font-size: 13px; line-height: 1.5; color: #4A5470">
+              <span style="color: #1A2238">Sizes XS to XL are UK 6 to 14 and EU 34 to 42.</span>
+              <a href="SizeGuide.dc.html" style="flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #1A2238"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="7" width="17" height="6" fill="none" stroke="#1A2238" stroke-width="1.3"></rect><path d="M5 7v3M8.5 7v2M12 7v3M15.5 7v2" stroke="#1A2238" stroke-width="1.1"></path></svg>Size guide</a>
+            </div>
+          </fieldset>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+          <span class="cap">A sold-out size is chosen</span>
+          <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+            <legend style="padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 500">Size: <span style="font-weight: 400">L</span></legend>
+            <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+              <button type="button" aria-pressed="false" class="sz">XS</button>
+              <button type="button" aria-pressed="false" class="sz">S</button>
+              <button type="button" aria-pressed="false" aria-label="M, only 2 left" class="sz notch"><span>M</span><span class="sz-n" style="color: #A3302A">Only 2 left</span></button>
+              <button type="button" aria-pressed="true" aria-label="L, sold out" class="sz" style="border-color: #1A2238; background-color: #1A2238; color: #F7F6F2; font-weight: 600"><span>L</span><span class="sz-n" style="color: #C9CEDA">Sold out</span></button>
+              <button type="button" aria-pressed="false" class="sz">XL</button>
+            </div>
+            <div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 10px">
+              <p style="margin: 0; font-size: 14px; line-height: 1.5">Size L is sold out. Enter your email and we will let you know when it is back.</p>
+              <label for="c-notify" class="lab">Email address</label>
+              <div style="display: flex; gap: 8px"><input id="c-notify" type="email" autocomplete="email" class="fld" style="flex: 1; height: 48px"><button type="button" style="flex: none; height: 48px; padding: 0 20px; border: 1px solid #1A2238; background: transparent; font-size: 15px; font-weight: 500">Notify me</button></div>
+              <span class="help">We will email you once, when it is back in stock.</span>
+            </div>
+          </fieldset>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+          <span class="cap">Men's coats, sized by chest in inches</span>
+          <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+            <legend style="padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 500">Size: <span style="font-weight: 400">40</span></legend>
+            <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+              <button type="button" aria-pressed="false" class="sz">36</button>
+              <button type="button" aria-pressed="false" aria-label="38, only 1 left" class="sz notch"><span>38</span><span class="sz-n" style="color: #A3302A">Only 1 left</span></button>
+              <button type="button" aria-pressed="true" class="sz" style="border-color: #1A2238; background-color: #1A2238; color: #F7F6F2; font-weight: 600">40</button>
+              <button type="button" aria-pressed="false" class="sz">42</button>
+              <button type="button" aria-pressed="false" aria-label="44, sold out" class="sz" style="border-style: dashed; color: #4A5470"><span>44</span><span class="sz-n">Sold out</span></button>
+              <button type="button" aria-pressed="false" class="sz">46</button>
+            </div>
+            <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; font-size: 13px; line-height: 1.5; color: #4A5470">
+              <div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #1A2238">Size 40 fits a 40 in (102 cm) chest.</span><span>The model is 6 ft 1 in (185 cm) and wears size 40.</span></div>
+              <a href="#" style="flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #1A2238"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="7" width="17" height="6" fill="none" stroke="#1A2238" stroke-width="1.3"></rect><path d="M5 7v3M8.5 7v2M12 7v3M15.5 7v2" stroke="#1A2238" stroke-width="1.1"></path></svg>Size guide</a>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </section>
+
+    <!-- FORM FIELDS -->
+    <section aria-labelledby="h-fields" class="sec">
+      <div>
+        <h2 id="h-fields" class="sec-h">Form fields</h2>
+        <p class="sec-p">Labels sit above the field, never inside it. An error says what to do next, in madder with an icon, and the field border turns madder. Consent boxes are never ticked in advance. The email field is shown with keyboard focus.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 64px; align-items: start">
+        <div style="display: flex; flex-direction: column; gap: 26px; min-width: 0">
+          <div class="f">
+            <label for="c-email" class="lab">Email</label>
+            <input id="c-email" class="fld" type="email" autocomplete="email" aria-describedby="c-email-help" value="ananya.rao@gmail.com" style="outline: 2px solid #1A2238; outline-offset: 2px">
+            <span id="c-email-help" class="help">For your order confirmation and GST invoice</span>
+          </div>
+          <div class="f">
+            <label for="c-mob" class="lab">Mobile number</label>
+            <div class="fld" style="display: flex; padding: 0">
+              <span id="c-mob-cc" style="display: flex; align-items: center; padding: 0 14px; border-right: 1px solid #C8CCD4; color: #4A5470">+91</span>
+              <input id="c-mob" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" aria-describedby="c-mob-cc c-mob-help" value="98200 41873" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 0 14px; font-size: 15px">
+            </div>
+            <span id="c-mob-help" class="help">For delivery updates and the one-time delivery code</span>
+          </div>
+          <div class="f">
+            <label for="c-pin" class="lab">PIN code</label>
+            <input id="c-pin" class="fld" inputmode="numeric" autocomplete="postal-code" maxlength="6" aria-invalid="true" aria-describedby="c-pin-err" value="40005" style="width: 220px; border: 1.5px solid #A3302A">
+            <span id="c-pin-err" style="display: flex; gap: 8px; align-items: center; font-size: 13px; color: #A3302A"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A3302A" stroke-width="1.4"></circle><path d="M10 5.6v5.6" stroke="#A3302A" stroke-width="1.6"></path><circle cx="10" cy="14.2" r="1" fill="#A3302A"></circle></svg>Enter a 6-digit PIN code, for example 400050</span>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 26px; min-width: 0">
+          <div class="f">
+            <label for="c-state" class="lab">State</label>
+            <div class="sel"><select id="c-state" class="fld" autocomplete="address-level1"><option>Maharashtra</option><option>Delhi</option><option>Goa</option><option>Gujarat</option><option>Karnataka</option><option>Kerala</option><option>Tamil Nadu</option><option>Telangana</option><option>West Bengal</option></select><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></div>
+          </div>
+          <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+            <legend class="lab" style="padding: 0; margin-bottom: 12px">Billing address</legend>
+            <label class="chk"><input type="radio" name="c-bill" class="rad" checked style="margin-top: 2px">Same as the delivery address</label>
+            <label class="chk"><input type="radio" name="c-bill" class="rad" style="margin-top: 2px">Use a different billing address</label>
+          </fieldset>
+          <div style="display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid #C8CCD4">
+            <label class="chk"><input type="checkbox"><span>Send me Letters from the atelier, a monthly email about fabric, making and new arrivals. <span style="color: #4A5470">You can unsubscribe at any time.</span></span></label>
+            <label class="chk"><input type="checkbox"><span>Send me order updates on WhatsApp</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DELIVERY + PAYMENT -->
+    <div style="margin: 0 64px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; align-items: start; border-top: 1px solid #C8CCD4; padding-top: 40px">
+      <div style="display: flex; flex-direction: column; gap: 56px; min-width: 0">
+        <section aria-labelledby="h-delivery" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+          <div>
+            <h2 id="h-delivery" class="sec-h">Delivery choice</h2>
+            <p class="sec-p">A radio list in one ruled box. The service and its date come first and the price sits on the right. A delivery that costs nothing reads Free.</p>
+          </div>
+          <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+            <legend style="padding: 0; margin-bottom: 14px; font-size: 15px; font-weight: 600">Delivery method</legend>
+            <div style="border: 1px solid #77809A; background: #F7F6F2">
+              <label class="opt-row" style="cursor: pointer">
+                <input type="radio" name="c-del" class="rad" checked>
+                <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500">Standard delivery</span><span style="font-size: 14px; color: #4A5470">Arrives Thursday 29 October</span></span>
+                <span style="font-size: 15px; font-weight: 500">Free</span>
+              </label>
+              <label class="opt-row" style="cursor: pointer">
+                <input type="radio" name="c-del" class="rad">
+                <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500">Express delivery</span><span style="font-size: 14px; color: #4A5470">Arrives tomorrow, Monday 26 October, when you order by 1 pm</span></span>
+                <span class="price" style="font-size: 15px; font-weight: 500">₹750</span>
+              </label>
+            </div>
+            <p class="help" style="margin: 12px 0 0">Express delivery is available in Mumbai, Delhi NCR and Bengaluru.</p>
+          </fieldset>
+
+          <div style="display: flex; flex-direction: column; gap: 14px; padding-top: 28px; border-top: 1px solid #C8CCD4">
+            <h3 class="sub-h">Free and Complimentary</h3>
+            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470; text-wrap: pretty">In a price cell, a zero cost reads "Free", as in "Delivery: Free". In a sentence, the service is "complimentary", as in "Complimentary delivery and returns across India".</p>
+          </div>
+        </section>
+        <section aria-labelledby="h-toast" style="display: flex; flex-direction: column; gap: 28px">
+          <div>
+            <h2 id="h-toast" class="sec-h">Toast</h2>
+            <p class="sec-p">For confirmations where there is no room for an inline message, such as moving an item from the wishlist to the bag. It stays for six seconds and screen readers announce it.</p>
+          </div>
+          <div role="status" style="width: 440px; background: #121829; color: #F7F6F2; padding: 12px 18px 12px 12px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center">
+            <img src="/_blob/24ac1d809b19889106b858d98b912e68" alt="" style="width: 44px; height: 66px; object-fit: cover; display: block">
+            <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A9C7B2" stroke-width="1.4"></circle><path d="M6.3 10.2 8.8 12.6 13.8 7.6" stroke="#A9C7B2" stroke-width="1.6" fill="none"></path></svg>Added to your bag</span><span style="font-size: 13px; color: #A9B0C2">The Ink Coat, Ink, size S (UK 8)</span></span>
+            <a href="Bag.dc.html" style="color: #F7F6F2; font-size: 14px; font-weight: 500">View bag</a>
+          </div>
+        </section>
+      </div>
+
+      <section aria-labelledby="h-payment" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+        <div>
+          <h2 id="h-payment" class="sec-h">Payment method</h2>
+          <p class="sec-p">UPI comes first. Each method opens in place. Cash on delivery stays in the list when it cannot be used, with the reason.</p>
+        </div>
+        <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+          <legend style="padding: 0; margin-bottom: 14px; font-size: 15px; font-weight: 600">Payment method</legend>
+          <div style="border: 1px solid #77809A; background: #F7F6F2">
+            <div class="opt-row" style="grid-template-columns: 18px 1fr; background: linear-gradient(#1A2238, #1A2238) left / 2px 100% no-repeat">
+              <input type="radio" id="c-pm-upi" name="c-pay" class="rad" checked>
+              <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+                <label for="c-pm-upi" style="font-size: 15px; font-weight: 600; cursor: pointer">UPI</label>
+                <span style="font-size: 14px; color: #4A5470">Pay with any UPI app such as Google Pay, PhonePe or Paytm</span>
+                <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 6px">
+                  <label for="c-upi" class="lab">UPI ID</label>
+                  <div style="display: flex; gap: 10px">
+                    <input id="c-upi" class="fld" autocomplete="off" aria-describedby="c-upi-help" value="ananyarao@okicici" style="flex: 1">
+                    <button type="button" style="flex: none; height: 50px; padding: 0 20px; border: 1px solid #1A2238; background: transparent; font-size: 14px; font-weight: 500">Verify</button>
+                  </div>
+                  <span id="c-upi-help" class="help">You will approve the payment in your UPI app.</span>
+                </div>
+              </div>
+            </div>
+            <label class="opt-row" style="grid-template-columns: 18px 1fr; cursor: pointer">
+              <input type="radio" name="c-pay" class="rad">
+              <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500">Credit or debit card</span><span style="font-size: 14px; color: #4A5470">RuPay, Visa, Mastercard and American Express</span></span>
+            </label>
+            <label class="opt-row" style="grid-template-columns: 18px 1fr; cursor: pointer">
+              <input type="radio" name="c-pay" class="rad">
+              <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500">Net banking</span><span style="font-size: 14px; color: #4A5470">HDFC Bank, ICICI Bank, SBI, Axis Bank, Kotak and all other major banks</span></span>
+            </label>
+            <label class="opt-row" style="grid-template-columns: 18px 1fr; cursor: pointer">
+              <input type="radio" name="c-pay" class="rad">
+              <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500">EMI</span><span style="font-size: 14px; color: #4A5470">No-cost EMI from ₹14,717 a month on select credit cards</span></span>
+            </label>
+            <div class="opt-row" style="color: #4A5470">
+              <input type="radio" id="c-pm-cod" name="c-pay" class="rad" disabled aria-describedby="c-pm-cod-why">
+              <span style="display: flex; flex-direction: column; gap: 4px"><label for="c-pm-cod" style="font-size: 15px; font-weight: 500">Cash on delivery</label><span id="c-pm-cod-why" style="font-size: 14px">Not available on orders above ₹50,000</span></span>
+              <span></span>
+            </div>
+          </div>
+        </fieldset>
+      </section>
+    </div>
+
+    <!-- ORDER SUMMARY + EMPTY STATE -->
+    <div style="margin: 0 64px; display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 64px; align-items: start; border-top: 1px solid #C8CCD4; padding-top: 40px">
+      <div style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+        <div>
+          <h2 class="sec-h">Order summary</h2>
+          <p class="sec-p">Ruled rows on calico, a perforated edge and the total in a heavier weight. Prices include GST, so there is no tax row; the GST amount is stated under the total.</p>
+        </div>
+        <section aria-labelledby="sum-h" style="background: #F7F6F2">
+          <div style="padding: 16px 18px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><h2 id="sum-h" style="margin: 0; font-size: 15px; font-weight: 600">Order summary</h2><span style="font-size: 13px; color: #4A5470">2 items</span></div>
+          <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+            <img src="/_blob/24ac1d809b19889106b858d98b912e68" alt="Woman in the Ink Coat, a long black double-faced wool coat, seen full length" style="width: 64px; height: 96px; object-fit: cover; display: block">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Ink Coat</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in double-faced wool</span><span style="font-size: 13px; color: #4A5470">Ink, size S (UK 8)</span><span style="font-size: 13px; color: #4A5470">Qty 1</span></div>
+            <span class="price" style="font-size: 15px; font-weight: 500">₹68,500</span>
+          </div>
+          <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+            <img src="/_blob/0e4793d936d5b2f9afcd783ea9bfe054" alt="Woman in a sage silk slip dress, a stone trench slipping from her shoulders" style="width: 64px; height: 96px; object-fit: cover; display: block">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Bias Slip</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in washed silk</span><span style="font-size: 13px; color: #4A5470">Sage, size S (UK 8)</span><span style="font-size: 13px; color: #4A5470">Qty 1</span></div>
+            <span class="price" style="font-size: 15px; font-weight: 500">₹19,800</span>
+          </div>
+          <div class="perf" style="margin-top: 4px"></div>
+          <dl style="margin: 0; padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+            <div style="display: flex; justify-content: space-between; gap: 16px"><dt>Subtotal</dt><dd class="price" style="margin: 0">₹88,300</dd></div>
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Delivery, arrives Thursday 29 October</dt><dd style="margin: 0">Free</dd></div>
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Gift wrap and card</dt><dd style="margin: 0">Free</dd></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 12px; margin-top: 4px; border-top: 1px solid #1A2238; font-size: 17px; font-weight: 600"><dt>Total</dt><dd class="price" style="margin: 0">₹88,300</dd></div>
+            <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #4A5470"><span>Includes GST of ₹13,469</span><span>No-cost EMI from ₹14,717 a month on select credit cards</span></div>
+          </dl>
+        </section>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 56px; min-width: 0">
+        <section aria-labelledby="h-empty" style="display: flex; flex-direction: column; gap: 28px">
+          <div>
+            <h2 id="h-empty" class="sec-h">Empty state</h2>
+            <p class="sec-p">Text always sits on calico. Pattern paper is used only for the drawing beside it.</p>
+          </div>
+          <div style="display: grid; grid-template-columns: 220px minmax(0, 1fr); background: #F7F6F2">
+            <div class="dotcross" aria-hidden="true" style="min-height: 240px; background-color: #F3F1EA; display: grid; place-items: center">
+              <svg width="96" height="120" viewBox="0 0 96 120" aria-hidden="true"><path d="M20 30h56v76H20Z" fill="#F7F6F2" stroke="#1A2238" stroke-width="1.3"></path><circle cx="48" cy="40" r="4" fill="none" stroke="#1A2238" stroke-width="1.3"></circle><path d="M48 36C44 22 34 14 26 12" fill="none" stroke="#A3302A" stroke-width="1.3"></path><path d="M48 92c-11-8-15-13.5-15-19 0-4.3 3.2-7.3 7-7.3 3.3 0 6 1.8 8 4.7 2-2.9 4.7-4.7 8-4.7 3.8 0 7 3 7 7.3 0 5.5-4 11-15 19Z" fill="none" stroke="#1A2238" stroke-width="1.3"></path></svg>
+            </div>
+            <div style="padding: 32px 32px 34px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+              <h3 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">Your wishlist is empty</h3>
+              <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470; max-width: 30em">Items you add to your wishlist are kept here. Sign in to see them on any device.</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 8px"><a href="Collection.dc.html" style="height: 48px; padding: 0 22px; display: inline-flex; align-items: center; background: #1A2238; color: #F7F6F2; text-decoration: none; font-size: 15px; font-weight: 500">Shop new in</a><a href="SignIn.dc.html" style="font-size: 15px">Sign in</a></div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="h-msg" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+          <div>
+            <h2 id="h-msg" class="sec-h">Messages</h2>
+            <p class="sec-p">Inline, next to what they refer to. Each carries an icon as well as a colour.</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <div role="status" style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: #F7F6F2; border-left: 3px solid #3B5A45; font-size: 14px; line-height: 1.5; text-wrap: pretty"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#3B5A45" stroke-width="1.4"></circle><path d="M6.3 10.2 8.8 12.6 13.8 7.6" stroke="#3B5A45" stroke-width="1.6" fill="none"></path></svg><span>Thank you. We will email you when the Ink Coat is back in stock in size L.</span></div>
+            <div style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: #F7F6F2; border-left: 3px solid #1A2238; font-size: 14px; line-height: 1.5; text-wrap: pretty"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M10 8.8v5.6" stroke="#1A2238" stroke-width="1.6"></path><circle cx="10" cy="5.8" r="1" fill="#1A2238"></circle></svg><span>Express delivery is not available to PIN code 403001. Standard delivery arrives Thursday 29 October.</span></div>
+            <div role="alert" style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: #F7F6F2; border-left: 3px solid #A3302A; font-size: 14px; line-height: 1.5; text-wrap: pretty"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A3302A" stroke-width="1.4"></circle><path d="M10 5.6v5.6" stroke="#A3302A" stroke-width="1.6"></path><circle cx="10" cy="14.2" r="1" fill="#A3302A"></circle></svg><span><b style="font-weight: 600">Your payment did not go through.</b> No money has been taken. Please try again, or choose another payment method.</span></div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- FILTERS + ACCORDION -->
+    <div style="margin: 0 64px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; align-items: start; border-top: 1px solid #C8CCD4; padding-top: 40px">
+      <section aria-labelledby="h-filters" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+        <div>
+          <h2 id="h-filters" class="sec-h">Filters</h2>
+          <p class="sec-p">A row of menus above the grid, shown here with Size open. A menu in use shows its count in brackets. Chosen filters repeat below the row as chips that remove themselves.</p>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div role="group" aria-label="Filters" style="display: flex; flex-wrap: wrap; gap: 8px">
+            <button type="button" aria-expanded="true" aria-controls="c-f-size" aria-label="Size, 1 selected" class="fbtn on">Size (1)<svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true" style="transform: rotate(180deg)"><path d="M5 7.5 10 12.5l5-5" stroke="#1A2238" stroke-width="1.6" fill="none"></path></svg></button>
+            <button type="button" aria-expanded="false" class="fbtn">Colour<svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5l5-5" stroke="#1A2238" stroke-width="1.6" fill="none"></path></svg></button>
+            <button type="button" aria-expanded="false" class="fbtn">Fabric<svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5l5-5" stroke="#1A2238" stroke-width="1.6" fill="none"></path></svg></button>
+            <button type="button" aria-expanded="false" class="fbtn">Price<svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5l5-5" stroke="#1A2238" stroke-width="1.6" fill="none"></path></svg></button>
+          </div>
+          <div id="c-f-size" role="group" aria-label="Size" class="fmenu">
+            <div style="display: flex; justify-content: flex-end; padding: 12px 16px 0; font-size: 13px"><a href="SizeGuide.dc.html">Size guide</a></div>
+            <ul style="list-style: none; margin: 0; padding: 8px 0">
+              <li><button type="button" aria-pressed="false" class="fopt"><span class="fbox"></span><span style="width: 30px; font-weight: 500">XS</span><span style="flex: 1; color: #4A5470">UK 6, EU 34</span><span class="num" style="color: #4A5470">15</span></button></li>
+              <li><button type="button" aria-pressed="true" class="fopt"><span class="fbox on"><svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6" stroke="#F7F6F2" stroke-width="2.2" fill="none"></path></svg></span><span style="width: 30px; font-weight: 500">S</span><span style="flex: 1; color: #4A5470">UK 8, EU 36</span><span class="num" style="color: #4A5470">18</span></button></li>
+              <li><button type="button" aria-pressed="false" class="fopt"><span class="fbox"></span><span style="width: 30px; font-weight: 500">M</span><span style="flex: 1; color: #4A5470">UK 10, EU 38</span><span class="num" style="color: #4A5470">22</span></button></li>
+              <li><button type="button" aria-pressed="false" class="fopt"><span class="fbox"></span><span style="width: 30px; font-weight: 500">L</span><span style="flex: 1; color: #4A5470">UK 12, EU 40</span><span class="num" style="color: #4A5470">19</span></button></li>
+              <li><button type="button" aria-pressed="false" class="fopt"><span class="fbox"></span><span style="width: 30px; font-weight: 500">XL</span><span style="flex: 1; color: #4A5470">UK 14, EU 42</span><span class="num" style="color: #4A5470">11</span></button></li>
+            </ul>
+          </div>
+          <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center">
+            <button type="button" aria-label="Remove filter: size S" style="height: 32px; padding: 0 10px 0 12px; border: 1px solid #77809A; background: #F7F6F2; display: flex; gap: 10px; align-items: center; font-size: 14px">Size: S<svg width="10" height="10" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="#1A2238" stroke-width="2"></path></svg></button>
+            <button type="button" class="tbtn">Clear all</button>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-acc" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+        <div>
+          <h2 id="h-acc" class="sec-h">Accordion</h2>
+          <p class="sec-p">Product details in the order shoppers look for them. Plus opens a panel and minus closes it. Several panels can be open at once.</p>
+        </div>
+        <div style="border-top: 1px solid #1A2238">
+          <div style="border-bottom: 1px solid #C8CCD4">
+            <h3 style="margin: 0"><button type="button" aria-expanded="true" aria-controls="c-acc-1" style="width: 100%; min-height: 56px; border: 0; background: transparent; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0; font-size: 15px; font-weight: 500; text-align: left">Description<span aria-hidden="true" style="font-size: 20px; font-weight: 300; width: 20px; text-align: center">−</span></button></h3>
+            <p id="c-acc-1" style="margin: 0; padding: 0 0 22px; font-size: 15px; line-height: 1.6">A long coat with a deep collar that lies flat or turns up and fastens at the throat. The double-faced wool is woven in Biella, Italy, and every edge is turned and stitched by hand.</p>
+          </div>
+          <div style="border-bottom: 1px solid #C8CCD4"><h3 style="margin: 0"><button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; border: 0; background: transparent; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0; font-size: 15px; font-weight: 500; text-align: left">Fabric &amp; care<span aria-hidden="true" style="font-size: 20px; font-weight: 300; width: 20px; text-align: center">+</span></button></h3></div>
+          <div style="border-bottom: 1px solid #C8CCD4"><h3 style="margin: 0"><button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; border: 0; background: transparent; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0; font-size: 15px; font-weight: 500; text-align: left">Size &amp; fit<span aria-hidden="true" style="font-size: 20px; font-weight: 300; width: 20px; text-align: center">+</span></button></h3></div>
+          <div style="border-bottom: 1px solid #C8CCD4"><h3 style="margin: 0"><button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; border: 0; background: transparent; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0; font-size: 15px; font-weight: 500; text-align: left">Delivery &amp; returns<span aria-hidden="true" style="font-size: 20px; font-weight: 300; width: 20px; text-align: center">+</span></button></h3></div>
+          <div style="border-bottom: 1px solid #C8CCD4"><h3 style="margin: 0"><button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; border: 0; background: transparent; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0; font-size: 15px; font-weight: 500; text-align: left">Product details<span aria-hidden="true" style="font-size: 20px; font-weight: 300; width: 20px; text-align: center">+</span></button></h3></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ICONS + GRID -->
+    <div style="margin: 0 64px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; align-items: start; border-top: 1px solid #C8CCD4; padding-top: 40px">
+
+      <div style="display: flex; flex-direction: column; gap: 56px; min-width: 0">
+        <section aria-labelledby="h-woven" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+          <div>
+            <h2 id="h-woven" class="sec-h">Woven labels</h2>
+            <p class="sec-p">Short facts, in capitals on manila. One label per card; product pages may carry two.</p>
+          </div>
+          <dl style="margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px 28px; align-items: center; font-size: 14px; line-height: 1.5">
+            <dt><span class="woven">New season</span></dt><dd style="margin: 0; color: #4A5470">On cards, for items from Winter 2026</dd>
+            <dt><span class="woven">Low stock</span></dt><dd style="margin: 0; color: #4A5470">Always with a sentence: "Only 2 left in M"</dd>
+            <dt><span class="woven" style="color: #A3302A">Sale</span></dt><dd style="margin: 0; color: #4A5470">With the price in madder: "₹47,950, was ₹68,500"</dd>
+            <dt><span class="woven">Made in Portugal</span></dt><dd style="margin: 0; color: #4A5470">On every product page, above the name</dd>
+            <dt><span class="woven">Hand-finished</span></dt><dd style="margin: 0; color: #4A5470">On product pages, for coats finished by hand</dd>
+          </dl>
+        </section>
+
+        <section aria-labelledby="h-icons" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+          <div>
+            <h2 id="h-icons" class="sec-h">Icons</h2>
+            <p class="sec-p">1.3 px strokes on a 20 px grid, with square ends. On desktop an icon always sits beside a word; on phones an icon-only button has a spoken name.</p>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 8px">
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.3"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.3"></path></svg>Search</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.4" fill="none" stroke="#1A2238" stroke-width="1.3"></circle><path d="M3.5 17.5c1-3.4 3.6-5 6.5-5s5.5 1.6 6.5 5" fill="none" stroke="#1A2238" stroke-width="1.3"></path></svg>Account</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.3"></path></svg>Wishlist</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7h12l-1 11H5Z" fill="none" stroke="#1A2238" stroke-width="1.3"></path><path d="M7.5 7V5.5a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="#1A2238" stroke-width="1.3"></path></svg>Bag</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="7" width="17" height="6" fill="none" stroke="#1A2238" stroke-width="1.3"></rect><path d="M5 7v3M8.5 7v2M12 7v3M15.5 7v2" stroke="#1A2238" stroke-width="1.1"></path></svg>Size guide</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5Z M3 6.5 10 10l7-3.5M10 10v7" fill="none" stroke="#1A2238" stroke-width="1.3"></path></svg>Delivery</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5 3.5 8.5 7 12M3.5 8.5H12a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="#1A2238" stroke-width="1.3"></path></svg>Returns</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" fill="none" stroke="#1A2238" stroke-width="1.3"></rect><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="#1A2238" stroke-width="1.3"></path></svg>Secure</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="14.5" r="2.5" fill="none" stroke="#1A2238" stroke-width="1.3"></circle><circle cx="14" cy="14.5" r="2.5" fill="none" stroke="#1A2238" stroke-width="1.3"></circle><path d="M7.8 12.7 15.5 2.5M12.2 12.7 4.5 2.5" stroke="#1A2238" stroke-width="1.3"></path></svg>Alterations</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 3.5 5 15l-1.5 1.5M14 3.5a2 2 0 0 1 2.5 2.5" fill="none" stroke="#1A2238" stroke-width="1.3"></path><path d="M16 4c-3 1-7 3-9 8" fill="none" stroke="#1A2238" stroke-width="1" stroke-dasharray="1.5 1.5"></path></svg>Repairs</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="13" fill="none" stroke="#1A2238" stroke-width="1.3"></rect><path d="M3 8.5h14M7 2.5v4M13 2.5v4" stroke="#1A2238" stroke-width="1.3"></path></svg>Fitting</span>
+            <span class="ico"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="#1A2238" stroke-width="1.3"></path><circle cx="7" cy="5" r="1.8" fill="#F0F1F3" stroke="#1A2238" stroke-width="1.3"></circle><circle cx="13" cy="10" r="1.8" fill="#F0F1F3" stroke="#1A2238" stroke-width="1.3"></circle><circle cx="9" cy="15" r="1.8" fill="#F0F1F3" stroke="#1A2238" stroke-width="1.3"></circle></svg>Filter</span>
+          </div>
+        </section>
+      </div>
+
+      <section aria-labelledby="h-grid" style="display: flex; flex-direction: column; gap: 28px; min-width: 0">
+        <div>
+          <h2 id="h-grid" class="sec-h">Grid and spacing</h2>
+          <p class="sec-p">12 columns, 24 px gutters and 64 px margins at 1440 px. 8 columns and 32 px margins on tablets. 4 columns, 16 px gutters and 16 px margins on phones.</p>
+        </div>
+        <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 48px">
+          <div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div><div style="background: rgba(163,48,42,.12)"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 7px 14px; align-items: center; font-size: 13px; color: #4A5470">
+          <span class="num">4</span><span style="display: block; width: 4px; height: 10px; background: #1A2238"></span>
+          <span class="num">8</span><span style="display: block; width: 8px; height: 10px; background: #1A2238"></span>
+          <span class="num">12</span><span style="display: block; width: 12px; height: 10px; background: #1A2238"></span>
+          <span class="num">16</span><span style="display: block; width: 16px; height: 10px; background: #1A2238"></span>
+          <span class="num">24</span><span style="display: block; width: 24px; height: 10px; background: #1A2238"></span>
+          <span class="num">32</span><span style="display: block; width: 32px; height: 10px; background: #1A2238"></span>
+          <span class="num">48</span><span style="display: block; width: 48px; height: 10px; background: #1A2238"></span>
+          <span class="num">64</span><span style="display: block; width: 64px; height: 10px; background: #1A2238"></span>
+          <span class="num">96</span><span style="display: block; width: 96px; height: 10px; background: #1A2238"></span>
+          <span class="num">120</span><span style="display: block; width: 120px; height: 10px; background: #1A2238"></span>
+          <span class="num">140</span><span style="display: block; width: 140px; height: 10px; background: #1A2238"></span>
+        </div>
+        <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">Spacing steps: 4, 8, 12, 16, 24, 32, 48, 64, 96, 120 and 140 px. Corners are square; only the swing tag and fabric swatches have cut edges.</p>
+        <div style="display: flex; align-items: flex-end; gap: 28px; padding-top: 4px">
+          <div style="display: flex; flex-direction: column; gap: 8px"><span aria-hidden="true" style="display: block; width: 80px; height: 120px; border: 1px solid #77809A; background: #F7F6F2"></span><span class="cap">2:3, products</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span aria-hidden="true" style="display: block; width: 96px; height: 120px; border: 1px solid #77809A; background: #F7F6F2"></span><span class="cap">4:5, portraits</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span aria-hidden="true" style="display: block; width: 180px; height: 120px; border: 1px solid #77809A; background: #F7F6F2"></span><span class="cap">3:2, campaigns</span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- FOOTER -->
+    <section aria-labelledby="h-footer" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="sec">
+        <div>
+          <h2 id="h-footer" class="sec-h">Footer</h2>
+          <p class="sec-p">Every shop page ends with the full footer, shown here at half size. Checkout and payment pages use the compact footer below it, which keeps the legal line and help.</p>
+        </div>
+      </div>
+      <div style="padding: 0 64px; display: grid; grid-template-columns: 720px minmax(0, 1fr); gap: 56px; align-items: start">
+        <div style="width: 720px; height: 328px; overflow: hidden">
+          <div style="width: 1440px; transform: scale(.5); transform-origin: 0 0">
+  <footer class="grain" style="background-color: #121829; color: #F7F6F2">
+    <div class="selvedge-inv"></div>
+    <div style="max-width: 1440px; margin: 0 auto; padding: 72px clamp(16px, 4.5vw, 64px) 36px; display: flex; flex-direction: column; gap: 48px">
+      <div style="display: flex; flex-wrap: wrap; gap: 48px 64px">
+        <form style="flex: 5 1 340px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 32px; line-height: 1.1">Letters from the atelier</h2>
+          <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #A9B0C2; max-width: 30em">A monthly letter about fabric, making and new arrivals.</p>
+          <label for="ft-email" style="font-size: 14px; font-weight: 500; margin-top: 6px">Email address</label>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <input id="ft-email" type="email" autocomplete="email" style="flex: 1 1 220px; height: 48px; padding: 0 14px; background: transparent; border: 1px solid #6B7590; color: #F7F6F2; font-size: 15px">
+            <button type="submit" style="height: 48px; padding: 0 22px; border: 0; background: #F7F6F2; color: #1A2238; font-size: 15px; font-weight: 500">Subscribe</button>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #A9B0C2">You can unsubscribe at any time. Read our <a href="#" style="color: #F7F6F2">privacy policy</a>.</p>
+        </form>
+        <nav aria-label="Client services" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">Client services</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">Contact us</a><a href="#" style="color: #F7F6F2; text-decoration: none">Delivery</a><a href="#" style="color: #F7F6F2; text-decoration: none">Returns &amp; exchanges</a><a href="Account.dc.html" style="color: #F7F6F2; text-decoration: none">Track an order</a><a href="#" style="color: #F7F6F2; text-decoration: none">Size guide</a><a href="#" style="color: #F7F6F2; text-decoration: none">Gift cards</a><a href="#" style="color: #F7F6F2; text-decoration: none">FAQs</a>
+        </nav>
+        <nav aria-label="The house" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">The house</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">About Tenter</a><a href="#" style="color: #F7F6F2; text-decoration: none">The atelier</a><a href="Journal.dc.html" style="color: #F7F6F2; text-decoration: none">Journal</a><a href="#" style="color: #F7F6F2; text-decoration: none">Fabrics</a><a href="#" style="color: #F7F6F2; text-decoration: none">Fittings &amp; repairs</a><a href="#" style="color: #F7F6F2; text-decoration: none">Careers</a>
+        </nav>
+        <nav aria-label="Legal" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">Legal</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">Terms of sale</a><a href="#" style="color: #F7F6F2; text-decoration: none">Privacy policy</a><a href="#" style="color: #F7F6F2; text-decoration: none">Cookie settings</a><a href="#" style="color: #F7F6F2; text-decoration: none">Accessibility</a><a href="#" style="color: #F7F6F2; text-decoration: none">Grievance redressal</a>
+        </nav>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 20px 64px; padding: 24px 0; border-top: 1px solid #3A4257; border-bottom: 1px solid #3A4257; font-size: 15px; line-height: 1.5">
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">Speak to a client advisor</span><a href="#" style="color: #F7F6F2">+91 22 6900 0418</a><span style="font-size: 13px; color: #A9B0C2">Monday to Saturday, 10 am to 7 pm IST</span></div>
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">On WhatsApp</span><a href="#" style="color: #F7F6F2">Chat with a client advisor</a><span style="font-size: 13px; color: #A9B0C2">We reply within the hour during opening times</span></div>
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">Visit the atelier</span><a href="#" style="color: #F7F6F2">14 Rampart Row, Kala Ghoda, Mumbai</a><span style="font-size: 13px; color: #A9B0C2">Fittings in person, or by video from anywhere in India</span></div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 32px; font-size: 13px; color: #A9B0C2">
+        <span style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; letter-spacing: .32em; color: #F7F6F2">TENTER</span><span>© 2026 Tenter Atelier Private Limited</span></span>
+        <span>Delivering across India. Prices in ₹, including GST.</span>
+        <span style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center" aria-label="We accept UPI, RuPay, Visa, Mastercard, American Express, net banking and EMI"><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">UPI</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">RuPay</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Visa</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Mastercard</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Amex</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Net banking</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">EMI</span></span>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #8D95AA; max-width: 90em">Tenter Atelier Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001. GSTIN 27ABCDE1234F1Z5. Grievance Officer: Rohan Desai, <a href="#" style="color: #C9CEDA">grievance@tenter.in</a>, +91 22 6900 0419.</p>
+    </div>
+  </footer>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 22px; max-width: 480px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h3 class="sub-h">Full footer</h3>
+            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">The newsletter, three link columns, a row for client advisors, WhatsApp and the atelier, the payment methods and the seller's legal details. It is the same on every shop page, Women and Men. On phones the three link columns become an accordion.</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h3 class="sub-h">Legal line</h3>
+            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">The seller's name and registered office, GSTIN and Grievance Officer appear on every page, as the Consumer Protection (E-Commerce) Rules, 2020 require.</p>
+          </div>
+        </div>
+      </div>
+      <span class="cap" style="padding: 12px 64px 0">Compact footer, for checkout and payment</span>
+    </section>
+  </main>
+  <footer style="border-top: 1px solid #C8CCD4; background: #F7F6F2">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 24px clamp(16px, 4.5vw, 64px) 28px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; font-size: 13px; color: #4A5470">
+      <span>© 2026 Tenter Atelier Private Limited. GSTIN 27ABCDE1234F1Z5.</span>
+      <nav aria-label="Checkout help" style="display: flex; flex-wrap: wrap; gap: 8px 24px"><a href="#">Terms of sale</a><a href="#">Privacy policy</a><a href="#">Returns &amp; exchanges</a><a href="#">Chat on WhatsApp</a><span>+91 22 6900 0418, Monday to Saturday, 10 am to 7 pm IST</span></nav>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":7680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

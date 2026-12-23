@@ -1,0 +1,289 @@
+/**
+ * What the shop promises about sending items back, in words: how many days, what a return costs,
+ * whether exchanges are offered, and the items that cannot be returned or can only be exchanged.
+ * Settings, Policies holds the choices; every place that states the promise takes its words from
+ * here, so a change is made once. Pure: no request, no database, safe anywhere. Money in paise.
+ */
+
+import { formatINR, type Paise } from './money'
+import { textWithoutPickup } from './site/pickup'
+import type { PoliciesSettings, ReturnWay } from './site/settings'
+
+/** The shop's return promise: for a page of the shop, or kept with an order (all but `exchanges` from when it was placed: `orderReturnTerms`, ./invoice.ts). */
+export interface ReturnTerms {
+  /** Days from delivery. */
+  days: number
+  /** Taken from the refund of a return; 0 for free returns. Never charged when the fault is ours (`returnFeeFor`). */
+  fee: Paise
+  /** An item can be exchanged for another size. */
+  exchanges: boolean
+  /** How the items come back: the courier collects them at the door, or the customer sends the parcel. */
+  by: ReturnWay
+  /** The most repaid of the courier's charge for a parcel the customer sends (0: none of it). All of it when the fault is ours. */
+  courierCap: Paise
+}
+
+type TermPolicies = Pick<PoliciesSettings, 'returnDays' | 'returnFee' | 'exchangesOn' | 'returnsBy' | 'promises'>
+
+export function returnTerms(policies: TermPolicies): ReturnTerms {
+  return { days: policies.returnDays, fee: policies.returnFee, exchanges: policies.exchangesOn, by: policies.returnsBy, courierCap: policies.promises.selfShipCap }
+}
+
+/** What an order keeps of the promise when it is placed, as its columns: no amount for the courier's charge while the shop collects returns at the door. */
+export function promisedReturns(policies: TermPolicies): { returnDays: number; returnFee: Paise; returnCourierCap: Paise | null } {
+  const { days, fee, by, courierCap } = returnTerms(policies)
+  return { returnDays: days, returnFee: fee, returnCourierCap: by === 'customer' ? courierCap : null }
+}
+
+/** How an order's items come back, from what it keeps. Without an amount: doorstep pickup, which every order placed before this was kept was promised. */
+export function promisedWay(courierCap: Paise | null | undefined, policies: Pick<PoliciesSettings, 'promises'>): Pick<ReturnTerms, 'by' | 'courierCap'> {
+  return courierCap === null || courierCap === undefined ? { by: 'pickup', courierCap: policies.promises.selfShipCap } : { by: 'customer', courierCap }
+}
+
+/* ───────────────────────── The promise ───────────────────────── */
+
+/*
+ * A customer who sends the parcel pays the courier first, so nothing is then called free: "returns
+ * within 15 days", with what they pay and are repaid wherever there is room to say it.
+ */
+
+/** For the middle of a sentence: "free returns within 15 days", "returns within 15 days for a fee of ₹99", or "returns within 15 days" when the customer sends the parcel. */
+export function returnsPhrase(terms: Pick<ReturnTerms, 'days' | 'fee' | 'by'>, when = `within ${terms.days} days`): string {
+  const returns = `returns ${when}`
+  if (terms.fee > 0) return `${returns} for a fee of ${formatINR(terms.fee)}`
+  return terms.by === 'pickup' ? `free ${returns}` : returns
+}
+
+/** The same with exchanges while they are offered: "free returns and exchanges within 15 days". `exchanges` is what the place calls them. */
+export function returnsAndExchangesPhrase(terms: ReturnTerms, when = `within ${terms.days} days`, exchanges = 'exchanges'): string {
+  if (!terms.exchanges) return returnsPhrase(terms, when)
+  const free = terms.by === 'pickup' ? 'free ' : ''
+  return terms.fee > 0 ? `${returnsPhrase(terms, when)}, and ${free}${exchanges}` : `${free}returns and ${exchanges} ${when}`
+}
+
+/** After either phrase, while the courier collects returns: ", with doorstep pickup". Nothing when the customer sends the parcel. */
+export function pickupClause(terms: Pick<ReturnTerms, 'by'>): string {
+  return terms.by === 'pickup' ? ', with doorstep pickup' : ''
+}
+
+export const sentenceCase = (phrase: string) => phrase.charAt(0).toUpperCase() + phrase.slice(1)
+
+/** The promise as a sentence: "Free returns within 15 days, with doorstep pickup." */
+export function returnsSentence(terms: ReturnTerms): string {
+  return `${sentenceCase(returnsPhrase(terms))}${pickupClause(terms)}.`
+}
+
+/** To complete "Delivery is free across India, and …": "returns are free within 15 days, with doorstep pickup". */
+export function returnsClause(terms: ReturnTerms): string {
+  const within = `within ${terms.days} days`
+  if (terms.by === 'customer') return `items can be returned ${within}${terms.fee > 0 ? ` for a fee of ${formatINR(terms.fee)}` : ''}`
+  return `${terms.fee > 0 ? `a return ${within} costs ${formatINR(terms.fee)}` : `returns are free ${within}`}${pickupClause(terms)}`
+}
+
+const OUR_FAULT = 'If the item is faulty, delivered late or not what you ordered,'
+
+/**
+ * What a customer who sends the parcel does and pays, after the promise: "You will need to send
+ * the parcel to us by tracked courier, and we will reimburse the courier charge, up to ₹500. …". Empty while the courier
+ * collects returns, as the promise then says so itself.
+ */
+export function sendingSentences(terms: ReturnTerms, fee = ''): string {
+  if (terms.by === 'pickup') return ''
+  const cost = terms.courierCap > 0 ? `, and we will reimburse the courier charge, up to ${formatINR(terms.courierCap)}` : ', at your own cost'
+  return [`You will need to send the parcel to us by tracked courier${cost}.`, ...(fee ? [fee] : []), `${OUR_FAULT} ${terms.fee > 0 ? 'there is no fee, and ' : ''}we will reimburse the courier charge in full.`].join(' ')
+}
+
+/** What a return and an exchange cost, after a sentence that offers them: "Both are free, with doorstep pickup." */
+export function returnCostSentence(terms: ReturnTerms): string {
+  const fee = terms.fee > 0 ? `a fee of ${formatINR(terms.fee)} is deducted from the refund for a return` : ''
+  if (terms.by === 'customer') return sendingSentences(terms, fee && `${sentenceCase(fee)}.`)
+  if (fee) return terms.exchanges ? `Exchanges are free, and ${fee}. Both include doorstep pickup.` : `${sentenceCase(fee)}. Doorstep pickup is included.`
+  return `${terms.exchanges ? 'Both' : 'Returns'} are free${pickupClause(terms)}.`
+}
+
+/** What to do about an item that does not fit, on the order's confirmation: from the account, or with customer care for a guest. */
+export function doesNotFitSentence(terms: ReturnTerms, signedIn: boolean): string {
+  const outcome = terms.exchanges ? 'an exchange or a refund' : 'a return'
+  const ask = `If an item does not fit, ${signedIn ? `request ${outcome} from your account` : `contact customer care to arrange ${outcome}`}`
+  if (terms.by === 'customer') return `${ask}. ${sendingSentences(terms)}`
+  return `${ask}${signedIn ? ' and choose a date for doorstep pickup' : pickupClause(terms)}.`
+}
+
+/* ───────────────────────── How to pack ───────────────────────── */
+
+/** The packing instructions the shop starts with. */
+export const STARTING_PACKING = 'Please pack each item in its original bag, with all tags attached. The courier will bring the return label.'
+
+/** The shop's packing instructions (Settings, Policies) for one way back: what they say of a pickup is left out when the customer sends the parcel. Empty when there are none. */
+export function packingFor(policies: Pick<PoliciesSettings, 'packing'>, by: ReturnWay): string {
+  return by === 'pickup' ? policies.packing : textWithoutPickup(policies.packing)
+}
+
+/* ───────────────────────── The courier's charge ───────────────────────── */
+
+/** What the shop repays of the courier's charge for one parcel the customer sends. */
+export interface CourierCharge {
+  /** The most of it, as promised with the order; 0 for none. */
+  cap: Paise
+  /** An item in it comes back through our fault: all of it is then repaid. */
+  fault: boolean
+}
+
+/** For a return, from what its order keeps (`orders.return_courier_cap`). An item found not to be as the customer said is no fault of ours. */
+export function courierChargeOf(
+  courierCap: Paise | null | undefined,
+  lines: readonly { ourFault?: boolean | null; reason: string; accepted?: boolean | null }[],
+  policies: Pick<PoliciesSettings, 'promises'>,
+): CourierCharge {
+  return { cap: promisedWay(courierCap, policies).courierCap, fault: lines.some((l) => l.accepted !== false && isOurFault(l)) }
+}
+
+/** The same in words, for one return: all of it repaid, up to the most the shop repays, or the customer's own. `email` is customer care's, for the receipt. */
+export function courierChargeSentence({ cap, fault }: CourierCharge, email: string): string {
+  if (!fault && cap === 0) return 'The courier charge is payable by you.'
+  return `Please email a photograph of the courier receipt to ${email}, and we will reimburse the courier charge${fault ? ' in full' : `, up to ${formatINR(cap)}`}.`
+}
+
+/** And in a few words, beside "Courier charge": "reimbursed up to ₹500", "payable by you". */
+export function courierChargePhrase({ cap, fault }: CourierCharge, payer: 'you' | 'the customer'): string {
+  if (fault) return 'reimbursed in full'
+  return cap > 0 ? `reimbursed up to ${formatINR(cap)}` : `payable by ${payer}`
+}
+
+/** The same for every return, on the help and legal pages, with where it is paid. */
+export function courierChargePolicy(courierCap: Paise): string {
+  const receipt = 'email us a photograph of the courier receipt, and we will reimburse the courier charge'
+  const paidTo = 'separately from your refund, to a UPI ID or bank account in your name'
+  return courierCap > 0
+    ? `${sentenceCase(receipt)}, up to ${formatINR(courierCap)}, ${paidTo}. ${OUR_FAULT} we will reimburse the courier charge in full.`
+    : `The courier charge is payable by you. ${OUR_FAULT} ${receipt} in full, ${paidTo}.`
+}
+
+/* ───────────────────────── Items sold on other terms ───────────────────────── */
+
+/** An item sold as not returnable, or for exchange only (Catalogue, Products, Edit details; or all Sale items, Settings, Policies). Neither: the shop's policy. */
+export interface ItemReturns {
+  noReturns?: boolean
+  exchangeOnly?: boolean
+}
+
+/**
+ * How an item is sold now: the stricter of its own choice and the one for Sale items. While the shop
+ * offers no exchanges, an item for exchange only cannot be sent back at all, unless the fault is ours.
+ * An order keeps the answer on its lines when it is placed.
+ */
+export function itemReturns(
+  product: { details: ItemReturns; onSale: boolean },
+  policies: Pick<PoliciesSettings, 'saleReturns' | 'exchangesOn'>,
+): ItemReturns {
+  const sale = product.onSale ? policies.saleReturns : 'policy'
+  if (product.details.noReturns || sale === 'none') return { noReturns: true }
+  if (!product.details.exchangeOnly && sale !== 'exchange') return {}
+  return policies.exchangesOn ? { exchangeOnly: true } : { noReturns: true }
+}
+
+/** On the product page, and the refusal of any other reason on the return page. */
+export const NO_RETURNS_SENTENCE = 'This item cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered.'
+export const EXCHANGE_ONLY_SENTENCE = 'This item can be exchanged for another size, but not returned for a refund, unless it is faulty, delivered late or not what you ordered.'
+
+export function itemReturnsSentence(item: ItemReturns): string | null {
+  return item.noReturns ? NO_RETURNS_SENTENCE : item.exchangeOnly ? EXCHANGE_ONLY_SENTENCE : null
+}
+
+/** Under the item in the bag, at checkout and on the order. */
+export const NO_RETURNS_NOTE = 'Not returnable unless faulty, delivered late or not what you ordered.'
+export const EXCHANGE_ONLY_NOTE = 'Exchange only, unless faulty, delivered late or not what you ordered.'
+
+export function itemReturnsNote(item: ItemReturns): string | null {
+  return item.noReturns ? NO_RETURNS_NOTE : item.exchangeOnly ? EXCHANGE_ONLY_NOTE : null
+}
+
+/** What limits the returns of a bag's or an order's items: which kinds there are, and whether they are all it holds. */
+export interface LimitedReturns {
+  all: boolean
+  none: boolean
+  exchange: boolean
+}
+
+export function limitedReturnsIn(lines: readonly ItemReturns[]): LimitedReturns | undefined {
+  const none = lines.filter((l) => l.noReturns).length
+  const exchange = lines.filter((l) => !l.noReturns && l.exchangeOnly).length
+  return none + exchange ? { all: none + exchange === lines.length, none: none > 0, exchange: exchange > 0 } : undefined
+}
+
+/** For an order of nothing but such items, on its pages and in its messages. */
+export function limitedOrderSentence(limited: LimitedReturns): string {
+  if (limited.none && limited.exchange) return 'The items in this order can be returned or exchanged only as stated with each item in your order details.'
+  return limited.none
+    ? 'The items in this order can be returned only if they are faulty, delivered late or not what you ordered.'
+    : 'The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered.'
+}
+
+/** After the promise, for an order that also holds other items: ", except on items marked as not returnable". */
+export function exceptClause(limited: LimitedReturns | undefined): string {
+  if (!limited) return ''
+  return limited.none && limited.exchange ? ', except where stated with an item' : `, except on items marked as ${limited.none ? 'not returnable' : 'exchange only'}`
+}
+
+/** The same as sentences, for the messages and the order confirmation. */
+export function limitedItemsSentence(limited: LimitedReturns): string {
+  return [
+    ...(limited.none ? ['Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered.'] : []),
+    ...(limited.exchange ? ['Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered.'] : []),
+  ].join(' ')
+}
+
+/** The bag's and checkout's line on returns, for the items in it: "Free returns within 15 days, with doorstep pickup". */
+export function returnsLine(terms: ReturnTerms, lines: readonly ItemReturns[]): string {
+  const limited = limitedReturnsIn(lines)
+  if (limited?.all) {
+    if (limited.none && limited.exchange) return 'Returns and exchanges as stated with each item'
+    if (limited.none) return 'Returns are accepted if an item is faulty, delivered late or not what you ordered'
+    return `${terms.by === 'pickup' ? 'Free exchanges' : 'Exchanges'} within ${terms.days} days${pickupClause(terms)}`
+  }
+  return `${sentenceCase(returnsPhrase(terms))}${pickupClause(terms)}${limited ? ', except where stated' : ''}`
+}
+
+/* ───────────────────────── Why an item is sent back ───────────────────────── */
+
+/** One reason customers choose from (Settings, Policies). `fault`: ours, so the return is free and the order's fees are refunded too. */
+export interface ReturnReason {
+  words: string
+  on: boolean
+  fault: boolean
+}
+
+/** The reasons the shop starts with. */
+export const STARTING_RETURN_REASONS: ReturnReason[] = [
+  { words: 'Too big', on: true, fault: false },
+  { words: 'Too small', on: true, fault: false },
+  { words: 'Not as described', on: true, fault: true },
+  { words: 'Changed my mind', on: true, fault: false },
+  { words: 'Arrived damaged', on: true, fault: true },
+  { words: 'Wrong item sent', on: true, fault: true },
+  { words: 'Delivery arrived late', on: true, fault: true },
+]
+
+/** What may be chosen for one item, by its reason: an item sold on other terms comes back freely only when the fault is ours. */
+export function itemChoices(item: ItemReturns, fault: boolean, exchanges: boolean): { refund: boolean; exchange: boolean } {
+  if (fault) return { refund: true, exchange: exchanges }
+  if (item.noReturns) return { refund: false, exchange: false }
+  // Exchanges were switched off after the order was placed: the item may then be returned instead.
+  if (item.exchangeOnly) return { refund: !exchanges, exchange: exchanges }
+  return { refund: true, exchange: exchanges }
+}
+
+/** Whether a stored item's reason put the fault with us: as decided when it was booked, or by the words, for a return booked before that was kept. */
+export function isOurFault(line: { ourFault?: boolean | null; reason: string }): boolean {
+  return line.ourFault ?? STARTING_RETURN_REASONS.some((r) => r.fault && r.words === line.reason)
+}
+
+/** An item that may not be fit to sell again, by the reason given: staff are asked about its stock without a starting answer of "all". */
+export function mayBeDamaged(reason: string): boolean {
+  return /damag|fault|defect|torn|broken|stain/i.test(reason)
+}
+
+/** The fee of one return, taken from its refund: none when nothing is refunded, nor when any item in it came back through our fault. */
+export function returnFeeFor(fee: Paise, lines: readonly { refund: boolean; fault: boolean }[]): Paise {
+  return lines.some((l) => l.fault) || !lines.some((l) => l.refund) ? 0 : fee
+}

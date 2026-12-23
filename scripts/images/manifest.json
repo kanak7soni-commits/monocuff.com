@@ -1,0 +1,71 @@
+{
+  "_about": "Stitchford's editorial photographs: free-licence stand-ins of shirts and shirt cloth (design/STITCHFORD.md §4.5), each downloaded from Pexels at a pinned width, cropped (left, top, width and height as parts of the download) to its slot's shape, given the house grade by grade.mjs and written to public/images/<out>. Alt text, credit, source page and licence go into src/data/images.json, which the credits page and the photograph library read. Replace them with the shop's own photography before launch (DESIGN.md §16).",
+  "photographs": [
+    {
+      "out": "editorial/folded-shirts-on-shelves.jpg",
+      "pexelsId": 29765480,
+      "downloadWidth": 2600,
+      "crop": [0.161, 0, 0.678, 1],
+      "size": [1600, 2000],
+      "alt": "Folded shirts stacked on wooden shelves, collars to the front, in plain blues, stripes, checks, pink and white",
+      "credit": "Magda Ehlers",
+      "source": "https://www.pexels.com/photo/organized-display-of-dress-shirts-in-store-29765480/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/linen-shirts-on-wooden-hangers.jpg",
+      "pexelsId": 17293343,
+      "downloadWidth": 2000,
+      "crop": [0, 0.13, 1, 0.4444],
+      "size": [2000, 1333],
+      "alt": "Pale linen shirts on wooden hangers along a rail, shoulders and collars in a row",
+      "credit": "Pew Nguyen",
+      "source": "https://www.pexels.com/photo/white-shirts-on-hangers-17293343/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/fastening-a-shirt-cuff.jpg",
+      "pexelsId": 3023669,
+      "downloadWidth": 3000,
+      "crop": [0.07, 0.1, 0.9, 0.9],
+      "size": [2400, 1600],
+      "alt": "A man in a white shirt fastening a turned-back double cuff, seen from the collar down",
+      "credit": "Caleb Oquendo",
+      "source": "https://www.pexels.com/photo/man-fixing-his-sleeves-3023669/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/shirting-button-and-buttonhole.jpg",
+      "pexelsId": 35150387,
+      "downloadWidth": 2400,
+      "crop": [0, 0, 1, 1],
+      "size": [2400, 1600],
+      "alt": "Grey striped shirting with a pale blue placket, close up, with a four-hole button and a buttonhole",
+      "credit": "Marek Ruczaj",
+      "source": "https://www.pexels.com/photo/close-up-of-elegant-shirt-fabric-detail-35150387/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/man-in-a-dark-green-shirt.jpg",
+      "pexelsId": 8063389,
+      "downloadWidth": 3200,
+      "crop": [0, 0.16, 1, 0.8333],
+      "size": [1600, 2000],
+      "alt": "A bearded man in a dark green shirt with white buttons and pale blue jeans, sitting on a black chair with one arm resting on its back, against a pale grey wall",
+      "credit": "Thirdman",
+      "source": "https://www.pexels.com/photo/a-ma-in-green-long-sleeves-sitting-on-a-chair-8063389/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/man-in-a-teal-shirt.jpg",
+      "pexelsId": 8053499,
+      "downloadWidth": 3200,
+      "crop": [0, 0.4, 0.72, 0.6],
+      "size": [1600, 2000],
+      "alt": "A man in a loose teal shirt with a chest pocket, worn untucked over matching trousers, standing against a pale wall with his arms folded",
+      "credit": "Thirdman",
+      "source": "https://www.pexels.com/photo/man-in-blue-dress-shirt-standing-8053499/",
+      "licence": "Pexels licence"
+    }
+  ]
+}

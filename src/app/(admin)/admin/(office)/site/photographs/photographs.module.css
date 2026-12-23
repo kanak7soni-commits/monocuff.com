@@ -1,0 +1,157 @@
+.count,
+.meta,
+.empty {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.count {
+  margin: var(--s-3) 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+  overflow-wrap: anywhere;
+}
+
+.frame {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.name {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.uploadBox,
+.details {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 36rem;
+}
+
+.photoLayout {
+  display: grid;
+  gap: var(--s-5);
+  margin-bottom: var(--s-7);
+}
+
+.large {
+  max-width: 480px;
+  background: var(--surface-sunk);
+}
+
+.large .image {
+  height: auto;
+}
+
+.places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .photoLayout {
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@media (min-width: 1080px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.file {
+  display: block;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--s-2);
+  border: 1px dashed var(--line);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+}
+
+.file:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rejected {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.added {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.addedRow {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.addedImage {
+  width: 80px;
+  height: 100px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}
+
+.addedFields {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  align-items: center;
+}
+
+.missing {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--fs-small);
+}

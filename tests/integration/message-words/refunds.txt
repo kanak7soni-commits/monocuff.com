@@ -1,0 +1,74 @@
+════ refund for an order, to a card
+
+── refund-issued, email to ananya.rao@gmail.com
+Subject: Your refund for order SF-0418 has been issued
+
+We have refunded ₹1,598 for your Stitchford order SF-0418 to your card ending 4417. It should reach you by Monday 2 November, depending on your bank.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── refund-issued, sms to +919820041873
+
+We have refunded ₹1,598 for your Stitchford order SF-0418 to your card ending 4417. It should reach you by Monday 2 November, depending on your bank. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ refund for an order, by UPI, with its fees
+
+── refund-issued, email to ananya.rao@gmail.com
+Subject: Your refund for order SF-0418 has been issued
+
+We have refunded ₹1,677, including the ₹79 delivery charge, for your Stitchford order SF-0418 to your UPI account. It should reach you by Friday 30 October.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── refund-issued, sms to +919820041873
+
+We have refunded ₹1,677, including the ₹79 delivery charge, for your Stitchford order SF-0418 to your UPI account. It should reach you by Friday 30 October. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ refund for a return
+
+── return-refunded, email to ananya.rao@gmail.com
+Subject: Your refund for return RT-0120 has been issued
+
+We have refunded ₹799 for your Stitchford return RT-0120 (order SF-0418) to your card ending 4417. It should reach you by Monday 2 November, depending on your bank.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-refunded, sms to +919820041873
+
+We have refunded ₹799 for your Stitchford return RT-0120 (order SF-0418) to your card ending 4417. It should reach you by Monday 2 November, depending on your bank. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ refund for a return, lower, with a courier charge paid back
+
+── return-refunded, email to ananya.rao@gmail.com
+Subject: Your refund for return RT-0120 has been issued
+
+We have refunded ₹700 for your Stitchford return RT-0120 (order SF-0418) to your UPI account. It should reach you by Friday 30 October. The refund is lower than the price of the items for this reason: the shirt was washed. We have also reimbursed your courier charge of ₹85 separately.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-refunded, sms to +919820041873
+
+We have refunded ₹700 for your Stitchford return RT-0120 (order SF-0418) to your UPI account. It should reach you by Friday 30 October. The refund is lower than the price of the items for this reason: the shirt was washed. We have also reimbursed your courier charge of ₹85 separately. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ refund for a return, lower for a sentence, with its fees
+
+── return-refunded, email to ananya.rao@gmail.com
+Subject: Your refund for return RT-0120 has been issued
+
+We have refunded ₹700, including the ₹79 delivery charge, for your Stitchford return RT-0120 (order SF-0418) to your bank account. It should reach you by Monday 2 November, depending on your bank. The refund is lower than the price of the items for this reason: The tags were missing.
+
+If you have any questions, please call us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-refunded, sms to +919820041873
+
+We have refunded ₹700, including the ₹79 delivery charge, for your Stitchford return RT-0120 (order SF-0418) to your bank account. It should reach you by Monday 2 November, depending on your bank. The refund is lower than the price of the items for this reason: The tags were missing. If you have any questions, please call us on +91 22 6900 0418.

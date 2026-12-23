@@ -1,0 +1,24 @@
+'use server'
+
+import { refresh } from 'next/cache'
+import type { AdminResult } from '@/lib/admin-result'
+import { removeOfficeAddress, saveOfficeAddress } from '@/server/admin/office-notices'
+import { authorizeStaff } from '@/server/admin/session'
+
+/** Adds an address for notices, or changes one (`was`), with a tick for each notice (settings.edit). */
+export async function saveOfficeAddressAction(_previous: unknown, form: FormData): Promise<AdminResult> {
+  const access = await authorizeStaff('settings.edit')
+  if (!access.ok) return access
+  const result = await saveOfficeAddress(access.staff, Object.fromEntries(form))
+  if (result.ok) refresh()
+  return result
+}
+
+/** Takes an address off the list (settings.edit). */
+export async function removeOfficeAddressAction(_previous: unknown, form: FormData): Promise<AdminResult> {
+  const access = await authorizeStaff('settings.edit')
+  if (!access.ok) return access
+  const result = await removeOfficeAddress(access.staff, Object.fromEntries(form))
+  if (result.ok) refresh()
+  return result
+}

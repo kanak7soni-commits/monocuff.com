@@ -1,0 +1,91 @@
+/**
+ * The facts the written content repeats, derived from src/theme/store.ts so that a policy
+ * changed there changes every page that states it. Facts the store configuration does not yet
+ * hold are in `standIn` below; each is listed in ./README.md for the client to confirm.
+ */
+
+import { hourLabel } from '@/lib/dates'
+import { formatINR } from '@/lib/money'
+import { telHref, whatsappHref } from '@/lib/site/telephone'
+import { store } from '@/theme/store'
+
+export { hourLabel }
+
+const cs = store.clientServices
+const go = store.grievanceOfficer
+
+/**
+ * Values the store configuration does not hold, kept as data so the starting settings
+ * (src/lib/site/starting-settings.ts) can take them: the courier charge reimbursed for a
+ * self-shipped return (paise), and the cities the express PIN code prefixes cover.
+ */
+export const STAND_IN_AMOUNTS = {
+  selfShipCap: 500_00,
+  expressCities: 'Mumbai, Delhi NCR and Bengaluru',
+} as const
+
+export const facts = {
+  name: store.name,
+  legalName: store.legalName,
+  registeredOffice: store.registeredOffice,
+  gstin: store.gstin,
+  cin: '',
+
+  phone: cs.phone,
+  phoneHref: telHref(cs.phone),
+  phoneLink: `[${cs.phone}](${telHref(cs.phone)})`,
+  whatsappHref: whatsappHref(cs.phone),
+  email: cs.email,
+  emailLink: `[${cs.email}](mailto:${cs.email})`,
+  /** "Monday to Saturday, 10 am to 7 pm IST" */
+  hours: cs.hours,
+
+  grievanceName: go.name,
+  grievanceEmailLink: `[${go.email}](mailto:${go.email})`,
+  grievancePhoneLink: `[${go.phone}](${telHref(go.phone)})`,
+
+  returnDays: store.policies.returnDays,
+  freeDeliveryFrom: formatINR(store.policies.freeDeliveryFrom),
+  deliveryFee: formatINR(store.policies.standardFee),
+  codFee: formatINR(store.policies.codFee),
+  expressFee: formatINR(store.policies.expressFee),
+  /** "1 pm" */
+  expressCutoff: hourLabel(store.policies.expressCutoffHour),
+  /** The cities whose PIN code prefixes are in store.delivery.expressPrefixes. */
+  expressCities: STAND_IN_AMOUNTS.expressCities,
+  upiMax: formatINR(store.policies.upiMaxPerTransaction),
+  codMax: formatINR(store.policies.codMaxOrder),
+
+  carrier: store.delivery.carrier,
+  standardDays: store.delivery.standardDays,
+} as const
+
+/**
+ * Stand-in policies and details that are not in the store configuration. Each is a business
+ * decision for the client; see README.md. Some come from the approved boards (marked).
+ */
+export const standIn = {
+  /** Board (ReturnRequest): returned items are checked within this many working days. */
+  returnCheckDays: 2,
+  /** Board (ReturnRequest, PaymentStates): refunds and failed-payment reversals. */
+  refundWindow: '5 to 7 working days',
+  /** Refunds to UPI, counted from the day we receive the return. */
+  fastRefundWindow: '3 working days',
+  /** Board (footer): WhatsApp reply time. */
+  whatsappReply: 'within one hour during opening hours',
+
+  /** Board (ReturnRequest): pickup hours, as a phrase. */
+  pickupHours: 'between 10 am and 6 pm',
+
+  emailReply: 'within one working day',
+  /** The most repaid of the courier charge for a return the customer sends (all of it when the fault is ours). */
+  selfShipCap: formatINR(STAND_IN_AMOUNTS.selfShipCap),
+  /** A damaged, faulty or incorrect item is reported within this many hours of delivery. */
+  damageReportHours: 48,
+  /** An item with a manufacturing defect is replaced or refunded within this many months of delivery. */
+  faultMonths: 12,
+  deliveryAttempts: 3,
+  accessibilityReplyDays: 2,
+  /** Inactive accounts are deleted after this many years, with 48 hours' notice. */
+  inactiveAccountYears: 3,
+} as const

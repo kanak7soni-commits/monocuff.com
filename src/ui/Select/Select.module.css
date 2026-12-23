@@ -1,0 +1,66 @@
+.wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 44px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.select[aria-invalid='true'] {
+  border-color: var(--negative);
+  box-shadow: inset 0 0 0 0.5px var(--negative);
+}
+
+.select:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.chevron {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  margin-top: -4px;
+  pointer-events: none;
+}
+
+.select:disabled + .chevron {
+  color: var(--ink-muted);
+}
+
+@media (min-width: 768px) {
+  .select {
+    font-size: var(--fs-body);
+  }
+}
+
+@media (forced-colors: active) {
+  .chevron path {
+    stroke: CanvasText;
+  }
+}

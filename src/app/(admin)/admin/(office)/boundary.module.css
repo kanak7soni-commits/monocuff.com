@@ -1,0 +1,12 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  max-width: 60ch;
+  font-size: var(--fs-body);
+}
+
+.reference {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}

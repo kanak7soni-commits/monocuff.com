@@ -1,0 +1,105 @@
+/* Shop, Discounts: the list's names, and the parts of the editor the office's forms do not already have. */
+
+.named {
+  display: grid;
+  gap: 2px;
+}
+
+.uses {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--s-1);
+}
+
+.choices {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-bottom: var(--s-3);
+  padding: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+/* A short field and what its number counts: "2 items", "10 %". */
+.unit {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.unit > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.unit > :last-child {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.categories {
+  display: grid;
+  gap: var(--s-3) var(--s-4);
+  padding-left: var(--s-5);
+}
+
+/* What customers read and one order worked out, kept in step with the form. */
+.outcome {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.outcomeTitle {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.outcome dl {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+
+.outcome dt {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.outcome dd {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* On touch screens each choice keeps a target of 44 px to itself. */
+@media (pointer: coarse) {
+  .choices,
+  .categories {
+    row-gap: 22px;
+  }
+}
+
+@media (min-width: 768px) {
+  .categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .outcome dl > div {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--s-4);
+    align-items: baseline;
+  }
+}

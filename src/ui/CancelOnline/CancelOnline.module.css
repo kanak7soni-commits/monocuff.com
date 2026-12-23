@@ -1,0 +1,25 @@
+.body {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.note {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.problem {
+  display: flex;
+  gap: var(--s-2);
+  color: var(--negative);
+}
+
+.problem svg {
+  flex: none;
+  margin-top: 4px;
+}
+
+.actions {
+  display: grid;
+  gap: var(--s-3);
+}

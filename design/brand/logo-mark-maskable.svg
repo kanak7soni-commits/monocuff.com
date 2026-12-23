@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="stitchford-mark-maskable-title">
+  <title id="stitchford-mark-maskable-title">Stitchford</title>
+  <!-- The mark for launchers that crop to a circle or a rounded square: the S inside the middle 80 %, the grounds and the stitches running to every edge. -->
+  <rect width="512" height="512" fill="#0D3226"/>
+  <rect width="512" height="256" fill="#1A6047"/>
+  <path fill="#86C8A6" d="M0 272H12.8V281.6H0ZM25.6 272H51.2V281.6H25.6ZM64 272H89.6V281.6H64ZM102.4 272H128V281.6H102.4ZM140.8 272H166.4V281.6H140.8ZM388.8 272H414.4V281.6H388.8ZM427.2 272H452.8V281.6H427.2ZM465.6 272H491.2V281.6H465.6ZM504 272H512V281.6H504Z"/>
+  <path fill="#D9E5F0" transform="translate(51.2 51.2) scale(0.8)" d="M332.3 163.3C325.5 143.5 293.2 131.9 255.2 131.9C216.1 131.9 175 144.2 175 165.9C175 218.6 416 207.3 416 343.3C416 427.9 322.9 448 251.9 448C195.6 448 118.1 435.3 96.5 372.4L171.3 346.8C178.4 367.8 212.4 380.1 252.4 380.1C293.6 380.1 337 366.9 337 343.3C337 287.5 96 301 96 166.2C96 83.7 186.4 64 255.8 64C310.7 64 385.9 76.3 407 137.7Z"/>
+</svg>

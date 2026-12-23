@@ -1,0 +1,17 @@
+.care {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.symbol {
+  flex: none;
+  overflow: visible;
+}
+
+.label {
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}

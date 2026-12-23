@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "shipments_carrier_awb_unique" ON "shipments" USING btree ("carrier","awb");

@@ -1,0 +1,39 @@
+.skeleton {
+  display: block;
+  width: 100%;
+  height: 16px;
+  background:
+    linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--surface) 55%, transparent) 50%,
+      transparent 70%
+    )
+    0 0 / 300% 100% no-repeat,
+    var(--surface-sunk);
+  animation: sheen 1.8s var(--ease) infinite;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+@keyframes sheen {
+  from {
+    background-position: 100% 0, 0 0;
+  }
+  to {
+    background-position: 0% 0, 0 0;
+  }
+}
+
+/* No shimmer for reduced motion: a still block. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background: var(--surface-sunk);
+  }
+}

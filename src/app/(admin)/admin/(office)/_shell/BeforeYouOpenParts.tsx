@@ -1,0 +1,46 @@
+'use client'
+
+import { useState, type ReactNode } from 'react'
+import { confirmOpeningAction, reopenOpeningAction } from '@/app/actions/admin/before-opening'
+import type { OpeningKey } from '@/lib/before-opening'
+import { ActionButton } from '@/ui/admin/ActionButton'
+import { Icon } from '@/ui/Icon'
+import { toast } from '@/ui/Toast'
+import styles from './BeforeYouOpen.module.css'
+
+/** A group of the list. It opens as it started, and stays as its reader leaves it while its lines are done one by one. */
+export function Group({ label, state, startsOpen, children }: { label: string; state: string; startsOpen: boolean; children: ReactNode }) {
+  const [open] = useState(startsOpen)
+  return (
+    <details className={styles.group} open={open}>
+      <summary className={styles.summary}>
+        <Icon name="chevron-down" size={16} className={styles.mark} />
+        <h3 className={styles.groupTitle}>{label}</h3>
+        <span className={styles.count}>{state}</span>
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+const fields = (line: OpeningKey) => {
+  const form = new FormData()
+  form.set('line', line)
+  return form
+}
+
+/** Settles a line by hand, and takes that back: one button, so the keyboard keeps its place. */
+export function ConfirmLine({ line, title, label, confirmed }: { line: OpeningKey; title: string; label: string; confirmed: boolean }) {
+  return (
+    <ActionButton
+      variant="text"
+      label={confirmed ? 'Undo' : label}
+      hiddenText={` (${title})`}
+      pendingLabel="Saving"
+      hidden={{ line }}
+      action={confirmed ? reopenOpeningAction : confirmOpeningAction}
+      // The last line takes the whole list with it, and its Undo.
+      onDone={({ message = '' }) => toast({ message, action: confirmed ? undefined : { label: 'Undo', onClick: () => void reopenOpeningAction(null, fields(line)) } })}
+    />
+  )
+}

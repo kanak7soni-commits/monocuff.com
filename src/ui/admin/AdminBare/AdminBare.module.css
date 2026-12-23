@@ -1,0 +1,14 @@
+.bare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  width: 100%;
+  max-width: 420px;
+  margin: var(--s-4) auto 0;
+}
+
+@media (min-width: 768px) {
+  .bare {
+    margin-top: var(--s-8);
+  }
+}

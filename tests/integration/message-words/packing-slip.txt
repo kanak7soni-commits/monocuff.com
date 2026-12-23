@@ -1,0 +1,125 @@
+exchanges, an account, every item under the usual terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+exchanges, an account, every item not returnable
+The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+exchanges, an account, every item exchange only
+The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+exchanges, an account, every item on one of the other terms
+The items in this order can be returned or exchanged only as stated with each item in your order details. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+exchanges, an account, some items not returnable
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+exchanges, an account, some items exchange only
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+exchanges, an account, some items on each of the other terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+exchanges, a guest, every item under the usual terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+exchanges, a guest, every item not returnable
+The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+exchanges, a guest, every item exchange only
+The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+exchanges, a guest, every item on one of the other terms
+The items in this order can be returned or exchanged only as stated with each item in your order details. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+exchanges, a guest, some items not returnable
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+exchanges, a guest, some items exchange only
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+exchanges, a guest, some items on each of the other terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no exchanges, an account, every item under the usual terms
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no exchanges, an account, every item not returnable
+The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no exchanges, an account, every item exchange only
+The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no exchanges, an account, every item on one of the other terms
+The items in this order can be returned or exchanged only as stated with each item in your order details. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no exchanges, an account, some items not returnable
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no exchanges, an account, some items exchange only
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no exchanges, an account, some items on each of the other terms
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no exchanges, a guest, every item under the usual terms
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no exchanges, a guest, every item not returnable
+The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no exchanges, a guest, every item exchange only
+The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no exchanges, a guest, every item on one of the other terms
+The items in this order can be returned or exchanged only as stated with each item in your order details. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no exchanges, a guest, some items not returnable
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no exchanges, a guest, some items exchange only
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no exchanges, a guest, some items on each of the other terms
+If an item does not fit, you can return it within 15 days of delivery. Returns are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no WhatsApp, an account, every item under the usual terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no WhatsApp, an account, every item not returnable
+The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no WhatsApp, an account, every item exchange only
+The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no WhatsApp, an account, every item on one of the other terms
+The items in this order can be returned or exchanged only as stated with each item in your order details. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no WhatsApp, an account, some items not returnable
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no WhatsApp, an account, some items exchange only
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no WhatsApp, an account, some items on each of the other terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+no WhatsApp, a guest, every item under the usual terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. To request a return or exchange, please call customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no WhatsApp, a guest, every item not returnable
+The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no WhatsApp, a guest, every item exchange only
+The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return or exchange, please call customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no WhatsApp, a guest, every item on one of the other terms
+The items in this order can be returned or exchanged only as stated with each item in your order details. To request a return or exchange, please call customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no WhatsApp, a guest, some items not returnable
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no WhatsApp, a guest, some items exchange only
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+
+no WhatsApp, a guest, some items on each of the other terms
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.

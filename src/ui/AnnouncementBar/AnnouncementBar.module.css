@@ -1,0 +1,63 @@
+/* The line above the header, as on the Home board. */
+.bar {
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.long {
+  display: none;
+}
+
+.short {
+  padding: 8px 16px;
+  text-wrap: balance;
+}
+
+/* Phones: the whole line is the link, its target 44 px tall without changing the line. */
+.short a {
+  position: relative;
+  display: inline-block;
+  color: inherit;
+  text-decoration-color: var(--line);
+}
+
+.short a::after {
+  content: '';
+  position: absolute;
+  inset: -13px -16px;
+}
+
+@media (min-width: 768px) {
+  .long {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+    /* 34 px with the hairline under it, as on the Home board. */
+    min-height: 33px;
+    padding: 6px 16px;
+  }
+
+  .long a {
+    position: relative;
+    color: var(--ink);
+  }
+
+  .short {
+    display: none;
+  }
+}
+
+/* Tablets and other touch screens with the full text: a 44 px target for its link without changing the line. */
+@media (min-width: 768px) and (pointer: coarse) {
+  .long a::after {
+    content: '';
+    position: absolute;
+    inset: -13px -6px;
+  }
+}

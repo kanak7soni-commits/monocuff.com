@@ -1,0 +1,457 @@
+/*
+ * The product page (Product board from 1080 px, MProduct board on phones). Phones: the gallery
+ * runs to the edges, then the name, the buy box, delivery and the accordions. Tablets: the
+ * swiped gallery beside the buy box, held in view while the buy box scrolls. From 1080 px: the
+ * gallery grid and the buy box side by side (761 and 495 px at 1440), the breadcrumb above.
+ */
+/* Phones: the gallery starts right under the header (MProduct board). */
+.page {
+  padding-top: 0;
+  padding-bottom: var(--section-gap);
+}
+
+.crumbs {
+  display: none;
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.gallery {
+  margin-inline: calc(-1 * var(--gutter));
+}
+
+.buy {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+/* Name and price. */
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.headRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+}
+
+.phoneCrumbs {
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 44 px tall targets without moving the line: 20 px of text and 12 px above and below. */
+.phoneCrumbs a {
+  display: inline-block;
+  line-height: 20px;
+  padding-block: 12px;
+  margin-block: -12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.phoneCrumbs a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Never squeezed by the trail beside it, nor wider than most of the row. */
+.woven {
+  flex: none;
+  max-width: 60%;
+}
+
+.name {
+  font-size: var(--fs-product);
+  font-weight: var(--fw-heading);
+  line-height: 1.05;
+  letter-spacing: var(--tracking-heading);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.fabricLine {
+  display: block;
+  margin-top: 6px;
+  /* Regular italic under the SemiBold name, as on cards (STITCHFORD.md §2.4): 16 px on phones to 24 px. */
+  font-size: clamp(16px, 13.03px + 0.762vw, 24px);
+  font-style: italic;
+  font-weight: var(--fw-house);
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+.rating {
+  margin-top: 10px;
+}
+
+.priceBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.price {
+  align-self: flex-start;
+}
+
+.small {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* The offers that cover this item, in the thread's colour under its price. */
+.offers {
+  display: grid;
+  gap: 2px;
+}
+
+.offer {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--thread-text);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+/* Delivery, returns and the WhatsApp chat, between hairlines (Product board). */
+.service {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+}
+
+.serviceRow {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.serviceLine {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 14px;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.serviceIcon {
+  margin-top: 1px;
+}
+
+.serviceText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.serviceLink {
+  align-self: center;
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .serviceLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    margin-block: -10px;
+  }
+}
+
+/* The accordions. */
+.accordion a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+}
+
+.fabric {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* The satin care label: wordmark, fibres, origin. */
+.satin {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: 136px;
+  padding: 16px 10px 18px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.satinMark {
+  --wordmark-height: 18px;
+  --wordmark-room: 114px;
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
+}
+
+.satinLine {
+  display: inline;
+}
+
+.fabricText {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+}
+
+.facts dt,
+.measure dt,
+.details dt {
+  color: var(--ink-muted);
+}
+
+/* Composition above Fabric details, when Fabric details names no percentages. */
+.fabricLines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.care {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-small);
+}
+
+.measures {
+  display: grid;
+  gap: 6px;
+}
+
+.measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.measure dd {
+  text-align: right;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  line-height: 1.5;
+}
+
+.details dt {
+  font-size: var(--fs-small);
+}
+
+/*
+ * Complete the look and You may also like: on phones two-column grids of compact cards, as on the
+ * MProduct board, not sideways scrollers.
+ */
+.rail {
+  padding-top: var(--section-gap);
+}
+
+.railHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.h2 {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.lookHead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.railNote {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.railLink {
+  font-size: var(--fs-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A 44 px target on touch screens without changing the line, as the breadcrumbs do. */
+@media (pointer: coarse) {
+  .railLink {
+    position: relative;
+  }
+
+  .railLink::after {
+    content: '';
+    position: absolute;
+    inset: -11px -4px;
+  }
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-top: 20px;
+  }
+
+  /* The trail sits above the gallery from 768 px; phones show it beside the woven label. */
+  .crumbs {
+    display: flex;
+    margin: 0 0 20px;
+  }
+
+  .gallery {
+    margin-inline: 0;
+  }
+
+  .layout {
+    gap: 40px;
+  }
+
+  .headRow {
+    justify-content: flex-start;
+  }
+
+  .phoneCrumbs {
+    display: none;
+  }
+
+  .head {
+    gap: 16px;
+  }
+
+  .fabricLine {
+    margin-top: 10px;
+  }
+
+  .priceBlock {
+    margin-top: 12px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  /* The columns are the grid's own, so the gallery has its width before the buy box has arrived. */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    align-items: start;
+    gap: 32px;
+  }
+
+  .gallery {
+    position: sticky;
+    top: 24px;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1080px) {
+  .page {
+    padding-top: 0;
+  }
+
+  .crumbs {
+    margin: 24px 0;
+  }
+
+  /* As on tablets, the grid holds the buy box's column from the start: nothing moves as it streams in. */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 761fr) minmax(340px, 495fr);
+    align-items: start;
+    gap: 56px;
+  }
+
+  .gallery {
+    min-width: 0;
+  }
+
+  .name {
+    line-height: 1.02;
+    letter-spacing: -0.015em;
+  }
+
+  /* Complete the look: the heading in the first of four columns, three cards beside it. */
+  .look {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px 20px;
+  }
+
+  /* Four to a row, 20 px apart, in both rails (Product board). */
+  .page .railGrid {
+    column-gap: 20px;
+  }
+
+  .lookHead {
+    gap: 14px;
+    margin-bottom: 0;
+    padding-right: 24px;
+  }
+
+  .look .railGrid {
+    grid-column: 2 / -1;
+  }
+
+  .railHead {
+    margin-bottom: 28px;
+  }
+}

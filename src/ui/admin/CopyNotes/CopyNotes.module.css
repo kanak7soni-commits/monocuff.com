@@ -1,0 +1,21 @@
+.notes {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.lead {
+  margin-top: var(--s-1);
+}
+
+.list {
+  margin: var(--s-2) 0 0;
+  padding-inline-start: var(--s-4);
+}
+
+.list li + li {
+  margin-top: var(--s-1);
+}
+
+.where {
+  font-weight: 600;
+}

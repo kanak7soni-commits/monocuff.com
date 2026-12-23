@@ -1,0 +1,394 @@
+import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
+import { piecesInSentence } from '@/lib/order-summary'
+import { returnRefundTiming } from '@/lib/refund-account'
+import { refundCall, refundDestination as accountDestination, refundWithin } from '@/lib/refunds'
+import { courierInSentence, type ParcelCourier } from '@/lib/courier'
+import { courierChargeSentence, sentenceCase } from '@/lib/return-terms'
+import { returnAddress } from '@/lib/site/parcels'
+import type { AccountReturn } from '@/server/account'
+import { getSettings } from '@/server/site'
+import { Typeset } from '@/ui/Typeset'
+import { formatMobile } from '@/server/auth'
+import { RefundAccount } from './RefundAccount'
+import { Amount, refundDestination } from './shared'
+import styles from './overview.module.css'
+
+type Step = { label: string; when: string | null; state: 'done' | 'current' | 'upcoming' }
+
+/** What the store promises about returns now (Settings, Policies), and its name for "your Stitchford credit". */
+interface Promised {
+  /** "between 10 am and 6 pm" */
+  pickupHours: string
+  /** "5 to 7 working days" */
+  refundWindow: string
+  /** "3 working days", to a UPI ID or the UPI account paid from. */
+  fastRefundWindow: string
+  returnCheckDays: number
+  storeName: string
+  /** Where customers send a return themselves (src/lib/site/parcels.ts), and the courier's receipt. */
+  returnTo: string
+  careEmail: string
+}
+
+/** The step that is the latest update, by status: the pickup (booked or made), the return received, the refund. */
+const LATEST = { requested: 0, pickup_scheduled: 0, picked_up: 0, received: 1, refunded: 2, exchanged: 2, closed: 2, cancelled: 0 } as const
+
+/** How soon this return's refund arrives, by where it goes. */
+const withinOf = (ret: AccountReturn, p: Promised) => refundWithin(returnRefundTiming(ret.refundAccount, ret.paidWith?.method), p)
+
+/** Checked, with no refund due: every item is exchanged or was not accepted. */
+const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || (ret.status === 'received' && ret.refundAmount === 0)
+const refusedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.accepted === false)
+
+/** A stored day, "2026-10-20", as a date to write out. */
+function dayOf(date: string | null): Date | null {
+  return date ? new Date(`${date}T12:00:00+05:30`) : null
+}
+
+/** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt", for the middle of a sentence. */
+function items(lines: AccountReturn['lines']): string {
+  return piecesInSentence(lines.map((l) => l.named))
+}
+
+/** Once the parcel has left the customer: collected, or received when they sent it themselves. */
+const collectedBy = (status: AccountReturn['status']) => status !== 'requested' && status !== 'pickup_scheduled' && status !== 'cancelled'
+
+/** "Size M", "New sizes": what an exchange sends. */
+function newSizeLabel(ret: AccountReturn): string {
+  const sizes = ret.lines.filter((l) => l.accepted !== false).map((l) => l.exchangeSize).filter(Boolean)
+  return sizes.length === 1 ? `Size ${sizes[0]}` : 'New sizes'
+}
+
+function steps(ret: AccountReturn, p: Promised): Step[] {
+  const collected = collectedBy(ret.status)
+  const pickup = dayOf(ret.pickupDate)
+  const collectedOn = dayOf(ret.collectedOn)
+  const first: Omit<Step, 'state'> =
+    ret.sentBy === 'customer'
+      ? { label: 'Return booked', when: collected ? null : ret.parcel.carrier ? 'Your parcel is on its way to us' : 'Send the parcel by courier' }
+      : collected
+        ? { label: 'Picked up', when: collectedOn ? formatDayMonth(collectedOn) : null }
+        : { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null }
+  const inOrder = (list: Omit<Step, 'state'>[], current: number): Step[] => list.map((s, i) => ({ ...s, state: i < current ? 'done' : i === current ? 'current' : 'upcoming' }))
+
+  if (ret.status === 'closed') {
+    const back = ret.sentBack
+    return inOrder([first, { label: 'Return received', when: null }, back ? { label: 'Sent back to you', when: formatDayMonth(back.at) } : { label: 'Return closed', when: null }], 2)
+  }
+  const refused = refusedLines(ret).length > 0
+  if (noRefund(ret) && (ret.resolution === 'refund' || refused)) {
+    // What is sent to the customer, the parcels already on their way first.
+    const parcels = [
+      ...(ret.lines.some((l) => l.exchangeSize && l.accepted !== false) && ret.exchangeAt === 'after' ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? dayOf(ret.newSize.sentOn) : null }] : []),
+      ...(refused && !ret.notWanted ? [{ label: 'Sent back to you', at: ret.sentBack?.at ?? null }] : []),
+    ].sort((a, b) => Number(!a.at) - Number(!b.at))
+    return inOrder([first, { label: 'Return received', when: null }, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatDayMonth(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
+  }
+  if (ret.resolution === 'exchange') {
+    if (ret.exchangeAt === 'after') {
+      const wait = collected ? null : `After ${ret.sentBy === 'customer' ? 'we receive your parcel' : 'the pickup'}`
+      const sent = { label: `${newSizeLabel(ret)} dispatched`, when: ret.newSize ? formatDayMonth(dayOf(ret.newSize.sentOn)!) : wait }
+      return inOrder([first, sent], ret.newSize ? 1 : 0)
+    }
+    // Once the item has been picked up, the new size is with the customer: the courier delivers it at the pickup.
+    return inOrder([first, { label: `${newSizeLabel(ret)} delivered`, when: 'At the time of pickup' }], collected ? 1 : 0)
+  }
+  return inOrder(
+    [
+      first,
+      { label: 'Return received', when: null },
+      { label: 'Refund issued', when: ret.refundedAt ? formatDayMonth(ret.refundedAt) : null },
+      {
+        label: 'Refund credited',
+        when: ret.refundExpectedBy ? `By ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : sentenceCase(withinOf(ret, p)),
+      },
+    ],
+    LATEST[ret.status],
+  )
+}
+
+function heading(ret: AccountReturn): string {
+  if (ret.status === 'closed') return ret.sentBack ? 'Your items are on their way back to you' : 'Your return is closed'
+  if (ret.resolution === 'exchange' || ret.status === 'exchanged') {
+    if (ret.exchangeAt === 'after') return ret.newSize ? 'Your exchange has been dispatched' : ret.status === 'received' ? 'We have received your parcel' : 'Your exchange is booked'
+    return collectedBy(ret.status) ? 'Your exchange is complete' : 'Your exchange is booked'
+  }
+  switch (ret.status) {
+    case 'picked_up':
+      return 'Your return is on its way to us'
+    case 'received':
+      return ret.refundAmount > 0 ? 'We have received your return' : 'We have checked your return'
+    case 'refunded':
+      return 'Your refund has been issued'
+    default:
+      return ret.sentBy === 'customer' ? 'Your return is booked' : 'Your pickup is booked'
+  }
+}
+
+/** "with Blue Dart, AWB 77312045881", with a link to the courier's own tracking page when it has one. */
+function Parcel({ parcel }: { parcel: ParcelCourier }) {
+  if (!parcel.carrier) return null
+  return (
+    <>
+      {' '}
+      with {courierInSentence(parcel.carrier)}
+      {parcel.awb ? (
+        <>
+          , AWB <span className="num">{parcel.awb}</span>
+        </>
+      ) : null}
+      {parcel.trackingUrl ? (
+        <>
+          {' '}
+          (<a href={parcel.trackingUrl}>track the parcel</a>)
+        </>
+      ) : null}
+    </>
+  )
+}
+
+/** The new size of an exchange that is sent on its own: on its way, or when it will be. */
+function NewSize({ ret }: { ret: AccountReturn }) {
+  if (ret.exchangeAt !== 'after' || !ret.lines.some((l) => l.exchangeSize && l.accepted !== false)) return null
+  const sizes = newSizeLabel(ret).replace(/^S/, 's').replace(/^New sizes/, 'your new sizes')
+  if (ret.newSize) {
+    return (
+      <>
+        {' '}
+        We dispatched {sizes} on {formatDayMonth(dayOf(ret.newSize.sentOn)!)}
+        <Parcel parcel={ret.newSize.parcel} />.
+      </>
+    )
+  }
+  if (collectedBy(ret.status)) return <> We will dispatch {sizes} and send you the tracking details.</>
+  return <> We will dispatch {sizes} once {ret.sentBy === 'customer' ? 'we have received your parcel' : 'the courier has collected your parcel'}.</>
+}
+
+/** The new size the courier hands over when it collects a return of which another item is refunded: "the Oxford Shirt in size XL", "your new sizes". */
+function newAtPickup(ret: AccountReturn): string | null {
+  const lines = ret.exchangeAt === 'pickup' ? ret.lines.filter((l) => l.exchangeSize && l.accepted !== false) : []
+  return lines.length > 1 ? 'your new sizes' : lines[0] ? `${piecesInSentence([lines[0].name])} in size ${lines[0].exchangeSize}` : null
+}
+
+/** The customer's own courier, paid back apart from the refund. */
+function CourierPaid({ ret }: { ret: AccountReturn }) {
+  if (ret.courierPaid === null) return null
+  return (
+    <>
+      {' '}
+      We have reimbursed your courier charge of <Amount value={ret.courierPaid} />.
+    </>
+  )
+}
+
+/** Items not accepted, each with the reason given to the customer, and the parcel they are sent back in. */
+function Refused({ ret }: { ret: AccountReturn }) {
+  const refused = refusedLines(ret)
+  if (!refused.length) return null
+  return (
+    <>
+      {refused.map((l) => (
+        <span key={l.orderLineId}>
+          {' '}
+          We could not accept {items([l])}
+          {l.refusal ? (
+            <>
+              : <Typeset text={sentence(l.refusal)} />
+            </>
+          ) : (
+            '.'
+          )}
+        </span>
+      ))}
+      {ret.sentBack && ret.status !== 'closed' ? (
+        <>
+          {' '}
+          We dispatched {refused.length > 1 ? 'them' : 'it'} back to you on {formatDayMonth(ret.sentBack.at)}
+          <Parcel parcel={ret.sentBack.parcel} />.
+        </>
+      ) : null}
+    </>
+  )
+}
+
+const sentence = (words: string) => (/[.!?]$/.test(words.trim()) ? words.trim() : `${words.trim()}.`)
+
+function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
+  const to = ret.refundAccount ? accountDestination({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null }) : refundDestination(ret.paidWith, ret.refundTo, p.storeName)
+  const pickup = dayOf(ret.pickupDate)
+  const collectedOn = dayOf(ret.collectedOn)
+  const accepted = ret.lines.filter((l) => l.accepted !== false)
+  const refunded = ret.lines.filter((l) => l.inRefund)
+  const refundNow = ret.refundAmount - ret.refundedBefore
+  const what = items(ret.status === 'received' || ret.status === 'refunded' ? (refunded.length ? refunded : ret.lines) : ret.status === 'exchanged' ? accepted : ret.lines)
+  const checkTime = `${p.returnCheckDays} working ${p.returnCheckDays === 1 ? 'day' : 'days'}`
+  const many = ret.lines.length > 1
+  if (ret.status === 'closed') {
+    return (
+      <>
+        {ret.sentBack ? (
+          <>
+            We dispatched {many ? 'the items' : 'the item'} back to you on {formatDayMonth(ret.sentBack.at)}
+            <Parcel parcel={ret.sentBack.parcel} />.
+          </>
+        ) : (
+          <>Your return has been completed. No further action is needed.</>
+        )}
+        <Refused ret={ret} />
+      </>
+    )
+  }
+  if (ret.resolution === 'exchange' && ret.exchangeAt === 'pickup' && !refusedLines(ret).length) {
+    return collectedBy(ret.status) ? (
+      <>
+        The courier collected {items(ret.lines)}
+        {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''} and delivered the new {many ? 'sizes' : 'size'}.
+      </>
+    ) : (
+      <>
+        The courier will collect {what}
+        {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours},` : ''} and deliver the new {many ? 'sizes' : 'size'} at the same time.
+        Exchanges are free.
+      </>
+    )
+  }
+  const refund = ret.resolution === 'refund' && ret.refundAmount > 0
+  // An amount for some of the items, the others being exchanged, names what it is for.
+  const refundFor = refunded.length && refunded.length < ret.lines.length ? ` for ${items(refunded)}` : ''
+  const handedOver = newAtPickup(ret)
+  const then = refund ? (
+    <>
+      {' '}
+      We check returns within {checkTime} of receiving them, and will then refund <Amount value={ret.refundAmount} />
+      {refundFor} to {to}.
+    </>
+  ) : null
+  // One item refunded after the others: each amount beside its own items.
+  const before = ret.refundedBefore ? (
+    <>
+      {' '}
+      We have already refunded <Amount value={ret.refundedBefore} /> for {items(accepted.filter((l) => !l.exchangeSize && !l.inRefund))}.
+    </>
+  ) : null
+  switch (ret.status) {
+    case 'refunded':
+      return (
+        <>
+          We have refunded <Amount value={refundNow} /> for {what}. It will reach {to}{' '}
+          {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : withinOf(ret, p)}.{before}
+          <CourierPaid ret={ret} />
+          <Refused ret={ret} />
+          <NewSize ret={ret} />
+        </>
+      )
+    case 'received':
+      return (
+        <>
+          {before ? (
+            <>
+              We will refund <Amount value={refundNow} /> for {what} to {to}.{before}
+            </>
+          ) : refund ? (
+            <>
+              We are checking {what} and will issue your refund of <Amount value={ret.refundAmount} /> to {to} within {checkTime} of receiving{' '}
+              {refunded.length > 1 ? 'them' : 'it'}.
+            </>
+          ) : (
+            <>We have received your parcel.</>
+          )}
+          <CourierPaid ret={ret} />
+          <Refused ret={ret} />
+          <NewSize ret={ret} />
+        </>
+      )
+    case 'picked_up':
+      return (
+        <>
+          The courier collected {what}
+          {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''}
+          {handedOver ? ` and delivered ${handedOver}` : ''}.{then}
+          <NewSize ret={ret} />
+        </>
+      )
+    case 'exchanged':
+      return (
+        <>
+          We have received {what}.<NewSize ret={ret} />
+          <CourierPaid ret={ret} />
+          <Refused ret={ret} />
+        </>
+      )
+    default:
+      return (
+        <>
+          {ret.sentBy === 'customer' ? (
+            <>
+              {ret.parcel.carrier ? (
+                <>
+                  Your parcel is on its way to us
+                  <Parcel parcel={ret.parcel} />.
+                </>
+              ) : (
+                <>
+                  Please send {what} by tracked courier to {p.returnTo}, with return number <span className="unbroken">{ret.number}</span> inside the parcel.
+                </>
+              )}{' '}
+              <Typeset text={courierChargeSentence(ret.courierCharge, p.careEmail)} />
+            </>
+          ) : (
+            <>
+              The courier will collect {what}
+              {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours}${handedOver ? ',' : ''}` : ''}
+              {handedOver ? ` and deliver ${handedOver} at the same time` : ''}.
+            </>
+          )}
+          {then}
+          <NewSize ret={ret} />
+        </>
+      )
+  }
+}
+
+const spoken = { done: 'completed', current: 'latest update', upcoming: 'to come' } as const
+
+/**
+ * A return in progress (Account board, "Your refund has been issued"): what happens and when, and
+ * the steps with a selvedge bar under each one completed.
+ */
+export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountReturn; headingLevel?: 2 | 3 }) {
+  const id = `return-${ret.number}`
+  const Heading = `h${headingLevel}` as const
+  const settings = await getSettings()
+  const p: Promised = { ...settings.policies.promises, storeName: settings.store.name, returnTo: returnAddress(settings), careEmail: settings.contact.clientServices.email }
+  const list = steps(ret, p)
+  return (
+    <section aria-labelledby={id} className={styles.refund}>
+      <div className={styles.refundText}>
+        <p className={styles.kicker}>
+          Return <span className="unbroken">{ret.number}</span> from order <span className="unbroken">{ret.orderNumber}</span>
+        </p>
+        <Heading id={id} className={styles.h2}>
+          {heading(ret)}
+        </Heading>
+        <p className={styles.body}>
+          <Summary ret={ret} p={p} />
+        </p>
+        {ret.takesAccount ? <RefundAccount returnNumber={ret.number} given={ret.refundAccount !== null} call={refundCall(formatMobile(ret.mobile))} /> : null}
+      </div>
+      <ol aria-label="Return progress" className={list.length === 4 ? styles.progress : `${styles.progress} ${list.length === 2 ? styles.progressTwo : styles.progressThree}`}>
+        {list.map((step) => (
+          <li key={step.label} className={styles[`step_${step.state}`]} aria-current={step.state === 'current' ? 'step' : undefined}>
+            <span className={styles.stepBar} aria-hidden="true" />
+            <span className={styles.stepText}>
+              <span className={styles.stepLabel}>
+                {step.label}
+                <span className="visually-hidden">, {spoken[step.state]}</span>
+              </span>
+              {step.when ? <span className={styles.stepWhen}>{step.when}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}

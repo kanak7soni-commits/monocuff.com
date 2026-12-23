@@ -1,0 +1,56 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { setOrderWhatsappAction } from '@/app/actions/order-updates'
+import { Button } from '@/ui/Button'
+import { Icon } from '@/ui/Icon'
+import styles from './order.module.css'
+
+/**
+ * For an order placed without WhatsApp updates: the offer to send the tracking number and the
+ * delivery code there instead of by SMS, or as well as by email while no SMS is sent
+ * (setOrderWhatsappAction), answered in place.
+ */
+export function WhatsappUpdates({ orderNumber, mobile, codeUsed, sms }: { orderNumber: string; mobile: string; codeUsed: boolean; sms: boolean }) {
+  const [done, setDone] = useState(false)
+  const sent = codeUsed ? 'tracking number and delivery code' : 'tracking number'
+  const [error, setError] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+
+  function turnOn() {
+    setError(null)
+    start(async () => {
+      const result = await setOrderWhatsappAction(orderNumber, true).catch(() => null)
+      if (result?.ok) setDone(true)
+      else setError(result && !result.ok ? result.message : 'We could not update your preference. Please try again.')
+    })
+  }
+
+  return (
+    <section aria-labelledby="whatsapp-h" className={styles.whatsapp}>
+      <Icon name="whatsapp" size={20} className={styles.whatsappIcon} />
+      <div className={styles.whatsappBody}>
+        <h2 id="whatsapp-h" className={styles.smallHeading}>
+          Delivery updates on WhatsApp
+        </h2>
+        <p role="status" className={styles.muted}>
+          {done
+            ? `We will send your ${sent} to ${mobile} on WhatsApp.`
+            : sms
+              ? `We will send your ${sent} to ${mobile} by SMS. You can choose to receive updates on WhatsApp instead.`
+              : `You can also receive your ${sent} on WhatsApp at ${mobile}.`}
+        </p>
+        {error ? (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        ) : null}
+        {done ? null : (
+          <Button variant="secondary" onClick={turnOn} loading={pending} loadingLabel="Saving" className={styles.whatsappButton}>
+            Send updates on WhatsApp
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}

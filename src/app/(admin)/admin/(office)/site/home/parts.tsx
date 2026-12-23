@@ -1,0 +1,208 @@
+'use client'
+
+import Link from 'next/link'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { headlineWords, journalBand, splitHeadline } from '@/lib/site/home'
+import type { Side } from '@/lib/sides'
+import type { StoryChoice } from '@/server/admin/site/home-editors'
+import { RepeatList } from '@/ui/admin/RepeatList'
+import { ChalkUnderline } from '@/ui/ChalkUnderline'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { Select } from '@/ui/Select'
+import styles from './editor.module.css'
+
+/*
+ * The pieces the home page's and collections' editors share (Site, Home page; Site, Collections):
+ * a part of the page with its heading, the
+ * "While the shop sells men’s clothing only" disclosure, the chalk-marked word, the journal section's stories
+ * and a search result's likeness.
+ */
+
+/** A part of the page, in the order the shop shows it: a hairline above, its heading and what it does. */
+export function Part({ id, title, hint, children }: { id: string; title: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={styles.part} aria-labelledby={id}>
+      <div className={styles.partHead}>
+        <h2 id={id} className={styles.partTitle}>
+          {title}
+        </h2>
+        {hint ? <p className={styles.partHint}>{hint}</p> : null}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * "While the shop sells men’s clothing only": words or a link used instead of the main ones while the shop
+ * sells only this side. The shop sells men's clothing only and starts with no such words, so it is
+ * offered only where words stored before are there (or a problem), to read, change or clear them:
+ * with one side open, they are what the shop shows. Opens itself when shown.
+ */
+export function OneSideDisclosure({ side, what, written, problem, children }: { side: Side; what: string; written: boolean; problem?: boolean; children: ReactNode }) {
+  const id = useId()
+  const [open, setOpen] = useState(written || Boolean(problem))
+  if (problem && !open) setOpen(true)
+  if (!written && !problem) return null
+  const only = side === 'men' ? 'men’s clothing only' : 'women’s clothing only'
+  return (
+    <div className={styles.oneSide}>
+      <button type="button" className={styles.disclosure} aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)}>
+        <Icon name="chevron-down" size={16} className={open ? styles.chevronOpen : styles.chevron} />
+        <span className={styles.disclosureName}>While the shop sells {only}</span>
+        <span className={styles.disclosureLine}>{written ? `Replacement ${what} added.` : `Uses the main ${what}.`}</span>
+      </button>
+      {open ? (
+        <div id={`${id}-body`} className={styles.oneSideBody}>
+          {children}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The underlined word of the headline: one of the headline's words, or none, chosen as a
+ * radio button (arrow keys move between them), with the headline drawn as the shop marks it.
+ */
+export function ChalkChoice({ text, value, onChange, error, disabled }: { text: string; value: string; onChange: (word: string) => void; error?: string; disabled?: boolean }) {
+  const id = useId()
+  const words = headlineWords(text)
+  const missing = value && !words.includes(value)
+  const problem = error ?? (missing ? `“${value}” is no longer in the headline. Choose another word to underline.` : undefined)
+  return (
+    <fieldset className={styles.chalk} aria-describedby={problem ? `${id}-problem` : `${id}-hint`}>
+      <legend className={styles.chalkLegend}>Underlined word</legend>
+      <p id={`${id}-hint`} className={styles.note}>
+        Choose a word from the headline to underline, or choose None.
+      </p>
+      <div className={styles.words}>
+        {words.map((word) => (
+          <label key={word} className={styles.word}>
+            <input type="radio" name={`${id}-chalk`} value={word} checked={value === word} disabled={disabled} onChange={() => onChange(word)} />
+            {word}
+          </label>
+        ))}
+        <label className={`${styles.word} ${styles.noWord}`}>
+          <input type="radio" name={`${id}-chalk`} value="" checked={!value} disabled={disabled} onChange={() => onChange('')} />
+          None
+        </label>
+      </div>
+      {problem ? (
+        <p id={`${id}-problem`} className={styles.problem} role="alert">
+          <Icon name="alert" size={16} /> {problem}
+        </p>
+      ) : null}
+    </fieldset>
+  )
+}
+
+/** The headline as the shop sets it, its chosen word with the shop's own chalk mark. */
+export function HeadlinePreview({ text, chalk }: { text: string; chalk: string }) {
+  const parts = splitHeadline(text, chalk)
+  return (
+    <p className={styles.preview} aria-hidden="true">
+      {parts ? (
+        <>
+          {parts.before}
+          <ChalkUnderline>{parts.word}</ChalkUnderline>
+          {parts.after}
+        </>
+      ) : (
+        text
+      )}
+    </p>
+  )
+}
+
+/** "Shown now: “A”, then “B”, “C” and “D”." */
+function bandSentence(lead: StoryChoice | null, rows: readonly StoryChoice[]): string {
+  if (!lead) return 'This section is hidden because no stories are published.'
+  const quoted = rows.map((s) => `“${s.title}”`)
+  const rest = quoted.length === 0 ? ', at full width' : `, then ${quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`}`
+  return `Shown now: “${lead.title}”${rest}.`
+}
+
+/**
+ * Which stories the journal section shows: the newest (the newest story for this side, or for both,
+ * leads) or chosen stories, in order, up to the number the section shows. The stories offered are those on the journal
+ * now; the line under the choice says what the section will show, worked out as the shop does.
+ */
+export function JournalPicks({ side, value, count, onChange, stories, errors, disabled }: { side: Side; value: readonly string[]; count: number; onChange: (slugs: string[], order: number[]) => void; stories: readonly StoryChoice[]; errors: Record<string, string>; disabled?: boolean }) {
+  const id = useId()
+  const remembered = useRef<string[]>([])
+  const choosing = value.length > 0
+  const { lead, rows } = journalBand(value, stories, side, count)
+  const titleOf = (slug: string) => stories.find((s) => s.slug === slug)?.title ?? slug
+  const listError = errors.journal
+
+  function choose(next: boolean) {
+    if (next === choosing) return
+    if (next) {
+      // Start from what the section shows now, so the order can simply be changed.
+      const start = remembered.current.length ? remembered.current : [lead, ...rows].filter((s): s is StoryChoice => Boolean(s)).map((s) => s.slug)
+      onChange(start, start.map(() => -1))
+    } else {
+      remembered.current = [...value]
+      onChange([], [])
+    }
+  }
+
+  return (
+    <div className={styles.group}>
+      <fieldset className={styles.choices}>
+        <legend className={styles.chalkLegend}>Stories to show</legend>
+        <label className={styles.choice}>
+          <input type="radio" name={`${id}-mode`} checked={!choosing} disabled={disabled} onChange={() => choose(false)} />
+          <span className={styles.choiceText}>
+            <span>Newest stories</span>
+            <span className={styles.choiceHint}>The newest story is the main one. The section updates as new stories are published.</span>
+          </span>
+        </label>
+        <label className={styles.choice}>
+          <input type="radio" name={`${id}-mode`} checked={choosing} disabled={disabled || stories.length === 0} onChange={() => choose(true)} />
+          <span className={styles.choiceText}>
+            <span>Choose stories</span>
+            <span className={styles.choiceHint}>In order, with the main story first. The newest stories fill any places left, and replace a story that is unpublished.</span>
+          </span>
+        </label>
+      </fieldset>
+      {choosing ? (
+        <RepeatList<string>
+          legend="Chosen stories"
+          items={value}
+          onChange={onChange}
+          itemLabel={(slug, index) => (slug ? titleOf(slug) : `Story ${index + 1}`)}
+          newItem={() => stories.find((s) => !value.includes(s.slug))?.slug ?? ''}
+          addLabel="Add story"
+          max={Math.min(count, stories.length)}
+          min={1}
+          error={listError}
+          render={(slug, index, update) => (
+            <Field id={`${id}-story-${index}`} label={index === 0 ? 'Main story' : `Story ${index + 1}`} error={errors[`journal.${index}`]}>
+              {(p) => (
+                <Select {...p} value={slug} onChange={(e) => update(e.target.value)}>
+                  {stories.some((s) => s.slug === slug) ? null : <option value={slug}>{slug ? `${slug} (not published)` : 'Choose story'}</option>}
+                  {stories.map((s) => (
+                    <option key={s.slug} value={s.slug} disabled={s.slug !== slug && value.includes(s.slug)}>
+                      {s.title}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
+        />
+      ) : null}
+      <p className={styles.shows} aria-live="polite">
+        {bandSentence(lead, rows)}
+      </p>
+    </div>
+  )
+}
+
+/** A link to another editor, opened in this tab (the DraftBar warns first when something is not saved). */
+export function EditorLink({ href, children }: { href: string; children: ReactNode }) {
+  return <Link href={href}>{children}</Link>
+}

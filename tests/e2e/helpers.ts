@@ -1,0 +1,223 @@
+import { expect, type Browser, type Locator, type Page } from '@playwright/test'
+import postgres from 'postgres'
+
+const sql = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+
+/** The latest one-time code sent to a mobile number (E.164) or an email address (read from the message outbox). */
+export async function latestCode(recipient: string): Promise<string> {
+  for (let i = 0; i < 20; i++) {
+    const rows = await sql<{ body: string }[]>`select body from outbox where recipient = ${recipient} and template = 'sign-in-code' order by created_at desc limit 1`
+    const code = rows[0]?.body.match(/\d{6}/)?.[0]
+    if (code) return code
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error(`No sign-in code for ${recipient}`)
+}
+
+/**
+ * Forgets how many sign-in codes have been asked for from each browser and network address
+ * (src/server/rate-limit.ts). Every test browser shares this machine's address, so a full run
+ * asks for more codes in an hour than a household could; each test starts from a clean count.
+ * The limits for each mobile number are kept in otp_challenges and still apply.
+ */
+export async function forgetSignInCodeLimits() {
+  await sql`delete from rate_limit_hits where bucket like 'sign-in-code:%'`
+}
+
+/**
+ * Forgets the Notify me requests still waiting for a contact, so the next request is a new one and
+ * is confirmed by a message (a repeated request is answered in place but not confirmed again). Both
+ * projects ask with the same address in one database, and a restock between them can leave one
+ * request answered and another waiting.
+ */
+export async function forgetNotifyRequests(contact: string) {
+  await sql`delete from notify_requests where contact = ${contact} and notified_at is null`
+}
+
+/** The newest message of one kind sent to a mobile number (E.164) or an email address. */
+export async function latestMessage(recipient: string, template: string): Promise<{ subject: string | null; body: string }> {
+  for (let i = 0; i < 20; i++) {
+    const rows = await sql<{ subject: string | null; body: string }[]>`select subject, body from outbox where recipient = ${recipient} and template = ${template} order by created_at desc limit 1`
+    if (rows[0]) return rows[0]
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error(`No ${template} message for ${recipient}`)
+}
+
+/** The stock of a size, in the colour named or the product's first colour. */
+export async function stockOf(productSlug: string, size: string, colour?: string): Promise<number> {
+  const rows = colour
+    ? await sql<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id where p.slug = ${productSlug} and v.size = ${size} and c.name = ${colour} limit 1`
+    : await sql<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id where p.slug = ${productSlug} and v.size = ${size} order by v.colour_id limit 1`
+  return rows[0]?.stock ?? 0
+}
+
+const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
+
+/** The house copy rules (design/DESIGN.md §12–13) that can be read off a rendered page. */
+const COPY_RULES: [RegExp, string][] = [
+  [/\$\s?\d|\bRs\.?\s?\d|\bINR\s?\d/, 'amount not written as ₹'],
+  [/₹\s\d/, 'space after ₹'],
+  [/·/, 'middot string'],
+  [/\w!(\s|$)/, 'exclamation mark'],
+  [/\b(lorem|placeholder|TODO|undefined|NaN|null)\b|\[object /i, 'placeholder or leaked value'],
+  [/\[[A-Z ]{3,}\]|\{\{|\}\}/, 'template variable'],
+  [/\b(click|tap) here\b|\bselected\b|\btoggle\b/i, 'interface word'],
+  [/\b(basket|cart)\b/i, 'glossary: Bag'],
+  [/\blog ?(in|out)\b/i, 'glossary: Sign in'],
+  [/\b(shipping|ships)\b/i, 'glossary: Delivery'],
+  [/\b\d{1,2}(am|pm)\b/i, 'time without a space ("10 am")'],
+  [new RegExp(`\\b(${MONTHS}) \\d{1,2}\\b(?!,? \\d{4})`), 'date in the American order'],
+  [/\b(color|favorite|center|gray|catalog|canceled|organize|customize)\b/i, 'American spelling'],
+  [/\b(Add|Remove|of|to|and|with|for|about|from|in|on) The [A-Z][a-z]/, 'product name mid-sentence ("the Oxford Shirt")'],
+  [/\b1 (items|colours|results|tries|seconds|minutes|days|addresses)\b|\b(0|[2-9]|\d{2,}) (item|colour|result|try|second|minute|day)\b(?![-’'])/, 'plural that does not match its number'],
+  [/\btext message\b/i, 'glossary: SMS'],
+  [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],
+  [/\b\d ft 0 in\b/, 'height: "6 ft (183 cm)", not "6 ft 0 in"'],
+]
+
+/**
+ * No customer-facing page may show these, in its text, in the names a screen reader announces, or
+ * in the title and description that search results and link previews show.
+ */
+export async function expectProfessionalCopy(page: Page) {
+  const text = await page.locator('body').innerText()
+  const names = await page.evaluate(() => [
+    ...[...document.querySelectorAll('[aria-label], img[alt], [title]:not(title)')].map(
+      (el) => el.getAttribute('aria-label') ?? el.getAttribute('alt') ?? el.getAttribute('title') ?? '',
+    ),
+    document.title,
+    ...[...document.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"]')].map(
+      (el) => el.getAttribute('content') ?? '',
+    ),
+  ])
+  for (const [pattern, rule] of COPY_RULES) {
+    expect(text, rule).not.toMatch(pattern)
+    expect(names.filter((n) => pattern.test(n)), rule).toEqual([])
+  }
+}
+
+/** The rails and bands of cards on the shop's pages, by the id of their heading. */
+export const RAILS = ['complete-the-look', 'you-may-also-like', 'home-fabric', 'home-new', 'shop-the-story', 'fabric-others'] as const
+
+/** Nothing scrolls sideways. */
+export async function expectNoOverflow(page: Page, where: string) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow, `${where} scrolls sideways`).toBeLessThanOrEqual(0)
+}
+
+/**
+ * The band's last row of cards reaches the band's right edge, or sits beside the band's words (a
+ * designed short form): no empty column is left at the right. Cards are the list items with a
+ * photograph; Read next and the heading are not cards.
+ */
+export async function expectNoEmptyColumn(band: Locator, where: string) {
+  if (!(await band.count())) return
+  const result = await band.first().evaluate((section) => {
+    const box = section.getBoundingClientRect()
+    const right = box.right - parseFloat(getComputedStyle(section).paddingRight)
+    const cards = [...section.querySelectorAll('li')]
+      .filter((li) => li.querySelector('img') && !li.closest('aside'))
+      .map((li) => li.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+    if (!cards.length) return null
+    const lastTop = Math.max(...cards.map((r) => r.top))
+    const lastRow = cards.filter((r) => Math.abs(r.top - lastTop) < 4)
+    const rowRight = Math.max(...lastRow.map((r) => r.right))
+    const rowBottom = Math.max(...lastRow.map((r) => r.bottom))
+    // Words beside the last row (the one-card forms that put the card left and the words right).
+    const besideWords = [...section.querySelectorAll('h2, p, a, button')].some((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.left >= rowRight - 1 && r.top < rowBottom && r.bottom > lastTop
+    })
+    return { right, rowRight, besideWords, cards: cards.length }
+  })
+  if (!result) return
+  if (result.besideWords) return
+  expect(Math.abs(result.right - result.rowRight), `${where}: the last row of ${result.cards} ends ${Math.round(result.right - result.rowRight)} px short`).toBeLessThanOrEqual(2)
+}
+
+/**
+ * Every photograph in the band is drawn no wider than the photograph it fetched (§23.3, sharpness):
+ * the width the chosen `srcset` candidate was made for (`w` in the image address) covers its drawn
+ * width at the device's pixel ratio, so a card the short-row rule widened does not show a blurred
+ * photograph fetched for a narrower `sizes`. Each photograph is brought into view so a lazy one loads.
+ */
+export async function expectSharpPhotographs(band: Locator, where: string) {
+  if (!(await band.count())) return
+  const images = band.first().locator('img[srcset]')
+  const count = await images.count()
+  for (let i = 0; i < count; i++) {
+    const image = images.nth(i)
+    if (!(await image.isVisible())) continue
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: `${where}: photograph ${i + 1} loads` }).toBe(true)
+    const drawn = await image.evaluate((img: HTMLImageElement) => {
+      const fetched = Number(new URL(img.currentSrc, location.href).searchParams.get('w'))
+      return { fetched, needed: img.getBoundingClientRect().width * devicePixelRatio, alt: img.alt.slice(0, 40) }
+    })
+    if (!drawn.fetched) continue
+    expect(drawn.fetched, `${where}: "${drawn.alt}" drawn ${Math.round(drawn.needed)} px wide from a ${drawn.fetched} px photograph`).toBeGreaterThanOrEqual(Math.floor(drawn.needed))
+  }
+}
+
+export async function closeDb() {
+  await sql.end()
+}
+
+/** Waits until React has hydrated a control, so a click is not lost before the page is interactive (a long page on a phone hydrates late). */
+export async function interactive(control: Locator) {
+  await expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')))).toBe(true)
+}
+
+/** The office's stand-in owner (scripts/seed.ts). */
+const OWNER = { email: 'priya@stitchford.com', password: 'stitchford-office-2026' }
+
+/** Opens an office screen in a fresh browser, signed in as the owner. */
+async function asOwner(browser: Browser, path: string): Promise<Page> {
+  await sql`delete from rate_limit_hits where bucket like 'staff-%'`
+  const page = await (await browser.newContext()).newPage()
+  await page.goto(path)
+  await page.getByLabel('Email address').fill(OWNER.email)
+  await page.getByLabel('Password', { exact: true }).fill(OWNER.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  return page
+}
+
+/**
+ * Changes values on the office's Policies screen, by their labels, as the owner would: amounts
+ * typed ("Maximum UPI payment": "2,000") and choices picked by their words ("Express delivery":
+ * "Offered"). A shirt sits below the starting limits (UPI to ₹1,00,000, cash on delivery to
+ * ₹3,000) and express starts switched off (STITCHFORD.md §5), so the specs that test a limit lower it
+ * first, and those that test express switch it on, and put the starting version back afterwards
+ * with `restorePolicies`, through the office so the shop's cache follows.
+ */
+export async function setPolicies(browser: Browser, amounts: Record<string, string>, choices: Record<string, string> = {}) {
+  const page = await asOwner(browser, '/admin/settings/policies')
+  await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
+  for (const [label, value] of Object.entries(amounts)) await page.getByLabel(label, { exact: true }).fill(value)
+  for (const [label, value] of Object.entries(choices)) await page.getByLabel(label, { exact: true }).selectOption({ label: value })
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Policies saved.')).toBeVisible()
+  await page.context().close()
+}
+
+/** Restores the starting version of the Policies screen, if it has changed. */
+export async function restorePolicies(browser: Browser) {
+  const [row] = await sql<{ same: boolean }[]>`
+    select d.published = r.snapshot as same from site_documents d
+    join content_revisions r on r.kind = 'document' and r.ref = d.key and r.version = 1
+    where d.key = 'settings.policies'`
+  if (!row || row.same) return
+  const page = await asOwner(browser, '/admin/settings/policies')
+  // The history lists the latest ten versions first; the starting version may be among the older ones.
+  const starting = page.getByRole('listitem').filter({ hasText: 'Starting content' })
+  const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
+  await expect(starting.or(showAll).first()).toBeVisible()
+  if (!(await starting.count())) await showAll.click()
+  await starting.getByRole('button', { name: 'Restore' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText(/version 1 restored/)).toBeVisible()
+  await page.context().close()
+}

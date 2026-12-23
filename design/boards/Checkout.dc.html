@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Checkout | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.fld{height:50px;padding:0 14px;border:1px solid #77809A;border-radius:0;background:#F7F6F2;font-size:15px;width:100%}
+.fld:focus,.fld:focus-within{outline:2px solid #1A2238;outline-offset:2px}
+.fld::placeholder{color:#4A5470}
+select.fld{appearance:none;-webkit-appearance:none;padding-right:40px}
+.sel{position:relative}.sel svg{position:absolute;right:16px;top:50%;margin-top:-4px;pointer-events:none}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lab{font-size:14px;font-weight:500}
+.opt{font-weight:400;color:#4A5470}
+.help{font-size:13px;line-height:1.45;color:#4A5470;text-wrap:pretty}
+.err{margin:0;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#A3302A}
+.chk{display:flex;gap:12px;align-items:center;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;margin:0;accent-color:#1A2238;flex:none}
+.step{width:34px;height:34px;flex:none;border:1px solid #1A2238;border-radius:50%;display:grid;place-items:center;font:500 15px/1 'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.tbtn{border:0;background:none;padding:0;min-height:24px;font-size:14px;color:#1A2238;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.tbtn:hover{color:#A3302A}
+.ghost{height:50px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px;border:1px solid #1A2238;background:transparent;font-size:14px;font-weight:500}
+.pm+.pm{border-top:1px solid #C8CCD4}
+.opt-row{width:100%;border:0;padding:18px 20px;display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:14px;align-items:start;text-align:left;font-size:15px}
+.ring{width:18px;height:18px;margin-top:1px;border:1.5px solid #1A2238;border-radius:50%;display:grid;place-items:center}
+.ring>span{width:8px;height:8px;border-radius:50%}
+.pm-body{padding:0 20px 22px 52px;display:flex;flex-direction:column;gap:14px}
+</style>
+</helmet>
+<div class="grain" style="display: flex; flex-direction: column; min-height: 2790px; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <header style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 18px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; border-bottom: 1px solid #C8CCD4">
+    <a href="Bag.dc.html" style="justify-self: start; font-size: 14px">Back to bag</a>
+    <a href="Home.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</a>
+    <span style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; align-items: center; font-size: 14px; color: #4A5470"><span style="display: inline-flex; align-items: center; gap: 8px"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" fill="none" stroke="#4A5470" stroke-width="1.5"></rect><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="#4A5470" stroke-width="1.5"></path></svg>Secure checkout</span><span>Need help? <a href="#">+91 22 6900 0418</a></span></span>
+  </header>
+
+  <main style="flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 44px clamp(16px, 4.5vw, 64px) 96px">
+    <h1 style="margin: 0 0 36px; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1.1">Checkout</h1>
+    <div style="display: flex; flex-wrap: wrap; gap: 64px; align-items: flex-start">
+
+      <div style="flex: 7 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+        <section aria-labelledby="h-contact" style="padding-bottom: 40px; display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px">
+            <h2 id="h-contact" style="margin: 0; display: flex; align-items: center; gap: 14px; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.1"><span class="step">1</span>Contact</h2>
+            <span style="font-size: 14px; color: #4A5470">Have an account? <a href="SignIn.dc.html" style="color: #1A2238">Sign in</a></span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; align-items: start">
+            <div class="f">
+              <label for="co-mob" class="lab">Mobile number</label>
+              <div class="fld" style="display: flex; padding: 0">
+                <span id="co-mob-cc" style="display: flex; align-items: center; padding: 0 14px; border-right: 1px solid #C8CCD4; color: #4A5470">+91</span>
+                <input id="co-mob" name="mob" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" required aria-describedby="co-mob-cc co-mob-help" value="{{v.mob}}" onChange="{{edit}}" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 0 14px; font-size: 15px">
+              </div>
+              <span id="co-mob-help" class="help" style="text-wrap: balance">For delivery updates and the code you will share at handover</span>
+            </div>
+            <div class="f">
+              <label for="co-email" class="lab">Email</label>
+              <input id="co-email" name="email" class="fld" type="email" autocomplete="email" required aria-describedby="co-email-help" value="{{v.email}}" onChange="{{edit}}">
+              <span id="co-email-help" class="help">For your order confirmation and GST invoice</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <label class="chk"><input type="checkbox">Send me order updates on WhatsApp</label>
+            <label class="chk"><input type="checkbox">Send me Letters from the atelier</label>
+          </div>
+        </section>
+
+        <section aria-labelledby="h-del" style="padding: 36px 0 40px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 20px">
+          <h2 id="h-del" style="margin: 0; display: flex; align-items: center; gap: 14px; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.1"><span class="step">2</span>Delivery</h2>
+          <h3 style="margin: 4px 0 0; font-size: 15px; font-weight: 600">Delivery address</h3>
+          <div class="f">
+            <label for="co-name" class="lab">Full name</label>
+            <input id="co-name" name="name" class="fld" autocomplete="name" required value="{{v.name}}" onChange="{{edit}}">
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: end">
+            <div class="f">
+              <label for="co-pin" class="lab">PIN code</label>
+              <input id="co-pin" name="pin" class="fld" inputmode="numeric" autocomplete="postal-code" maxlength="6" required aria-invalid="{{pinInvalid}}" aria-describedby="co-pin-note" value="{{v.pin}}" onChange="{{edit}}" style="border-color: {{pinBorder}}">
+            </div>
+            <div id="co-pin-note" aria-live="polite" style="height: 50px; display: flex; align-items: center">
+              <sc-if value="{{pinOk}}" hint-placeholder-val="{{true}}"><p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3B5A45"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#3B5A45" stroke-width="1.4"></circle><path d="M6.3 10.2 8.8 12.6 13.8 7.6" stroke="#3B5A45" stroke-width="1.6" fill="none"></path></svg>{{pinPlace}}</p></sc-if>
+              <sc-if value="{{pinBad}}" hint-placeholder-val="{{false}}"><p class="err"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A3302A" stroke-width="1.4"></circle><path d="M10 5.6v5.6" stroke="#A3302A" stroke-width="1.6"></path><circle cx="10" cy="14.2" r="1" fill="#A3302A"></circle></svg>Enter a 6-digit PIN code</p></sc-if>
+            </div>
+          </div>
+          <div class="f">
+            <label for="co-a1" class="lab">Flat, house no., building</label>
+            <input id="co-a1" name="a1" class="fld" autocomplete="address-line1" required value="{{v.a1}}" onChange="{{edit}}">
+          </div>
+          <div class="f">
+            <label for="co-a2" class="lab">Street, area, locality</label>
+            <input id="co-a2" name="a2" class="fld" autocomplete="address-line2" required value="{{v.a2}}" onChange="{{edit}}">
+          </div>
+          <div class="f">
+            <label for="co-lm" class="lab">Landmark <span class="opt">(optional)</span></label>
+            <input id="co-lm" name="lm" class="fld" autocomplete="off" value="{{v.lm}}" onChange="{{edit}}">
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+            <div class="f">
+              <label for="co-city" class="lab">City</label>
+              <input id="co-city" name="city" class="fld" autocomplete="address-level2" required value="{{v.city}}" onChange="{{edit}}">
+            </div>
+            <div class="f">
+              <label for="co-state" class="lab">State</label>
+              <div class="sel"><select id="co-state" class="fld" autocomplete="address-level1" required><option>Maharashtra</option><option>Delhi</option><option>Goa</option><option>Gujarat</option><option>Karnataka</option><option>Kerala</option><option>Punjab</option><option>Rajasthan</option><option>Tamil Nadu</option><option>Telangana</option><option>Uttar Pradesh</option><option>West Bengal</option></select><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 14px; margin-top: 2px">
+            <label class="chk"><input type="checkbox" checked>Billing address is the same</label>
+            <button type="button" class="tbtn" aria-expanded="{{gstExpanded}}" aria-controls="co-gst" onClick="{{toggleGst}}" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; text-decoration: none"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="{{gstIcon}}" stroke="#1A2238" stroke-width="1.4"></path></svg><span style="text-decoration: underline; text-underline-offset: 3px">Add a GSTIN for a business invoice</span><span style="color: #4A5470">(optional)</span></button>
+            <sc-if value="{{gstOpen}}" hint-placeholder-val="{{false}}">
+              <div id="co-gst" style="padding: 4px 0 2px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start">
+                <div class="f">
+                  <label for="co-gstin" class="lab">GSTIN</label>
+                  <input id="co-gstin" name="gstin" class="fld" autocomplete="off" maxlength="15" aria-describedby="co-gstin-help" value="{{v.gstin}}" onChange="{{edit}}" style="text-transform: uppercase">
+                  <span id="co-gstin-help" class="help">15 characters, as on your GST certificate</span>
+                </div>
+                <div class="f">
+                  <label for="co-biz" class="lab">Business name</label>
+                  <input id="co-biz" name="biz" class="fld" autocomplete="organization" value="{{v.biz}}" onChange="{{edit}}">
+                </div>
+              </div>
+            </sc-if>
+          </div>
+
+          <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 14px">
+            <h3 id="co-dm" style="margin: 0; font-size: 15px; font-weight: 600">Delivery method</h3>
+            <div role="radiogroup" aria-labelledby="co-dm" style="border: 1px solid #77809A; background: #F7F6F2">
+              <sc-for list="{{delOpts}}" as="o" hint-placeholder-count="2">
+                <div class="pm">
+                  <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" class="opt-row" style="background: {{o.bg}}">
+                    <span class="ring" aria-hidden="true"><span style="background: {{o.dot}}"></span></span>
+                    <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 500">{{o.name}}</span><span style="font-size: 14px; color: #4A5470">{{o.when}}</span></span>
+                    <span class="price" style="font-weight: 500">{{o.cost}}</span>
+                  </button>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div class="f" style="margin-top: 8px">
+            <label for="co-note" class="lab">Gift note <span class="opt">(optional)</span></label>
+            <textarea id="co-note" name="note" class="fld" rows="3" maxlength="200" aria-describedby="co-note-help co-note-count" value="{{v.note}}" onChange="{{edit}}" style="height: auto; padding: 12px 14px; line-height: 1.5; resize: vertical">Happy Diwali. With love, Ananya.</textarea>
+            <div style="display: flex; justify-content: space-between; gap: 16px"><span id="co-note-help" class="help">Written by hand on a card. No prices are included in the parcel.</span><span id="co-note-count" class="help" style="white-space: nowrap"><span class="num">{{noteLen}}</span> of <span class="num">200</span> characters</span></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="h-pay" style="padding-top: 36px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 20px">
+          <h2 id="h-pay" style="margin: 0; display: flex; align-items: center; gap: 14px; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.1"><span class="step">3</span>Payment</h2>
+          <div role="radiogroup" aria-labelledby="h-pay" style="border: 1px solid #77809A; background: #F7F6F2">
+            <sc-for list="{{payOpts}}" as="m" hint-placeholder-count="5">
+              <div class="pm" style="background: {{m.bg}}">
+                <button type="button" role="radio" id="{{m.id}}" aria-checked="{{m.on}}" aria-disabled="{{m.disabled}}" onClick="{{m.pick}}" class="opt-row" style="background: transparent; color: {{m.fg}}; cursor: {{m.cursor}}">
+                  <span class="ring" aria-hidden="true" style="border-color: {{m.ring}}; border-style: {{m.ringStyle}}"><span style="background: {{m.dot}}"></span></span>
+                  <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: {{m.weight}}">{{m.name}}</span><span style="font-size: 14px; color: #4A5470">{{m.desc}}</span></span>
+                  <span></span>
+                </button>
+
+                <sc-if value="{{m.isUpi}}" hint-placeholder-val="{{true}}">
+                  <div class="pm-body">
+                    <div class="f">
+                      <label for="co-upi" class="lab">UPI ID</label>
+                      <div style="display: flex; gap: 10px">
+                        <input id="co-upi" name="upi" class="fld" autocomplete="off" aria-invalid="{{upiInvalid}}" aria-describedby="co-upi-help" value="{{v.upi}}" onChange="{{edit}}" style="flex: 1; border-color: {{upiBorder}}">
+                        <button type="button" class="ghost" onClick="{{verify}}" style="flex: none">Verify</button>
+                      </div>
+                      <sc-if value="{{upiErr}}" hint-placeholder-val="{{false}}"><p role="alert" class="err"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A3302A" stroke-width="1.4"></circle><path d="M10 5.6v5.6" stroke="#A3302A" stroke-width="1.6"></path><circle cx="10" cy="14.2" r="1" fill="#A3302A"></circle></svg>Enter your UPI ID, for example name@okhdfcbank</p></sc-if>
+                      <sc-if value="{{upiVerified}}" hint-placeholder-val="{{false}}"><p role="status" style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3B5A45"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#3B5A45" stroke-width="1.4"></circle><path d="M6.3 10.2 8.8 12.6 13.8 7.6" stroke="#3B5A45" stroke-width="1.6" fill="none"></path></svg>Verified: {{upiHolder}}</p></sc-if>
+                      <span id="co-upi-help" class="help">You will approve the payment in your UPI app. UPI is available on orders up to <span class="price">₹1,00,000</span>.</span>
+                    </div>
+                    <div aria-hidden="true" style="display: flex; align-items: center; gap: 14px; font-size: 13px; color: #4A5470"><span style="flex: 1; height: 1px; background: #C8CCD4"></span>or<span style="flex: 1; height: 1px; background: #C8CCD4"></span></div>
+                    <button type="button" class="ghost" aria-expanded="{{qrExpanded}}" aria-controls="co-qr" onClick="{{toggleQr}}" style="border-color: #77809A"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="#1A2238" stroke-width="1.4"><rect x="1.5" y="1.5" width="5.5" height="5.5"></rect><rect x="11" y="1.5" width="5.5" height="5.5"></rect><rect x="1.5" y="11" width="5.5" height="5.5"></rect><path d="M11 11h2.5v2.5H11zM14 14h2.5v2.5H14z" fill="#1A2238" stroke="none"></path></svg>{{qrLabel}}</button>
+                    <sc-if value="{{qrOpen}}" hint-placeholder-val="{{false}}">
+                      <div id="co-qr" style="display: flex; gap: 24px; align-items: center">
+                        <svg viewBox="0 0 33 33" width="150" height="150" role="img" aria-label="UPI payment QR code for {{total}}" shape-rendering="crispEdges" style="display: block; flex: none; background: #FFFFFF"><path d="M4 4h7v1h-7zM13 4h3v1h-3zM17 4h1v1h-1zM19 4h2v1h-2zM22 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM19 5h2v1h-2zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM15 6h1v1h-1zM17 6h3v1h-3zM22 6h1v1h-1zM24 6h3v1h-3zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM15 7h2v1h-2zM18 7h1v1h-1zM22 7h1v1h-1zM24 7h3v1h-3zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h3v1h-3zM16 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h7v1h-7zM14 11h2v1h-2zM17 11h2v1h-2zM20 11h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM10 12h1v1h-1zM14 12h2v1h-2zM18 12h1v1h-1zM20 12h1v1h-1zM24 12h1v1h-1zM27 12h1v1h-1zM4 13h1v1h-1zM6 13h4v1h-4zM12 13h2v1h-2zM15 13h3v1h-3zM19 13h2v1h-2zM22 13h3v1h-3zM27 13h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM16 14h2v1h-2zM20 14h3v1h-3zM24 14h2v1h-2zM4 15h1v1h-1zM6 15h4v1h-4zM11 15h2v1h-2zM14 15h1v1h-1zM16 15h1v1h-1zM19 15h1v1h-1zM21 15h7v1h-7zM4 16h3v1h-3zM10 16h1v1h-1zM15 16h2v1h-2zM18 16h2v1h-2zM23 16h1v1h-1zM26 16h1v1h-1zM6 17h1v1h-1zM8 17h1v1h-1zM12 17h1v1h-1zM14 17h2v1h-2zM17 17h1v1h-1zM21 17h2v1h-2zM25 17h3v1h-3zM6 18h5v1h-5zM13 18h1v1h-1zM16 18h1v1h-1zM19 18h2v1h-2zM23 18h3v1h-3zM28 18h1v1h-1zM5 19h5v1h-5zM13 19h3v1h-3zM17 19h2v1h-2zM21 19h3v1h-3zM26 19h2v1h-2zM9 20h5v1h-5zM15 20h2v1h-2zM18 20h8v1h-8zM28 20h1v1h-1zM12 21h2v1h-2zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h3v1h-3zM4 22h7v1h-7zM14 22h3v1h-3zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM13 23h1v1h-1zM16 23h5v1h-5zM24 23h1v1h-1zM28 23h1v1h-1zM4 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h5v1h-5zM20 24h5v1h-5zM26 24h3v1h-3zM4 25h1v1h-1zM6 25h3v1h-3zM10 25h1v1h-1zM13 25h1v1h-1zM16 25h3v1h-3zM21 25h1v1h-1zM23 25h1v1h-1zM26 25h1v1h-1zM28 25h1v1h-1zM4 26h1v1h-1zM6 26h3v1h-3zM10 26h1v1h-1zM12 26h7v1h-7zM22 26h1v1h-1zM24 26h4v1h-4zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h4v1h-4zM21 27h1v1h-1zM25 27h2v1h-2zM4 28h7v1h-7zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h2v1h-2zM20 28h2v1h-2zM23 28h1v1h-1zM25 28h2v1h-2zM28 28h1v1h-1z" fill="#1A2238"></path></svg>
+                        <div style="display: flex; flex-direction: column; gap: 6px">
+                          <p style="margin: 0; font-size: 15px; font-weight: 500">Scan with any UPI app to pay <span class="price">{{total}}</span></p>
+                          <p class="help" style="margin: 0; font-size: 14px">Paying Tenter Atelier Private Limited. The code expires in 5 minutes.</p>
+                        </div>
+                      </div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{m.isCard}}" hint-placeholder-val="{{false}}">
+                  <div class="pm-body">
+                    <div class="f"><label for="co-cc" class="lab">Card number</label><input id="co-cc" class="fld" inputmode="numeric" autocomplete="cc-number" maxlength="19"></div>
+                    <div class="f"><label for="co-ccname" class="lab">Name on card</label><input id="co-ccname" class="fld" autocomplete="cc-name"></div>
+                    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start">
+                      <div class="f"><label for="co-exp" class="lab">Expiry date</label><input id="co-exp" class="fld" inputmode="numeric" autocomplete="cc-exp" maxlength="5" aria-describedby="co-exp-help"><span id="co-exp-help" class="help">Month and year, for example 08/29</span></div>
+                      <div class="f"><label for="co-cvv" class="lab">CVV</label><input id="co-cvv" class="fld" inputmode="numeric" autocomplete="cc-csc" maxlength="4" aria-describedby="co-cvv-help"><span id="co-cvv-help" class="help">3 digits on the back, or 4 on the front of an American Express card</span></div>
+                    </div>
+                    <label class="chk" style="font-size: 14px"><input type="checkbox">Store this card securely for future orders</label>
+                    <span class="help" style="display: flex; gap: 8px; align-items: flex-start"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" style="flex: none; margin-top: 2px"><rect x="4" y="9" width="12" height="9" fill="none" stroke="#4A5470" stroke-width="1.5"></rect><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="#4A5470" stroke-width="1.5"></path></svg>Your bank confirms each payment with a one-time password. Cards stored for future use are tokenised, as required by the RBI.</span>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{m.isBank}}" hint-placeholder-val="{{false}}">
+                  <div class="pm-body">
+                    <div class="f" style="max-width: 320px"><label for="co-bank" class="lab">Bank</label><div class="sel"><select id="co-bank" class="fld"><option>HDFC Bank</option><option>ICICI Bank</option><option>State Bank of India</option><option>Axis Bank</option><option>Kotak Mahindra Bank</option><option>Other banks</option></select><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></div></div>
+                    <span class="help">You will sign in to your bank to approve the payment.</span>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{m.isEmi}}" hint-placeholder-val="{{false}}">
+                  <div class="pm-body">
+                    <span class="help" style="font-size: 14px">Pay in 3 or 6 monthly instalments at no extra cost with HDFC Bank, ICICI Bank, Axis Bank and SBI credit cards. You will choose your card and plan in the next step.</span>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="margin-top: 8px; padding: 16px 0; border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4; display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; font-size: 14px; line-height: 1.45">
+            <span style="color: #4A5470">Deliver to</span><span><span style="display: block">{{recapName}}</span><span style="display: block">{{recapPlace}}</span></span>
+            <span style="color: #4A5470">Arrives</span><span>{{recapWhen}}</span>
+          </div>
+
+          <sc-if value="{{hasStatus}}" hint-placeholder-val="{{false}}">
+            <p role="status" style="margin: 0; padding: 12px 14px; background: #F7F6F2; border-left: 2px solid #3B5A45; display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.45"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#3B5A45" stroke-width="1.4"></circle><path d="M6.3 10.2 8.8 12.6 13.8 7.6" stroke="#3B5A45" stroke-width="1.5" fill="none"></path></svg>{{status}}</p>
+          </sc-if>
+          <button type="button" onClick="{{pay}}" style="height: 58px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; background: #1A2238; color: #F7F6F2; font-size: 16px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" fill="none" stroke="#F7F6F2" stroke-width="1.4"></rect><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="#F7F6F2" stroke-width="1.4"></path></svg><span>Pay <span class="price">{{total}}</span></span></button>
+          <p style="margin: -6px 0 0; font-size: 13px; line-height: 1.5; color: #4A5470; text-align: center">By placing your order you agree to our <a href="#">Terms of sale</a> and <a href="#">Privacy policy</a>.</p>
+        </section>
+      </div>
+
+      <aside aria-label="Your order" style="flex: 4 1 360px; min-width: 0; position: sticky; top: 24px; display: flex; flex-direction: column; gap: 18px">
+        <section aria-labelledby="sum-h" style="background: #F7F6F2">
+          <div style="padding: 16px 18px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><h2 id="sum-h" style="margin: 0; font-size: 15px; font-weight: 600">Order summary</h2><span style="font-size: 13px; color: #4A5470">2 items</span></div>
+          <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+            <img src="/_blob/24ac1d809b19889106b858d98b912e68" alt="Woman in the Ink Coat, a long black double-faced wool coat, seen full length" style="width: 64px; height: 96px; object-fit: cover; display: block">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Ink Coat</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in double-faced wool</span><span style="font-size: 13px; color: #4A5470">Ink, size S (UK 8)</span><span style="font-size: 13px; color: #4A5470">Qty 1</span></div>
+            <span class="price" style="font-size: 15px; font-weight: 500">₹68,500</span>
+          </div>
+          <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+            <img src="/_blob/0e4793d936d5b2f9afcd783ea9bfe054" alt="Woman in a sage silk slip dress with buttons down the front, a stone trench worn off the shoulders" style="width: 64px; height: 96px; object-fit: cover; display: block">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Bias Slip</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in washed silk</span><span style="font-size: 13px; color: #4A5470">Sage, size S (UK 8)</span><span style="font-size: 13px; color: #4A5470">Qty 1</span></div>
+            <span class="price" style="font-size: 15px; font-weight: 500">₹19,800</span>
+          </div>
+          <div class="perf" style="margin-top: 4px"></div>
+          <dl style="margin: 0; padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+            <div style="display: flex; justify-content: space-between; gap: 16px"><dt>Subtotal</dt><dd class="price" style="margin: 0">₹88,300</dd></div>
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>{{delRowLabel}}</dt><dd class="price" style="margin: 0">{{delRowCost}}</dd></div>
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Gift wrap and card</dt><dd style="margin: 0">Free</dd></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 12px; margin-top: 4px; border-top: 1px solid #1A2238; font-size: 17px; font-weight: 600"><dt>Total</dt><dd class="price" style="margin: 0">{{total}}</dd></div>
+            <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #4A5470"><span>Includes GST of {{gst}}</span><span>No-cost EMI from {{emi}} a month on select credit cards</span></div>
+          </dl>
+        </section>
+        <div style="padding: 0 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px">
+          <button type="button" class="tbtn" aria-expanded="{{gcExpanded}}" onClick="{{toggleGc}}">Redeem a gift card</button>
+          <sc-if value="{{gcOpen}}" hint-placeholder-val="{{false}}">
+            <div style="align-self: stretch; display: flex; flex-direction: column; gap: 6px">
+              <label for="co-gc" class="lab">Gift card number</label>
+              <div style="display: flex; gap: 10px">
+                <input id="co-gc" name="gc" class="fld" inputmode="numeric" autocomplete="off" maxlength="19" aria-describedby="co-gc-msg" value="{{v.gc}}" onChange="{{edit}}" style="height: 44px; border-color: {{gcBorder}}">
+                <button type="button" class="ghost" onClick="{{gcApply}}" style="flex: none; height: 44px; padding: 0 18px">Apply</button>
+              </div>
+              <span id="co-gc-msg" aria-live="polite" style="font-size: 13px; line-height: 1.45; color: {{gcInk}}">{{gcMsg}}</span>
+            </div>
+          </sc-if>
+          <p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4A5470"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8h9a4 4 0 0 1 0 8H8" fill="none" stroke="#4A5470" stroke-width="1.4"></path><path d="M7 4.5 3.5 8 7 11.5" fill="none" stroke="#4A5470" stroke-width="1.4"></path></svg>Free returns within 30 days, with doorstep pickup</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer style="border-top: 1px solid #C8CCD4; background: #F7F6F2">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 24px clamp(16px, 4.5vw, 64px) 28px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; font-size: 13px; color: #4A5470">
+      <span>© 2026 Tenter Atelier Private Limited. GSTIN 27ABCDE1234F1Z5.</span>
+      <nav aria-label="Checkout help" style="display: flex; flex-wrap: wrap; gap: 8px 24px"><a href="#">Terms of sale</a><a href="#">Privacy policy</a><a href="#">Returns &amp; exchanges</a><a href="#">Chat on WhatsApp</a><span>+91 22 6900 0418, Monday to Saturday, 10 am to 7 pm IST</span></nav>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2790}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      v: { mob: '98200 41873', email: 'ananya.rao@gmail.com', name: 'Ananya Rao', pin: '400050', a1: 'Flat 12B, Sea Breeze Apartments', a2: 'Carter Road, Bandra West', lm: 'Opposite Otters Club', city: 'Mumbai', upi: 'ananyarao@okicici', note: 'Happy Diwali. With love, Ananya.', gstin: '', biz: '', gc: '' },
+      del: 'standard', pay: 'upi', gst: false, qr: false, upiErr: false, upiOk: false, gc: false, gcState: '', status: ''
+    };
+  }
+  focusLater(id) {
+    setTimeout(() => {
+      try {
+        const el = document.getElementById(id);
+        if (el) { el.focus(); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      } catch (e) {}
+    }, 40);
+  }
+  renderVals() {
+    const st = this.state;
+    const v = st.v;
+    const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const BAG = 88300;
+    const express = st.del === 'express';
+    const total = BAG + (express ? 750 : 0);
+    const amount = inr(total);
+    const SEL = 'linear-gradient(#1A2238, #1A2238) left / 2px 100% no-repeat';
+    const pin = (v.pin || '').trim();
+    const pinOk = /^\d{6}$/.test(pin);
+    const upiValid = /^[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}$/.test((v.upi || '').trim());
+    const gcDigits = (v.gc || '').replace(/\D/g, '');
+
+    const delDefs = [
+      { key: 'standard', name: 'Standard delivery', when: 'Arrives Thursday 29 October', cost: 'Free' },
+      { key: 'express', name: 'Express delivery', when: 'Arrives tomorrow, Monday 26 October, when you order by 1 pm', cost: '₹750' }
+    ];
+    const delOpts = delDefs.map((d) => {
+      const on = st.del === d.key;
+      return {
+        name: d.name, when: d.when, cost: d.cost, on: on,
+        bg: on ? SEL : 'transparent',
+        dot: on ? '#1A2238' : 'transparent',
+        pick: () => this.setState({ del: d.key, status: '' })
+      };
+    });
+
+    const payDefs = [
+      { key: 'upi', name: 'UPI', desc: 'Pay with any UPI app, such as Google Pay, PhonePe or Paytm' },
+      { key: 'card', name: 'Credit or debit card', desc: 'RuPay, Visa, Mastercard and American Express' },
+      { key: 'bank', name: 'Net banking', desc: 'All major Indian banks' },
+      { key: 'emi', name: 'EMI', desc: 'No-cost EMI from ' + inr(Math.ceil(total / 6)) + ' a month on select credit cards' },
+      { key: 'cod', name: 'Cash on delivery', desc: 'Not available on orders above ₹50,000', disabled: true }
+    ];
+    const payOpts = payDefs.map((m) => {
+      const on = st.pay === m.key;
+      return {
+        id: 'pm-' + m.key, name: m.name, desc: m.desc, on: on,
+        disabled: m.disabled ? 'true' : 'false',
+        isUpi: on && m.key === 'upi',
+        isCard: on && m.key === 'card',
+        isBank: on && m.key === 'bank',
+        isEmi: on && m.key === 'emi',
+        bg: on ? SEL : 'transparent',
+        fg: m.disabled ? '#4A5470' : '#1A2238',
+        cursor: m.disabled ? 'default' : 'pointer',
+        weight: on ? '600' : '500',
+        ring: m.disabled ? '#77809A' : '#1A2238',
+        ringStyle: m.disabled ? 'dashed' : 'solid',
+        dot: on ? '#1A2238' : 'transparent',
+        pick: () => { if (!m.disabled) this.setState({ pay: m.key, upiErr: false, status: '' }); }
+      };
+    });
+
+    const statusFor = () => {
+      if (st.pay === 'upi') return 'We have sent a request for ' + amount + ' to ' + v.upi.trim() + '. Approve it in your UPI app within 5 minutes.';
+      if (st.pay === 'card') return 'Your bank will now ask you to confirm ' + amount + ' with a one-time password.';
+      if (st.pay === 'emi') return 'Taking you to choose your card and EMI plan.';
+      return 'Taking you to your bank to approve ' + amount + '.';
+    };
+    const place = [v.city, pin].filter((x) => x && String(x).trim()).join(' ');
+
+    return {
+      v: v,
+      edit: (e) => {
+        const t = e && e.target;
+        if (!t || !t.name) return;
+        const next = Object.assign({}, this.state.v);
+        next[t.name] = t.value;
+        const extra = t.name === 'upi' ? { upiOk: false, upiErr: false } : t.name === 'gc' ? { gcState: '' } : {};
+        this.setState(Object.assign({ v: next, status: '' }, extra));
+      },
+      pinOk: pinOk,
+      pinBad: !pinOk,
+      pinInvalid: pinOk ? 'false' : 'true',
+      pinBorder: pinOk ? '#77809A' : '#A3302A',
+      pinPlace: pin === '400050' ? 'Mumbai, Maharashtra' : 'We deliver to this PIN code',
+      gstOpen: !!st.gst,
+      gstExpanded: st.gst ? 'true' : 'false',
+      gstIcon: st.gst ? 'M1 6h10' : 'M1 6h10M6 1v10',
+      toggleGst: () => this.setState({ gst: !st.gst }),
+      delOpts: delOpts,
+      noteLen: (v.note || '').length,
+      payOpts: payOpts,
+      upiErr: !!st.upiErr,
+      upiInvalid: st.upiErr ? 'true' : 'false',
+      upiBorder: st.upiErr ? '#A3302A' : '#77809A',
+      upiVerified: !!st.upiOk && !st.upiErr,
+      upiHolder: (v.name || '').trim() || 'Account holder',
+      verify: () => this.setState(upiValid ? { upiOk: true, upiErr: false } : { upiOk: false, upiErr: true }),
+      qrOpen: !!st.qr,
+      qrExpanded: st.qr ? 'true' : 'false',
+      qrLabel: st.qr ? 'Hide the QR code' : 'Show a QR code to scan',
+      toggleQr: () => this.setState({ qr: !st.qr }),
+      recapName: [v.name, v.a1].filter((x) => x && String(x).trim()).join(', '),
+      recapPlace: [v.a2, place].filter((x) => x && String(x).trim()).join(', '),
+      recapWhen: (express ? 'Monday 26 October' : 'Thursday 29 October') + ((v.note || '').trim() ? ', gift-wrapped with your note' : ', gift-wrapped'),
+      delRowLabel: express ? 'Express delivery, arrives Monday 26 October' : 'Delivery, arrives Thursday 29 October',
+      delRowCost: express ? '₹750' : 'Free',
+      total: amount,
+      gst: inr(Math.round(total * 18 / 118)),
+      emi: inr(Math.ceil(total / 6)),
+      gcOpen: !!st.gc,
+      gcExpanded: st.gc ? 'true' : 'false',
+      toggleGc: () => this.setState({ gc: !st.gc, gcState: '' }),
+      gcApply: () => this.setState({ gcState: gcDigits.length === 16 ? 'ok' : 'error' }),
+      gcMsg: st.gcState === 'error' ? 'Enter the 16-digit number from the back of your gift card.' : st.gcState === 'ok' ? 'Gift card ending ' + gcDigits.slice(-4) + ' will be applied to this order.' : 'The 16-digit number is on the back of your gift card.',
+      gcInk: st.gcState === 'error' ? '#A3302A' : st.gcState === 'ok' ? '#3B5A45' : '#4A5470',
+      gcBorder: st.gcState === 'error' ? '#A3302A' : '#77809A',
+      hasStatus: !!st.status,
+      status: st.status,
+      pay: () => {
+        if (!pinOk) { this.focusLater('co-pin'); return; }
+        if (st.pay === 'upi' && !upiValid) { this.setState({ upiErr: true, upiOk: false, status: '' }); this.focusLater('co-upi'); return; }
+        this.setState({ upiErr: false, status: statusFor() });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

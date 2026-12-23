@@ -1,0 +1,372 @@
+════ Notify me, by email
+
+── notify-me, email to ananya.rao@gmail.com
+Subject: Your back-in-stock request for the Oxford Shirt in Sky, size M
+
+Thank you for your request. We will notify you when the Oxford Shirt in Sky, size M, is back in stock at Stitchford.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ Notify me, by SMS, one colour
+
+── notify-me, sms to +919820041873
+
+Thank you for your request. We will notify you when the Oxford Shirt, size M, is back in stock at Stitchford.
+
+════ Notify me, one size
+
+── notify-me, email to ananya.rao@gmail.com
+Subject: Your back-in-stock request for Cotton Belt in Navy, one size
+
+Thank you for your request. We will notify you when Cotton Belt in Navy, one size, is back in stock at Stitchford.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ back in stock, by email, M, Sky
+
+── back-in-stock, email to ananya.rao@gmail.com
+Subject: The Oxford Shirt in Sky, size M, is back in stock
+
+The Oxford Shirt in Sky, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+You are receiving this email because you asked to be notified when this item is back in stock.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ back in stock, by email, M, one colour
+
+── back-in-stock, email to ananya.rao@gmail.com
+Subject: The Oxford Shirt, size M, is back in stock
+
+The Oxford Shirt, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+You are receiving this email because you asked to be notified when this item is back in stock.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ back in stock, by email, One size, Sky
+
+── back-in-stock, email to ananya.rao@gmail.com
+Subject: The Oxford Shirt in Sky is back in stock
+
+The Oxford Shirt in Sky is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+You are receiving this email because you asked to be notified when this item is back in stock.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ back in stock, by email, One size, one colour
+
+── back-in-stock, email to ananya.rao@gmail.com
+Subject: The Oxford Shirt is back in stock
+
+The Oxford Shirt is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+You are receiving this email because you asked to be notified when this item is back in stock.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ back in stock, by SMS, M, Sky
+
+── back-in-stock, sms to +919820041873
+
+The Oxford Shirt in Sky, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+════ back in stock, by SMS, M, one colour
+
+── back-in-stock, sms to +919820041873
+
+The Oxford Shirt, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+════ back in stock, by SMS, One size, Sky
+
+── back-in-stock, sms to +919820041873
+
+The Oxford Shirt in Sky is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+════ back in stock, by SMS, One size, one colour
+
+── back-in-stock, sms to +919820041873
+
+The Oxford Shirt is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+
+════ mobile number changed
+
+── mobile-changed, sms to +919811022334
+
+The mobile number for your Stitchford account has been changed to one ending 873. If you did not request this, please call or WhatsApp us on +91 22 6900 0418.
+
+── mobile-changed, sms to +919820041873
+
+This is now the mobile number for your Stitchford account. Please use it to sign in. If you did not request this, please call or WhatsApp us on +91 22 6900 0418.
+
+── mobile-changed, email to ananya.rao@gmail.com
+Subject: Your mobile number has been changed
+
+The mobile number for your Stitchford account has been changed to one ending 873. You have been signed out on all devices.
+
+If you did not request this, please contact us immediately.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ mobile number added
+
+── mobile-changed, sms to +919820041873
+
+This is now the mobile number for your Stitchford account. Please use it to sign in. If you did not request this, please call us on +91 22 6900 0418.
+
+── mobile-changed, email to ananya.rao@gmail.com
+Subject: A mobile number has been added to your account
+
+A mobile number ending 873 has been added to your Stitchford account. You have been signed out on all devices.
+
+If you did not request this, please contact us immediately.
+
+If you have any questions, please call us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ mobile number changed, no email address
+
+── mobile-changed, sms to +919811022334
+
+The mobile number for your Stitchford account has been changed to one ending 873. If you did not request this, please call or WhatsApp us on +91 22 6900 0418.
+
+── mobile-changed, sms to +919820041873
+
+This is now the mobile number for your Stitchford account. Please use it to sign in. If you did not request this, please call or WhatsApp us on +91 22 6900 0418.
+
+════ email address changed, signs in with it
+
+── email-changed, email to ananya@example.in
+Subject: Your email address has been changed
+
+The email address for your Stitchford account has been changed, and this address is no longer used for it.
+
+If you did not request this, please contact us immediately.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── email-changed, email to ananya.rao@gmail.com
+Subject: New email address for your Stitchford account
+
+This is now the email address for your Stitchford account. Please use it to sign in. You have been signed out on all devices.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ email address changed
+
+── email-changed, email to ananya@example.in
+Subject: Your email address has been changed
+
+The email address for your Stitchford account has been changed, and this address is no longer used for it.
+
+If you did not request this, please contact us immediately.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── email-changed, email to ananya.rao@gmail.com
+Subject: New email address for your Stitchford account
+
+This is now the email address for your Stitchford account.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ email address added
+
+── email-changed, email to ananya.rao@gmail.com
+Subject: New email address for your Stitchford account
+
+This is now the email address for your Stitchford account.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ account closing, signs in by email
+
+── account-closing, email to ananya.rao@gmail.com
+Subject: Your Stitchford account will be closed
+
+You have not used your Stitchford account for 3 years. It will be closed, and your personal data deleted, 48 hours after this message. To keep your account, please sign in at http://localhost:3000/sign-in
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ account closing, signs in by mobile
+
+── account-closing, email to ananya.rao@gmail.com
+Subject: Your Stitchford account will be closed
+
+You have not used your Stitchford account for 1 year. It will be closed, and your personal data deleted, 48 hours after this message. To keep your account, please sign in at http://localhost:3000/sign-in
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── account-closing, sms to +919820041873
+
+You have not used your Stitchford account for 1 year. It will be closed, and your personal data deleted, 48 hours after this message. To keep your account, please sign in at http://localhost:3000/sign-in
+
+════ account closing, a mobile number only
+
+── account-closing, sms to +919820041873
+
+You have not used your Stitchford account for 3 years. It will be closed, and your personal data deleted, 48 hours after this message. To keep your account, please sign in at http://localhost:3000/sign-in
+
+════ account closed
+
+── account-closed, email to ananya.rao@gmail.com
+Subject: Your personal data has been deleted
+
+Your Stitchford account has been closed and your personal data has been deleted. We keep only the records of your orders, payments, invoices and returns, and any complaints, as required by law.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── account-closed, sms to +919820041873
+
+Your Stitchford account has been closed and your personal data has been deleted. By law, we keep only order, payment, invoice, return and complaint records.
+
+════ data of a guest deleted
+
+── account-closed, email to ananya.rao@gmail.com
+Subject: Your personal data has been deleted
+
+Your personal data has been deleted. We keep only the records of your orders, payments, invoices and returns, and any complaints, as required by law.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ written by the office
+
+── written, email to ananya.rao@gmail.com
+Subject: Your order SF-0418
+
+Thank you for your call.
+
+We have asked the courier to call you before the delivery.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ complaint acknowledged, by email
+
+── complaint-acknowledged, email to ananya.rao@gmail.com
+Subject: We have received your complaint CN-0007
+
+We have received your complaint to Stitchford. Your reference number is CN-0007. We will answer it by 29 November 2026. To check its status, please contact us and quote this number.
+
+Your complaint, as we recorded it:
+The parcel arrived open.
+One button was missing.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ complaint acknowledged, by SMS
+
+── complaint-acknowledged, sms to +919820041873
+
+We have received your complaint to Stitchford. Your reference number is CN-0007. We will answer it by 29 November 2026. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ complaint acknowledged, no address
+
+(nothing)
+
+════ complaint answered, by email
+
+── complaint-answered, email to ananya.rao@gmail.com
+Subject: Our answer to your complaint CN-0007
+
+Our answer to your complaint CN-0007:
+
+We have sent you a new shirt.
+
+The packing has been changed since.
+
+If you are not satisfied, you may contact the National Consumer Helpline on 1915.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+════ complaint answered, by SMS
+
+── complaint-answered, sms to +919820041873
+
+Stitchford, complaint CN-0007: We have sent you a new shirt. If you have any questions, please call us on +91 22 6900 0418.
+
+════ office notice, order
+
+── office-order, email to orders@stitchford.com
+Subject: New order SF-0418
+
+Order SF-0418 has been placed.
+
+Open it in the office: http://localhost:3000/admin/orders/SF-0418
+
+════ office notice, return
+
+── office-return, email to orders@stitchford.com
+Subject: New order SF-0418
+
+Order SF-0418 has been placed.
+
+Open it in the office: http://localhost:3000/admin/orders/SF-0418
+
+════ office notice, refund
+
+── office-refund, email to orders@stitchford.com
+Subject: New order SF-0418
+
+Order SF-0418 has been placed.
+
+Open it in the office: http://localhost:3000/admin/orders/SF-0418
+
+════ office notice, sold-out
+
+── office-sold-out, email to orders@stitchford.com
+Subject: New order SF-0418
+
+Order SF-0418 has been placed.
+
+Open it in the office: http://localhost:3000/admin/orders/SF-0418
+
+════ test email
+
+── test-email, email to owner@stitchford.com
+Subject: Test email from Stitchford
+
+This is a test email from Stitchford. If you have received it, emails to customers are being delivered.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care

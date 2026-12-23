@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 364 440" width="364" height="440" fill="none" stroke="#121816" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" role="img" aria-labelledby="title">
+<title id="title">Drawing of a shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder</title>
+<defs><pattern id="dots" x="163" y="201" width="38" height="38" patternUnits="userSpaceOnUse"><circle cx="19" cy="19" r="1.5" fill="#d0d6d2" stroke="none"/></pattern></defs>
+<rect width="364" height="440" fill="#f3f5f2" stroke="none"/>
+<rect width="364" height="440" fill="url(#dots)" stroke="none"/>
+<g transform="translate(12 0)">
+<path d="M134 116 L90 128 L4 300 L32 312 L80 200 L82 309 C86 330 114 346 157 349 C200 346 228 330 232 309 L234 200 L282 312 L310 300 L224 128 L180 116"/>
+<path d="M134 116 C146 109 168 109 180 116 L178 150 L157 135 L136 150 Z"/>
+<path d="M157 135 L157 143"/>
+<path d="M153.7 143 L153.7 346 M160.3 143 L160.3 346"/>
+<path d="M274 296 L302 284 M40 296 L12 284"/>
+<g stroke="#1a6047" stroke-dasharray="5 5"><path d="M80 199.5 L234 199.5"/><path d="M326 116 L326 349"/><path d="M234 128 L306 288"/><path d="M90 128 L90 97.8 L224 97.8 L224 128"/></g>
+<g stroke-width="1.1"><path d="M74 194 L246 194 L246 205 L74 205 Z" fill="#d9e5f0"/><path d="M74 193 L80 193 L80 206 L74 206 Z" fill="#121816"/><path d="M94.3 194 L94.3 197.7"/><path d="M108.5 194 L108.5 201.3"/><path d="M122.8 194 L122.8 197.7"/><path d="M137 194 L137 201.3"/><path d="M151.3 194 L151.3 197.7"/><path d="M165.6 194 L165.6 201.3"/><path d="M179.8 194 L179.8 197.7"/><path d="M194.1 194 L194.1 201.3"/><path d="M208.3 194 L208.3 197.7"/><path d="M222.6 194 L222.6 201.3"/><path d="M236.9 194 L236.9 197.7"/></g>
+<g stroke="#1a6047" fill="#f3f5f2"><circle cx="157" cy="199.5" r="15"/><circle cx="326" cy="232" r="13"/><circle cx="270" cy="208" r="15"/><circle cx="157" cy="97.8" r="15"/></g>
+<g fill="#1a6047" stroke="none" font-family="'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="500" text-anchor="middle"><text x="157" y="205.5">A</text><text x="326" y="238">B</text><text x="270" y="214">C</text><text x="157" y="103.8">D</text></g>
+</g>
+</svg>

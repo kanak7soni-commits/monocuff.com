@@ -1,0 +1,44 @@
+/*
+ * Five stars filled to a rating (src/lib/reviews.ts), in the thread's green as text uses it, which stays clear
+ * against the page whatever colours the owner chooses (DESIGN.md §15).
+ */
+
+.stars {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  color: var(--thread-text);
+}
+
+.star {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.star svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  max-width: none;
+}
+
+.outline path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-width: 1;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+}
+
+.fill path {
+  fill: currentcolor;
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-width: 1;
+}

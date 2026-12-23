@@ -1,0 +1,335 @@
+════ return booked
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, one new size at the pickup
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, two new sizes at the pickup
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ exchange booked, one new size at the pickup
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 is booked
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
+════ exchange booked, the new size afterwards
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 is booked
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch size L once the courier has collected your parcel.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch size L once the courier has collected your parcel.
+
+════ return and exchange booked, the new sizes afterwards
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch your new sizes once the courier has collected your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch your new sizes once the courier has collected your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, sent by the customer
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, sent by the customer at their own cost
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. The courier charge is payable by you. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. The courier charge is payable by you. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, sent by the customer through the shop’s fault
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge in full. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge in full. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ exchange booked, sent by the customer
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 is booked
+
+Your Stitchford exchange RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will dispatch size L once we have received your parcel.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford exchange RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will dispatch size L once we have received your parcel.
+
+════ return booked, already on its way
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post (AWB EM123456789IN). Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post (AWB EM123456789IN). Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return and exchange booked, already on its way without a number
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post. The courier charge is payable by you. We will dispatch your new sizes once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post. The courier charge is payable by you. We will dispatch your new sizes once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, one day to check it
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 9 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 1 working day of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 9 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 1 working day of receiving them, and then issue your refund.
+
+════ return booked, no email address
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return changed to a refund
+
+── return-changed, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 has been updated
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. Once we have received and checked your parcel, we will refund ₹1,598 to your card ending 4417.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-changed, sms to +919820041873
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. Once we have received and checked your parcel, we will refund ₹1,598 to your card ending 4417. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ return changed to a refund, already received
+
+── return-changed, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 has been updated
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. We will refund ₹1,598 to your card ending 4417.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-changed, sms to +919820041873
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. We will refund ₹1,598 to your card ending 4417. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ return changed to another size
+
+── return-changed, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 has been updated
+
+Your Stitchford exchange RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be exchanged for size L.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-changed, sms to +919820041873
+
+Your Stitchford exchange RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be exchanged for size L. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ pickup changed
+
+── return-pickup-changed, email to ananya.rao@gmail.com
+Subject: The pickup for your return RT-0120 has been changed
+
+The pickup for your Stitchford return RT-0120 has been changed. The courier will collect your parcel on Saturday 31 October, between 10 am and 6 pm, from 12 Hill Road, Bandra West, Mumbai 400050.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-pickup-changed, sms to +919820041873
+
+The pickup for your Stitchford return RT-0120 has been changed. The courier will collect your parcel on Saturday 31 October, between 10 am and 6 pm, from 12 Hill Road, Bandra West, Mumbai 400050. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ pickup booked in place of the customer’s courier
+
+── return-pickup-changed, email to ananya.rao@gmail.com
+Subject: The pickup for your exchange RT-0120 has been booked
+
+The pickup for your Stitchford exchange RT-0120 has been booked. The courier will collect your parcel on Saturday 31 October, between 10 am and 6 pm, from 12 Hill Road, Bandra West, Mumbai 400050.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-pickup-changed, sms to +919820041873
+
+The pickup for your Stitchford exchange RT-0120 has been booked. The courier will collect your parcel on Saturday 31 October, between 10 am and 6 pm, from 12 Hill Road, Bandra West, Mumbai 400050. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ the customer will send it
+
+── return-sent-by-customer, email to ananya.rao@gmail.com
+Subject: Your return RT-0120: where to send your parcel
+
+The pickup for your Stitchford return RT-0120 has been cancelled, as you will send the parcel yourself. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-sent-by-customer, sms to +919820041873
+
+The pickup for your Stitchford return RT-0120 has been cancelled, as you will send the parcel yourself. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ the customer will send it at their own cost
+
+── return-sent-by-customer, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120: where to send your parcel
+
+The pickup for your Stitchford exchange RT-0120 has been cancelled, as you will send the parcel yourself. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. The courier charge is payable by you.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-sent-by-customer, sms to +919820041873
+
+The pickup for your Stitchford exchange RT-0120 has been cancelled, as you will send the parcel yourself. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. The courier charge is payable by you. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ the customer has sent it
+
+── return-sent-by-customer, email to ananya.rao@gmail.com
+Subject: Your return RT-0120: your parcel is on its way to us
+
+Thank you for sending your Stitchford return RT-0120. Your parcel is on its way to us with India Post (AWB EM123456789IN). We will check the items within 2 working days of receiving them.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-sent-by-customer, sms to +919820041873
+
+Thank you for sending your Stitchford return RT-0120. Your parcel is on its way to us with India Post (AWB EM123456789IN). We will check the items within 2 working days of receiving them. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ the customer has sent an exchange, without a number
+
+── return-sent-by-customer, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120: your parcel is on its way to us
+
+Thank you for sending your Stitchford exchange RT-0120. Your parcel is on its way to us with India Post. We will check the items within 2 working days of receiving them.
+
+If you have any questions, please call us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-sent-by-customer, sms to +919820041873
+
+Thank you for sending your Stitchford exchange RT-0120. Your parcel is on its way to us with India Post. We will check the items within 2 working days of receiving them. If you have any questions, please call us on +91 22 6900 0418.

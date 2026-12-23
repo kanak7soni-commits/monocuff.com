@@ -1,0 +1,64 @@
+.form {
+  display: grid;
+  gap: var(--s-4);
+}
+
+/* What this screen does not change, and where that is done. */
+.note {
+  max-width: 46rem;
+  margin-bottom: var(--s-5);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+}
+
+.note a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Each page's words beside its name from a tablet up, apart from the next by a hairline (DESIGN.md §6). */
+.section {
+  display: grid;
+  gap: var(--s-4) var(--s-6);
+  min-width: 0;
+  padding: var(--s-5) 0 var(--s-6);
+  border-top: 1px solid var(--hairline);
+}
+
+.title {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.where {
+  margin-top: var(--s-1);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.fields {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+  max-width: 46rem;
+}
+
+.history {
+  margin-top: var(--s-7);
+}
+
+@media (min-width: 1080px) {
+  .section {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+}

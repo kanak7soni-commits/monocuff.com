@@ -1,0 +1,267 @@
+/* The figures' own line closes the dates: one line between them, not two. */
+.dates > form {
+  margin-bottom: var(--s-1);
+  border-bottom: 0;
+}
+
+.notes {
+  display: grid;
+  gap: var(--s-1);
+  max-width: 78ch;
+  margin-top: var(--s-3);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.empty {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+/* ───────────── What each product sold ───────────── */
+
+/* The widths the rows and the tables inside them share from 768 px, so that their figures line up. */
+.products {
+  --count: 5.5rem;
+  --amount: 8rem;
+  --gap: var(--s-4);
+}
+
+.columns {
+  display: none;
+}
+
+.list {
+  border-top: 1px solid var(--hairline);
+  list-style: none;
+}
+
+.product {
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Phones: the name and what it brought in on the first line, the counts under them. */
+.summary {
+  display: grid;
+  grid-template: 'name name name amount' 'sold returned stock stock' / auto auto minmax(0, 1fr) auto;
+  gap: 2px var(--s-3);
+  padding: var(--s-3) 0;
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The mark is beside the words, not among them, so that the line the figures sit on is the words'. */
+.name {
+  grid-area: name;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  padding-left: calc(16px + var(--s-2));
+  font-weight: 500;
+}
+
+.summary:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mark {
+  position: absolute;
+  top: 0.7em;
+  left: 0;
+  margin-top: -8px;
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.product[open] .mark {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark {
+    transition: none;
+  }
+}
+
+.amount {
+  grid-area: amount;
+  text-align: right;
+}
+
+.sold {
+  grid-area: sold;
+  padding-left: calc(16px + var(--s-2));
+}
+
+.returned {
+  grid-area: returned;
+}
+
+.stock {
+  grid-area: stock;
+}
+
+.sold,
+.returned,
+.stock {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.sizes {
+  width: 100%;
+  margin-bottom: var(--s-3);
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+}
+
+.sizes th,
+.sizes td {
+  padding: 6px 0 6px var(--s-2);
+  border-top: 1px solid var(--hairline);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sizes th:first-child {
+  padding-left: calc(16px + var(--s-2));
+  text-align: left;
+  white-space: normal;
+}
+
+.sizes thead th {
+  color: var(--ink-muted);
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.sizes .colour th,
+.sizes .colour td {
+  font-weight: 600;
+}
+
+.sizes .nil {
+  color: var(--ink-muted);
+}
+
+.open {
+  padding: 0 0 var(--s-3) calc(16px + var(--s-2));
+  font-size: var(--fs-ui);
+}
+
+.open a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
+/* Phones: a day's or a month's counts, under its name. */
+.under {
+  display: block;
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+@media (min-width: 768px) {
+  .columns,
+  .summary {
+    grid-template: none / minmax(0, 1fr) var(--count) var(--count) var(--amount) var(--count);
+    column-gap: var(--gap);
+  }
+
+  .columns {
+    display: grid;
+    padding-bottom: 10px;
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .columns span:not(:first-child) {
+    text-align: right;
+  }
+
+  .summary {
+    align-items: baseline;
+    padding: 12px 0;
+  }
+
+  .name,
+  .amount,
+  .sold,
+  .returned,
+  .stock {
+    grid-area: auto;
+    text-align: right;
+  }
+
+  .name {
+    text-align: left;
+  }
+
+  .sold {
+    padding: 0;
+  }
+
+  .sold,
+  .returned,
+  .stock {
+    font-size: inherit;
+    color: inherit;
+  }
+
+  .count.nil {
+    color: var(--ink-muted);
+  }
+
+  /* The heading above says it for the eye, and the row for the ear. */
+  .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .sizes {
+    table-layout: fixed;
+    font-size: var(--fs-ui);
+  }
+
+  .sizes col:not(:first-child) {
+    width: calc(var(--count) + var(--gap));
+  }
+
+  .sizes col:nth-child(4) {
+    width: calc(var(--amount) + var(--gap));
+  }
+
+  .sizes thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .under {
+    display: none;
+  }
+}
