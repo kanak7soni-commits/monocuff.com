@@ -21,6 +21,11 @@ export function townAndState(address: Pick<WrittenAddress, 'city' | 'stateName'>
   return [address.city, address.stateName].filter(Boolean).join(', ')
 }
 
+/** "Ananya Rao, Mumbai", or the name alone. */
+export function nameAndCity(name: string, city: string): string {
+  return [name, city].filter(Boolean).join(', ')
+}
+
 /** Whether two addresses are the same place, whoever they name. */
 export function sameAddress(a: WrittenAddress & { landmark?: string | null }, b: WrittenAddress & { landmark?: string | null }): boolean {
   return addressInline(a) === addressInline(b) && (a.landmark ?? '') === (b.landmark ?? '')

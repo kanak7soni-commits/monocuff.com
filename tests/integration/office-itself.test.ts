@@ -1,18 +1,25 @@
 import { execSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { createElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { prerender } from 'react-dom/static'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { place, variant } from './office-orders'
+import { checkOut, contact, place, setStock, variant, type Placed } from './office-orders'
+import { wordsOf } from './page-words'
 import CustomersPage from '@/app/(admin)/admin/(office)/customers/page'
 import CustomerPage from '@/app/(admin)/admin/(office)/customers/[id]/page'
+import OrderPage from '@/app/(admin)/admin/(office)/orders/[number]/page'
+import { PaymentSection } from '@/app/(admin)/admin/(office)/orders/[number]/parts'
 import OverviewPage from '@/app/(admin)/admin/(office)/page'
+import ReviewScreen from '@/app/(admin)/admin/(office)/reviews/[id]/page'
 import ContactPage from '@/app/(admin)/admin/(office)/settings/contact/page'
 import SettingsPage from '@/app/(admin)/admin/(office)/settings/page'
 import StatusPage from '@/app/(admin)/admin/(office)/settings/status/page'
 import ClosedPreview from '@/app/(admin)/admin/(preview)/preview/closed/page'
 import Closed from '@/app/(closed)/closed/page'
+import { ReviewEditor } from '@/app/(shop)/account/orders/[number]/review/[line]/ReviewEditor'
 import { guestRef } from '@/lib/admin-customers'
 import { historyDetail } from '@/lib/admin-history'
 import type { OpeningKey } from '@/lib/before-opening'
@@ -23,16 +30,24 @@ import { listActions } from '@/server/admin/audit'
 import { subjectsOf } from '@/server/admin/audit-subjects'
 import { signInStaff } from '@/server/admin/auth'
 import { confirmOpening, hideOpening, openingList, openingStatus, reopenOpening, sampleContactValues, showOpening } from '@/server/admin/before-opening'
+import { customerFile } from '@/server/admin/customer-file'
 import { setDiscountActive } from '@/server/admin/discounts'
 import { updateImage } from '@/server/admin/images'
+import { createOrder } from '@/server/admin/new-order'
+import { cancelOrder, getOrderDetail, releaseUnpaidOrder } from '@/server/admin/orders'
 import type { StaffRole } from '@/server/admin/permissions'
 import { setProductStatus, updateProductPrice } from '@/server/admin/products'
 import { createRecoveryCodes } from '@/server/admin/recovery'
+import { bookReturn } from '@/server/admin/return-changes'
+import { getReturnDetail, markReceived } from '@/server/admin/returns'
 import { clearSampleData } from '@/server/admin/sample-data'
 import { saveDocument } from '@/server/admin/site/documents'
 import { deactivateStaff } from '@/server/admin/staff'
 import { db } from '@/server/db/client'
-import { discounts, openingChecks, productImages, products, rateLimitHits, siteDocuments, staff } from '@/server/db/schema'
+import { discounts, openingChecks, orderLines, orders, payments, productImages, products, rateLimitHits, reviews, siteDocuments, staff, users } from '@/server/db/schema'
+import { applyPaymentOutcome } from '@/server/orders'
+import { getReviewForm, submitReview } from '@/server/reviews'
+import { signInAs } from '@/server/session'
 
 /*
  * The office itself, against a real database: what each role is shown (the pages are drawn, as the
@@ -101,6 +116,86 @@ describe('the shop’s takings', () => {
     // Asking for it in the address says nothing either.
     expect(await pageFor('assistant', list({ q: guest.mobile, spent: '25000', sort: 'spent', dir: 'desc' }))).toContain(guest.email)
     expect(await pageFor('assistant', customer)).not.toMatch(/spent/i)
+  })
+})
+
+describe('what needs attention', () => {
+  const poplin = async () => (await variant('the-poplin-shirt', 'White', 'M')).id
+
+  it('names the customer of a sale at a stall, whose order has no city, alone', async () => {
+    const id = await poplin()
+    await setStock(id, 5)
+    const [{ price } = { price: 0 }] = await db.select({ price: products.price }).from(products).where(eq(products.slug, 'the-poplin-shirt'))
+    const who = contact()
+    const [rohan] = await db.insert(users).values({ mobile: who.mobile, name: 'Rohan Mehta' }).returning()
+    const sale = { id: randomUUID(), source: 'stall', handedOver: true, lines: [{ variantId: id, quantity: 1 }], mobile: who.typed, email: who.email, fullName: 'Rohan Mehta', address: {}, payment: 'cash', expectedTotal: price }
+    const sold = await createOrder(actor.manager, sale)
+    if (!sold.ok) throw new Error(sold.message)
+    const number = sold.number!
+    const [line] = await db.select({ id: orderLines.id }).from(orderLines).innerJoin(orders, eq(orders.id, orderLines.orderId)).where(eq(orders.number, number))
+
+    const booked = await bookReturn(actor.assistant, { number, lines: [{ orderLineId: line!.id, quantity: 1, reason: 'Too small', outcome: 'refund' }], sentBy: 'customer' })
+    if (!booked.ok) throw new Error(booked.message)
+    expect(await pageFor('assistant', OverviewPage)).toContain(`Rohan Mehta. 1 item from order ${number}.`)
+    const { lines } = (await getReturnDetail(booked.returnNumber!))!
+    expect(await markReceived(actor.assistant, { number: booked.returnNumber, lines: [{ id: lines[0]!.id, restock: true }] })).toMatchObject({ ok: true })
+    expect(await pageFor('assistant', OverviewPage)).toContain(`Rohan Mehta. 1 item from order ${number}, received today`)
+
+    // Their review is signed with the name alone, as they are told where they write it.
+    const browser = newBrowser()
+    await asBrowser(browser, () => signInAs(rohan!.id))
+    const form = (await asBrowser(browser, () => getReviewForm(number, line!.id)))!
+    expect(renderToStaticMarkup(createElement(ReviewEditor, { form }))).toContain('published under the name “Rohan M.”, with the colour and size you bought')
+    expect(await asBrowser(browser, () => submitReview(number, line!.id, { rating: 4, title: '', body: 'Soft, and true to its size.', fit: 'true' }))).toMatchObject({ ok: true })
+    expect(await pageFor('assistant', OverviewPage)).toContain('The Poplin Shirt Rohan M. Written today')
+    const [review] = await db.select({ id: reviews.id }).from(reviews).where(eq(reviews.userId, rohan!.id))
+    expect(await pageFor('assistant', () => ReviewScreen({ params: Promise.resolve({ id: String(review!.id) }) }))).toContain('Signed Rohan M. Customer Rohan Mehta')
+    const file = (await customerFile(rohan!.id))!
+    for (const written of ['Rohan Mehta\nMaharashtra\nMobile', 'Rohan M.</td>']) expect(file).toContain(written)
+  })
+
+  it('says why money received is due back: its order had been placed already, or had been cancelled unpaid', async () => {
+    const order = (number: string) => pageFor('manager', () => OrderPage({ params: Promise.resolve({ number }) }))
+    const dialogs = async (number: string) => wordsOf(await PaymentSection({ detail: (await getOrderDetail(number))!, role: 'manager', now: new Date() }))
+    /** A UPI request the customer approves only after the order has been placed another way. */
+    const upiAfter = async ({ id, total }: Placed) => {
+      const [request] = await db
+        .insert(payments)
+        .values({ orderId: id, provider: 'test', method: 'upi', amount: total, status: 'cancelled', upiId: 'meera@okicici', events: [{ at: new Date().toISOString(), type: 'created' }] })
+        .returning()
+      await applyPaymentOutcome(request!.id, { kind: 'captured' })
+    }
+
+    const twice = await place([{ id: await poplin() }])
+    await upiAfter(twice)
+    const inCash = await place([{ id: await poplin() }], { method: 'cod' })
+    await upiAfter(inCash)
+    const cancelledSince = await place([{ id: await poplin() }], { method: 'cod' })
+    expect(await cancelOrder(actor.manager, { number: cancelledSince.number, reason: 'customer' })).toMatchObject({ ok: true })
+    await upiAfter(cancelledSince)
+    const neverPlaced = await checkOut([{ id: await poplin() }])
+    expect(await releaseUnpaidOrder(actor.manager, { number: neverPlaced.number })).toMatchObject({ ok: true })
+    await applyPaymentOutcome(neverPlaced.paymentId, { kind: 'captured' })
+
+    const overview = await pageFor('manager', OverviewPage)
+    for (const [paid, why] of [
+      [twice, 'for an order already placed'],
+      [inCash, 'for an order already placed'],
+      [cancelledSince, 'for an order already placed'],
+      [neverPlaced, 'after the order was cancelled'],
+    ] as const) {
+      expect(overview).toContain(`Order ${paid.number} Payment received ${why}. Refund due since`)
+      expect(await order(paid.number)).toContain(`This payment was received ${why}. ${formatINR(paid.total)} is due to the customer.`)
+      expect(await dialogs(paid.number)).toContain(`Refund this payment\nReceived ${why}.\n`)
+    }
+    // "Order cancelled" is a reason once it is.
+    expect(await dialogs(twice.number)).not.toContain('Order cancelled')
+    expect(await dialogs(neverPlaced.number)).toContain('Order cancelled')
+
+    // Cancelling the order records both refunds, each with its own reason.
+    expect(await cancelOrder(actor.manager, { number: twice.number, reason: 'customer' })).toMatchObject({ ok: true })
+    const page = await order(twice.number)
+    for (const why of ['order cancelled', 'payment received for an order already placed']) expect(page).toContain(`by Arjun Shah (${why}). Not yet paid.`)
   })
 })
 

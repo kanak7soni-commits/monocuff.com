@@ -55,6 +55,12 @@ export const parcelToSend = or(
   and(inArray(returns.status, ['received', 'refunded']), isNull(returns.sentBackAt), isNull(returns.notWantedAt), someItem('l.accepted is false')),
 )!
 
+/** A return under way whose new sizes have not left the shop, at the pickup or in a parcel of their own: `newSizeGone` (src/lib/admin-orders.ts), for a query. */
+export const newSizeToCome = and(
+  notInArray(returns.status, ['exchanged', 'closed', 'cancelled']),
+  or(and(eq(returns.exchangeAt, 'pickup'), inArray(returns.status, ['requested', 'pickup_scheduled'])), and(eq(returns.exchangeAt, 'after'), isNull(returns.exchangeSentOn))),
+)!
+
 /** A return with something still to be done for the customer: not completed, or completed but for a parcel to send. */
 export const returnOpen = or(notInArray(returns.status, ['refunded', 'exchanged', 'closed', 'cancelled']), parcelToSend)!
 
@@ -63,7 +69,9 @@ export interface ReturnableLine {
   name: string
   fabricLine: string
   colourName: string
+  /** The size bought, by the name the product has for it now: the sizes it can be exchanged for are told from it. */
   size: string
+  /** As the order names it. */
   sizeLabel: string
   imageSrc: string
   imageAlt: string
@@ -119,7 +127,10 @@ export async function paidForReturned(tx: Tx, returnId: string, bought: typeof o
 
 /** An order's items, with how many of each can still be returned and what is refunded for them. */
 export async function returnableLines(order: { id: string; lines: readonly (typeof orderLines.$inferSelect)[] }): Promise<ReturnableLine[]> {
-  const existing = await takenBack(order.id, db)
+  const [existing, sizes] = await Promise.all([
+    takenBack(order.id, db),
+    db.select({ id: variants.id, size: variants.size }).from(variants).where(inArray(variants.id, order.lines.flatMap((l) => l.variantId ?? []))),
+  ])
   return order.lines.map((l) => {
     const ret = existing.find((r) => r.orderLineId === l.id)
     const before = inReturns(existing, l.id)
@@ -129,7 +140,7 @@ export async function returnableLines(order: { id: string; lines: readonly (type
       name: l.name,
       fabricLine: l.fabricLine,
       colourName: l.colourName,
-      size: l.size,
+      size: sizes.find((v) => v.id === l.variantId)?.size ?? l.size,
       sizeLabel: l.sizeLabel,
       imageSrc: l.imageSrc,
       imageAlt: l.imageAlt,
@@ -419,13 +430,22 @@ export async function insertReturn(
 
 /** A size of the same piece in the same colour, in stock now: what an exchange can send. The size bought itself only when the fault is ours. */
 export async function exchangeInStock(line: typeof orderLines.$inferSelect, size: string, quantity: number, fault: boolean): Promise<boolean> {
-  if (!line.productId || !line.variantId || (size === line.size && !fault)) return false
+  if (!line.productId || !line.variantId) return false
   const [bought] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, line.variantId)).limit(1)
   if (!bought) return false
   const [other] = await db
     .select({ id: variants.id })
     .from(variants)
-    .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), gte(variants.stock, quantity), exchangeOffered))
+    .where(
+      and(
+        eq(variants.productId, line.productId),
+        eq(variants.colourId, bought.colourId),
+        eq(variants.size, size),
+        gte(variants.stock, quantity),
+        exchangeOffered,
+        fault ? undefined : ne(variants.id, line.variantId),
+      ),
+    )
     .limit(1)
   return Boolean(other)
 }

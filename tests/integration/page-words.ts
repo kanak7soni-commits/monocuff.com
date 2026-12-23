@@ -8,6 +8,9 @@ interface Said {
   told?: string
   /** A dialog's fields. */
   fields?: readonly { label: string; hint?: string }[]
+  /** What a refund's amount is measured by, and its reasons (RefundDialog). */
+  maxNote?: string
+  reasons?: readonly { label: string }[]
   /** A list of facts (KeyValue). */
   items?: readonly { label: string; value: ReactNode; hint?: ReactNode }[]
   children?: ReactNode
@@ -29,6 +32,8 @@ export function wordsOf(node: ReactNode): string {
     wordsOf(props.intro),
     props.told,
     ...(props.fields ?? []).flatMap((f) => [f.label, f.hint]),
+    props.maxNote,
+    ...(props.reasons ?? []).map((r) => r.label),
     ...(props.items ?? []).flatMap((i) => [i.label, wordsOf(i.value), wordsOf(i.hint)]),
     wordsOf(props.children),
   ]

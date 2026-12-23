@@ -3,7 +3,7 @@
  * database, safe anywhere. Money in paise.
  *
  * What can be refunded is what was actually taken: each payment that was captured (including one
- * captured after its order had closed, which the order engine marks refund due), less the refunds
+ * for an order that no longer wanted it, which the order engine marks refund due), less the refunds
  * already recorded against the order, pending or paid. It is never recomputed from the order's
  * lines, and the refunds of an order never add up to more than was paid.
  */
@@ -27,7 +27,7 @@ export interface PaymentForRefund {
   id: string
   amount: Paise
   method: PaymentMethod
-  /** Money was taken (the payment was captured, perhaps after its order had closed). */
+  /** Money was taken (the payment was captured, perhaps for an order that no longer wanted it). */
   taken: boolean
   /** Marked refund due by the order engine: money taken for an order that no longer wanted it. */
   refundDue: boolean
@@ -297,6 +297,14 @@ export const REFUND_DUE = 'refund_due'
  */
 export function receivedTooLate(payments: readonly { amount: Paise; events: readonly { type: string }[] }[]): Paise {
   return sum(payments.filter((p) => p.events.some((e) => e.type === REFUND_DUE)).map((p) => p.amount))
+}
+
+/**
+ * Why such a payment goes back, as the office says it after "Payment received": its order had been
+ * placed already (by another payment, or to be paid on delivery), or was cancelled before it was placed.
+ */
+export function whyRefundDue(placed: boolean): string {
+  return placed ? 'for an order already placed' : 'after the order was cancelled'
 }
 
 /* ───────────────────────── Amounts typed by staff ───────────────────────── */

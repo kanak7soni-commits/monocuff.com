@@ -65,11 +65,8 @@ export interface Placed {
   paymentId: string
 }
 
-/**
- * Places an order in a browser of its own (a guest) and, for anything but cash on delivery, has
- * the test gateway take the payment by card.
- */
-export async function place(lines: { id: number; quantity?: number }[], payment: Record<string, unknown> = { method: 'card' }, extra: Record<string, unknown> = {}): Promise<Placed> {
+/** Checks out in a browser of its own (a guest). For anything but cash on delivery, the payment is still to be made. */
+export async function checkOut(lines: { id: number; quantity?: number }[], payment: Record<string, unknown> = { method: 'card' }, extra: Record<string, unknown> = {}): Promise<Placed> {
   const who = contact()
   const browser = newBrowser()
   for (const line of lines) if ((await stockOf(line.id)) < (line.quantity ?? 1)) await setStock(line.id, (line.quantity ?? 1) + 1)
@@ -91,9 +88,15 @@ export async function place(lines: { id: number; quantity?: number }[], payment:
     })
   })
   if (!placed.ok) throw new Error(placed.message)
-  if (payment.method !== 'cod') await applyPaymentOutcome(placed.paymentId!, { kind: 'captured', cardLast4: '1111', detail: 'Test card' })
   const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
   return { number: order!.number, id: order!.id, total: order!.total, email: who.email, mobile: who.mobile, browser, paymentId: placed.paymentId! }
+}
+
+/** Places an order: checked out and, for anything but cash on delivery, paid by card at the test gateway. */
+export async function place(lines: { id: number; quantity?: number }[], payment: Record<string, unknown> = { method: 'card' }, extra: Record<string, unknown> = {}): Promise<Placed> {
+  const order = await checkOut(lines, payment, extra)
+  if (payment.method !== 'cod') await applyPaymentOutcome(order.paymentId, { kind: 'captured', cardLast4: '1111', detail: 'Test card' })
+  return order
 }
 
 export async function orderOf(number: string) {

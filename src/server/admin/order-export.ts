@@ -8,9 +8,9 @@ import { grouped, orderSourceLabel } from '@/lib/office-orders'
 import type { OrderCells, ReturnCells } from '@/lib/office-downloads'
 import { returnStatus, statusChip } from '@/ui/admin/StatusChip'
 import { db } from '../db/client'
-import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from '../db/schema'
+import { orderLines, orders, payments, returnLines, returns, shipments, variants } from '../db/schema'
 import { listConditions, listOrder, type OrderFilter } from './orders'
-import { paymentTook } from './refunds'
+import { paymentTook, refundedOffTotals } from './refunds'
 import { listConditions as returnConditions, type ReturnFilter } from './returns'
 
 /** The most rows one file holds: narrow the dates for more. */
@@ -26,20 +26,15 @@ export async function exportOrders(filter: OrderFilter): Promise<OrderCells[]> {
     .limit(MOST_IN_A_FILE)
   if (!found.length) return []
   const ids = found.map((o) => o.id)
-  const [lines, parcels, paid, given] = await Promise.all([
+  const [lines, parcels, paid, refunded] = await Promise.all([
     db.select({ line: orderLines, sku: variants.sku }).from(orderLines).leftJoin(variants, eq(variants.id, orderLines.variantId)).where(inArray(orderLines.orderId, ids)).orderBy(asc(orderLines.id)),
     db.select().from(shipments).where(inArray(shipments.orderId, ids)),
     db.select().from(payments).where(inArray(payments.orderId, ids)),
-    db
-      .select({ orderId: refunds.orderId, amount: sql<number>`sum(${refunds.amount})::int` })
-      .from(refunds)
-      .where(sql`${inArray(refunds.orderId, ids)} and ${refunds.status} = 'processed'`)
-      .groupBy(refunds.orderId),
+    refundedOffTotals(ids),
   ])
   const linesOf = grouped(lines, (l) => l.line.orderId)
   const parcelOf = new Map(parcels.map((p) => [p.orderId, p]))
   const paymentsOf = grouped(paid, (p) => p.orderId)
-  const refundedOf = new Map(given.map((g) => [g.orderId, Number(g.amount)]))
   return found.map((o) => {
     const parcel = parcelOf.get(o.id)
     const delivered = parcel?.events.findLast((e) => e.label === 'Delivered')
@@ -67,7 +62,7 @@ export async function exportOrders(filter: OrderFilter): Promise<OrderCells[]> {
       paymentMethod: o.source === 'replacement' ? 'Free of charge' : o.paymentMethod ? paymentChoice(o.paymentMethod) : '',
       paymentStatus: o.source === 'replacement' ? '' : statusChip('payment', o.paymentStatus).label,
       test: isTestPaid(paymentsOf.get(o.id) ?? []),
-      refunded: refundedOf.get(o.id) ?? 0,
+      refunded: refunded.get(o.id) ?? 0,
       deliveryMethod: o.deliveryMethod === 'express' ? 'Express' : 'Standard',
       courier: parcel?.carrier ?? null,
       awb: parcel?.awb ?? null,

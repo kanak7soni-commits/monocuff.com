@@ -90,6 +90,18 @@ describe('the list', () => {
     expect((await listCustomers({ sort: { key: 'last', dir: 'asc' } })).total).toBeGreaterThan(2)
   })
 
+  it('gives the city of the last order that has one: a sale at a stall has none', async () => {
+    const guest = await place([{ id: oxford }], { method: 'cod' })
+    const at = await orderOf(guest.number)
+    const sale = { ...at, id: undefined, number: 'SF-9801', source: 'stall' as const, placedAt: new Date(), shippingAddress: { ...at.shippingAddress, line1: '', line2: '', city: '', pin: '' } }
+    await db.insert(orders).values(sale)
+    const city = async () => (await exportCustomers({ q: guest.mobile })).map((r) => [r.kind, r.orders, r.city])
+    expect(await city()).toEqual([['guest', 2, 'Bengaluru']])
+    const [user] = await db.insert(users).values({ mobile: guest.mobile, email: guest.email }).returning()
+    await db.update(orders).set({ userId: user!.id }).where(eq(orders.mobile, guest.mobile))
+    expect(await city()).toEqual([['account', 2, 'Bengaluru']])
+  })
+
   it('counts every customer found, whichever page is read', async () => {
     const all = await listCustomers({ pageSize: 2 })
     expect(all.rows).toHaveLength(2)
@@ -298,6 +310,48 @@ describe('no cash on delivery for a customer', () => {
     expect(await setCustomerCod(arjun, { customer: customer.id, offered: 'yes' })).toMatchObject({ ok: true })
     expect(await order({ ...customer, browser: newBrowser() }, 'cod')).toMatchObject({ ok: true })
     expect(await historyOf(customer.id)).toEqual(['customer.cod_allowed', 'customer.cod_stopped'])
+  })
+
+  /** Which of these numbers and addresses it is stopped for. */
+  const stopped = async (...contacts: string[]) => {
+    const rows = await db.select({ contact: codBlocks.contact }).from(codBlocks).where(inArray(codBlocks.contact, contacts))
+    return contacts.filter((c) => rows.some((r) => r.contact === c))
+  }
+
+  it('is lifted from every number and address it was put on, whatever the customer orders with since', async () => {
+    const arjun = await actor('manager')
+    // Ravi orders with the family's address, as his sister does, and later with one of his own.
+    const [sister, ravi] = [contact(), contact()]
+    const family = contact().email
+    const page = guestRef(ravi.mobile)
+    for (const who of [sister, ravi]) expect(await order({ ...who, email: family, browser: newBrowser() }, 'cod')).toMatchObject({ ok: true })
+    expect(await setCustomerCod(arjun, { customer: page, offered: 'no' })).toMatchObject({ ok: true })
+    expect(await stopped(ravi.mobile, family, sister.mobile)).toEqual([ravi.mobile, family])
+    await place([{ id: oxford }], { method: 'card' }, { mobile: ravi.typed, email: ravi.email })
+    expect(await getCustomer(page)).toMatchObject({ email: ravi.email, codBlocked: true })
+    expect(await setCustomerCod(arjun, { customer: page, offered: 'yes' })).toMatchObject({ ok: true })
+    expect(await stopped(ravi.mobile, family, ravi.email)).toEqual([])
+    expect(await getCustomer(page)).toMatchObject({ codBlocked: false })
+    expect(await order({ ...ravi, email: family, browser: newBrowser() }, 'cod')).toMatchObject({ ok: true })
+
+    // One on an address that is his alone is seen and lifted, though his latest order carries another.
+    await db.insert(codBlocks).values({ contact: ravi.email })
+    expect(await getCustomer(page)).toMatchObject({ email: family, codBlocked: true })
+    expect(await setCustomerCod(arjun, { customer: page, offered: 'yes' })).toMatchObject({ ok: true })
+    expect(await stopped(ravi.email)).toEqual([])
+  })
+
+  it('stays for a friend whose number is on an order, when it is lifted for the customer who placed it', async () => {
+    const arjun = await actor('manager')
+    const customer = await account()
+    const friend = contact()
+    expect(await order({ ...friend, browser: newBrowser() }, 'cod')).toMatchObject({ ok: true })
+    expect(await order({ ...customer, typed: friend.typed }, 'cod')).toMatchObject({ ok: true })
+    for (const who of [customer.id, guestRef(friend.mobile)]) expect(await setCustomerCod(arjun, { customer: who, offered: 'no' })).toMatchObject({ ok: true })
+    expect(await setCustomerCod(arjun, { customer: customer.id, offered: 'yes' })).toMatchObject({ ok: true })
+    expect(await stopped(customer.mobile, customer.email, friend.mobile, friend.email)).toEqual([friend.mobile, friend.email])
+    expect(await getCustomer(customer.id)).toMatchObject({ codBlocked: false })
+    expect(await getCustomer(guestRef(friend.mobile))).toMatchObject({ codBlocked: true })
   })
 })
 

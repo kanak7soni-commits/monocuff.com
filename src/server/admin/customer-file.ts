@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { and, desc, eq, inArray, notInArray } from 'drizzle-orm'
+import { nameAndCity, townAndState } from '@/lib/address'
 import { customerDataPage, signInWays, type DataSection } from '@/lib/admin-customers'
 import { SECRET_TEMPLATES } from '@/lib/admin-format'
 import { CHANNEL_LABELS, templateLabel } from '@/lib/admin-messages'
@@ -21,7 +22,7 @@ import { statusChip } from '@/ui/admin/StatusChip'
 const day = (at: Date) => formatFullDate(at)
 const yes = (since: Date | null | undefined) => (since ? `Yes, since ${day(since)}` : 'No')
 const addressText = (a: Omit<AddressSnapshot, 'stateCode'>) =>
-  [a.fullName, a.line1, a.line2, a.landmark ? `Landmark: ${a.landmark}` : null, `${a.city}, ${a.stateName} ${a.pin}`, `Mobile ${formatMobile(a.mobile)}`].filter(Boolean).join('\n')
+  [a.fullName, a.line1, a.line2, a.landmark ? `Landmark: ${a.landmark}` : null, `${townAndState(a)} ${a.pin}`.trim(), `Mobile ${formatMobile(a.mobile)}`].filter(Boolean).join('\n')
 
 /**
  * Everything the shop holds about one customer, as one page to give them (the privacy policy's "Your
@@ -124,7 +125,7 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
       rows: paidBack.map((r) => [numberOf.get(r.orderId) ?? '', formatINR(r.amount), r.payee ? maskedAccount(r.payee) : 'Original payment method', day(r.createdAt), statusChip('refund', r.status).label]),
       empty: 'None.',
     },
-    { title: 'Reviews', head: ['Product', 'Rating', 'Review', 'Signed'], rows: written.map(({ review: r, product }) => [product, `${r.rating} of 5`, [r.title, r.body].filter(Boolean).join('\n'), `${r.name}, ${r.city}`]), empty: 'None.' },
+    { title: 'Reviews', head: ['Product', 'Rating', 'Review', 'Signed'], rows: written.map(({ review: r, product }) => [product, `${r.rating} of 5`, [r.title, r.body].filter(Boolean).join('\n'), nameAndCity(r.name, r.city)]), empty: 'None.' },
     { title: 'Wishlist', head: ['Product', 'Added'], rows: saved.map((w) => [w.size ? variantTitle(w.name, w.size, null) : w.name, day(w.at)]), empty: 'Empty.' },
     { title: 'Bag', head: ['Product', 'Quantity', 'Added'], rows: bag.map((b) => [variantTitle(b.name, b.size, b.colour), String(b.quantity), day(b.at)]), empty: 'Empty.' },
     { title: 'Notify me requests', head: ['Product', 'Requested'], rows: notify.map((n) => [n.item, day(n.createdAt)]), empty: 'None.' },

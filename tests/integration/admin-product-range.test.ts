@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, like, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
@@ -875,6 +875,23 @@ describe('the stock of a whole product at once', () => {
     // Another product's size is refused.
     expect(await save('the-oxford-shirt', { reason: 'received', [`quantity.${m!.id}`]: '1' })).toMatchObject({ ok: false })
     // It was put in the shop without a photograph; the lists of the tests after this one need one.
+    await db.update(products).set({ status: 'draft' }).where(eq(products.slug, slug))
+  })
+
+  it('answers the requests waiting for every size a count leaves in stock, though with fewer than before, and each once', async () => {
+    const slug = await newDraft('the-counted-shirt', 'S, M, L')
+    const [s, m, l] = await Promise.all(['S', 'M', 'L'].map((size) => variantOf(slug, 'Sky', size)))
+    await db.update(products).set({ status: 'active' }).where(eq(products.slug, slug))
+    expect(await save(slug, { reason: 'received', [`quantity.${s!.id}`]: '3', [`quantity.${m!.id}`]: '6' })).toMatchObject({ ok: true })
+    await db.insert(notifyRequests).values(['s', 'm', 'l'].map((size, i) => ({ variantId: [s, m, l][i]!.id, contact: `counted.${size}@example.in` })))
+    const told = async () => (await db.select({ to: outbox.recipient }).from(outbox).where(and(eq(outbox.template, 'back-in-stock'), like(outbox.recipient, 'counted.%'))).orderBy(outbox.recipient)).map((o) => o.to)
+    /** The shelf holds 3 of S, as the shop says, none of L, and this many of M. */
+    const count = (medium: number, was: number) =>
+      save(slug, Object.fromEntries([['reason', 'count'], ...[[s!.id, 3, 3], [m!.id, medium, was], [l!.id, 0, 0]].flatMap(([id, quantity, expected]) => [[`quantity.${id}`, String(quantity)], [`expected.${id}`, String(expected)], [`toPack.${id}`, '0']])]))
+    expect(await count(5, 6)).toEqual({ ok: true, message: 'Stock of The Counted Shirt updated in 1 size. 2 messages have been queued for customers.' })
+    expect(await told()).toEqual(['counted.m@example.in', 'counted.s@example.in'])
+    expect(await count(4, 5)).toEqual({ ok: true, message: 'Stock of The Counted Shirt updated in 1 size.' })
+    expect(await told()).toHaveLength(2)
     await db.update(products).set({ status: 'draft' }).where(eq(products.slug, slug))
   })
 })

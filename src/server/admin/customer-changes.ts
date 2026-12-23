@@ -9,7 +9,7 @@ import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/adm
 import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { normaliseMobile } from '../auth'
-import { codBlocked, setCodBlocked } from '../cod-blocks'
+import { codBlocked, codContacts, setCodBlocked } from '../cod-blocks'
 import { customerPerson, eraseCustomer, guestOrdersOf, guestOrdersOfAccounts, stillNeeded, whoseNumber, type CustomerPerson } from '../customer-data'
 import type { Tx } from '../db/client'
 import { customerNotes, newsletterSubscribers, orders, otpChallenges, sessions, users } from '../db/schema'
@@ -163,7 +163,7 @@ export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminRes
 
 const codSchema = z.object({ customer, offered: z.enum(['yes', 'no']) })
 
-/** Whether the customer is offered cash on delivery (customers.edit). Checkout then shows the other ways only. */
+/** Whether the customer is offered cash on delivery (customers.edit): stopped for the number and address they use now, checkout shows the other ways only; offered again, no number or address of theirs is stopped. */
 export async function setCustomerCod(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'customers.edit')
   if (no) return no
@@ -172,7 +172,7 @@ export async function setCustomerCod(actor: Actor, raw: unknown): Promise<AdminR
   const blocked = parsed.data.offered === 'no'
   return transact(async (tx): Promise<AdminResult> => {
     const person = await find(tx, parsed.data.customer)
-    await setCodBlocked(tx, [person.mobile, person.email], blocked)
+    await setCodBlocked(tx, blocked ? [person.mobile, person.email] : codContacts(person), blocked)
     await recordAction(tx, actor, blocked ? 'customer.cod_stopped' : 'customer.cod_allowed', 'customer', entityOf(person))
     return { ok: true, message: blocked ? 'Cash on delivery is no longer offered to this customer.' : 'Cash on delivery is offered to this customer again.' }
   })

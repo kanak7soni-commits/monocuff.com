@@ -3,6 +3,7 @@ import 'server-only'
 import { randomInt } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, ilike, inArray, like, lt, ne, not, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
+import { townAndState } from '@/lib/address'
 import {
   canCancelOrder,
   CANCEL_REASONS,
@@ -529,8 +530,8 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
     const held = heldRefusal(order)
     if (held) return held
     await tx.update(orders).set({ status: 'packed', packedAt: new Date() }).where(eq(orders.id, order.id))
-    // A replacement has a delivery note instead.
-    const invoice = await issueInvoice(tx, order.id)
+    // An order packed before keeps the invoice it was given then; a replacement has a delivery note instead.
+    const invoice = order.invoiceNumber ? null : await issueInvoice(tx, order.id)
     await recordAction(tx, actor, 'order.packed', 'order', order.number, invoice ? { invoice } : {})
     return { ok: true, message: `Order ${order.number} marked as packed.` }
   })
@@ -570,7 +571,7 @@ export function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$
   return {
     number: order.invoiceNumber!,
     date: formatFullDate(order.invoicedAt!),
-    billedTo: `${billing.fullName}, ${billing.city}, ${billing.stateName}`,
+    billedTo: `${billing.fullName}, ${townAndState(billing)}`,
     gstin: order.gstin,
     placeOfSupply: `${stateByCode(order.placeOfSupply)?.name ?? order.shippingAddress.stateName}, code ${order.placeOfSupply}`,
     interState,

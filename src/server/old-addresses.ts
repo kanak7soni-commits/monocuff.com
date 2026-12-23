@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { and, eq, gt } from 'drizzle-orm'
 import { addressesLeading } from '@/lib/site/addresses'
 import { FIXED_SHOP_PATHS, leadsSomewhere } from '@/lib/site/links'
 import { db } from './db/client'
@@ -14,4 +15,13 @@ export async function oldAddressRows(): Promise<(typeof oldAddresses.$inferSelec
 export async function readLeadingAddresses(open: ReadonlySet<string>): Promise<Map<string, string>> {
   const answers = (path: string) => open.has(path) || ((FIXED_SHOP_PATHS as readonly string[]).includes(path) && leadsSomewhere(path, open))
   return addressesLeading(await oldAddressRows(), answers)
+}
+
+/** The address that a page, product or other had at `path` has moved to since `then`; null when it has not. Where the owner sends an address (`added`) is not the same page. */
+export async function movedSince(path: string, then: Date): Promise<string | null> {
+  const [moved] = await db
+    .select({ target: oldAddresses.target })
+    .from(oldAddresses)
+    .where(and(eq(oldAddresses.path, path), eq(oldAddresses.reason, 'moved'), gt(oldAddresses.createdAt, then)))
+  return moved?.target ?? null
 }

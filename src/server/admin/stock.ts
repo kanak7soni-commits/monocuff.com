@@ -408,7 +408,7 @@ async function recordAdjustment(tx: Tx, staffMember: Staff, variantId: number, i
 /**
  * Stock for a whole product at once (/admin/products/<slug>/stock): one reason and one note for
  * every size given, all saved together or none. A size whose count matches is left as it is. The
- * rules are adjustStock's; customers waiting for any of them are notified. Needs stock.adjust.
+ * rules are adjustStock's; customers waiting for any size in stock after it are notified. Needs stock.adjust.
  */
 export async function adjustProductStock(staffMember: Staff, slug: string, input: ProductStockInput): Promise<AdminResult> {
   if (!can(staffMember.role, 'stock.adjust')) return refused(refusalFor('stock.adjust'))
@@ -443,7 +443,8 @@ export async function adjustProductStock(staffMember: Staff, slug: string, input
       const moved = await move(tx, staffMember, id, input, change)
       await recordAdjustment(tx, staffMember, id, { ...input, quantity }, change, moved)
     }
-    const notified = await notifyBackInStock(tx, changed.filter((c) => c.change.delta > 0).map((c) => c.id))
+    // Of every size given: a count may leave one in stock with fewer pieces, or find it as it was.
+    const notified = await notifyBackInStock(tx, ids)
     const short = changes.flatMap((c) => c.change.short ?? [])
     const parts = [
       `Stock of ${rows[0]!.name} updated in ${changed.length === 1 ? '1 size' : `${changed.length} sizes`}.`,

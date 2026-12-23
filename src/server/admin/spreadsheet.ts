@@ -166,7 +166,7 @@ export async function applySheet(staff: Staff, plan: SheetPlan): Promise<Product
       .orderBy(asc(variants.id))
       .for('update')
     const now = new Map(locked.map((row) => [row.id, row.stock]))
-    const raised: number[] = []
+    const changed: number[] = []
     for (const { variantId, slug, title, from, to } of plan.stock) {
       if (now.get(variantId) !== from) {
         refused.push({ slug, name: title, ok: false, message: `Its stock changed while the file was being saved${now.has(variantId) ? ` and is now ${now.get(variantId)}` : ''}. Please check it in Stock.` })
@@ -175,9 +175,9 @@ export async function applySheet(staff: Staff, plan: SheetPlan): Promise<Product
       const moved = await moveStock(tx, { variantId, delta: to - from, reason: 'correction', staffId: staff.id, note: 'From a spreadsheet.' })
       if (!moved.ok) throw new Error(`the stock of size ${variantId} changed while it was locked`)
       await recordAction(tx, staff, 'stock.adjusted', 'variant', variantId, { reason: 'correction', delta: to - from, from, to, note: 'From a spreadsheet.' })
-      if (to > from) raised.push(variantId)
+      changed.push(variantId)
     }
-    if (raised.length) await notifyBackInStock(tx, raised)
+    await notifyBackInStock(tx, changed)
   })
   return refused
 }

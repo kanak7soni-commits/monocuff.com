@@ -9,6 +9,7 @@ import { getProductSlugs } from './catalog'
 import { db } from './db/client'
 import { outbox } from './db/schema'
 import { emailFrom, emailLook } from './email-look'
+import { movedSince } from './old-addresses'
 import { connectedChannels, senderFor, type SendOutcome, type Senders } from './senders'
 import { getMessageSettings, getSettings } from './site'
 
@@ -262,8 +263,13 @@ async function handOver(row: Row, senders?: Senders): Promise<SendOutcome> {
  * Whether what a back-in-stock message offers can still be bought: a product archived, or hidden with
  * its category, after the message was written is not offered to anyone (spec/SIDES.md §16). It waits as
  * any other that did not go, and leaves if the product is on sale again within the day. The product is
- * kept with the message: its words are the owner's, and may name others.
+ * kept with the message, by the web address it had then: its words are the owner's, and may name others.
+ * One given another address since is on sale there, and the message's link leads to it.
  */
 async function onSaleStill(row: Row): Promise<boolean> {
-  return row.productSlug === null || (await getProductSlugs()).includes(row.productSlug)
+  if (row.productSlug === null) return true
+  const onSale = await getProductSlugs()
+  if (onSale.includes(row.productSlug)) return true
+  const moved = await movedSince(`/products/${row.productSlug}`, row.createdAt)
+  return moved !== null && onSale.includes(moved.slice('/products/'.length))
 }

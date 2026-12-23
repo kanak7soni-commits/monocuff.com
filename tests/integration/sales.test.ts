@@ -8,6 +8,7 @@ import { istDateTimeValue } from '@/lib/admin-orders'
 import { asSeen, officePrices } from '@/lib/admin-products'
 import { EMPTY_QUERY } from '@/lib/listing'
 import { productHistoryDetail } from '@/lib/product-history'
+import { saleProblem } from '@/lib/sale'
 import { signInStaff } from '@/server/admin/auth'
 import { duplicateProduct, getOfficeProduct, productHistory } from '@/server/admin/products'
 import { listSales, saleCandidates } from '@/server/admin/sales'
@@ -148,6 +149,22 @@ describe('a sale on several products', () => {
       vi.useRealTimers()
     }
     await act(endSaleAction, { products: OXFORD })
+  })
+
+  it('replaces the sale to come of a product on sale without an end, as the page says it will', async () => {
+    await start()
+    const { price } = await row(OXFORD)
+    await act(setSaleAction, { products: OXFORD, kind: 'price', price: String((price - 100_00) / 100) })
+    const [starts, ends] = [hours(24), hours(48)]
+    const schedule = (off: number) => act(setSaleAction, { products: OXFORD, kind: 'price', price: String((price - off) / 100), ...at('start', starts), ...at('end', ends) })
+    expect(await schedule(200_00)).toMatchObject({ outcomes: [{ ok: true }] })
+
+    // The end kept is the sale to come's: the sale it is in has none, for the page and for the change alike.
+    const [candidate] = await saleCandidates([OXFORD])
+    expect(candidate).toMatchObject({ onSale: true, endsAt: null, next: { price: price - 200_00, startsAt: starts } })
+    expect(saleProblem(candidate!, price - 250_00, starts)).toBeNull()
+    expect(await schedule(250_00)).toMatchObject({ outcomes: [{ ok: true }] })
+    expect(await row(OXFORD)).toMatchObject({ price: price - 100_00, compareAtPrice: price, nextSalePrice: price - 250_00, saleStartsAt: starts, saleEndsAt: ends })
   })
 
   it('keeps one sale to come for each product, cancelled on its own, and never copies it', async () => {

@@ -460,7 +460,8 @@ export const users = pgTable(
 
 /**
  * Who is not offered cash on delivery (the customer's page in the office), by mobile number in E.164 or
- * lower-case email address, so it holds for an account and for a guest alike.
+ * lower-case email address, so it holds for an account and for a guest alike. The contacts stopped in
+ * one step have the same time, by which they are lifted together (src/server/cod-blocks.ts).
  */
 export const codBlocks = pgTable('cod_blocks', {
   contact: text('contact').primaryKey(),
@@ -1159,7 +1160,7 @@ export const outbox = pgTable(
     template: text('template').notNull(),
     subject: text('subject'),
     body: text('body').notNull(),
-    /** The product a back-in-stock message offers: it is sent only while that is on sale. */
+    /** The product a back-in-stock message offers, by the web address it had then: it is sent only while that product is on sale. */
     productSlug: text('product_slug'),
     createdAt: createdAt(),
     sentAt: timestamp('sent_at', { withTimezone: true }),

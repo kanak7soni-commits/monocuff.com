@@ -5,8 +5,9 @@ import { asc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { messageState } from '@/lib/admin-messages'
 import { sendMessageAgain, sendTestEmail, sendingStatus } from '@/server/admin/messages'
+import { changeProductAddress } from '@/server/admin/products'
 import { db } from '@/server/db/client'
-import { outbox, products, staff, staffActions } from '@/server/db/schema'
+import { oldAddresses, outbox, products, staff, staffActions } from '@/server/db/schema'
 import { sendBackInStockRequestConfirmed, sendOutForDelivery, sendSignInCode } from '@/server/messages'
 import { sendDueMessages, sendMessageNow } from '@/server/send-messages'
 import type { MessageSender, OutgoingMessage, SendOutcome, Senders } from '@/server/senders'
@@ -252,6 +253,43 @@ describe('trouble', () => {
     await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-poplin-shirt'))
     expect(await sendDueMessages({ senders, now: true })).toMatchObject({ sent: 1, waiting: 0 })
     expect(taken).toHaveLength(2)
+  })
+
+  it('follows a back-in-stock message’s own product to its new web address, and no other product to it', async () => {
+    const [manager] = await db.select({ id: staff.id, role: staff.role }).from(staff).where(eq(staff.role, 'manager'))
+    const move = async (from: string, to: string) => {
+      const [{ version }] = (await db.select({ version: products.version }).from(products).where(eq(products.slug, from))) as [{ version: number }]
+      expect(await changeProductAddress(manager!, from, to, version)).toMatchObject({ ok: true })
+    }
+    const status = (slug: string, to: 'active' | 'archived') => db.update(products).set({ status: to }).where(eq(products.slug, slug))
+    const back = (productSlug: string) => written({ template: 'back-in-stock', productSlug, body: `Size M is back in stock. You can order it at http://localhost:3000/products/${productSlug}.` })
+    const { taken, senders } = service()
+
+    // Moved twice while it waited: its link leads to where the product is now.
+    const message = await back('the-poplin-shirt')
+    await move('the-poplin-shirt', 'the-crisp-shirt')
+    await move('the-crisp-shirt', 'the-crisp-poplin-shirt')
+    await status('the-crisp-poplin-shirt', 'archived')
+    expect(await sendDueMessages({ senders, now: true })).toMatchObject({ sent: 0, waiting: 1 })
+    expect(await row(message.id)).toMatchObject({ problem: 'off-sale' })
+    await status('the-crisp-poplin-shirt', 'active')
+    expect(await sendDueMessages({ senders, now: true })).toMatchObject({ sent: 1, waiting: 0 })
+
+    // An address taken over since, by another product, or sent to another by the owner, is not the message's product.
+    await db.update(products).set({ slug: 'the-poplin-shirt' }).where(eq(products.slug, 'the-linen-shirt'))
+    await status('the-poplin-shirt', 'archived')
+    await back('the-poplin-shirt')
+    await status('the-denim-shirt', 'archived')
+    await db.insert(oldAddresses).values({ path: '/products/the-denim-shirt', target: '/products/the-oxford-shirt', reason: 'added', createdAt: new Date(Date.now() + 1000) })
+    await back('the-denim-shirt')
+    expect(await sendDueMessages({ senders, now: true })).toMatchObject({ sent: 0, waiting: 2 })
+    expect(taken).toHaveLength(1)
+
+    await status('the-poplin-shirt', 'active')
+    await status('the-denim-shirt', 'active')
+    await db.update(products).set({ slug: 'the-linen-shirt' }).where(eq(products.slug, 'the-poplin-shirt'))
+    await move('the-crisp-poplin-shirt', 'the-poplin-shirt')
+    await db.delete(oldAddresses)
   })
 })
 

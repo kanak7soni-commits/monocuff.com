@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { and, eq, gt, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar } from './setup'
@@ -8,7 +8,7 @@ import { actor, auditOf, deliver, nextAwb, orderOf, packAndShip, place, sent, se
 import { isActiveReturn } from '@/app/(shop)/account/orders-data'
 import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { guestRef } from '@/lib/admin-customers'
-import { auditDetail, istDateValue, itemsToSendBack, newSizesToSend, type ReturnFacts } from '@/lib/admin-orders'
+import { auditDetail, istDateValue, itemsToSendBack, newSizeGone, newSizesToSend, type ReturnFacts } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { addDays, formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
@@ -18,6 +18,7 @@ import { listAccountReturns } from '@/server/account'
 import { eraseByStaff } from '@/server/admin/customer-changes'
 import { exportReturns } from '@/server/admin/order-export'
 import { navigationCounts, overviewWork } from '@/server/admin/overview'
+import { renameSize } from '@/server/admin/products'
 import { issueRefund } from '@/server/admin/refunds'
 import {
   addReturnNote,
@@ -31,6 +32,7 @@ import {
   saveRefundAccount,
   sendBackRefused,
   sendNewSize,
+  sizesInStock,
 } from '@/server/admin/return-changes'
 import { accountMark, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, refundReturn, returnQueueCounts } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
@@ -38,7 +40,7 @@ import { addToBag, getCart } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { orderLines, orders, products, rateLimitHits, refunds, returnLines, returns, users, variants } from '@/server/db/schema'
 import { creditNotesOf } from '@/server/invoices'
-import { getReturnable, parcelToSend, requestReturn, returnOpen } from '@/server/returns'
+import { getReturnable, newSizeToCome, parcelToSend, requestReturn, returnOpen } from '@/server/returns'
 import { signInAs } from '@/server/session'
 import { getPage } from '@/server/site'
 
@@ -410,6 +412,30 @@ describe('changing a return', () => {
     }
   })
 
+  it('sends the size asked for when it has been renamed meanwhile, never another given its old name', async () => {
+    const [m, l, xl] = [await linen('M'), await linen('L'), await linen('XL')]
+    const rename = async (from: string, to: string) => expect(await renameSize(await actor('manager'), 'the-linen-shirt', from, to)).toMatchObject({ ok: true })
+    await savePolicies({ exchangeHandover: 'after' })
+    try {
+      const order = await delivered([{ id: m.id }])
+      for (const size of [l, xl]) await setStock(size.id, 3)
+      const number = await returned(order, 'Too small', 'L')
+      const neha = await actor('assistant')
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+      await markPickedUp(neha, { number })
+      await rename('L', 'Large')
+      await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
+      await rename('XL', 'L')
+      expect(await sendNewSize(neha, { number, carrier: 'Delhivery', awb: nextAwb(), sentOn: today })).toMatchObject({ ok: true })
+      expect([await stockOf(l.id), await stockOf(xl.id)]).toEqual([2, 3])
+      expect((await sent(order.email, 'return-new-size-sent'))[0]!.body).toContain('We have dispatched size Large for your Stitchford exchange')
+    } finally {
+      await rename('L', 'XL')
+      await rename('Large', 'L')
+      await savePolicies({ exchangeHandover: 'pickup' })
+    }
+  })
+
   it('keeps the account for the refund and pays to it, with the courier charge apart', async () => {
     const order = await delivered([{ id: (await linen('M')).id }])
     const number = await returned(order)
@@ -643,7 +669,7 @@ describe('items not accepted', () => {
 })
 
 describe('a return with a parcel still to send', () => {
-  it('is found by the lists as its own page sees it, in every state', async () => {
+  it('is found by the lists, and by a size renamed, as its own page sees it, in every state', async () => {
     const order = await delivered([{ id: (await linen('M')).id }])
     const [bought] = await orderLinesOf(order)
     const { shippingAddress } = await orderOf(order.number)
@@ -672,12 +698,15 @@ describe('a return with a parcel still to send', () => {
       .returning()
     await db.insert(returnLines).values(states.map(({ line }, i) => ({ ...line, returnId: made[i]!.id, orderLineId: bought!.id, quantity: 1, paid: 0, reason: 'Too big' })))
     const facts = made.map((ret, i): ReturnFacts & { id: string } => ({ ...ret, lines: [{ ...states[i]!.line, quantity: 1 }] }))
-    const found = async (which: typeof parcelToSend) => new Set((await db.select({ id: returns.id }).from(returns).where(and(eq(returns.orderId, order.id), which))).map((r) => r.id))
+    const found = async (which: SQL) => new Set((await db.select({ id: returns.id }).from(returns).where(and(eq(returns.orderId, order.id), which))).map((r) => r.id))
     const toSend = facts.filter((ret) => newSizesToSend(ret) || itemsToSendBack(ret))
     expect(toSend.length).toBeGreaterThan(20)
     expect(await found(parcelToSend)).toEqual(new Set(toSend.map((r) => r.id)))
     const over = new Set(['refunded', 'exchanged', 'closed', 'cancelled'])
     expect(await found(returnOpen)).toEqual(new Set(facts.filter((ret) => !over.has(ret.status) || toSend.includes(ret)).map((r) => r.id)))
+    const toCome = facts.filter((ret) => !['exchanged', 'closed', 'cancelled'].includes(ret.status) && !newSizeGone(ret))
+    expect(toSend.filter(newSizesToSend).every((ret) => toCome.includes(ret))).toBe(true)
+    expect(await found(newSizeToCome)).toEqual(new Set(toCome.map((r) => r.id)))
     await db.delete(returns).where(eq(returns.orderId, order.id))
   })
 })
@@ -718,6 +747,30 @@ describe('the rules the owner sets', () => {
     }
     const number = await returned(order, 'Arrived damaged', 'M')
     expect((await linesOf(number))[0]).toMatchObject({ exchangeSize: 'M', ourFault: true })
+  })
+
+  it('know the size bought by what it is, whatever it has been named since', async () => {
+    const [l, xl] = [await linen('L'), await linen('XL')]
+    const rename = async (from: string, to: string) => expect(await renameSize(await actor('manager'), 'the-linen-shirt', from, to)).toMatchObject({ ok: true })
+    const order = await delivered([{ id: l.id }])
+    for (const size of [l, xl]) await setStock(size.id, 3)
+    await rename('L', 'Large')
+    await rename('XL', 'L')
+    try {
+      // The order reads "L", which is now the name of the next size up.
+      const [bought] = await orderLinesOf(order)
+      expect(bought!.size).toBe('L')
+      expect((await getBookable(order.number))!.lines[0]!.size).toBe('Large')
+      expect(await sizesInStock(bought!, false)).toContain('L')
+      expect(await sizesInStock(bought!, false)).not.toContain('Large')
+      expect(await asked(order, 'Too small', 'Large')).toEqual({ ok: false, message: 'Size Large is no longer in stock. Please choose another size or a refund.' })
+      const number = await returned(order, 'Too small', 'L')
+      await markPickedUp(await actor('assistant'), { number })
+      expect([await stockOf(l.id), await stockOf(xl.id)]).toEqual([3, 2])
+    } finally {
+      await rename('L', 'XL')
+      await rename('Large', 'L')
+    }
   })
 
   it('keep on an order how its items were sold: for exchange only, or not returnable, unless the fault is ours', async () => {

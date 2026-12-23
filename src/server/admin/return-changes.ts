@@ -206,17 +206,17 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
   }
 }
 
-/** The sizes of an item bought, in its colour, that are in stock and offered, in the product's order. */
-export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>): Promise<string[]> {
+/** The sizes of an item bought, in its colour, that are in stock and offered, in the product's order: the size bought among them, or not (`ownToo`). */
+export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo = true): Promise<string[]> {
   if (!bought.productId || !bought.variantId) return []
   const [own] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, bought.variantId)).limit(1)
   if (!own) return []
   const rows = await db
-    .select({ size: variants.size, stock: variants.stock })
+    .select({ id: variants.id, size: variants.size, stock: variants.stock })
     .from(variants)
     .where(and(eq(variants.productId, bought.productId), eq(variants.colourId, own.colourId), exchangeOffered))
     .orderBy(variants.sort)
-  return rows.filter((r) => r.stock > 0).map((r) => r.size)
+  return rows.filter((r) => r.stock > 0 && (ownToo || r.id !== bought.variantId)).map((r) => r.size)
 }
 
 const bookSchema = z.object({

@@ -32,6 +32,7 @@ import { compositionProblem } from '@/lib/composition'
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
+import { saleEnd } from '@/lib/sale'
 import type { SwatchesUsed } from '@/lib/colours'
 import { NOT_THERE } from '@/lib/site/copy-checks'
 import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
@@ -56,6 +57,7 @@ import {
 } from '../db/schema'
 import { priceStateOf, recordedPrices, recordOffering, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
 import { photographOffered, variantOffered } from '../off-shop'
+import { newSizeToCome } from '../returns'
 import { settleProduct, settleSales } from '../sale-dates'
 import { getSettings, getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
@@ -402,7 +404,7 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     priorPrice: p.status === 'active' && !row.category.hidden ? p.priorPrice : (reductionOnPublish(priceStateOf(p), recorded, now)?.priorPrice ?? null),
     lowestRecentPrice: lowestPriceBefore(recorded, now),
     nextSale: p.nextSalePrice !== null && p.saleStartsAt ? { price: p.nextSalePrice, startsAt: p.saleStartsAt, endsAt: p.saleEndsAt } : null,
-    saleEndsAt: p.saleStartsAt ? null : p.saleEndsAt,
+    saleEndsAt: saleEnd(p),
     recordedPrices: recorded.reverse(),
     gstRule: p.gstRule,
     hsn: p.hsn,
@@ -1263,8 +1265,8 @@ export async function addSize(staff: Staff, slug: string, size: string, stock: O
 
 /**
  * Renames a size in every colour (its stock, history and Notify me requests stay with it), in
- * wishlists that keep it, in exchanges still to be handed over, and in the measurements and the
- * model's size. Orders keep the size they were placed with. Needs products.edit.
+ * wishlists that keep it, in exchanges whose new size is still to be handed over or sent, and in the
+ * measurements and the model's size. Orders keep the size they were placed with. Needs products.edit.
  */
 export async function renameSize(staff: Staff, slug: string, from: string, to: string): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
@@ -1279,7 +1281,7 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
     await tx.update(variants).set({ size: to }).where(and(eq(variants.productId, product.id), eq(variants.size, from)))
     // A wishlist keeps the size a customer chose; it would otherwise name a size the product no longer has.
     await tx.update(wishlistItems).set({ size: to }).where(and(eq(wishlistItems.productId, product.id), eq(wishlistItems.size, from)))
-    // So does an exchange that has not been handed over yet: the pickup looks for that size in stock.
+    // So does an exchange until its new size has left the shop: it is looked for in stock by its name.
     await tx
       .update(returnLines)
       .set({ exchangeSize: to })
@@ -1287,7 +1289,7 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
         and(
           eq(returnLines.exchangeSize, from),
           inArray(returnLines.orderLineId, tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, product.id))),
-          inArray(returnLines.returnId, tx.select({ id: returns.id }).from(returns).where(inArray(returns.status, ['requested', 'pickup_scheduled']))),
+          inArray(returnLines.returnId, tx.select({ id: returns.id }).from(returns).where(newSizeToCome)),
         ),
       )
     const details: ProductDetails = { ...product.details }

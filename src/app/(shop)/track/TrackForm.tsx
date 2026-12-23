@@ -127,7 +127,7 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
             {order.status === 'cancelled' ? (
               <p>This order has been cancelled. {order.refund}</p>
             ) : (
-              <p className={styles.muted}>Delivering to {order.deliverTo}</p>
+              <p className={styles.muted}>{order.deliverTo ? `Delivering to ${order.deliverTo}` : 'Handed over at our stall'}</p>
             )}
           </div>
 

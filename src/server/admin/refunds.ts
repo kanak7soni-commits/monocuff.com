@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { refundReasonLabel, REFUND_REASONS } from '@/lib/admin-orders'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
@@ -62,7 +62,7 @@ export interface Actor {
 type PaymentRow = typeof payments.$inferSelect
 type RefundRow = typeof refunds.$inferSelect
 
-/** The payment took money (captured, perhaps after its order had closed). */
+/** The payment took money (captured, perhaps for an order that no longer wanted it). */
 export function paymentTook(payment: Pick<PaymentRow, 'status' | 'events'>): boolean {
   return payment.status === 'captured' || payment.events.some((e) => e.type === 'captured')
 }
@@ -89,6 +89,47 @@ export async function refundState(tx: Tx | typeof db, orderId: string): Promise<
     refundRows.map((r) => ({ paymentId: r.paymentId, amount: r.amount, status: r.status })),
   )
   return { payments: paymentRows, refunds: refundRows, summary }
+}
+
+/**
+ * SQL: the refunds paid on some orders, each with what it takes off its order's total (`off_total`),
+ * as a table of `order_id`, `amount`, `off_total` and `processed_at`. The total less these is the
+ * money kept for the order. `which` is a condition on `r.order_id`.
+ *
+ * Money that is not in the total takes nothing off it: a payment made twice or too late, and what was
+ * paid for an item cancelled before dispatch, which left the total then. That item's money may go back
+ * as the refund recorded with the cancellation or, once that has been withdrawn, as any other: so the
+ * first refunds paid beyond the returns give back what the order took above its total. A GST invoice
+ * is credited by the same rule (`creditForRefund`, src/lib/credit-note.ts).
+ */
+export function refundsOffTotal(which: SQL): SQL {
+  const [captured, due] = ['captured', REFUND_DUE].map((type) => JSON.stringify([{ type }]))
+  return sql`(
+    select r.order_id, r.amount, r.processed_at,
+      case r.gives_back when 'return' then r.amount when 'other' then greatest(0, least(r.amount, r.so_far - greatest(0, r.above_total))) else 0 end as off_total
+    from (
+      select r.*, sum(r.amount) over (partition by r.order_id, r.gives_back order by r.processed_at, r.created_at, r.id) as so_far
+      from (
+        select r.id, r.order_id, r.amount, r.processed_at, r.created_at,
+          case when r.return_id is not null then 'return'
+            when r.reason = 'items_cancelled' then 'cancelled item'
+            when r.reason = 'duplicate_payment' or p.events @> ${due}::jsonb then 'second payment'
+            else 'other' end as gives_back,
+          (select coalesce(sum(own.amount), 0) from payments own
+            where own.order_id = o.id and (own.status = 'captured' or own.events @> ${captured}::jsonb) and not own.events @> ${due}::jsonb)
+            - o.total - (select coalesce(sum(c.amount), 0) from refunds c where c.order_id = o.id and c.reason = 'items_cancelled') as above_total
+        from refunds r join orders o on o.id = r.order_id left join payments p on p.id = r.payment_id
+        where r.status = 'processed' and ${which}
+      ) r
+    ) r
+  )`
+}
+
+/** What the refunds paid take off the totals of these orders (`refundsOffTotal`), by order; an order without any is left out. */
+export async function refundedOffTotals(orderIds: readonly string[]): Promise<Map<string, Paise>> {
+  if (!orderIds.length) return new Map()
+  const rows = (await db.execute(sql`select r.order_id, sum(r.off_total) as amount from ${refundsOffTotal(inArray(sql`r.order_id`, [...orderIds]))} r group by r.order_id`)) as unknown as { order_id: string; amount: string }[]
+  return new Map(rows.map((r) => [r.order_id, Number(r.amount)]))
 }
 
 /**
@@ -648,6 +689,8 @@ export interface RefundOwed {
   orderNumber: string
   /** `pending`: a refund recorded as to pay. `refund_due`: a payment taken for an order that no longer wanted it. */
   kind: 'pending' | 'refund_due'
+  /** Whether the order was placed: one cancelled before it was paid for was not (`whyRefundDue`). */
+  placed: boolean
   amount: Paise
   since: Date
   refundId: string | null
@@ -660,12 +703,13 @@ export interface RefundOwed {
  */
 export async function listRefundsOwed(limit = 100): Promise<RefundOwed[]> {
   const pending = await db
-    .select({ id: refunds.id, amount: refunds.amount, createdAt: refunds.createdAt, paymentId: refunds.paymentId, orderNumber: orders.number })
+    .select({ id: refunds.id, amount: refunds.amount, createdAt: refunds.createdAt, paymentId: refunds.paymentId, orderNumber: orders.number, placedAt: orders.placedAt })
     .from(refunds)
     .innerJoin(orders, eq(orders.id, refunds.orderId))
     .where(eq(refunds.status, 'pending'))
     .orderBy(asc(refunds.createdAt))
     .limit(limit)
+  const covered = sql<number>`coalesce((select sum(${refunds.amount}) from ${refunds} where ${refunds.paymentId} = ${payments.id}), 0)::int`
   const due = await db
     .select({
       id: payments.id,
@@ -673,28 +717,28 @@ export async function listRefundsOwed(limit = 100): Promise<RefundOwed[]> {
       events: payments.events,
       createdAt: payments.createdAt,
       orderNumber: orders.number,
-      covered: sql<number>`coalesce((select sum(${refunds.amount}) from ${refunds} where ${refunds.paymentId} = ${payments.id}), 0)::int`,
+      placedAt: orders.placedAt,
+      covered,
     })
     .from(payments)
     .innerJoin(orders, eq(orders.id, payments.orderId))
-    .where(sql`${payments.events} @> ${JSON.stringify([{ type: REFUND_DUE }])}::jsonb`)
+    .where(and(sql`${payments.events} @> ${JSON.stringify([{ type: REFUND_DUE }])}::jsonb`, lt(covered, payments.amount)))
     .orderBy(asc(payments.createdAt))
     .limit(limit)
   const owed: RefundOwed[] = [
-    ...pending.map((r) => ({ orderNumber: r.orderNumber, kind: 'pending' as const, amount: r.amount, since: r.createdAt, refundId: r.id, paymentId: r.paymentId })),
-    ...due
-      .filter((p) => p.covered < p.amount)
-      .map((p) => {
-        const marked = (p.events as PaymentEvent[]).find((e) => e.type === REFUND_DUE)
-        return {
-          orderNumber: p.orderNumber,
-          kind: 'refund_due' as const,
-          amount: p.amount - p.covered,
-          since: marked ? new Date(marked.at) : p.createdAt,
-          refundId: null,
-          paymentId: p.id,
-        }
-      }),
+    ...pending.map((r) => ({ orderNumber: r.orderNumber, kind: 'pending' as const, placed: r.placedAt !== null, amount: r.amount, since: r.createdAt, refundId: r.id, paymentId: r.paymentId })),
+    ...due.map((p) => {
+      const marked = (p.events as PaymentEvent[]).find((e) => e.type === REFUND_DUE)
+      return {
+        orderNumber: p.orderNumber,
+        kind: 'refund_due' as const,
+        placed: p.placedAt !== null,
+        amount: p.amount - p.covered,
+        since: marked ? new Date(marked.at) : p.createdAt,
+        refundId: null,
+        paymentId: p.id,
+      }
+    }),
   ]
   return owed.sort((a, b) => a.since.getTime() - b.since.getTime()).slice(0, limit)
 }

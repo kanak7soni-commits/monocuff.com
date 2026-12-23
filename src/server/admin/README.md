@@ -322,8 +322,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   from which the pieces sold and still to
   be packed are taken off; refused when the stock, or what is still to be packed, moved since the form
   was opened; any adjustment that leaves the size in
-  stock answers its waiting Notify me requests), `adjustProductStock` (one reason and note for every
-  size of a product, all or nothing) and `listMovements` (every change, filtered). **`notifyBackInStock(tx, variantIds)`**
+  stock answers its waiting Notify me requests), `adjustProductStock` (the same for every size of a
+  product, with one reason and note, all or nothing) and `listMovements` (every change, filtered). **`notifyBackInStock(tx, variantIds)`**
   (src/server/back-in-stock.ts, re-exported by stock.ts) sends the back-in-stock message
   (`sendBackInStock` in src/server/messages.ts) once per customer and size to the waiting Notify me
   requests of those sizes that are in stock now and in the shop, and marks them notified, in the
@@ -499,6 +499,8 @@ Track an order read the order at request time and show the new state on their ne
   `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
   oldest first (for the Overview); `refundOwedCondition()` is the same test in SQL (the orders
   list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
+  Such a payment came for an order already placed, which may still stand, or after its order was
+  cancelled: `whyRefundDue` (src/lib/refunds.ts) says which wherever the office names it.
 - **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome and
   Edit customer send back what their page showed (`seen`: `pickupSeen`, `asSeen`), which is compared under the
   lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest
@@ -674,9 +676,12 @@ itself, and is guarded:
   (`placed_at`: paid, or confirmed for cash on delivery), at its **stored** totals (`total`, `tax_total`),
   never recomputed; a checkout never paid for has no `placed_at`. Cancelled orders and orders paid in
   test mode (`testPaidOrders`, order-export.ts) are left out and counted apart, and replacements are left
-  out. A refund counts on the day it was paid, and comes off the sales only when its order is in them:
-  one for a cancelled order or item, or for a payment made twice, is said apart (`otherRefunds`). The
-  database adds it all up (`orders_placed_idx`).
+  out. A refund counts on the day it was paid, for what it takes off an order in the sales: what gives
+  back the money of a cancelled order or item, or of a payment made twice, is said apart
+  (`otherRefunds`). `refundsOffTotal` (refunds.ts) says how much of each refund that is, whatever reason
+  it was given, for the customer's page (`refundedOffTotals`) and the orders download too: everywhere a
+  total less what was refunded is the money kept, as a credit note leaves the invoice. The database adds
+  it all up (`orders_placed_idx`).
 - **Customers** (`customers.ts`, `customers.view`): `listCustomers({ q, kind, orders, spent, last,
   newsletter, sort, page })` lists accounts and guests in one list: a guest is everyone who ordered
   signed out with one mobile number, and is addressed by its digits (`/admin/customers/919820041873`,
@@ -697,8 +702,10 @@ itself, and is guarded:
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be
   changed but not removed, and belongs to one account; changing it signs them out everywhere, and the
-  old and the new one are told. No cash on delivery (`cod_blocks`, by account and contact; src/server/cod-blocks.ts tells
-  checkout), withdrawing a consent, notes (`orders.note`; shown on their orders too).
+  old and the new one are told. No cash on delivery (`cod_blocks`, by contact; src/server/cod-blocks.ts tells
+  checkout): stopped for the number and address they use now, and lifted from every contact it was put on
+  and every other that is theirs alone (`codContacts`, which the page reads too). Withdrawing a consent,
+  notes (`orders.note`; shown on their orders too).
   `customerFile` is a copy of their data as one page. **Erasing** has one way, src/server/customer-data.ts:
   `customerPerson` (everything that is theirs), `stillNeeded` (an order, return, refund, parcel or complaint
   still open: nothing is erased yet), `eraseCustomer`. Orders, returns, invoices and answered complaints stay.

@@ -1089,7 +1089,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   reminds a customer who pays in cash of the amount to keep ready (`cashToCollect`,
   `src/lib/office-orders.ts`, which the order's page and the address label use too). An order with nothing
   left to pay is never asked for cash.
-- **Back in stock** is sent only while its own product is on sale, whatever its words say.
+- **Back in stock** is sent only while its own product is on sale, whatever its words say, and whether or
+  not that product has been given another web address since.
 - **Six messages may be switched off:** Out for delivery, Order delivered, Return picked up, Exchange
   completed, Return received and Exchange received. All others are always sent, each with the reason. A
   message that is off is never queued, and no page or office line promises it (`sendsMessage`,
