@@ -390,7 +390,10 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
           { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter the date if the courier has given one.' },
         ]}
       >
-        <p>The attempt and its reason appear in the customer’s order tracking. {customerTold(reach)}</p>
+        <p>
+          The attempt and its reason appear in the customer’s order tracking. {customerTold(reach)}
+          {last ? ' If the attempt was made before the latest update and the courier will try again, the status and the delivery date do not change and no message is sent.' : ''}
+        </p>
       </ConfirmDialog>
     ) : null,
     onItsWay && shipment.state !== 'coming_back' && can(role, 'orders.fulfil') ? <ReturnedToUs key="back" number={n} /> : null,

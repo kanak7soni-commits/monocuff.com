@@ -96,6 +96,10 @@ const UP_TO_500 = { cap: 500_00, fault: false }
 const NOT_REPAID = { cap: 0, fault: false }
 const OUR_FAULT = { cap: 0, fault: true }
 const RETURN = { email: ANANYA.email, mobile: ANANYA.mobile, returnNumber: 'RT-0120' }
+/** Items exchanged: for another size, or replaced when they come in one. */
+const [L, XL, M, ONE] = [{ size: 'L' }, { size: 'XL' }, { size: 'M' }, { size: 'One size' }]
+const BOOKED = { ...RETURN, refundAmount: 799_00 }
+const EXCHANGE_BOOKED = { ...RETURN, exchangeOnly: true, refundAmount: 0 }
 
 const WHATSAPP_OFF: Changed = { contact: { whatsapp: { on: false } } }
 const WHATSAPP_APART: Changed = { contact: { whatsapp: { on: true, phone: '+91 98200 11223' } } }
@@ -308,23 +312,27 @@ const refunds: Case[] = [
 ]
 
 const returnsBooked: Case[] = [
-  ['return booked', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October' })],
-  ['return booked, one new size at the pickup', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L'] })],
-  ['return booked, two new sizes at the pickup', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L', 'XL'] })],
-  ['exchange booked, one new size at the pickup', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L'], exchangeOnly: true, exchangeAt: 'pickup' })],
-  ['exchange booked, the new size afterwards', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L'], exchangeOnly: true, exchangeAt: 'after' })],
-  ['exchange booked, an item in one size at the pickup', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['One size'], exchangeOnly: true, exchangeAt: 'pickup' })],
-  ['return and exchange booked, the new sizes afterwards', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L', 'XL'], exchangeAt: 'after' })],
-  ['return booked, sent by the customer', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500 })],
-  ['return booked, sent by the customer at their own cost', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: NOT_REPAID })],
-  ['return booked, sent by the customer through the shop’s fault', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: OUR_FAULT })],
-  ['exchange booked, sent by the customer', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500, newSizes: ['L'], exchangeOnly: true })],
-  ['return booked, already on its way', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500, parcel: { carrier: 'India Post', awb: 'EM123456789IN' } })],
-  ['return and exchange booked, already on its way without a number', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: NOT_REPAID, parcel: { carrier: 'India Post', awb: null }, newSizes: ['L', 'M'] })],
-  ['return booked, one day to check it', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October' }), { policies: { promises: { returnCheckDays: 1, pickupHours: 'between 9 am and 6 pm' } } }],
-  ['return booked, with the return fee', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', returnFee: 100_00 })],
-  ['return booked, sent by the customer, with the return fee', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500, newSizes: ['L'], returnFee: 100_00 })],
-  ['return booked, no email address', (m) => m.sendReturnScheduled({ ...RETURN, email: '', pickup: 'Friday 30 October' })],
+  ['return booked', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: 'Friday 30 October' })],
+  ['return booked, one new size at the pickup', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: 'Friday 30 October', newSizes: [L] })],
+  ['return booked, two new sizes at the pickup', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: 'Friday 30 October', newSizes: [L, XL] })],
+  ['exchange booked, one new size at the pickup', (m) => m.sendReturnScheduled({ ...EXCHANGE_BOOKED, pickup: 'Friday 30 October', newSizes: [L], exchangeAt: 'pickup' })],
+  ['exchange booked, the new size afterwards', (m) => m.sendReturnScheduled({ ...EXCHANGE_BOOKED, pickup: 'Friday 30 October', newSizes: [L], exchangeAt: 'after' })],
+  ['exchange booked, an item in one size at the pickup', (m) => m.sendReturnScheduled({ ...EXCHANGE_BOOKED, pickup: 'Friday 30 October', newSizes: [ONE], exchangeAt: 'pickup' })],
+  ['exchange booked, two of an item in one size at the pickup', (m) => m.sendReturnScheduled({ ...EXCHANGE_BOOKED, pickup: 'Friday 30 October', newSizes: [{ ...ONE, quantity: 2 }], exchangeAt: 'pickup' })],
+  ['exchange booked, a new size and an item in one size at the pickup', (m) => m.sendReturnScheduled({ ...EXCHANGE_BOOKED, pickup: 'Friday 30 October', newSizes: [L, ONE], exchangeAt: 'pickup' })],
+  ['return and exchange booked, the new sizes afterwards', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: 'Friday 30 October', newSizes: [L, XL], exchangeAt: 'after' })],
+  ['return booked, sent by the customer', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: null, courierCharge: UP_TO_500 })],
+  ['return booked, sent by the customer at their own cost', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: null, courierCharge: NOT_REPAID })],
+  ['return booked, sent by the customer through the shop’s fault', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: null, courierCharge: OUR_FAULT })],
+  ['exchange booked, sent by the customer', (m) => m.sendReturnScheduled({ ...EXCHANGE_BOOKED, pickup: null, courierCharge: UP_TO_500, newSizes: [L] })],
+  ['return booked, already on its way', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: null, courierCharge: UP_TO_500, parcel: { carrier: 'India Post', awb: 'EM123456789IN' } })],
+  ['return and exchange booked, already on its way without a number', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: null, courierCharge: NOT_REPAID, parcel: { carrier: 'India Post', awb: null }, newSizes: [L, M] })],
+  ['return booked, one day to check it', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: 'Friday 30 October' }), { policies: { promises: { returnCheckDays: 1, pickupHours: 'between 9 am and 6 pm' } } }],
+  ['return booked, with the return fee', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: 'Friday 30 October', returnFee: 100_00 })],
+  ['return booked, sent by the customer, with the return fee', (m) => m.sendReturnScheduled({ ...BOOKED, pickup: null, courierCharge: UP_TO_500, newSizes: [L], returnFee: 100_00 })],
+  ['return booked, with no refund due', (m) => m.sendReturnScheduled({ ...BOOKED, refundAmount: 0, pickup: 'Friday 30 October' })],
+  ['return booked, with a return fee as high as its refund', (m) => m.sendReturnScheduled({ ...BOOKED, refundAmount: 0, returnFee: 800_00, pickup: 'Friday 30 October' })],
+  ['return booked, no email address', (m) => m.sendReturnScheduled({ ...BOOKED, email: '', pickup: 'Friday 30 October' })],
   ['return changed to a refund', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: REFUND })],
   ['return changed to a refund, less the return fee', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: LESS_FEE })],
   ['return changed to a refund, already received', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: true, refund: REFUND })],
@@ -343,13 +351,14 @@ const returnsAfter: Case[] = [
   ['return picked up', (m) => m.sendReturnPickedUp(pickedUp)],
   ['return picked up, less the return fee', (m) => m.sendReturnPickedUp({ ...pickedUp, refund: LESS_FEE })],
   ['return picked up, nothing to refund', (m) => m.sendReturnPickedUp({ ...pickedUp, refund: null })],
-  ['return picked up, one new size handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L'] })],
-  ['return picked up, two new sizes handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'] })],
-  ['return picked up, one new size to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L'], sizesFollow: true })],
-  ['exchange picked up, the new size handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L'], exchangeOnly: true, refund: null })],
-  ['exchange picked up, an item in one size to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['One size'], sizesFollow: true, exchangeOnly: true, refund: null })],
-  ['exchange picked up, two new sizes handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'], exchangeOnly: true, refund: null })],
-  ['exchange picked up, the new sizes to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'], sizesFollow: true, exchangeOnly: true, refund: null })],
+  ['return picked up, one new size handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [L] })],
+  ['return picked up, two new sizes handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [L, XL] })],
+  ['return picked up, one new size to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [L], sizesFollow: true })],
+  ['exchange picked up, the new size handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [L], exchangeOnly: true, refund: null })],
+  ['exchange picked up, an item in one size to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [ONE], sizesFollow: true, exchangeOnly: true, refund: null })],
+  ['exchange picked up, two items in one size handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [ONE, ONE], exchangeOnly: true, refund: null })],
+  ['exchange picked up, two new sizes handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [L, XL], exchangeOnly: true, refund: null })],
+  ['exchange picked up, the new sizes to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: [L, XL], sizesFollow: true, exchangeOnly: true, refund: null })],
   ['return received', (m) => m.sendReturnReceived(received)],
   ['return received, less the return fee', (m) => m.sendReturnReceived({ ...received, refund: LESS_FEE })],
   ['return received, one item refused, less the return fee', (m) => m.sendReturnReceived({ ...received, refund: LESS_FEE, refused: [{ ...SKY_M, reason: 'the shirt has been worn' }] })],
@@ -379,10 +388,12 @@ const returnsAfter: Case[] = [
       }),
     WHATSAPP_OFF,
   ],
-  ['a new size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: ['L'], parcel })],
-  ['an item in one size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: ['One size'], parcel })],
-  ['new sizes dispatched, the courier’s tracking page', (m) => m.sendReturnParcel(aboutReturn, { what: 'new-size', sizes: ['L', 'XL'], parcel: { ...parcel, trackingUrl: TRACKING } })],
-  ['a new size dispatched, own delivery', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: ['L'], parcel: OWN })],
+  ['a new size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [L], parcel })],
+  ['an item in one size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [ONE], parcel })],
+  ['two items in one size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [ONE, ONE], parcel })],
+  ['a new size and an item in one size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [L, ONE], parcel })],
+  ['new sizes dispatched, the courier’s tracking page', (m) => m.sendReturnParcel(aboutReturn, { what: 'new-size', sizes: [L, XL], parcel: { ...parcel, trackingUrl: TRACKING } })],
+  ['a new size dispatched, own delivery', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [L], parcel: OWN })],
   ['items sent back', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M], parcel })],
   ['items sent back, the courier’s tracking page', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M], parcel: { ...parcel, trackingUrl: TRACKING } })],
   ['two items sent back', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M, WHITE_M], parcel })],
@@ -391,7 +402,7 @@ const returnsAfter: Case[] = [
   ...[true, false].flatMap((askedByCustomer) =>
     [true, false].map((pickup): Case => [`return cancelled ${askedByCustomer ? 'by the customer' : 'by the shop'}, ${pickup ? 'with a pickup' : 'no pickup'}`, (m) => m.sendReturnCancelled({ ...cancelledReturn, askedByCustomer, pickup })]),
   ),
-  ['exchange cancelled', (m) => m.sendReturnCancelled({ ...cancelledReturn, newSizes: ['L'], exchangeOnly: true })],
+  ['exchange cancelled', (m) => m.sendReturnCancelled({ ...cancelledReturn, newSizes: [L], exchangeOnly: true })],
   ['return cancelled, the window closed', (m) => m.sendReturnCancelled({ ...cancelledReturn, returnUntil: null })],
   ['return cancelled, no exchanges', (m) => m.sendReturnCancelled({ ...cancelledReturn, askedByCustomer: false }), NO_EXCHANGES],
 ]

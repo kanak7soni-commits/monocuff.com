@@ -7,8 +7,9 @@ import { refused, type AdminFailure } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { parcelSeen } from '@/lib/order-changes'
+import { statusName } from '@/lib/order-status'
 import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
-import { dispatchScan } from '@/lib/parcels'
+import { dispatchScan, type stateAfter } from '@/lib/parcels'
 import { customerTold, isReached } from '@/lib/updates'
 import { customerReach, returnReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
@@ -179,6 +180,11 @@ export function checkArrival(value: string, now: Date, estimated: string, field 
 export function handedOver(shipment: { events: readonly TrackingEvent[]; createdAt: Date }): NotBefore {
   const scan = dispatchScan(shipment.events)
   return { at: scan ? new Date(scan.at) : shipment.createdAt, when: 'when the parcel was handed to the courier' }
+}
+
+/** The answer when an update made before one already on record has only joined the tracking: where the order still stands. The caller ends the sentence. */
+export function stillStands({ status, parcel }: ReturnType<typeof stateAfter>): string {
+  return `A later update is already recorded, so the order is still ${parcel === 'coming_back' ? 'being returned to us' : statusName(status).toLowerCase()}`
 }
 
 /** True for PostgreSQL's unique-violation error (23505), as thrown by the driver or wrapped by Drizzle. */

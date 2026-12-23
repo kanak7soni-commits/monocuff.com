@@ -7,6 +7,9 @@ import { prerender } from 'react-dom/static'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, stockOf, variant, type Placed } from './office-orders'
+import { wordsOf } from './page-words'
+import OfficeReturnPage from '@/app/(admin)/admin/(office)/returns/[number]/page'
+import { PickupActions, ReturnActions } from '@/app/(admin)/admin/(office)/returns/[number]/parts'
 import InvoicePage from '@/app/(print)/invoice/[number]/page'
 import { accountOrder, isActiveReturn, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
 import AccountPage from '@/app/(shop)/account/page'
@@ -15,10 +18,11 @@ import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { istDateTimeValue, istDateValue, nextReturnStep } from '@/lib/admin-orders'
 import { formatDayMonth } from '@/lib/dates'
-import type { Paise } from '@/lib/money'
+import { formatINR, type Paise } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
+import { signInStaff } from '@/server/admin/auth'
 import { createOrder } from '@/server/admin/new-order'
 import { cancelOrder, markDelivered } from '@/server/admin/orders'
 import { issueRefund, listRefunds, payRefund } from '@/server/admin/refunds'
@@ -30,6 +34,7 @@ import { orderLines, outbox, products, rateLimitHits, users, variants } from '@/
 import { getOrderForViewer } from '@/server/orders'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { signInAs } from '@/server/session'
+import { getMessageSettings, getSettings } from '@/server/site'
 import { trackOrder } from '@/server/track'
 
 /*
@@ -89,6 +94,20 @@ async function page({ number, browser }: Pick<Placed, 'number' | 'browser'>, Pag
     if (failed) throw failed
     return words(html.replace(/<(script|style)[^>]*>.*?<\/\1>/gs, '').replace(/<!--.*?-->/gs, '').replace(/<[^>]+>/g, ' '))
   })
+}
+
+/** A return's page in the office, as a manager reads it. */
+async function officePage(number: string) {
+  const browser = newBrowser()
+  done(await asBrowser(browser, () => signInStaff('arjun@stitchford.com', 'stitchford-office-2026')))
+  return page({ number, browser }, OfficeReturnPage)
+}
+
+/** Its steps there with the words of their dialogs, which the page draws once they are opened. */
+async function officeSteps(number: string) {
+  const [detail, settings, messages] = [await detailOf(number), await getSettings(), await getMessageSettings()]
+  const props = { detail, settings, now: new Date() }
+  return [ReturnActions({ ...props, role: 'manager', messages }), PickupActions(props)].map(wordsOf).join('')
 }
 
 /** The return's card in the account: its heading and sentences, then its steps. */
@@ -310,7 +329,7 @@ describe('a return of which some items are missing or not accepted', () => {
         status: 'exchanged',
         message: 'We have received and checked your Stitchford exchange RT-0. The parcel did not contain the Oxford Shirt in Sky, size M.',
         end: {
-          says: 'We have received your parcel: The courier collected the Linen Shirt on [today] and delivered the new sizes. The parcel did not contain the Oxford Shirt.',
+          says: 'We have received your parcel: The courier collected the Linen Shirt on [today] and delivered your new sizes. The parcel did not contain the Oxford Shirt.',
           steps: 'Picked up [today], New sizes delivered At the time of pickup',
         },
         notes: 'Linen Shirt exchanged; Oxford Shirt not in the return parcel',
@@ -402,6 +421,71 @@ describe('a return with a fee', () => {
   })
 })
 
+describe('an item to be refunded after the others, for which no refund is made', () => {
+  it('is not said to be refunded once the return is closed without one', async () => {
+    const items: Items = [came('refund'), came('exchange')]
+    const { order, number } = await request(items, { returnFee: 100_00, exchangeHandover: 'after' })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    done(await markPickedUp(neha, { number }))
+    await check(number, items)
+    // Refunded before its new size was sent, which is then no longer wanted.
+    done(await refundReturn(arjun, { number, amount: '881.34', method: 'original' }))
+    done(await changeReturnItem(neha, { number, lineId: (await detailOf(number)).lines[1]!.id, outcome: 'refund' }))
+    done(await closeReturn(arjun, { number, reason: 'refunded' }))
+
+    expect((await onOrder(order)).line).toBe('Return RT-0: ₹881.34 refunded for the Linen Shirt on [today], after deducting the ₹100 return fee. No refund was due for the Oxford Shirt.')
+    expect((await card(order)).says).toBe(
+      'Your refund has been issued: We have refunded ₹881.34, after deducting the ₹100 return fee, for the Linen Shirt. It will reach your card ending 1111 by [day]. No refund was due for the Oxford Shirt.',
+    )
+    const again = await page(order, ReturnPage)
+    expect(again).toContain('White, size M (40) Returned. Refund issued on [today]. Track your refund ₹981.34')
+    expect(again).toContain('Sky, size M (40) Returned. No refund was due for this item. View your return ₹817.66')
+    const office = await officePage(number)
+    expect(office).toMatch(/The Linen Shirt White, .* Outcome Refund ₹981\.34 Received Accepted .* The Oxford Shirt Sky, .* Outcome No refund Received Accepted/)
+  })
+
+  it('is not said to be refunded when nothing is left to refund, whatever is changed after it', async () => {
+    await savePolicies({ returnFee: 0, exchangeHandover: 'after' })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await place([await variant('the-linen-shirt', 'White', 'M'), await variant('the-oxford-shirt', 'Sky', 'M'), await variant('the-poplin-shirt', 'White', 'M')])
+    for (const [slug, colour] of [['the-oxford-shirt', 'Sky'], ['the-poplin-shirt', 'White']] as const) await setStock((await variant(slug, colour, 'L')).id, 5)
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    const number = await ask(order, ['refund', 'exchange', 'exchange'])
+    done(await markPickedUp(neha, { number }))
+    await check(number, [came('refund'), came('exchange'), came('exchange')])
+    const { refundAmount } = (await detailOf(number)).ret
+    done(await refundReturn(arjun, { number, amount: String(refundAmount / 100), method: 'original' }))
+    done(await issueRefund(arjun, { number: order.number, amount: String((order.total - refundAmount) / 100), reason: 'goodwill', method: 'original' }))
+    const refunded = `Your refund has been issued: We have refunded ${formatINR(refundAmount)} for the Linen Shirt. It will reach your card ending 1111 by [day].`
+    const change = async (line: number) => done(await changeReturnItem(neha, { number, lineId: (await detailOf(number)).lines[line]!.id, outcome: 'refund' }))
+    await change(1)
+    expect((await card(order)).says).toBe(`${refunded} No refund was due for the Oxford Shirt. We will dispatch the Poplin Shirt in size L and send you the tracking details.`)
+    await change(2)
+    expect((await card(order)).says).toBe(`${refunded} No refund was due for the Oxford Shirt and the Poplin Shirt.`)
+    expect((await onOrder(order)).line).toBe(`Return RT-0: ${formatINR(refundAmount)} refunded for the Linen Shirt on [today]. No refund was due for the Oxford Shirt and the Poplin Shirt.`)
+    expect((await officePage(number)).match(/Outcome No refund/g)).toHaveLength(2)
+  })
+
+  it('is not said to be refunded in the office when the return is closed or exchanged with none due', async () => {
+    for (const [items, second] of [
+      [[came('refund'), refused('refund')], 'No refund Received Not accepted'],
+      [[came('refund'), came('exchange')], 'Exchange for size L Received Accepted'],
+    ] as const) {
+      const { order, number } = await request(items, { exchangeHandover: 'pickup' })
+      const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+      done(await markPickedUp(neha, { number }))
+      await check(number, items)
+      expect(await officePage(number)).toContain('Outcome Refund ₹981.34 Received Accepted')
+      done(await issueRefund(arjun, { number: order.number, amount: String(order.total / 100), reason: 'goodwill', method: 'original' }))
+      if (items[1].wants === 'refund') done(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: 'BACK123456' }))
+      else done(await markExchanged(neha, { number }))
+      expect(await officePage(number)).toMatch(new RegExp(`The Linen Shirt White, .* Outcome No refund Received Accepted .* The Oxford Shirt Sky, .* Outcome ${second}`))
+    }
+  })
+})
+
 describe('a return of an order with less left to refund than its items came to', () => {
   const LIMIT = 'Your refund is limited to the amount you paid for this order, less any refund already issued or due.'
 
@@ -485,6 +569,46 @@ describe('a return of an order with less left to refund than its items came to',
     expect((await onOrder(order)).line).toBe('Return RT-0: exchange completed for the Oxford Shirt. No refund was due for the Linen Shirt.')
     expect(await page(order, ReturnPage)).toContain('size M (40) Returned. ₹981.34')
   })
+
+  it.each<[string, Partial<PoliciesSettings>, (order: Placed) => Promise<string>]>([
+    [
+      'all that was paid has been refunded',
+      { returnFee: 0 },
+      async (order) => {
+        done(await issueRefund(await actor('manager'), { number: order.number, amount: String(order.total / 100), reason: 'goodwill', method: 'original' }))
+        return ask(order, ['refund'])
+      },
+    ],
+    ['the return fee is more than was paid for the item', { returnFee: 1_000_00 }, (order) => ask(order, ['refund'])],
+    [
+      'it is of a replacement, sent free of charge',
+      { returnFee: 0 },
+      async (first) => {
+        const order = await taken(first, { source: 'replacement', replaces: first.number, address: ADDRESS, expectedTotal: 0 })
+        await packAndShip(order.number, nextAwb())
+        await deliver(order.number)
+        const { lines, firstPickup } = (await getBookable(order.number))!
+        return done(await bookReturn(await actor('assistant'), { number: order.number, lines: [{ orderLineId: lines[0]!.orderLineId, quantity: 1, reason: 'Too small', outcome: 'refund' }], sentBy: 'pickup', pickupDate: firstPickup })).returnNumber!
+      },
+    ],
+  ])('is booked, collected and received without the promise of a refund when %s', async (_, policies, book) => {
+    await savePolicies(policies)
+    const order = await place([await variant('the-poplin-shirt', 'White', 'M')])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    const number = await book(order)
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, [came('refund')])
+    for (const recipient of [order.email, order.mobile]) {
+      expect(await told({ email: recipient })).toMatchObject({
+        'return-scheduled':
+          'Your Stitchford return RT-0 is booked. The courier will collect your parcel on [day], between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.',
+        'return-picked-up': 'We have collected your Stitchford return RT-0.',
+        'return-received': 'We have received the parcel for your Stitchford return RT-0. No further action is needed. Thank you for shopping with us.',
+      })
+    }
+  })
 })
 
 /** A customer with an account, and an order of a Poplin Shirt that staff take for them, paid in cash. */
@@ -525,19 +649,104 @@ describe('two of an item exchanged', () => {
 })
 
 describe('an item that comes in one size', () => {
-  /** The Denim Shirt as an item in one colour and one size. */
-  async function oneSize(): Promise<number> {
-    const { id } = await variant('the-denim-shirt', 'Indigo', 'M')
-    const [product] = await db.select({ id: products.id }).from(products).where(eq(products.slug, 'the-denim-shirt'))
-    await db.delete(variants).where(and(eq(variants.productId, product!.id), ne(variants.id, id)))
-    await db.update(variants).set({ size: 'One size' }).where(eq(variants.id, id))
-    await db.update(products).set({ sizeSystem: 'one-size' }).where(eq(products.id, product!.id))
-    return id
-  }
+  /** The Denim Shirt and the Chambray Shirt as items in one colour and one size. */
+  let denim: number
+  let chambray: number
+  beforeAll(async () => {
+    const oneSize = async (slug: string, colour: string) => {
+      const { id } = await variant(slug, colour, 'M')
+      const [product] = await db.select({ id: products.id }).from(products).where(eq(products.slug, slug))
+      await db.delete(variants).where(and(eq(variants.productId, product!.id), ne(variants.id, id)))
+      await db.update(variants).set({ size: 'One size' }).where(eq(variants.id, id))
+      await db.update(products).set({ sizeSystem: 'one-size' }).where(eq(products.id, product!.id))
+      return id
+    }
+    denim = await oneSize('the-denim-shirt', 'Indigo')
+    chambray = await oneSize('the-chambray-shirt', 'Light blue')
+  })
+
+  it.each([
+    ['one', () => [denim], { sent: 'a replacement', label: 'Replacement', noun: 'replacement', listed: 'a replacement' }],
+    ['two of them', () => [denim, chambray], { sent: 'replacements', label: 'Replacements', noun: 'replacements', listed: 'replacements' }],
+    ['one of them, and another for a new size,', async () => [denim, (await variant('the-oxford-shirt', 'Sky', 'M')).id], { sent: 'your new items', label: 'New items', noun: 'new items', listed: 'size L and a replacement' }],
+  ])('has a replacement and no new size, handed over at the pickup or sent after it: %s', async (_, bought, { sent, label, noun, listed }) => {
+    const neha = await actor('assistant')
+    await setStock((await variant('the-oxford-shirt', 'Sky', 'L')).id, 20)
+    const read: string[] = []
+    /** What the customer and staff read of it now, all of it kept for the last check. */
+    const now = async (order: Placed, number: string) => {
+      const [customer, messages, office, steps] = [await card(order), await told(order), await officePage(number), await officeSteps(number)]
+      read.push(customer.says, customer.steps, ...Object.values(messages), office, steps)
+      return { ...customer, messages, office, dialogs: steps }
+    }
+    const book = async (exchangeHandover: 'pickup' | 'after') => {
+      await savePolicies({ returnFee: 0, exchangeHandover })
+      const ids = await bought()
+      for (const id of ids) await setStock(id, 20)
+      const order = await place(ids.map((id) => ({ id })))
+      await packAndShip(order.number, nextAwb())
+      await deliver(order.number)
+      await openAccount(order)
+      const asked = await asBrowser(order.browser, async () => {
+        const info = (await getReturnable(order.number))!
+        const lines = info.lines.map((l) => ({ orderLineId: l.orderLineId, quantity: 1, reason: 'Arrived damaged', resolution: 'exchange', exchangeSize: l.size === 'One size' ? l.size : 'L' }))
+        return requestReturn({ orderNumber: order.number, lines, pickupDate: info.pickupDates[0], refundTo: 'original' })
+      })
+      return { order, number: done(asked).returnNumber }
+    }
+
+    const atPickup = await book('pickup')
+    expect(await now(atPickup.order, atPickup.number)).toMatchObject({
+      says: expect.stringMatching(new RegExp(`^Your exchange is booked: The courier will collect [^,]+ on \\[day\\], between 10 am and 6 pm, and deliver ${sent} at the same time\\. Exchanges are free\\.$`)),
+      steps: expect.stringMatching(new RegExp(`, ${label} delivered At the time of pickup$`)),
+      messages: { 'return-scheduled': expect.stringContaining(`, between 10 am and 6 pm, and deliver ${sent} at the same time.`) },
+      office: expect.stringContaining(`The courier delivers ${listed} when collecting the return.`),
+      dialogs: expect.stringMatching(new RegExp(`Stock is deducted for ${listed}, delivered at pickup\\.[^]*Send the ${noun} once the parcel has been received\\.`)),
+    })
+    done(await markPickedUp(neha, { number: atPickup.number }))
+    expect(await now(atPickup.order, atPickup.number)).toMatchObject({
+      says: expect.stringMatching(new RegExp(`^Your exchange is complete: The courier collected .+ on \\[today\\] and delivered ${sent}\\.$`)),
+      steps: `Picked up [today], ${label} delivered At the time of pickup`,
+      messages: { 'return-picked-up': `Your Stitchford exchange RT-0 is complete. We have collected your parcel and delivered ${sent}.` },
+      office: expect.stringContaining(`${listed.charAt(0).toUpperCase()}${listed.slice(1)} delivered at pickup.`),
+    })
+    const { lines } = await detailOf(atPickup.number)
+    const refuse = await markReceived(neha, { number: atPickup.number, lines: lines.map((l) => ({ id: l.id, restock: false, accepted: false, refusal: WORN })) })
+    expect(refuse).toMatchObject({ ok: false, fieldErrors: Object.fromEntries(lines.map((l, i) => [`lines.${i}.accepted`, `The customer already has the ${l.size === 'One size' ? 'replacement' : 'new size'}, so this item must be accepted.`])) })
+
+    const after = await book('after')
+    expect(await now(after.order, after.number)).toMatchObject({
+      says: expect.stringContaining(`We will dispatch ${sent} once the courier has collected your parcel.`),
+      steps: expect.stringMatching(new RegExp(`, ${label} dispatched After the pickup$`)),
+      messages: { 'return-scheduled': expect.stringContaining(`We will dispatch ${sent} once the courier has collected your parcel.`) },
+      office: expect.stringMatching(new RegExp(`${label} sent separately\\. When the courier has collected the return, choose “Send the ${noun}”\\.`)),
+    })
+    const parcel = { number: after.number, carrier: 'Delhivery', awb: 'NEW123456', sentOn: istDateValue(new Date()) }
+    expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false, message: `Return ${after.number} has not been collected yet, so its ${noun} cannot be sent.` })
+    done(await markPickedUp(neha, { number: after.number }))
+    expect(await now(after.order, after.number)).toMatchObject({
+      says: expect.stringContaining(`We will dispatch ${sent} and send you the tracking details.`),
+      messages: { 'return-picked-up': `We have collected your Stitchford exchange RT-0. We will dispatch ${sent} and send you the tracking details.` },
+      dialogs: expect.stringContaining(`Send the ${noun}\n`),
+    })
+    const { lines: collected } = await detailOf(after.number)
+    expect(await markReceived(neha, { number: after.number, lines: collected.map((l) => ({ id: l.id, restock: false })) })).toMatchObject({ ok: true, message: expect.stringContaining(` Next, send the ${noun}.`) })
+    expect(await markExchanged(neha, { number: after.number })).toMatchObject({ ok: false, message: `First send the ${noun} for return ${after.number}, then mark it as exchanged.` })
+    expect(await closeReturn(await actor('manager'), { number: after.number, reason: 'refunded' })).toMatchObject({ ok: false, message: `First send the ${noun} for return ${after.number}, or change the ${noun.endsWith('s') ? 'items' : 'item'} to a refund.` })
+    expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: true, message: expect.stringContaining(`${label} dispatched with Delhivery.`) })
+    expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false, message: `The ${noun} ${noun.endsWith('s') ? 'have' : 'has'} already been sent for return ${after.number}.` })
+    expect(await now(after.order, after.number)).toMatchObject({
+      says: expect.stringContaining(`We dispatched ${sent} on [today] with Delhivery, AWB NEW123456.`),
+      steps: `Picked up [today], ${label} dispatched [today]`,
+      messages: { 'return-new-size-sent': expect.stringContaining(`We have dispatched ${sent} for your Stitchford exchange RT-0 with Delhivery`) },
+      office: expect.stringMatching(new RegExp(`Exchange dispatched Email .* ${label} Dispatched `)),
+    })
+    for (const text of read) expect(text).not.toMatch(/\bnew sizes?\b|size one size/i)
+  })
 
   it('is replaced by another when the fault is ours, and no size is named', async () => {
     await savePolicies({ returnFee: 0, exchangeHandover: 'after' })
-    const id = await oneSize()
+    const id = denim
     await setStock(id, 5)
     const order = await place([{ id, quantity: 2 }])
     await packAndShip(order.number, nextAwb())
@@ -557,8 +766,8 @@ describe('an item that comes in one size', () => {
     await setStock(id, 5)
     const number = done(await replace('Arrived damaged')).returnNumber
     expect(await card(order)).toEqual({
-      says: expect.stringMatching(/^Your exchange is booked: .* We will dispatch a replacement once the courier has collected your parcel\.$/),
-      steps: expect.stringMatching(/, Replacement dispatched After the pickup$/),
+      says: expect.stringMatching(/^Your exchange is booked: .* We will dispatch replacements once the courier has collected your parcel\.$/),
+      steps: expect.stringMatching(/, Replacements dispatched After the pickup$/),
     })
 
     // The office offers a refund in its place, and the exchange again.
@@ -576,13 +785,13 @@ describe('an item that comes in one size', () => {
     await check(number, [{ wants: 'exchange', booked: 2 }])
     await finish(number)
     expect(await card(order)).toEqual({
-      says: 'Your exchange has been dispatched: We have received the Denim Shirt. We dispatched a replacement on [today] with Delhivery, AWB NEW123456.',
-      steps: 'Picked up [today], Replacement dispatched [today]',
+      says: 'Your exchange has been dispatched: We have received the Denim Shirt. We dispatched replacements on [today] with Delhivery, AWB NEW123456.',
+      steps: 'Picked up [today], Replacements dispatched [today]',
     })
     expect(await page(order, ReturnPage)).toContain('Exchanged.')
     const messages = await told(order)
     expect(messages['return-changed']).toContain('The Denim Shirt in Indigo, one size, will be exchanged.')
-    expect(messages['return-new-size-sent']).toMatch(/^We have dispatched a replacement for your Stitchford exchange RT-0 with Delhivery/)
+    expect(messages['return-new-size-sent']).toMatch(/^We have dispatched replacements for your Stitchford exchange RT-0 with Delhivery/)
     for (const text of [...Object.values(messages), await page(order, ReturnPage), await page(order, OrderPage)]) expect(text).not.toMatch(/size One size/i)
     expect(await stockOf(id)).toBe(3)
   })

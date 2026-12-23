@@ -1,15 +1,17 @@
 import 'server-only'
 
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   canCancelReturn,
   carriers,
   daysBetween,
+  exchangedOf,
   inReturn,
   isAwb,
   istDateValue,
   istDayStart,
+  itemsOfRefund,
   itemsToSendBack,
   newSizeGone,
   newSizesToSend,
@@ -21,22 +23,24 @@ import {
   type ReturnFacts,
 } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
-import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
 import { formatWeekdayDate, istDay } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
-import { formatINR } from '@/lib/money'
+import { formatINR, sum } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
+import { isPinCode } from '@/lib/pin-code'
 import { onlyLeft } from '@/lib/product-display'
 import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
-import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
-import { forNewSize, ONE_SIZE } from '@/lib/sizes'
+import { courierChargeOf, isOurFault, itemChoices, sentenceCase, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { forNewSize, newSizesHave, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
+import type { PoliciesSettings, SiteSettings } from '@/lib/site/settings'
 import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
-import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, staff, staffActions, variants } from '../db/schema'
+import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, staff, staffActions, variants, type AddressSnapshot } from '../db/schema'
 import {
   sendCustomerSends,
   sendPickupChanged,
@@ -48,15 +52,15 @@ import {
 import { exchangeOffered } from '../off-shop'
 import { sentBefore, transactOnce } from '../once'
 import { addressSchema, snapshot } from '../orders'
-import { lookupPinCode } from '../pincode'
-import { deliveredOn, exchangeVariant, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
+import { lookupPinCode, type PinCodeInfo } from '../pincode'
+import { deliveredOn, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
-import { can } from './permissions'
+import { can, type StaffRole } from './permissions'
 import { returnToldAfter } from './order-step'
 import type { Actor } from './refunds'
-import { allExchanged, denied, linesOf, lockReturn, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes } from './returns'
+import { allExchanged, denied, exchangeStockFor, linesOf, lockReturn, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
 import { transact } from './tx'
 
 /*
@@ -75,7 +79,7 @@ const NOT_FOUND = 'This return could not be found. Please reload the page.'
 const TRACKING = 'the tracking details'
 const PARCEL_ADDRESS = 'the address for the parcel'
 
-const check = (fieldErrors: Record<string, string>): AdminResult => ({ ok: false, message: 'Please check the details.', fieldErrors })
+const check = (fieldErrors: Record<string, string>): AdminFailure => ({ ok: false, message: 'Please check the details.', fieldErrors })
 
 /** Who the return's messages go to, and whether the customer reads "return" or "exchange". */
 function recipient(ret: ReturnRow, order: typeof orders.$inferSelect, lines: Awaited<ReturnType<typeof linesOf>>): ReturnRecipient {
@@ -132,6 +136,49 @@ const ourParcel = z
     else if (!isAwb(value.awb)) ctx.addIssue({ code: 'custom', path: ['awb'], message: 'Enter the AWB as printed on the label: 6 to 30 letters and digits.' })
   })
 
+/* ───────────────────────── An address given with a return ───────────────────────── */
+
+/** Whether an address says where: a sale handed over at a stall, and a return of one that the customer sends, keep a name and a mobile number alone. */
+export const hasAddress = (address: Pick<AddressSnapshot, 'line1'>) => Boolean(address.line1)
+
+/** An address as the dialogs of a return take it: Change pickup, and Change outcome while the return has none. */
+const addressFields = {
+  fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
+  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
+  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120, 'Use 120 characters or fewer.'),
+  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120, 'Use 120 characters or fewer.'),
+  landmark: z.string().trim().max(120, 'Use 120 characters or fewer.').optional().transform((v) => v || null),
+  city: z.string().trim().min(2, 'Enter the city.').max(60, 'Use 60 characters or fewer.'),
+  pin: z.string().refine((pin) => isPinCode(pin.replace(/\s/g, '')), 'Enter a 6-digit PIN code, for example 400050.'),
+}
+const addressTyped = z.object(addressFields)
+
+const PIN_NOT_FOUND = { pin: 'This PIN code could not be found. Check it and try again.' }
+
+/** The address typed there, as a return keeps it: the state is the PIN code's. */
+const addressAt = (typed: z.output<typeof addressTyped>, { pin, state }: PinCodeInfo): AddressSnapshot => ({
+  fullName: typed.fullName,
+  mobile: normaliseMobile(typed.mobile)!,
+  pin,
+  line1: typed.line1,
+  line2: typed.line2,
+  landmark: typed.landmark,
+  city: typed.city,
+  stateCode: state.code,
+  stateName: state.name,
+})
+
+/** Where a new size is to be sent, from the dialog's fields: a place the shop delivers to, as for an order. */
+async function addressForNewSize(raw: unknown, settings: SiteSettings): Promise<{ ok: true; address: AddressSnapshot } | AdminFailure> {
+  const typed = addressTyped.safeParse(raw)
+  if (!typed.success) return invalid(typed.error)
+  const pin = await lookupPinCode(typed.data.pin)
+  if (!pin) return check(PIN_NOT_FOUND)
+  const address = addressAt(typed.data, pin)
+  const place = await checkDestination({ pin: address.pin, stateCode: address.stateCode, express: false, cashOnDelivery: false }, settings)
+  return place.ok ? { ok: true, address } : place
+}
+
 /* ───────────────────────── Booking a return for a customer ───────────────────────── */
 
 export interface BookableLine extends ReturnableLine {
@@ -187,8 +234,6 @@ async function bookable(number: string, now: Date) {
   }
 }
 
-const hasAddress = (order: { shippingAddress: { line1: string } }) => Boolean(order.shippingAddress.line1)
-
 /** What the Book a return page shows of a delivered order, or null when there is nothing to return from it. */
 export async function getBookable(number: string, now = new Date()): Promise<BookableReturn | null> {
   const found = await bookable(number, now)
@@ -201,7 +246,7 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
     }),
   )
   return {
-    order: { number: order.number, customer: order.shippingAddress.fullName, city: order.shippingAddress.city, email: order.email, hasAddress: hasAddress(order), replaces: found.replaces },
+    order: { number: order.number, customer: order.shippingAddress.fullName, city: order.shippingAddress.city, email: order.email, hasAddress: hasAddress(order.shippingAddress), replaces: found.replaces },
     deliveredOn: found.delivered,
     closesOn: found.closesOn,
     open: found.closesOn > now,
@@ -220,16 +265,21 @@ export interface SizeInStock {
 }
 
 /** The sizes of an item bought, in its colour, that are in stock and offered, in the product's order: the size bought among them, or not (`ownToo`). */
-export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo = true): Promise<SizeInStock[]> {
+async function variantsInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo: boolean, tx: Tx | typeof db = db): Promise<(SizeInStock & { id: number })[]> {
   if (!bought.productId || !bought.variantId) return []
-  const [own] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, bought.variantId)).limit(1)
+  const [own] = await tx.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, bought.variantId)).limit(1)
   if (!own) return []
-  const rows = await db
+  const rows = await tx
     .select({ id: variants.id, size: variants.size, stock: variants.stock })
     .from(variants)
     .where(and(eq(variants.productId, bought.productId), eq(variants.colourId, own.colourId), exchangeOffered))
     .orderBy(variants.sort)
-  return rows.filter((r) => r.stock > 0 && (ownToo || r.id !== bought.variantId)).map(({ size, stock }) => ({ size, stock }))
+  return rows.filter((r) => r.stock > 0 && (ownToo || r.id !== bought.variantId))
+}
+
+/** `variantsInStock`, as a form needs them. */
+export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo = true): Promise<SizeInStock[]> {
+  return (await variantsInStock(bought, ownToo)).map(({ size, stock }) => ({ size, stock }))
 }
 
 const bookSchema = z.object({
@@ -298,7 +348,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
   })
   if (input.sentBy === 'pickup' && !found.pickupDates.includes(input.pickupDate ?? '')) errors.pickupDate = 'Choose a pickup date.'
   let address = order.shippingAddress
-  if (!hasAddress(order) && (input.sentBy === 'pickup' || input.lines.some((l) => l.outcome !== 'refund'))) {
+  if (!hasAddress(order.shippingAddress) && (input.sentBy === 'pickup' || input.lines.some((l) => l.outcome !== 'refund'))) {
     const given = addressSchema.safeParse(input)
     const place = given.success ? await checkDestination({ pin: given.data.pin, stateCode: given.data.stateCode, express: false, cashOnDelivery: false }, settings) : null
     if (!given.success) Object.assign(errors, invalid(given.error).fieldErrors)
@@ -341,9 +391,10 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
         pickup: input.sentBy === 'pickup' ? dayWords(input.pickupDate!) : null,
         parcel: input.sentBy === 'customer' && input.carrier ? { carrier: input.carrier, awb: input.awb } : null,
         courierCharge: { cap: terms.courierCap, fault: items.some((l) => l.reason.fault) },
-        newSizes: items.flatMap((l) => l.exchangeSize ?? []),
+        newSizes: exchangedOf(items),
         exchangeOnly: items.every((l) => l.exchangeSize),
         exchangeAt,
+        refundAmount: ret.refundAmount,
         returnFee: ret.fee,
       },
       tx,
@@ -366,12 +417,50 @@ export function canChangeItem(ret: Pick<ReturnRow, 'status' | 'exchangeAt' | 'ex
   return back && Boolean(line.exchangeSize) && line.accepted !== false && line.receivedQuantity !== 0 && !newSizeGone(ret)
 }
 
+/** What Change outcome was opened with, as the page sends it back (`seen`): the size the item is exchanged for, and whether the return has an address, as the dialog asks for one when it has none. */
+export function itemSeen({ pickupAddress }: Pick<ReturnRow, 'pickupAddress'>, { exchangeSize }: Pick<ReturnLineView, 'exchangeSize'>): string {
+  return asSeen(exchangeSize, Number(hasAddress(pickupAddress)))
+}
+
+/** An item of a return, by what decides the sizes it can be changed to. */
+type ItemToChange = Pick<ReturnLineView, 'id' | 'productId' | 'variantId' | 'quantity' | 'receivedQuantity' | 'accepted' | 'exchangeSize' | 'ourFault'>
+
+/** How many of an item are to be exchanged: those that came, or, until its parcel has been checked, those booked. */
+const unitsOf = (item: Pick<ItemToChange, 'quantity' | 'receivedQuantity'>) => item.receivedQuantity ?? item.quantity
+
+/** The sizes in stock that an item of a return can be changed to, and how many are left for it (`left`) once the return's other items to be exchanged for the same size have theirs. */
+async function sizesFor(item: ItemToChange, items: readonly ItemToChange[], tx: Tx | typeof db = db): Promise<(SizeInStock & { left: number })[]> {
+  const others = items.filter((other) => other.id !== item.id && other.exchangeSize && inReturn(other))
+  const theirs = await exchangeStockFor(others.map((other) => ({ id: other.id, ordered: other, exchangeSize: other.exchangeSize })), tx)
+  const sizes = await variantsInStock(item, item.ourFault, tx)
+  return sizes.map(({ id, size, stock }) => ({ size, stock, left: stock - sum(others.filter((other) => theirs.get(other.id)?.variantId === id).map(unitsOf)) }))
+}
+
+/** What the office offers to change each item of a return to, while it can be changed: a refund, or a size with enough left. A manager or an owner may go against the policy it was sold with. */
+export async function changesOffered({ ret, lines }: Pick<ReturnDetail, 'ret' | 'lines'>, role: StaffRole, { exchangesOn }: Pick<PoliciesSettings, 'exchangesOn'>): Promise<Map<number, { value: string; label: string }[]>> {
+  const changes = new Map<number, { value: string; label: string }[]>()
+  if (!can(role, 'returns.process')) return changes
+  const any = can(role, 'returns.cancel')
+  for (const line of lines.filter((l) => canChangeItem(ret, l))) {
+    const offered = itemChoices(line, line.ourFault, exchangesOn)
+    const sizes = offered.exchange || any ? (await sizesFor(line, lines)).filter(({ size, left }) => size !== line.exchangeSize && left >= unitsOf(line)) : []
+    const options = [
+      ...(line.exchangeSize && (offered.refund || any) ? [{ value: 'refund', label: 'Refund' }] : []),
+      ...sizes.map(({ size }) => ({ value: size, label: `Exchange${forNewSize(size)}` })),
+    ]
+    if (options.length) changes.set(line.id, options)
+  }
+  return changes
+}
+
 /**
- * Change an item to a refund, or to another size in stock, when the customer changes their mind or a
- * size sells out before it is handed over. What is refunded follows: a return refunded for its other
- * items is received again, with only this item's amount due. An item sold for exchange only
- * is changed to a refund by a manager or an owner. Refused when someone has changed it since the page
- * was opened (`seen`, the size it was to be exchanged for). The customer is told. Needs returns.process.
+ * Change an item to a refund, or to another size with enough left, when the customer changes their mind
+ * or a size sells out before it is handed over. What is refunded follows: a return refunded for its other
+ * items is received again, with only what was paid for the rest due. An item sold for exchange only is
+ * changed to a refund by a manager or an owner. A return without an address (a stall sale's, which the
+ * customer sends) is given one with the new size, which has to be sent somewhere. Refused when someone
+ * has changed the item, or given an address, since the page was opened (`seen`). The customer is told.
+ * Needs returns.process.
  */
 export async function changeReturnItem(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -379,32 +468,35 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
   const parsed = itemSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
-  const { policies } = await getSettings()
+  const settings = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
-    const lines = await linesOf(tx, ret.id)
-    const at = lines.find(({ line }) => line.id === input.lineId)
-    if (!at) return refused('The items in this return have changed. Please reload the page and try again.')
-    const { line, ordered } = at
+    const items = (await linesOf(tx, ret.id)).map(({ line, ordered }) => ({ ...line, ordered, productId: ordered.productId, variantId: ordered.variantId, ourFault: isOurFault(line) }))
+    const line = items.find(({ id }) => id === input.lineId)
+    if (!line) return refused('The items in this return have changed. Please reload the page and try again.')
+    const { ordered } = line
     if (!canChangeItem(ret, line)) return refused(`${returnIs(ret)}, so this item can no longer be changed.`)
-    if (input.seen !== undefined && input.seen !== asSeen(line.exchangeSize)) return changedSince(tx, ret, ['return.item_changed'])
+    if (input.seen !== undefined && input.seen !== itemSeen(ret, line)) return changedSince(tx, ret, ['return.item_changed', 'return.pickup_changed'])
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it before changing an item.')
     const size = input.outcome === 'refund' ? null : input.outcome
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
-    const fault = isOurFault(line)
-    const units = line.receivedQuantity ?? line.quantity
     if (size) {
-      const stock = (await exchangeVariant(ordered, size, fault))?.stock ?? 0
-      if (stock < units) return check({ outcome: `${stock ? onlyLeft(stock, size) : `${size === ONE_SIZE ? 'This item' : `Size ${size}`} is not in stock`}. Choose ${size === ONE_SIZE ? '' : 'another size or '}a refund.` })
+      const found = (await sizesFor(line, items, tx)).find((s) => s.size === size)
+      if (!found || found.left < unitsOf(line)) {
+        return check({ outcome: `${found ? onlyLeft(found.stock, size) : `${size === ONE_SIZE ? 'This item' : `Size ${size}`} is not in stock`}. Choose ${size === ONE_SIZE ? '' : 'another size or '}a refund.` })
+      }
     }
-    if (!itemChoices(ordered, fault, policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
+    if (!itemChoices(ordered, line.ourFault, settings.policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
+    const to = size && !hasAddress(ret.pickupAddress) ? await addressForNewSize(raw, settings) : null
+    if (to && !to.ok) return to
+    if (to) await tx.update(returns).set({ pickupAddress: to.address }).where(eq(returns.id, ret.id))
     await tx.update(returnLines).set({ exchangeSize: size }).where(eq(returnLines.id, line.id))
     const after = ret.status !== 'refunded' ? (await recountReturns(tx, order)).get(ret.id)! : size ? ret : await refundOneMore(tx, ret, order, line.id)
-    await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size })
+    await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size, ...(to ? { address: true } : {}) })
     await sendReturnChanged(
       recipient(ret, order, await linesOf(tx, ret.id)),
       {
@@ -421,15 +513,13 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
 
 /**
  * One more item of a refunded return is to be refunded: the items refunded already are marked with the
- * refund that paid for them, and the return is received again with only this item's amount due. What it
- * was refunded stays when nothing is due for the item.
+ * refund that paid for them, and the return is received again, with only what was paid for the rest due.
+ * What it was refunded stays when nothing is.
  */
 async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect, lineId: number): Promise<ReturnRow> {
-  const paid = await refundsPaid(tx, ret.id)
-  await tx
-    .update(returnLines)
-    .set({ refundId: paid.at(-1)!.id })
-    .where(and(eq(returnLines.returnId, ret.id), ne(returnLines.id, lineId), isNull(returnLines.exchangeSize), isNull(returnLines.refundId), sql`${returnLines.accepted} is distinct from false`))
+  const { id: refundId } = (await refundsPaid(tx, ret.id)).at(-1)!
+  const others = (await linesOf(tx, ret.id)).map(({ line }) => line).filter((line) => line.id !== lineId)
+  await tx.update(returnLines).set({ refundId }).where(inArray(returnLines.id, itemsOfRefund(others, refundId).map((line) => line.id)))
   await tx.update(returns).set({ status: 'received' }).where(eq(returns.id, ret.id))
   const after = (await recountReturns(tx, order)).get(ret.id)!
   if (after.refundAmount > 0) return after
@@ -452,13 +542,7 @@ const pickupSchema = z.object({
   seen: seenField,
   pickupDate: z.string().trim(),
   ...optionalParcel,
-  fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
-  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
-  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120, 'Use 120 characters or fewer.'),
-  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120, 'Use 120 characters or fewer.'),
-  landmark: z.string().trim().max(120, 'Use 120 characters or fewer.').optional().transform((v) => v || null),
-  city: z.string().trim().min(2, 'Enter the city.').max(60, 'Use 60 characters or fewer.'),
-  pin: z.string().trim(),
+  ...addressFields,
 })
 
 /**
@@ -475,7 +559,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   const [settings, pin] = await Promise.all([getSettings(), lookupPinCode(input.pin)])
-  if (!pin) return check({ pin: 'This PIN code could not be found. Check it and try again.' })
+  if (!pin) return check(PIN_NOT_FOUND)
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
     if (!found) return refused(NOT_FOUND)
@@ -483,17 +567,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so the pickup can no longer be changed.`)
     if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, ret, PICKUP_STEPS)
     if (input.pickupDate !== ret.pickupDate && !staffPickupDates(settings, now).pickupDates.includes(input.pickupDate)) return check({ pickupDate: 'Choose a day on which the courier collects.' })
-    const address = {
-      fullName: input.fullName,
-      mobile: normaliseMobile(input.mobile)!,
-      pin: pin.pin,
-      line1: input.line1,
-      line2: input.line2,
-      landmark: input.landmark,
-      city: input.city,
-      stateCode: pin.state.code,
-      stateName: pin.state.name,
-    }
+    const address = addressAt(input, pin)
     const old = ret.pickupAddress
     const moved = (Object.keys(address) as (keyof typeof address)[]).some((key) => (address[key] || null) !== (old[key] || null))
     const told = ret.sentBy === 'customer' || input.pickupDate !== ret.pickupDate || moved
@@ -579,9 +653,11 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     const { ret, order } = found
     const lines = await linesOf(tx, ret.id)
     const facts = { ...ret, lines: lines.map(({ line }) => line) }
-    if (ret.exchangeSentOn) return refused(`The new size for return ${ret.number} has already been sent.`)
+    const exchanged = exchangedOf(facts.lines)
+    const newSizes = newSizesNoun(exchanged)
+    if (ret.exchangeSentOn) return refused(`The ${newSizesHave(exchanged)} already been sent for return ${ret.number}.`)
     if (!newSizesToSend(facts)) {
-      return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its new size cannot be sent.` : `Return ${ret.number} has no new size to send.`)
+      return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its ${newSizes} cannot be sent.` : `Return ${ret.number} has no ${newSizes} to send.`)
     }
     if (daysBetween(istDateValue(ret.createdAt), input.sentOn) < 0) return check({ sentOn: 'Enter a date after the return was booked.' })
     const sizes = await takeNewSizes(tx, actor, ret, lines)
@@ -589,10 +665,8 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     const done = nextReturnStep({ ...facts, ...sent }) === 'exchange'
     await tx.update(returns).set({ ...sent, ...(done ? { status: 'exchanged' as const } : {}) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.new_size_sent', 'return', ret.number, { order: order.number, sizes, carrier: input.carrier, awb })
-    // One for each item, however many of it there are, as when it was booked.
-    const told = lines.flatMap(({ line }) => (line.exchangeSize && inReturn(line) ? line.exchangeSize : []))
-    await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes: told, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
-    return { ok: true, message: `New size dispatched with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
+    await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes: exchanged, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
+    return { ok: true, message: `${sentenceCase(newSizes)} dispatched with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })
 }
 
@@ -670,7 +744,10 @@ export async function closeReturn(actor: Actor, raw: unknown, now = new Date()):
     }
     if (ret.status !== 'received') return refused(`${returnIs(ret)}, so it cannot be closed without a refund.`)
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it instead.')
-    if (newSizesToSend(facts)) return refused(`The new size for return ${ret.number} has not been sent yet. First send it, or change the item to a refund.`)
+    if (newSizesToSend(facts)) {
+      const exchanged = exchangedOf(facts.lines)
+      return refused(`First send the ${newSizesNoun(exchanged)} for return ${ret.number}, or change the ${exchanged.length > 1 ? 'items' : 'item'} to a refund.`)
+    }
     if (itemsToSendBack(facts)) return refused(`The items not accepted in return ${ret.number} have not been sent back yet. First send them back, or record that the customer does not want them.`)
     // Refunded once for its other items, it stays refunded for those.
     const before = (await refundsPaid(tx, ret.id)).reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)

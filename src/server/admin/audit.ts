@@ -88,7 +88,7 @@ const LABELS: Record<string, string> = {
   'return.item_changed': 'Item changed',
   'return.pickup_changed': 'Pickup changed',
   'return.sent_by_customer': 'Sent by the customer',
-  'return.new_size_sent': 'New size dispatched',
+  'return.new_size_sent': 'Exchange dispatched',
   'return.sent_back': 'Items sent back to the customer',
   'return.not_sent_back': 'Items not sent back',
   'return.closed': 'Closed without a refund',

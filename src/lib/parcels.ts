@@ -83,14 +83,13 @@ export function removableScan(events: readonly TrackingEvent[]): TrackingEvent |
 
 /**
  * Where a parcel on its way is, read from its scans: once an update is added, or the latest one, or
- * Delivered, is taken back. A courier's scan recorded late says nothing of it (`isLateScan`); an
- * attempt or a parcel turned back, which staff record with what happens next, always does. A parcel that
- * has turned back is still coming back, whatever hubs it has passed since, until the courier takes it
- * out for delivery or tries again.
+ * Delivered, is taken back. A scan recorded late says nothing of it (`isLateScan`), except that the
+ * parcel has turned back, which staff record as what happens next. A parcel that has turned back is
+ * still coming back, whatever hubs it has passed since, until the courier takes it out for delivery or
+ * tries again.
  */
 export function stateAfter(events: readonly TrackingEvent[]): { status: 'shipped' | 'out_for_delivery'; parcel: ParcelState } {
-  const byCourier = (scan: TrackingEvent) => scan.label === IN_TRANSIT || scan.label === OUT_FOR_DELIVERY
-  const scans = currentScans(events).filter((scan, i, all) => !byCourier(scan) || !isLateScan(all, i))
+  const scans = currentScans(events).filter((scan, i, all) => scan.label === COMING_BACK_LABEL || !isLateScan(all, i))
   const turnedBack = scans.findLastIndex((e) => e.label === COMING_BACK_LABEL)
   const triedAgain = scans.findLastIndex((e) => e.label === OUT_FOR_DELIVERY || e.label.startsWith(ATTEMPTED))
   return { status: scans.at(-1)?.label === OUT_FOR_DELIVERY ? 'out_for_delivery' : 'shipped', parcel: turnedBack > triedAgain ? 'coming_back' : 'with_courier' }

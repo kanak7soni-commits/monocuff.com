@@ -7,11 +7,13 @@ import {
   canCancelReturn,
   courierToReimburse,
   daysBetween,
+  exchangedOf,
   inReturn,
   isReturnNumber,
   istDateValue,
   istDayStart,
   itemsOfRefund,
+  itemsRefunded,
   likePattern,
   lineTitle,
   orderNumberFromSearch,
@@ -34,7 +36,7 @@ import { formatINR, sum, type Paise } from '@/lib/money'
 import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
 import { feesLeft, refundDestination, refundSummary, refundTiming, type OrderFees, type RefundDestinationInput, type RefundPayee, type RefundSummary, type RefundTiming } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, type CourierCharge } from '@/lib/return-terms'
-import { forNewSize } from '@/lib/sizes'
+import { forNewSize, newSizesNoun, type Exchanged } from '@/lib/sizes'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
@@ -266,6 +268,8 @@ export interface ReturnLineView {
   /** As the columns hold them (nextReturnStep): null until it is received. */
   receivedQuantity: number | null
   accepted: boolean | null
+  /** A refund paid for the return is for this item. */
+  refunded: boolean
   /** Once received: how many came and went back into stock, why it was refused, and the condition noted. */
   received: { quantity: number; restocked: number; refusal: string | null; note: string | null } | null
 }
@@ -357,6 +361,10 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
   const [first] = order.replacesOrderId ? await db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : []
   const exchangeStock = await exchangeStockFor(lineRows.map(({ line, ordered }) => ({ id: line.id, ordered, exchangeSize: line.exchangeSize })))
   const received = (history.find((h) => h.action === 'return.received')?.detail.lines ?? []) as ReceivedLine[]
+  const returned = lineRows.map(({ line }) => line)
+  const ofReturn = allRefunds.filter((r) => r.returnId === ret.id)
+  const refundsMade = ofReturn.filter((r) => r.status === 'processed')
+  const refunded = new Set(itemsRefunded(returned, refundsMade))
   const captured = paymentRows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
   const delivery = { ...order, shipment: shipment ?? null }
   const delivered = deliveredOn(delivery)
@@ -381,7 +389,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       promised: order.estimatedDelivery,
       delivered,
     },
-    courierCharge: courierChargeOf(order.returnCourierCap, lineRows.map(({ line }) => line), policies),
+    courierCharge: courierChargeOf(order.returnCourierCap, returned, policies),
     lines: lineRows.map(({ line, ordered }) => {
       const got = received.find((r) => r.id === line.id)
       return {
@@ -407,6 +415,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
         ourFault: isOurFault(line),
         receivedQuantity: line.receivedQuantity,
         accepted: line.accepted,
+        refunded: refunded.has(line),
         received: got
           ? {
               quantity: line.receivedQuantity ?? line.quantity,
@@ -417,12 +426,12 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
           : null,
       }
     }),
-    refunds: allRefunds.filter((r) => r.returnId === ret.id),
+    refunds: ofReturn,
     money: refundSummary(
       paymentRows.map((p) => ({ id: p.id, amount: p.amount, method: p.method, taken: paymentTook(p), refundDue: paymentRefundDue(p) })),
       allRefunds.map((r) => ({ paymentId: r.paymentId, amount: r.amount, status: r.status })),
     ),
-    limited: isLimited(ret, lineRows.map(({ line }) => line), allRefunds.some((r) => r.returnId === ret.id && r.status === 'processed')),
+    limited: isLimited(ret, returned, refundsMade.length > 0),
     notes,
     bookedBy: booker?.name ?? null,
     history,
@@ -448,7 +457,7 @@ async function courierChargeFor(returnId: string, order: Pick<typeof orders.$inf
  * in the size asked for. Read with `tx` to lock nothing; the pickup locks what it takes.
  */
 export async function exchangeStockFor(
-  lines: readonly { id: number; ordered: typeof orderLines.$inferSelect; exchangeSize: string | null }[],
+  lines: readonly { id: number; ordered: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>; exchangeSize: string | null }[],
   tx: Tx | typeof db = db,
 ): Promise<Map<number, { variantId: number; stock: number }>> {
   const out = new Map<number, { variantId: number; stock: number }>()
@@ -607,8 +616,7 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
         email: order.email,
         mobile: order.mobile,
         returnNumber: ret.number,
-        // One for each item, however many of it there are: two of a shirt in L are "size L", as when it was booked.
-        newSizes: lines.flatMap(({ line }) => line.exchangeSize ?? []),
+        newSizes: exchangedOf(lines.map(({ line }) => line)),
         sizesFollow: ret.exchangeAt === 'after',
         exchangeOnly: allExchanged(lines),
         refund: await refundDue(tx, order, ret),
@@ -695,7 +703,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
       const restock = !accepted ? 0 : typed.restock === true ? received : typed.restock === false ? 0 : typed.restock
       if (restock > received) fieldErrors[`${at}.restock`] = `Enter ${received} or fewer.`
       if (!accepted && !typed.refusal) fieldErrors[`${at}.refusal`] = 'Enter the reason, in words for the customer.'
-      if (!accepted && line.exchangeSize && newSizeGone(ret)) fieldErrors[`${at}.accepted`] = 'The customer already has the new size, so this item must be accepted.'
+      if (!accepted && line.exchangeSize && newSizeGone(ret)) fieldErrors[`${at}.accepted`] = `The customer already has the ${newSizesNoun(exchangedOf([line]))}, so this item must be accepted.`
       return { line, ordered, received, accepted, restock, refusal: accepted ? null : typed.refusal, note: typed.note }
     })
     if (Object.keys(fieldErrors).length) return { ok: false, message: 'Please check the details.', fieldErrors }
@@ -749,7 +757,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         email: order.email,
         mobile: order.mobile,
         returnNumber: ret.number,
-        newSizes: counted.flatMap((l) => (l.line.exchangeSize && l.accepted && l.received ? { name: l.ordered.name, size: l.line.exchangeSize } : [])),
+        newSizes: current.flatMap(({ line, ordered }) => exchangedOf([line]).map((item) => ({ ...item, name: ordered.name }))),
         sizesFollow: newSizesToSend(facts),
         exchangeOnly: allExchanged(lines),
         refund: await refundDue(tx, order, after),
@@ -761,15 +769,15 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     if (after.refundAmount > 0) await noticeRefundDue({ amount: after.refundAmount, orderNumber: order.number, returnNumber: ret.number, why: `Return ${ret.number} has been received.` }, tx)
     return {
       ok: true,
-      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${told ? await tellByPhone(order) : ''}${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount) ?? ''}`,
+      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${told ? await tellByPhone(order) : ''}${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount, exchangedOf(facts.lines)) ?? ''}`,
     }
   })
 }
 
 /** What to do next, said once a return is received. */
-const NEXT: Partial<Record<ReturnStep, (refund: Paise) => string>> = {
+const NEXT: Partial<Record<ReturnStep, (refund: Paise, exchanged: Exchanged[]) => string>> = {
   refund: (amount) => ` Next, refund ${formatINR(amount)}.`,
-  send_new_size: (amount) => ` Next, send the new size${amount ? `, then refund ${formatINR(amount)}` : ''}.`,
+  send_new_size: (amount, exchanged) => ` Next, send the ${newSizesNoun(exchanged)}${amount ? `, then refund ${formatINR(amount)}` : ''}.`,
   send_back: () => ' Next, send back the items not accepted.',
   exchange: () => ' Next, mark it as exchanged.',
   close: () => ' No refund is due. Next, close the return.',
@@ -974,7 +982,7 @@ export async function markExchanged(actor: Actor, raw: unknown): Promise<AdminRe
     if (ret.status !== 'received') return refused(`${returnIs(ret)}. Mark it as received before completing the exchange.`)
     if (ret.refundAmount > 0) return refused(`Return ${ret.number} has a refund of ${formatINR(ret.refundAmount)} due. Issue the refund instead.`)
     const facts = { ...ret, lines: (await linesOf(tx, ret.id)).map(({ line }) => line) }
-    if (newSizesToSend(facts)) return refused(`The new size for return ${ret.number} has not been sent yet. Send it first.`)
+    if (newSizesToSend(facts)) return refused(`First send the ${newSizesNoun(exchangedOf(facts.lines))} for return ${ret.number}, then mark it as exchanged.`)
     if (nextReturnStep(facts) !== 'exchange') return refused(`Nothing in return ${ret.number} was exchanged. Send back the items not accepted, or close the return.`)
     await tx.update(returns).set({ status: 'exchanged' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.exchanged', 'return', ret.number, { order: order.number })
@@ -1024,7 +1032,7 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
         email: order.email,
         mobile: order.mobile,
         returnNumber: ret.number,
-        newSizes: lines.filter(({ line }) => line.exchangeSize).map(({ line }) => line.exchangeSize!),
+        newSizes: exchangedOf(lines.map(({ line }) => line)),
         exchangeOnly: lines.every(({ line }) => line.exchangeSize),
         askedByCustomer: input.reason === 'customer',
         pickup: ret.sentBy === 'pickup',

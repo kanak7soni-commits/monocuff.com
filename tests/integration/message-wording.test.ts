@@ -189,7 +189,7 @@ describe('the owner’s words', () => {
     const booked = withMessage(NOTHING, 'return-scheduled', { mobile: 'Return {{returnNumber}} is booked. {{handoverSentence}}' })
     await saved(withMessage(booked, 'return-refunded', { mobile: 'Return {{returnNumber}}: we have paid {{refundAmount}} to {{refundTo}}.\nRefund: {{refundAmount}}.' }))
     const about = { ...ANANYA, returnNumber: 'RT-0120', returnFee: 100_00 }
-    await messages.sendReturnScheduled({ ...about, pickup: null, parcel: { carrier: 'India Post', awb: null } })
+    await messages.sendReturnScheduled({ ...about, refundAmount: 699_00, pickup: null, parcel: { carrier: 'India Post', awb: null } })
     await messages.sendRefundIssued({ ...about, amount: 699_00, destination: 'your UPI account', expectedBy: 'Friday 30 October', dependsOnBank: false })
     expect((await written()).filter((m) => m.channel === 'sms').map((m) => m.body)).toEqual([
       'Return RT-0120 is booked. Your parcel is on its way to us with India Post. The ₹100 return fee will be deducted from your refund.',
@@ -225,7 +225,7 @@ describe('a message switched off', () => {
     expect(await written()).toEqual([])
 
     // The exchange with nothing left to come, and the return that did not arrive as booked, are messages of their own.
-    expect(await messages.sendReturnPickedUp({ ...RECEIVED, newSizes: ['L'], exchangeOnly: true, refund: null })).toBe(true)
+    expect(await messages.sendReturnPickedUp({ ...RECEIVED, newSizes: [{ size: 'L' }], exchangeOnly: true, refund: null })).toBe(true)
     await messages.sendReturnReceived({ ...RECEIVED, refused: [{ name: 'The Oxford Shirt', colourName: 'Sky', size: 'M', reason: 'worn' }] })
     expect((await written()).map((m) => [m.template, m.channel])).toEqual([['return-picked-up', 'email'], ['return-picked-up', 'sms'], ['return-received', 'email'], ['return-received', 'sms']])
   })

@@ -852,6 +852,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   `{{dispatchTime}}` state the setting. Migrations 0022 and 0024 brought earlier pages to these.
 - **An exchange** suggests the next size up for "Too small" and the next down for "Too big", among the sizes with
   enough left for the quantity returned. A size with fewer is named with how many are left, and cannot be chosen.
+  Items of one return exchanged for the same size share its stock, when staff change one of them as well.
 - **Fixed pages** (About, credits, terms, privacy, delivery, returns, contact, the size guide) can be
   edited, never removed or unpublished, because checkout and the products link to them.
 - While payments are in test mode the Overview, Orders and Policies say so, and a test payment is
@@ -915,6 +916,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   recorded on the order. Meanwhile customers read "Delivery not completed", with no delivery code.
 - **The latest tracking update says where a parcel is.** One recorded late, with its earlier time, takes its
   place in the tracking and changes nothing else, and only a parcel out for delivery today is announced.
+  A failed attempt recorded late changes neither the status nor the delivery date, and no message is sent,
+  unless its parcel is being returned to us: that is what happens next, whatever the time.
 - **Steps can be undone:** back to To pack, the latest tracking update, a wrong courier or AWB, and
   Delivered, for one day and not after a refund recorded since the delivery, a return or the courier's
   payment; the order's page says why. Removing an update puts back the delivery date it had moved. A
@@ -958,7 +961,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   order keeps it. While exchanges are off, "exchange only" means not returnable for new orders, and an
   item of an earlier order can be refunded instead.
 - **Exchanges** can be switched off. The new size is handed over at the pickup or sent afterwards;
-  always afterwards when the customer sends the parcel.
+  always afterwards when the customer sends the parcel. An item that comes in one size is exchanged for the
+  same again when the fault is the shop's. It has a replacement, never a new size, in the shop, the messages
+  and the office, which all take the words from one place (src/lib/sizes.ts).
 - **How items are returned:** doorstep pickup, or the customer sends the parcel by tracked courier. While
   customers send it, nothing in the shop mentions a pickup or calls a return free, and the courier charge
   is reimbursed up to the amount in Policies, and in full when the reason is the shop's fault. Staff may
@@ -980,14 +985,16 @@ rules below are the ones a builder must keep; the screens' own words say the res
   customer sends. Outside the policy it takes a manager and a reason. Replacements, and stall sales
   without an address, are returned through customer care, as their messages, the account and Track an
   order say; a stall sale is promised no doorstep pickup. An address is asked for when a pickup or a new
-  size needs one, and a replacement's refund is issued on its first order.
+  size needs one, also when an item of a return without one is changed to an exchange, and a replacement's
+  refund is issued on its first order.
 - **Items not accepted** are sent back, with the reason the customer reads, before the return can be
   closed. Only when the customer has said that they do not want them does a manager or an owner record
   that instead, and nothing is sent. A return can be closed without a refund, and no message is sent. A
   return the customer sends reads "Awaiting the parcel" until it is received.
 - **A return with a refund and an exchange:** the new size is sent before the other items are refunded. A
   return refunded first stays in progress until its parcel has gone, and an item not yet sent can still be
-  changed to another size, or refunded for its own amount only.
+  changed to another size, or refunded for its own amount only. An item is said to be refunded only when a
+  refund was paid for it. Of one that no refund was made for, the shop and the office say that none was due.
 - **The customer's courier charge**, reimbursed up to the limit in Policies, is an expense of the shop:
   never part of the refund, nor of a credit note.
 - **The Refund panel** says who makes the refund, by the way chosen: the payment provider at once, or staff

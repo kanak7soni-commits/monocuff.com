@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
-import { inReturn, itemsOfRefund, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
+import { inReturn, itemsOfRefund, itemsRefunded, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import { namesApart, type PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { pinListed } from '@/lib/delivery'
@@ -398,6 +398,8 @@ export interface AccountReturnLine {
   inReturn: boolean
   /** The refund due, or the one paid last, is for this item. */
   inRefund: boolean
+  /** A refund paid for the return is for this item. */
+  refunded: boolean
 }
 
 export interface AccountReturn {
@@ -509,7 +511,8 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     // Refunded: its last refund. Otherwise the one still due, after any paid for its other items.
     const last = ret.status === 'refunded' ? paidBack.at(-1) : undefined
     const before = paidBack.filter((r) => r !== last).reduce((t, r) => t + r.amount, 0)
-    const toRefund = new Set(itemsOfRefund(facts.lines, last?.id ?? null).map((l) => l.id))
+    const toRefund = new Set(itemsOfRefund(facts.lines, last?.id ?? null))
+    const alreadyRefunded = new Set(itemsRefunded(facts.lines, paidBack))
     const [first] = paidBack
     const firstItems = itemsOfRefund(facts.lines, first?.id ?? null).reduce((t, l) => t + l.paid, 0)
     return {
@@ -549,7 +552,8 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
         accepted: line.accepted,
         refusal: line.refusal,
         inReturn: inReturn(line),
-        inRefund: toRefund.has(line.id),
+        inRefund: toRefund.has(line),
+        refunded: alreadyRefunded.has(line),
       })),
       paidWith: paid.get(ret.orderId) ?? null,
       refundAccount: last ? last.payee : ret.refundAccount,

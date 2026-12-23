@@ -44,7 +44,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
   }
   const refundOfReturn = { ...refund, amount: total - returnFee, returnFee }
   const booked = { returnNumber: returnNumberFor(120), newSizes: [], sizesFollow: false, exchangeOnly: false, refund: refundOfReturn, missing: [], refused: [] }
-  const exchange = { ...booked, newSizes: ['L'], exchangeOnly: true, refund: null }
+  const exchange = { ...booked, newSizes: [{ name: item.name, size: 'L' }], exchangeOnly: true, refund: null }
   const aReturn: say.AboutReturn = { returnNumber: booked.returnNumber, kind: 'return' }
   const anExchange: say.AboutReturn = { ...aReturn, kind: 'exchange' }
   const pickup = 'Friday 30 October'
@@ -85,7 +85,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.refundIssued(s, { ...refunded, destination: null }),
     say.refundIssued(s, ofReturn),
     say.refundIssued(s, { ...ofReturn, destination: null }),
-    say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge, returnFee }),
+    say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge, refundAmount: refundOfReturn.amount, returnFee }),
     say.returnChanged(s, aReturn, { item, exchangeSize: null, received: false, refund: refundOfReturn }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: true }),
@@ -94,9 +94,9 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.returnPickedUp(s, booked),
     say.returnPickedUp(s, exchange),
     say.returnReceived(s, booked),
-    say.returnReceived(s, { ...exchange, newSizes: [{ name: item.name, size: 'L' }], sizesFollow: true }),
+    say.returnReceived(s, { ...exchange, sizesFollow: true }),
     say.returnReceived(s, { ...booked, refused: [{ ...item, reason: 'the shirt has been worn' }] }),
-    say.returnParcel(s, anExchange, { what: 'new-size', sizes: ['L'], parcel }),
+    say.returnParcel(s, anExchange, { what: 'new-size', sizes: exchange.newSizes, parcel }),
     say.returnParcel(s, aReturn, { what: 'sent-back', items: [item], parcel }),
     say.returnCancelled(s, { ...booked, askedByCustomer: true, pickup: true, returnUntil: 'Friday 13 November' }),
     say.returnCancelled(s, { ...booked, askedByCustomer: false, pickup: true, returnUntil: 'Friday 13 November' }),

@@ -269,9 +269,10 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   const returned = ret.lines.find((l) => l.orderLineId === line.orderLineId)
   const exchanged = returned?.exchangeSize
   if (returned?.accepted === false) return { text: 'Not accepted for return.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
-  // An item exchanged, or refunded before another of the same return: what became of this one.
+  // An item exchanged, refunded before another of the same return, or not refunded with the others: what became of this one.
   if (exchanged && ret.status === 'refunded') return { text: ret.exchangeAt === 'after' && !ret.newSize ? 'Return received.' : `Exchanged${forNewSize(exchanged)}.`, link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
-  if (ret.refundedBefore && ret.status === 'received' && !exchanged && !returned?.inRefund) return { text: 'Returned. Refund issued.', link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
+  if (returned?.refunded && ret.status === 'received') return { text: 'Returned. Refund issued.', link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
+  if (!returned?.refunded && ret.status === 'refunded') return { text: 'Returned. No refund was due for this item.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
   switch (ret.status) {
     case 'refunded':
       return { text: `Returned. Refund issued${ret.refundedAt ? ` on ${formatShortDate(ret.refundedAt)}` : ''}.`, link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }

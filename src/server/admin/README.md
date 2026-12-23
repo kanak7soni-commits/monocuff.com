@@ -385,7 +385,7 @@ Track an order read the order at request time and show the new state on their ne
 | Cancel item | `cancelItem` (all of it, or a quantity) | `orders.cancel` | packed → confirmed; a paid order leaves a pending refund | back when ticked, Notify me | `order-items-changed` |
 | Put on hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released, and on the Overview under Orders on hold. A cash on delivery order placed online starts on hold (`CONFIRM_FIRST`) while Settings, Policies asks for it (`codCheck`): releasing it is the confirmation | | |
 | Mark as paid | `markPaidAnotherWay` (UPI, bank transfer or cash, reference) | `orders.edit` | pending_payment → confirmed | | `order-confirmed` |
-| Record failed delivery | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | | | `delivery-attempted` |
+| Record failed delivery | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | → shipped; one recorded late only joins the tracking, unless the parcel is coming back | | `delivery-attempted`, unless it only joins the tracking |
 | Mark as returned to us | `markReturnedToUs` | `orders.fulfil` | shipped → packed, parcel `back` | | |
 | Send again | `shipOrder` with a new AWB | `orders.fulfil` | packed → shipped | | `order-dispatched` |
 | Record parcel as lost | `reportLost` (send the same items again, or cancel) | `orders.cancel` | → confirmed, or cancelled | the items again; never back | `order-sent-again` or `order-cancelled` |
@@ -397,7 +397,7 @@ Track an order read the order at request time and show the new state on their ne
 | Add note, Remove note | `addOrderNote`, `removeOrderNote` (its writer, or orders.edit; History keeps the reason, not the words) | `orders.note` | | | |
 | Mark as picked up | `markPickedUp` (the day it was collected, today when left out) | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
 | Book a return | `bookReturn` (items, quantity, reason, refund or size, pickup day or sent by the customer) | `returns.process`; outside the policy also `returns.cancel` and a reason | → pickup_scheduled | | `return-scheduled` |
-| Change an item | `changeReturnItem` (a refund, or another size in stock; until its new size has been sent) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
+| Change an item | `changeReturnItem` (a refund, or another size with enough left once the return's other items have theirs; until its new size has been sent; a return without an address asks for the one to send it to) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
 | Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes; it names the day, so one that has passed is refused then |
 | The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
 | Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
@@ -481,7 +481,8 @@ Track an order read the order at request time and show the new state on their ne
   navigation and `stillNeeded` count it. When its unsent item is refunded after all, the items refunded
   before keep that refund (`return_lines.refund_id`), the return is received again and
   `returns.refund_amount` is only what is still due, the return fee never taken twice; once paid it holds
-  both refunds.
+  both refunds. An item is said to be refunded only when a refund was paid for it (`itemsRefunded`): when
+  nothing was left to refund, or the return was closed without it, no refund was due.
 - **The words of the messages** are the owner's: Messages, Wording (`/admin/messages/wording`, a page for each
   message and one for the sender and closing words; `content.view` to read, `content.edit` to change). How
   they are kept and checked is in src/server/site/README.md, "The words of the messages".

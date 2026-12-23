@@ -9,7 +9,6 @@ import { isActiveReturn } from '@/app/(shop)/account/orders-data'
 import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { guestRef } from '@/lib/admin-customers'
 import { auditDetail, istDateValue, itemsToSendBack, newSizeGone, newSizesToSend, type ReturnFacts } from '@/lib/admin-orders'
-import { asSeen } from '@/lib/admin-products'
 import { addDays, formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
@@ -26,9 +25,11 @@ import {
   bookReturn,
   changePickup,
   changeReturnItem,
+  changesOffered,
   closeReturn,
   customerSends,
   getBookable,
+  itemSeen,
   pickupSeen,
   saveRefundAccount,
   sendBackRefused,
@@ -289,6 +290,33 @@ describe('changing a return', () => {
     expect(await asked(both, 'Too small', 'XL')).toMatchObject({ ok: true })
   })
 
+  it('never promises the last of a size to two items of a return', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }, { id: (await linen('L')).id }])
+    const number = await returned(order, 'Too small')
+    const [neha, xl] = [await actor('assistant'), await linen('XL')]
+    await setStock(xl.id, 1)
+    const [first, second] = await linesOf(number)
+    const change = (line: typeof first, outcome: string) => changeReturnItem(neha, { number, lineId: line!.id, outcome })
+    /** Whether the office's page offers the size for each of them. */
+    const offered = async () => {
+      const changes = await changesOffered((await getReturnDetail(number))!, 'assistant', { exchangesOn: true })
+      return [first, second].map((line) => changes.get(line!.id)!.some(({ value }) => value === 'XL'))
+    }
+    expect(await offered()).toEqual([true, true])
+    expect(await change(first, 'XL')).toMatchObject({ ok: true })
+    expect(await offered()).toEqual([false, false])
+    expect(await change(second, 'XL')).toMatchObject({ ok: false, fieldErrors: { outcome: 'Only 1 left in XL. Choose another size or a refund.' } })
+    // Refunded after all, the first leaves it to the second. With one more in stock, both have theirs.
+    expect(await change(first, 'refund')).toMatchObject({ ok: true })
+    expect(await offered()).toEqual([true, true])
+    expect(await change(second, 'XL')).toMatchObject({ ok: true })
+    await setStock(xl.id, 2)
+    expect(await offered()).toEqual([true, false])
+    expect(await change(first, 'XL')).toMatchObject({ ok: true })
+    expect(await markPickedUp(neha, { number })).toMatchObject({ ok: true })
+    expect(await stockOf(xl.id)).toBe(0)
+  })
+
   it('turns a refund into an exchange for a size in stock, and back, until the parcel has gone', async () => {
     const order = await delivered([{ id: (await linen('M')).id }])
     const number = await returned(order)
@@ -455,9 +483,12 @@ describe('changing a return', () => {
     expect(await retOf(number)).toMatchObject({ sentBy: 'customer', carrier: 'DTDC', awb: 'D1234567' })
 
     // An item's outcome: the customer asked Arjun for the refund, and an old page still offers another size.
-    const [line] = await linesOf(number)
-    expect(await changeReturnItem(neha, { number, lineId: line!.id, seen: asSeen(null), outcome: 'L' })).toMatchObject({ ok: true })
-    const item = { number, lineId: line!.id, seen: asSeen('L') }
+    const itemOpened = async () => {
+      const [line] = await linesOf(number)
+      return { number, lineId: line!.id, seen: itemSeen(await retOf(number), line!) }
+    }
+    expect(await changeReturnItem(neha, { ...(await itemOpened()), outcome: 'L' })).toMatchObject({ ok: true })
+    const item = await itemOpened()
     expect(await changeReturnItem(arjun, { ...item, outcome: 'refund' })).toMatchObject({ ok: true })
     expect(await changeReturnItem(neha, { ...item, outcome: 'M' })).toEqual(changedBy('Arjun Shah'))
     expect((await linesOf(number))[0]!.exchangeSize).toBeNull()
@@ -479,7 +510,7 @@ describe('changing a return', () => {
       // Nothing was handed over at the pickup.
       expect(await stockOf(l.id)).toBe(3)
       await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
-      expect(await markExchanged(neha, { number })).toMatchObject({ ok: false, message: expect.stringContaining('has not been sent yet') })
+      expect(await markExchanged(neha, { number })).toMatchObject({ ok: false, message: `First send the new size for return ${number}, then mark it as exchanged.` })
       expect(await closeReturn(await actor('owner'), { number, reason: 'refunded' })).toMatchObject({ ok: false })
       expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: true })
       expect(await stockOf(l.id)).toBe(2)

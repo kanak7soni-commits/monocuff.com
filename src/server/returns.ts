@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, eq, inArray, isNull, ne, notExists, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
 import { z } from 'zod'
-import { inReturn, RETURN_ENDS, returnEnded } from '@/lib/admin-orders'
+import { exchangedOf, inReturn, RETURN_ENDS, returnEnded } from '@/lib/admin-orders'
 import { addDays, endOfDay, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
 import { returnNumberFor } from '@/lib/ids'
@@ -329,10 +329,11 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
     mobile: info.order.mobile,
     email: info.order.email,
     returnNumber: ret.number,
+    refundAmount: ret.refundAmount,
     returnFee: ret.fee,
     pickup,
     courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },
-    newSizes: chosen.flatMap((l) => l.exchangeSize ?? []),
+    newSizes: exchangedOf(chosen),
     exchangeOnly: chosen.every((l) => l.exchangeSize),
     exchangeAt: info.exchangeAt,
   })
@@ -512,7 +513,7 @@ export async function insertReturn(
 }
 
 /** A size of the same item in the same colour, and how many are in stock now: what an exchange can send. The size bought itself only when the fault is ours. */
-export async function exchangeVariant(line: typeof orderLines.$inferSelect, size: string, fault: boolean): Promise<{ id: number; stock: number } | undefined> {
+async function exchangeVariant(line: typeof orderLines.$inferSelect, size: string, fault: boolean): Promise<{ id: number; stock: number } | undefined> {
   if (!line.productId || !line.variantId) return undefined
   const [bought] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, line.variantId)).limit(1)
   if (!bought) return undefined

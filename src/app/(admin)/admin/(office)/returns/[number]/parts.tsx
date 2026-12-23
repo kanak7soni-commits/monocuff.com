@@ -1,6 +1,7 @@
 import {
   cancelReturnAction,
   changePickupAction,
+  changeReturnItemAction,
   closeReturnAction,
   customerSendsAction,
   markExchangedAction,
@@ -16,6 +17,7 @@ import {
   canCancelReturn,
   carriers,
   courierToReimburse,
+  exchangedOf,
   inReturn,
   inSentence,
   istDateValue,
@@ -30,15 +32,15 @@ import {
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
+import { itemNames, piecesInSentence } from '@/lib/order-summary'
 import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
-import { sentenceCase } from '@/lib/return-terms'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
-import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
+import { eachNewSize, forNewSize, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
-import { pickupSeen } from '@/server/admin/return-changes'
-import { accountMark, type ReturnDetail } from '@/server/admin/returns'
+import { hasAddress, itemSeen, pickupSeen } from '@/server/admin/return-changes'
+import { accountMark, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
 import { returnReach } from '@/server/customer-reach'
 import { staffPickupDates } from '@/server/returns'
@@ -61,6 +63,17 @@ function parcelFields(settings: SiteSettings): ConfirmField[] {
   ]
 }
 
+/** Where the courier collects from, or the new size is sent, with what the return has of it. */
+const addressFields = (address: ReturnDetail['ret']['pickupAddress']): ConfirmField[] => [
+  { name: 'fullName', label: 'Name', defaultValue: address.fullName, maxLength: 80 },
+  { name: 'mobile', label: 'Mobile number', inputMode: 'tel', defaultValue: formatMobile(address.mobile) },
+  { name: 'line1', label: 'Flat or house number and building', defaultValue: address.line1, maxLength: 120 },
+  { name: 'line2', label: 'Street, area or locality', defaultValue: address.line2, maxLength: 120 },
+  { name: 'landmark', label: 'Landmark', optional: true, defaultValue: address.landmark ?? '', maxLength: 120 },
+  { name: 'city', label: 'City', defaultValue: address.city, maxLength: 60 },
+  { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin },
+]
+
 /** Whether the customer is told once the parcel is checked: `on`, whether one that arrives complete is confirmed (Messages, Wording); one that does not always is. */
 function receivedTold(reach: Reach, on: boolean): string {
   if (on) return customerTold(reach)
@@ -78,6 +91,8 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   // A refund the payment provider did not answer is paid as it stands, never recorded a second time.
   const waiting = detail.refunds.find((r) => r.status === 'pending') ?? null
   const exchanges = lines.filter((l) => l.exchangeSize)
+  const exchanged = exchangedOf(lines)
+  const newSizes = newSizesNoun(exchanged)
   // The pickup is the end of an exchange whose new sizes the courier hands over.
   const completes = exchanges.length === lines.length && ret.exchangeAt === 'pickup'
   // A second payment owed back is not the return's to refund.
@@ -111,7 +126,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           <p>
             Confirm only after the courier has collected the return.
             {exchanges.length && ret.exchangeAt === 'pickup'
-              ? ` ${sentenceCase(exchanges.map((l) => newSizeInWords(l.exchangeSize!)).join(' and '))}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
+              ? ` Stock is deducted for ${itemNames(eachNewSize(exchanged))}, delivered at pickup.`
               : ''}
             {isMessageOn(messages, completes ? 'exchange-completed' : 'return-picked-up') ? ` ${customerTold(reach)}` : ''}
           </p>
@@ -134,9 +149,9 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
       ) : null}
       {newSizesToSend(facts) ? (
         <ConfirmDialog
-          trigger={{ label: 'Send the new size', variant: step === 'send_new_size' ? 'primary' : 'secondary' }}
-          title="Send the new size"
-          confirmLabel="Mark the new size as sent"
+          trigger={{ label: `Send the ${newSizes}`, variant: step === 'send_new_size' ? 'primary' : 'secondary' }}
+          title={`Send the ${newSizes}`}
+          confirmLabel={`Mark the ${newSizes} as sent`}
           pendingLabel="Saving"
           hidden={{ number: n }}
           action={sendNewSizeAction}
@@ -291,12 +306,38 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   )
 }
 
+/**
+ * Change outcome: an item is to be refunded, or exchanged for a size in stock (`options`). A return without an
+ * address refunds every item, so any change to it sends a new size, and the dialog asks where to.
+ */
+export function ChangeItem({ line, options, detail, settings }: { line: ReturnLineView; options: NonNullable<ConfirmField['options']>; detail: ReturnDetail; settings: SiteSettings }) {
+  const { ret } = detail
+  const toSend = hasAddress(ret.pickupAddress) ? null : newSizesNoun([{ size: options[0]!.value }])
+  return (
+    <ConfirmDialog
+      trigger={{ label: 'Change', variant: 'text', hiddenText: ` the outcome of ${piecesInSentence([line.name])}` }}
+      title="Change outcome"
+      confirmLabel="Change outcome"
+      pendingLabel="Saving"
+      hidden={{ number: ret.number, lineId: String(line.id), seen: itemSeen(ret, line) }}
+      action={changeReturnItemAction}
+      fields={[{ name: 'outcome', label: 'Outcome', kind: 'select', options }, ...(toSend ? addressFields(ret.pickupAddress) : [])]}
+    >
+      <p>
+        {lineTitle(line)}. {customerTold(returnReach(detail.order, settings))}
+        {ret.status === 'refunded' ? ' The refund already paid does not change. If you change this item to a refund, only the amount for this item is due.' : ''}
+      </p>
+      {toSend ? <p>This order was handed over at a stall, so it has no address. Enter the delivery address for the {toSend}.</p> : null}
+    </ConfirmDialog>
+  )
+}
+
 /** Change pickup, and The customer sends it: before the parcel has left the customer. */
 export function PickupActions({ detail, settings, now }: { detail: ReturnDetail; settings: SiteSettings; now: Date }) {
   const { ret } = detail
   const customer = ret.sentBy === 'customer'
+  const exchanged = exchangedOf(detail.lines)
   const reach = returnReach(detail.order, settings)
-  const address = ret.pickupAddress
   const offered = staffPickupDates(settings, now)
   const days = [...new Set([...(ret.pickupDate ? [ret.pickupDate] : []), ...offered.pickupDates])].sort()
   return (
@@ -312,13 +353,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
           { name: 'pickupDate', label: 'Pickup date', kind: 'select', options: days.map((day) => ({ value: day, label: pickupDay(day) })), defaultValue: ret.pickupDate ?? offered.firstPickup },
           { name: 'carrier', label: 'Courier', optional: true, defaultValue: customer ? '' : (ret.carrier ?? ''), maxLength: 60 },
           { name: 'awb', label: 'AWB', optional: true, hint: 'The courier’s number for this pickup.', defaultValue: customer ? '' : (ret.awb ?? ''), maxLength: 40 },
-          { name: 'fullName', label: 'Name', defaultValue: address.fullName, maxLength: 80 },
-          { name: 'mobile', label: 'Mobile number', inputMode: 'tel', defaultValue: formatMobile(address.mobile) },
-          { name: 'line1', label: 'Flat or house number and building', defaultValue: address.line1, maxLength: 120 },
-          { name: 'line2', label: 'Street, area or locality', defaultValue: address.line2, maxLength: 120 },
-          { name: 'landmark', label: 'Landmark', optional: true, defaultValue: address.landmark ?? '', maxLength: 120 },
-          { name: 'city', label: 'City', defaultValue: address.city, maxLength: 60 },
-          { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin },
+          ...addressFields(ret.pickupAddress),
         ]}
       >
         <p>
@@ -339,7 +374,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
       >
         <p>
           {customer ? customerTold(reach) : `There is no pickup. ${isReached(reach) ? 'A message is queued for the customer, with the address for the parcel, or to confirm the courier if it has been sent.' : customerTold(reach, [], ['the address for the parcel'])}`}
-          {detail.lines.some((l) => l.exchangeSize) && !customer ? ' The new size is sent once the parcel has been received.' : ''}
+          {exchanged.length && !customer ? ` Send the ${newSizesNoun(exchanged)} once the parcel has been received.` : ''}
         </p>
       </ConfirmDialog>
     </div>

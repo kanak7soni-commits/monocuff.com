@@ -19,7 +19,7 @@ import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, pack
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
-import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
+import { forNewSize, newSizeOf, newSizesHave, newSizesInWords, type Exchanged } from '@/lib/sizes'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
 import { inMessage } from '@/lib/typed-words'
 import { inSentence } from '@/ui/ShopTheLook/words'
@@ -552,9 +552,6 @@ export function refundIssued(_: SiteSettings, input: Refunded): Written {
   }
 }
 
-/** "size M", "a replacement", "your new sizes" */
-const sizesInWords = (sizes: readonly string[]) => (sizes.length === 1 ? newSizeInWords(sizes[0]!) : 'your new sizes')
-
 /** How long the check of a return takes, from the settings: "2 working days", "1 working day". */
 function checkTime(s: SiteSettings): string {
   const days = s.policies.promises.returnCheckDays
@@ -575,10 +572,12 @@ export interface ReturnBooked {
   parcel?: { carrier: string; awb: string | null } | null
   /** What is repaid of its charge, when the customer sends the parcel. */
   courierCharge?: CourierCharge
-  newSizes?: readonly string[]
+  newSizes?: readonly Exchanged[]
   exchangeOnly?: boolean
   exchangeAt?: 'pickup' | 'after'
-  /** The return fee to be taken from its refund; 0 for none. */
+  /** What it is to refund: 0 for an exchange, and for a return with no refund due. */
+  refundAmount: Paise
+  /** The return fee to be taken from that; 0 for none. */
   returnFee?: Paise
 }
 
@@ -586,9 +585,9 @@ const chargeInWords = (s: SiteSettings, charge: CourierCharge) => courierChargeS
 
 export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
   const sizes = input.newSizes ?? []
-  const kind = kindOf(sizes, Boolean(input.exchangeOnly))
+  const refund = input.refundAmount > 0
   const later = sizes.length > 0 && (input.exchangeAt === 'after' || !input.pickup)
-  const handOver = later || !sizes.length ? '' : `, and deliver ${sizesInWords(sizes)} at the same time`
+  const handOver = later || !sizes.length ? '' : `, and deliver ${newSizesInWords(sizes)} at the same time`
   const pack = packingFor(s.policies, input.pickup ? 'pickup' : 'customer')
   const charge = input.courierCharge ? ` ${chargeInWords(s, input.courierCharge)}` : ''
   const handover = input.pickup
@@ -600,19 +599,19 @@ export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
     kind: 'return-scheduled',
     details: {
       returnNumber: input.returnNumber,
-      returnKind: kind,
+      returnKind: kindOf(sizes, Boolean(input.exchangeOnly)),
       // With the detail that every text of this message keeps, so that the fee is told in the owner's own words too.
-      handoverSentence: `${handover}${input.returnFee ? ` The ${formatINR(input.returnFee)} return fee will be deducted from your refund.` : ''}`,
-      newSizeSentence: and(later, `We will dispatch ${sizesInWords(sizes)} once ${input.pickup ? 'the courier has collected' : 'we have received'} your parcel.`),
-      // An exchange has no refund to wait for.
-      checkTime: and(kind === 'return', checkTime(s)),
+      handoverSentence: `${handover}${refund && input.returnFee ? ` The ${formatINR(input.returnFee)} return fee will be deducted from your refund.` : ''}`,
+      newSizeSentence: and(later, `We will dispatch ${newSizesInWords(sizes)} once ${input.pickup ? 'the courier has collected' : 'we have received'} your parcel.`),
+      // Its sentence ends with the refund, so it is left out when none is due.
+      checkTime: and(refund, checkTime(s)),
     },
   }
 }
 
 export interface PickedUp {
   returnNumber: string
-  newSizes: readonly string[]
+  newSizes: readonly Exchanged[]
   /** The new sizes were not handed over: they are dispatched now that the parcel is collected. */
   sizesFollow: boolean
   exchangeOnly: boolean
@@ -622,14 +621,14 @@ export interface PickedUp {
 export function returnPickedUp(s: SiteSettings, input: PickedUp): Written {
   const kind = kindOf(input.newSizes, input.exchangeOnly)
   const sizes = input.sizesFollow ? [] : input.newSizes
-  const newSizeSentence = and(input.sizesFollow && input.newSizes.length, sizesFollowing(sizesInWords(input.newSizes)))
+  const newSizeSentence = and(input.sizesFollow && input.newSizes.length, sizesFollowing(newSizesInWords(input.newSizes)))
   return {
     // Nothing is left to come: the exchange is complete, as the customer's account page says.
     kind: kind === 'exchange' && !newSizeSentence ? 'exchange-completed' : 'return-picked-up',
     details: {
       returnNumber: input.returnNumber,
       returnKind: kind,
-      andDelivered: and(sizes.length, `and delivered ${sizesInWords(sizes)}`),
+      andDelivered: and(sizes.length, `and delivered ${newSizesInWords(sizes)}`),
       newSizeSentence,
       checkTime: checkTime(s),
       refundSentence: input.refund ? `We will check the items within ${checkTime(s)} of receiving them, and then refund ${refundInWords(input.refund)} to ${input.refund.destination}.` : '',
@@ -658,7 +657,7 @@ const itemsInFull = (items: readonly ReturnedItem[]) =>
 export interface Received {
   returnNumber: string
   /** The items accepted for exchange, each with its new size. */
-  newSizes: readonly { name: string; size: string }[]
+  newSizes: readonly (Exchanged & { name: string })[]
   /** Those sizes are still to be dispatched. */
   sizesFollow: boolean
   exchangeOnly: boolean
@@ -671,7 +670,7 @@ export interface Received {
 export function returnReceived(s: SiteSettings, input: Received): Written {
   const { newSizes, refund, missing, refused } = input
   const following = input.sizesFollow && newSizes.length
-  const newSizeSentence = and(following, sizesFollowing(sizesInWords(newSizes.map((n) => n.size))))
+  const newSizeSentence = and(following, sizesFollowing(newSizesInWords(newSizes)))
   const about = { returnNumber: input.returnNumber, returnKind: kindOf(newSizes, input.exchangeOnly), newSizeSentence }
   if (missing.length || refused.length) {
     const notAccepted = [
@@ -681,7 +680,7 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
     ].join(' ')
     const refundSentence = refund ? willRefund(s, refund) : ''
     // Named with its item, a new size is not taken for that of one missing or not accepted.
-    const items = `${itemNames(newSizes.map((n) => `${piecesInSentence([n.name])}${and(n.size !== ONE_SIZE, ` in size ${n.size}`)}`))}${and(newSizes.length > 1, ',')}`
+    const items = `${itemNames(newSizes.map((n) => newSizeOf(piecesInSentence([n.name]), n)))}${and(newSizes.length > 1, ',')}`
     return { kind: 'return-not-accepted', details: { ...about, notAccepted, refundSentence, newSizeSentence: and(following, sizesFollowing(items)) } }
   }
   if (!refund) return { kind: 'exchange-received', details: { ...about, nextStep: newSizeSentence || 'No further action is needed.' } }
@@ -732,17 +731,17 @@ export const customerSends = (s: SiteSettings, to: AboutReturn, { parcel, courie
     ? { kind: 'return-sent-by-customer', details: { ...about(to), courier: courierInSentence(parcel.carrier), trackingNumber: parcel.awb ?? '', checkTime: checkTime(s) } }
     : { kind: 'return-to-send', details: { ...about(to), returnAddress: returnAddress(s), courierChargeSentence: chargeInWords(s, courierCharge) } }
 
-export type ReturnParcel = ({ what: 'new-size'; sizes: readonly string[] } | { what: 'sent-back'; items: readonly ReturnedItem[] }) & { parcel: ParcelCourier & { carrier: string } }
+export type ReturnParcel = ({ what: 'new-size'; sizes: readonly Exchanged[] } | { what: 'sent-back'; items: readonly ReturnedItem[] }) & { parcel: ParcelCourier & { carrier: string } }
 
 export function returnParcel(_: SiteSettings, to: AboutReturn, input: ReturnParcel): Written {
   const details = { ...about(to), ...parcelDetails(input.parcel) }
   if (input.what === 'sent-back') return { kind: 'return-sent-back', details: { ...details, item: itemsInFull(input.items) } }
-  return { kind: 'return-new-size-sent', details: { ...details, newSizes: sizesInWords(input.sizes), newSizeHas: input.sizes.length > 1 ? 'new sizes have' : input.sizes[0] === ONE_SIZE ? 'replacement has' : 'new size has' } }
+  return { kind: 'return-new-size-sent', details: { ...details, newSizes: newSizesInWords(input.sizes), newSizeHas: newSizesHave(input.sizes) } }
 }
 
 export interface ReturnCancelled {
   returnNumber: string
-  newSizes: readonly string[]
+  newSizes: readonly Exchanged[]
   exchangeOnly: boolean
   askedByCustomer: boolean
   /** False when the customer was to send the parcel: there is no pickup to cancel. */

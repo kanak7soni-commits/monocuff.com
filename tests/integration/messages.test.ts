@@ -165,7 +165,7 @@ describe('customer messages', () => {
   })
 
   it('books a return pickup in the shop’s name, for every item in the parcel', async () => {
-    await sendReturnScheduled({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', returnNumber: 'RT-0120', pickup: 'Friday 30 October' })
+    await sendReturnScheduled({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', returnNumber: 'RT-0120', pickup: 'Friday 30 October', refundAmount: 799_00 })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
       'Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.',
@@ -203,8 +203,9 @@ describe('customer messages', () => {
       email: 'ananya.rao@gmail.com',
       returnNumber: 'RT-0121',
       pickup: 'Friday 30 October',
-      newSizes: ['M'],
+      newSizes: [{ size: 'M' }],
       exchangeOnly: true,
+      refundAmount: 0,
     })
     const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
     expect(email.subject).toBe('Your exchange RT-0121 is booked')
@@ -219,8 +220,9 @@ describe('customer messages', () => {
       email: 'ananya.rao@gmail.com',
       returnNumber: 'RT-0122',
       pickup: 'Saturday 31 October',
-      newSizes: ['M', '40'],
+      newSizes: [{ size: 'M' }, { size: '40' }],
       exchangeOnly: false,
+      refundAmount: 799_00,
     })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(

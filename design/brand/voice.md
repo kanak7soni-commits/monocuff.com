@@ -51,6 +51,7 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 | Something badly made | manufacturing defect | a fault in the making |
 | Where to get help | customer care; Chat with us on WhatsApp | ask us, Chat on WhatsApp |
 | A product in one size | this item ("This item is sold out.") | size One size |
+| What is sent for one of those in an exchange | a replacement; "your new items" when others have a new size | the new size |
 | Emails and messages a customer agreed to | message preferences | consents |
 | Not on offer now | currently unavailable; not available for this PIN code | not just now |
 | A wrong entry | incorrect | not right |
