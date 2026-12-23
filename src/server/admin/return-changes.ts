@@ -23,7 +23,7 @@ import {
 import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
-import { formatWeekdayDate } from '@/lib/dates'
+import { formatWeekdayDate, istDay } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
@@ -494,6 +494,8 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
     const old = ret.pickupAddress
     const moved = (Object.keys(address) as (keyof typeof address)[]).some((key) => (address[key] || null) !== (old[key] || null))
     const told = ret.sentBy === 'customer' || input.pickupDate !== ret.pickupDate || moved
+    // The message names the day: one that has gone is kept only while the courier's details alone are added.
+    if (told && input.pickupDate < istDay(now)) return check({ pickupDate: 'This day has passed. Choose the day on which the courier will collect the parcel.' })
     if (!told && input.carrier === ret.carrier && input.awb === ret.awb) return refused('Nothing has been changed.')
     await tx
       .update(returns)

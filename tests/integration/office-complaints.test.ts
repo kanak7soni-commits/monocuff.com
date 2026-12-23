@@ -2,7 +2,8 @@ import { execSync } from 'node:child_process'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { actor, place, sent, variant } from './office-orders'
 import { istDateTimeValue } from '@/lib/admin-orders'
-import { complaintSeen } from '@/lib/complaints'
+import { answerBy, complaintSeen } from '@/lib/complaints'
+import { formatFullDate, istDay } from '@/lib/dates'
 import { acknowledgeComplaint, addComplaintNote, answerComplaint, complaintCounts, getComplaint, listComplaints, recordComplaint, updateComplaint } from '@/server/admin/complaints'
 import { messagesAbout, writeToCustomer } from '@/server/admin/messages'
 import { overviewWork } from '@/server/admin/overview'
@@ -105,5 +106,23 @@ describe('a complaint', () => {
     expect(after.history.map((h) => h.action)).toEqual(['complaint.acknowledged_again', 'complaint.updated', 'complaint.updated', 'complaint.acknowledged', 'complaint.recorded'])
     // A mobile number beside the address changes nothing about where the messages go.
     expect(await updateComplaint(neha, form({ name: 'Mira Iyer', email: 'meera.iyer@example.in', mobile: '98765 43211', seen: complaintSeen(after) }))).toEqual({ ok: true, message: 'Changes saved.' })
+  })
+
+  it('tells the customer again when the day of the answer moves with the time the complaint was received', async () => {
+    const neha = await actor('assistant')
+    const email = 'kabir@example.in'
+    expect(await recordComplaint(neha, input({ email, acknowledge: 'on' }))).toMatchObject({ ok: true, number: 'GR-0004' })
+    const { receivedAt } = (await getComplaint('GR-0004'))!
+    const correct = async (at: Date) => updateComplaint(neha, input({ number: 'GR-0004', email, received: istDateTimeValue(at), seen: complaintSeen((await getComplaint('GR-0004'))!) }))
+    const told = async (at: Date) => (await sent(email, 'complaint-acknowledged')).filter((message) => message.body.includes(formatFullDate(answerBy(at)))).length
+
+    // Four days, so that the end of a short month never gives both the same day.
+    const earlier = new Date(receivedAt.getTime() - 4 * 86_400_000)
+    expect(await correct(earlier)).toEqual({ ok: true, message: 'Changes saved. A message is queued for the customer, with the reference number and the date of the answer.' })
+    expect([await told(receivedAt), await told(earlier)]).toEqual([1, 1])
+    // Another minute of the same day: the date the customer has is right.
+    const minute = [60_000, -60_000].map((by) => new Date(earlier.getTime() + by)).find((at) => istDay(at) === istDay(earlier))!
+    expect(await correct(minute)).toEqual({ ok: true, message: 'Changes saved.' })
+    expect(await sent(email, 'complaint-acknowledged')).toHaveLength(2)
   })
 })

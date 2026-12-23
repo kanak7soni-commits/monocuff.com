@@ -245,7 +245,7 @@ const LABELS: Record<string, string> = {
   'complaint.recorded': 'Complaint recorded',
   'complaint.updated': 'Complaint details updated',
   'complaint.acknowledged': 'Complaint acknowledged',
-  'complaint.acknowledged_again': 'Acknowledged again, at the corrected address',
+  'complaint.acknowledged_again': 'Acknowledged again, with the corrected details',
   'complaint.answered': 'Complaint answered',
   'complaint.note_added': 'Note added',
   'history.exported': 'History downloaded',

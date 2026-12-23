@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { formatFullDate } from '@/lib/dates'
+import { formatFullDate, istDay } from '@/lib/dates'
 import { istDateTime } from '@/lib/admin-orders'
 import { pageWindow } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
@@ -187,12 +187,13 @@ async function open(tx: Tx, number: unknown): Promise<{ ok: true; complaint: Com
   return { ok: true, complaint }
 }
 
-/** The one address a complaint's messages go to. */
-const writesTo = (c: Pick<Complaint, 'email' | 'mobile'>) => c.email ?? c.mobile
+/** What the acknowledgement told the customer, and where: the one address a complaint's messages go to, and the day of the answer. */
+const acknowledgedWith = (c: Pick<Complaint, 'email' | 'mobile' | 'receivedAt'>) => `${c.email ?? c.mobile} ${istDay(answerBy(c.receivedAt))}`
 
 /**
  * Corrects the details of a complaint not yet answered. One already acknowledged is acknowledged again when
- * its messages now go to another address: the customer has not had the reference number there.
+ * its messages now go to another address, where the customer has not had the reference number, or when the
+ * day of the answer moves with the time it was received, as the customer was promised another.
  */
 export async function updateComplaint(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'complaints.record')
@@ -212,7 +213,7 @@ export async function updateComplaint(actor: Actor, raw: unknown, now = new Date
     if (!checked.ok) return checked
     const [saved] = await tx.update(complaints).set(checked.values).where(eq(complaints.id, complaint.id)).returning()
     await recordAction(tx, actor, 'complaint.updated', 'complaint', complaint.number)
-    if (!complaint.acknowledgedAt || writesTo(saved!) === writesTo(complaint)) return { ok: true, message: 'Changes saved.' }
+    if (!complaint.acknowledgedAt || acknowledgedWith(saved!) === acknowledgedWith(complaint)) return { ok: true, message: 'Changes saved.' }
     const told = await sendAcknowledgement(tx, saved!)
     await recordAction(tx, actor, 'complaint.acknowledged_again', 'complaint', complaint.number)
     return { ok: true, message: `Changes saved. ${told}` }

@@ -41,9 +41,9 @@ import { addToBag, getCart } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { orderLines, orders, products, rateLimitHits, refunds, returnLines, returns, users, variants } from '@/server/db/schema'
 import { creditNotesOf } from '@/server/invoices'
-import { getReturnable, newSizeToCome, parcelToSend, requestReturn, returnOpen } from '@/server/returns'
+import { getReturnable, newSizeToCome, parcelToSend, requestReturn, returnOpen, staffPickupDates } from '@/server/returns'
 import { signInAs } from '@/server/session'
-import { getPage } from '@/server/site'
+import { getPage, getSettings } from '@/server/site'
 
 /*
  * What staff do with a return besides its usual steps (src/server/admin/return-changes.ts): booking one
@@ -401,6 +401,21 @@ describe('changing a return', () => {
     // And a pickup after all.
     expect(await changePickup(neha, { ...same, pickupDate: day, awb: '', carrier: '' })).toMatchObject({ ok: true })
     expect(await retOf(number)).toMatchObject({ sentBy: 'pickup', pickupDate: day, exchangeAt: 'pickup' })
+  })
+
+  it('asks for another day once the day of the pickup has gone, but not to add the courier’s details', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    const { pickupDate, pickupAddress: a } = await retOf(number)
+    const same = { number, pickupDate: pickupDate!, carrier: 'Delhivery', awb: 'PKP765432', fullName: a.fullName, mobile: a.mobile, line1: a.line1, line2: a.line2, landmark: a.landmark ?? '', city: a.city, pin: a.pin }
+    const later = new Date(new Date(`${pickupDate}T12:00:00+05:30`).getTime() + 4 * 86_400_000)
+    expect(await changePickup(neha, { ...same, line1: '15 Hill Road' }, later)).toMatchObject({ ok: false, fieldErrors: { pickupDate: 'This day has passed. Choose the day on which the courier will collect the parcel.' } })
+    expect(await changePickup(neha, same, later)).toEqual({ ok: true, message: 'Pickup saved.' })
+    expect(await sent(order.email, 'return-pickup-changed')).toHaveLength(0)
+    const next = staffPickupDates(await getSettings(), later).firstPickup
+    expect(await changePickup(neha, { ...same, line1: '15 Hill Road', pickupDate: next }, later)).toMatchObject({ ok: true })
+    expect((await sent(order.email, 'return-pickup-changed'))[0]!.body).toContain('15 Hill Road')
   })
 
   it('is refused from a page opened before a colleague’s change, which it would undo', async () => {

@@ -386,7 +386,7 @@ Track an order read the order at request time and show the new state on their ne
 | Mark as picked up | `markPickedUp` (the day it was collected, today when left out) | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
 | Book a return | `bookReturn` (items, quantity, reason, refund or size, pickup day or sent by the customer) | `returns.process`; outside the policy also `returns.cancel` and a reason | → pickup_scheduled | | `return-scheduled` |
 | Change an item | `changeReturnItem` (a refund, or another size in stock; until its new size has been sent) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
-| Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes |
+| Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes; it names the day, so one that has passed is refused then |
 | The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
 | Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
 | Send the new size | `sendNewSize` (courier, AWB, date) | `returns.process` | received → exchanged when nothing else is due; a refunded return stays refunded | `exchange` | `return-new-size-sent` |
@@ -738,7 +738,8 @@ itself, and is guarded:
   `complaint_number_seq`), acknowledged within 48 hours (`complaint-acknowledged`, with a copy) and
   answered within one month (`complaint-answered`), as /legal/grievance promises. The answer is final,
   and three years after it the complaint is deleted. Its messages go to one address, the email address or
-  else the mobile number: correct that after the acknowledgement, and the acknowledgement is sent again.
+  else the mobile number: correct that after the acknowledgement, or the time it was received so that the day
+  of the answer moves, and the acknowledgement is sent again.
   When none can reach the customer (`complaintReach`), the page, the dialogs and the answers ask staff to
   give the reference number by phone and to send the answer in writing. The form to correct one sends back
   what it was opened with (`complaintSeen`), as an order's do.
