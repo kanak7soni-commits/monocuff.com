@@ -391,6 +391,14 @@ describe('a return and the order’s fees', () => {
     const cash = page({ account: { times: { upi: 'Within 3 working days after we receive the item', bank: 'Within 5 to 7 working days after we receive the item' }, call: 'We will call you on 99002 10001 for your account details before the pickup.' } })
     for (const words of ['Where should we send your refund?', 'UPI ID', 'Bank account', 'By phone', 'We will call you on 99002 10001 for your account details before the pickup.']) expect(cash).toContain(words)
     expect(cash).not.toContain('Refund to your card')
+    // Two of an item for exchange only: a size with one left is named, and cannot be chosen for both.
+    const [m, xl] = [{ size: 'M', label: 'Size M (40)', stock: 1 }, { size: 'XL', label: 'Size XL (44)', stock: 2 }]
+    const two = { ...line, available: 2, ordered: 2, refunds: [699_00, 1_398_00], sizeOrder: ['M', 'L', 'XL'], exchangeOnly: true }
+    const exchange = page({ lines: [{ ...two, exchangeSizes: [m, xl] }] })
+    expect(exchange).toContain('Size XL (44) is available. The courier will deliver it when collecting the Cuban Collar Shirt. Only 1 left in M (40).')
+    expect(exchange).toContain('<option value="M" disabled="">Size M (40), only 1 left</option><option value="XL">Size XL (44)</option>')
+    expect(page({ lines: [{ ...two, exchangeSizes: [m] }] })).toContain('Only 1 left in M (40). Please reduce the quantity.')
+    expect(page({ lines: [{ ...two, exchangeSizes: [m, { ...xl, stock: 1 }] }] })).toContain('Only 1 left in each of M (40) and XL (44). Please reduce the quantity.')
   })
 })
 

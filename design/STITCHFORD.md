@@ -800,7 +800,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Words follow the rules.** A sentence of a page may show only while a payment method, a delivery
   code, Notify me or a limited delivery area applies (`offered`), and details such as
   `{{dispatchTime}}` state the setting. Migrations 0022 and 0024 brought earlier pages to these.
-- **An exchange** suggests the next size up for "Too small" and the next down for "Too big".
+- **An exchange** suggests the next size up for "Too small" and the next down for "Too big", among the sizes with
+  enough left for the quantity returned. A size with fewer is named with how many are left, and cannot be chosen.
 - **Fixed pages** (About, credits, terms, privacy, delivery, returns, contact, the size guide) can be
   edited, never removed or unpublished, because checkout and the products link to them.
 - While payments are in test mode the Overview, Orders and Policies say so, and a test payment is

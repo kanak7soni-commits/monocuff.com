@@ -219,8 +219,8 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
           const inColour = product.variants.filter((v) => v.colourId === variant.colourId)
           sizeOrder = inColour.map((v) => v.size)
           exchangeSizes = inColour
-            .filter((v) => (stock[v.id] ?? 0) > 0)
-            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size, charts) }))
+            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size, charts), stock: stock[v.id] ?? 0 }))
+            .filter((s) => s.stock > 0)
           exchangeNote =
             product.sizeSystem === 'one-size'
               ? 'This item is available in one size only, so it cannot be exchanged.'

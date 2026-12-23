@@ -1,9 +1,10 @@
 import 'server-only'
 
-import { and, eq, gte, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, endOfDay, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
+import { onlyLeft } from '@/lib/exchange-size'
 import { returnNumberFor } from '@/lib/ids'
 import { piecesInSentence } from '@/lib/order-summary'
 import { orderReturnDays, orderReturnTerms } from '@/lib/invoice'
@@ -325,17 +326,22 @@ export interface ReturnItem {
   exchangeSize: string | null
 }
 
-/** What stops these items being booked, in words: one entry for each item, no more than are left, and a new size in stock. */
+/** What stops these items being booked, in words: one entry for each item, no more than are left, and enough in stock of each new size. */
 export async function problemWithItems(bought: readonly (typeof orderLines.$inferSelect)[], lines: readonly ReturnableLine[], items: readonly ReturnItem[]): Promise<string | null> {
   // One entry per item: the same item twice could otherwise return more than was bought.
   if (new Set(items.map((l) => l.orderLineId)).size !== items.length) return GONE
+  // Items exchanged for the same size of the same product take from the same stock.
+  const asked = new Map<number, number>()
   for (const item of items) {
     const left = lines.find((l) => l.orderLineId === item.orderLineId)
     if (!left || item.quantity > left.quantity) return GONE
     const line = bought.find((l) => l.id === item.orderLineId)
-    if (item.exchangeSize && !(line && (await exchangeInStock(line, item.exchangeSize, item.quantity, item.reason.fault)))) {
-      return `Size ${item.exchangeSize} is no longer in stock. Please choose another size or a refund.`
-    }
+    if (!item.exchangeSize) continue
+    const next = line && (await exchangeVariant(line, item.exchangeSize, item.reason.fault))
+    if (!next?.stock) return `Size ${item.exchangeSize} is no longer in stock. Please choose another size or a refund.`
+    const pieces = (asked.get(next.id) ?? 0) + item.quantity
+    if (next.stock < pieces) return `${onlyLeft(next.stock, item.exchangeSize)}. Please reduce the quantity, or choose another size or a refund.`
+    asked.set(next.id, pieces)
   }
   return null
 }
@@ -420,15 +426,15 @@ export async function insertReturn(
   return ret!
 }
 
-/** A size of the same piece in the same colour, in stock now: what an exchange can send. The size bought itself only when the fault is ours. */
-export async function exchangeInStock(line: typeof orderLines.$inferSelect, size: string, quantity: number, fault: boolean): Promise<boolean> {
-  if (!line.productId || !line.variantId || (size === line.size && !fault)) return false
+/** A size of the same item in the same colour, and how many are in stock now: what an exchange can send. The size bought itself only when the fault is ours. */
+export async function exchangeVariant(line: typeof orderLines.$inferSelect, size: string, fault: boolean): Promise<{ id: number; stock: number } | undefined> {
+  if (!line.productId || !line.variantId || (size === line.size && !fault)) return undefined
   const [bought] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, line.variantId)).limit(1)
-  if (!bought) return false
+  if (!bought) return undefined
   const [other] = await db
-    .select({ id: variants.id })
+    .select({ id: variants.id, stock: variants.stock })
     .from(variants)
-    .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), gte(variants.stock, quantity), exchangeOffered))
+    .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), exchangeOffered))
     .limit(1)
-  return Boolean(other)
+  return other
 }

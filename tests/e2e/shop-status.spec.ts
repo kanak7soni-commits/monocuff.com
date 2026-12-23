@@ -430,9 +430,10 @@ test('fixed pages can be edited but not removed or taken off the shop', async ({
   await expect(page.getByRole('button', { name: /Remove (the )?page|Unpublish/ })).toHaveCount(0)
 })
 
-test('an exchange suggests the next size: smaller when it was too big, larger when it was too small', async ({ page }) => {
+test('an exchange suggests the next size with enough left: smaller when it was too big, larger when it was too small', async ({ page }) => {
   await forgetSignInCodeLimits()
   const [ananya] = await db<{ id: string; mobile: string }[]>`select id, mobile from users where name = 'Ananya Rao'`
+  await addToBag(page, 'the-oxford-shirt', 'M')
   await addToBag(page, 'the-oxford-shirt', 'M')
   await openCheckout(page)
   await fillCheckout(page, '400050', /Mumbai/)
@@ -464,4 +465,21 @@ test('an exchange suggests the next size: smaller when it was too big, larger wh
   await form.getByLabel('New size').selectOption('S')
   await reason.selectOption('Too big')
   await expect(form.getByLabel('New size')).toHaveValue('S')
+
+  // With one left in L, both cannot be exchanged for it, and one can.
+  const left = (size: string, stock: number) => db`update variants set stock = ${stock} where size = ${size}
+    and (product_id, colour_id) = (select v.product_id, v.colour_id from order_lines l join variants v on v.id = l.variant_id where l.order_id = ${order!.id})`
+  await left('L', 1)
+  await left('XL', 5)
+  await customer.reload()
+  await expect(async () => {
+    await reason.selectOption('Too small')
+    await tick(form.getByRole('radio', { name: /^Exchange for another size/ }))
+    await expect(form.getByLabel('New size')).toHaveValue('XL', { timeout: 1000 })
+  }).toPass({ timeout: 30_000 })
+  await expect(form.getByText('Only 1 left in L (42).')).toBeVisible()
+  await expect(form.getByRole('option', { name: 'Size L (42), only 1 left' })).toBeDisabled()
+  await form.getByRole('button', { name: /^Decrease quantity/ }).click()
+  await expect(form.getByLabel('New size')).toHaveValue('L')
+  await left('L', 20)
 })

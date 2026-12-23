@@ -33,8 +33,8 @@ export interface BookableItem {
   refunds: number[]
   noReturns: boolean
   exchangeOnly: boolean
-  /** Sizes in stock in the same colour. */
-  sizes: string[]
+  /** Sizes in stock in the same colour, and how many of each. */
+  sizes: { size: string; stock: number }[]
 }
 
 interface Chosen {
@@ -110,7 +110,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, fir
           {lines.map((line) => {
             const c = chosen[line.id]
             const fault = faultOf(c?.reason ?? '')
-            const sizes = line.sizes.filter((size) => size !== line.size || fault)
+            const sizes = line.sizes.filter(({ size }) => size !== line.size || fault)
             return (
               <li key={line.id} className={styles.item}>
                 <Checkbox
@@ -131,7 +131,17 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, fir
                   <div className={styles.fields}>
                     <Field id={`${id}-quantity-${line.id}`} label="Quantity" error={e[`quantity-${line.id}`]}>
                       {(p) => (
-                        <Select {...p} name={`quantity-${line.id}`} value={String(c.quantity)} onChange={(event) => change(line.id, { quantity: Number(event.currentTarget.value) })}>
+                        <Select
+                          {...p}
+                          name={`quantity-${line.id}`}
+                          value={String(c.quantity)}
+                          onChange={(event) => {
+                            const quantity = Number(event.currentTarget.value)
+                            // A size with fewer left than that cannot be sent.
+                            const tooFew = sizes.some((s) => s.size === c.outcome && s.stock < quantity)
+                            change(line.id, { quantity, ...(tooFew ? { outcome: 'refund' } : {}) })
+                          }}
+                        >
                           {Array.from({ length: line.quantity }, (_, i) => (
                             <option key={i + 1} value={i + 1}>
                               {i + 1}
@@ -167,9 +177,10 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, fir
                       {(p) => (
                         <Select {...p} name={`outcome-${line.id}`} value={c.outcome} onChange={(event) => change(line.id, { outcome: event.currentTarget.value })}>
                           <option value="refund">{replaces ? `Refund on order ${replaces}` : `Refund ${formatINR(line.refunds[c.quantity - 1] ?? 0)}`}</option>
-                          {sizes.map((size) => (
-                            <option key={size} value={size}>
+                          {sizes.map(({ size, stock }) => (
+                            <option key={size} value={size} disabled={stock < c.quantity}>
                               Exchange for size {size}
+                              {stock < c.quantity ? `, only ${stock} left` : ''}
                             </option>
                           ))}
                         </Select>

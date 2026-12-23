@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
+import { enoughLeft, heldExchangeSize, misfitOf, onlyLeft, suggestedExchangeSize } from '@/lib/exchange-size'
 
 /* The size offered first when an item is exchanged: src/lib/exchange-size.ts. */
 
@@ -30,4 +30,30 @@ describe('the size suggested for an exchange', () => {
     expect(suggestedExchangeSize(SHIRT, 'M', all('M'), 'Changed my mind')).toBeNull()
     expect(suggestedExchangeSize(SHIRT, 'M', ['L'], 'Changed my mind')).toBe('L')
   })
+})
+
+describe('the size held for an exchange', () => {
+  type Offer = Parameters<typeof suggestedExchangeSize>
+  /** An item bought in M, with one L left and plenty of the others: what can be sent for so many of them. */
+  const offer = (quantity: number, reason = 'Too small'): Offer => {
+    const stock = SHIRT.map((size) => ({ size, stock: size === 'L' ? 1 : 5 })).filter(({ size }) => size !== 'M')
+    return [SHIRT, 'M', enoughLeft(stock, quantity).map((s) => s.size), reason]
+  }
+
+  it('is the one offered first until the customer picks another, which stays', () => {
+    expect(heldExchangeSize(null, offer(1), offer(1))).toBe('L')
+    expect(heldExchangeSize('L', offer(1), offer(1, 'Too big'))).toBe('S')
+    expect(heldExchangeSize('XXL', offer(1), offer(2, 'Too big'))).toBe('XXL')
+  })
+
+  it('is never one with fewer left than are returned: the next is offered, and a customer who picked it chooses again', () => {
+    expect(heldExchangeSize('L', offer(1), offer(2))).toBe('XL')
+    expect(heldExchangeSize('L', offer(1, 'Too big'), offer(2, 'Too big'))).toBeNull()
+    expect(heldExchangeSize(null, offer(2, 'Changed my mind'), offer(1, 'Changed my mind'))).toBeNull()
+  })
+})
+
+it('says how many are left of a size, and of an item in one size', () => {
+  expect(onlyLeft(1, 'L')).toBe('Only 1 left in L')
+  expect(onlyLeft(2, 'One size')).toBe('Only 2 left')
 })

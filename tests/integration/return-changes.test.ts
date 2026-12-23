@@ -223,6 +223,27 @@ describe('receiving a return', () => {
 })
 
 describe('changing a return', () => {
+  it('exchanges only for a size with enough left, and says how many there are', async () => {
+    const [m, l, xl] = [await linen('M'), await linen('L'), await linen('XL')]
+    const [two, both] = [await delivered([{ id: m.id, quantity: 2 }]), await delivered([{ id: m.id }, { id: l.id }])]
+    await setStock(xl.id, 1)
+    const few = { ok: false, message: 'Only 1 left in XL. Please reduce the quantity, or choose another size or a refund.' }
+    expect(await asked(two, 'Too small', 'XL')).toEqual(few)
+    // Two items of an order take from the same stock.
+    expect(await asked(both, 'Too small', 'XL')).toEqual(few)
+    const neha = await actor('assistant')
+    const [line] = await orderLinesOf(two)
+    const book = (quantity: number, outcome: string) => bookReturn(neha, { number: two.number, lines: [{ orderLineId: line!.id, quantity, reason: 'Too small', outcome }], sentBy: 'customer' })
+    expect(await book(2, 'XL')).toEqual(few)
+    expect((await getBookable(two.number))!.lines[0]!.sizes).toContainEqual({ size: 'XL', stock: 1 })
+    const number = await returned(two, 'Too small')
+    const change = async () => changeReturnItem(neha, { number, lineId: (await linesOf(number))[0]!.id, outcome: 'XL' })
+    expect(await change()).toMatchObject({ ok: false, fieldErrors: { outcome: 'Only 1 left in XL. Choose another size or a refund.' } })
+    await setStock(xl.id, 2)
+    expect(await change()).toMatchObject({ ok: true })
+    expect(await asked(both, 'Too small', 'XL')).toMatchObject({ ok: true })
+  })
+
   it('turns a refund into an exchange for a size in stock, and back, until the parcel has gone', async () => {
     const order = await delivered([{ id: (await linen('M')).id }])
     const number = await returned(order)

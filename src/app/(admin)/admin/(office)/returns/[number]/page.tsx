@@ -10,6 +10,7 @@ import { countLabel, formatStamp } from '@/lib/admin-format'
 import { auditDetail, canCancelReturn, capitalise, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { formatWeekdayDate } from '@/lib/dates'
+import { enoughLeft } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
 import { piecesInSentence } from '@/lib/order-summary'
@@ -116,10 +117,10 @@ async function ReturnOffice({ params }: { params: Params }) {
     for (const l of detail.lines.filter((line) => canChangeItem(ret, line))) {
       const offered = itemChoices(l, l.ourFault, settings.policies.exchangesOn)
       const any = can(staff.role, 'returns.cancel')
-      const sizes = (await sizesInStock(l)).filter((size) => size !== l.exchangeSize && (size !== l.size || l.ourFault))
+      const sizes = enoughLeft(await sizesInStock(l), l.receivedQuantity ?? l.quantity).filter(({ size }) => size !== l.exchangeSize && (size !== l.size || l.ourFault))
       const options = [
         ...(l.exchangeSize && (offered.refund || any) ? [{ value: 'refund', label: 'Refund' }] : []),
-        ...(offered.exchange || any ? sizes.map((size) => ({ value: size, label: `Exchange for size ${size}` })) : []),
+        ...(offered.exchange || any ? sizes.map(({ size }) => ({ value: size, label: `Exchange for size ${size}` })) : []),
       ]
       if (options.length) changes.set(l.id, options)
     }

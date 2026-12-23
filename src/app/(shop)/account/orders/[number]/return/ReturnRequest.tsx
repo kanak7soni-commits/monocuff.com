@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
-import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
+import { enoughLeft, heldExchangeSize, misfitOf, onlyLeft, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
 import { refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
 import { courierChargePhrase, courierChargeSentence, itemChoices, itemReturnsNote, returnFeeFor, returnsLine, sentenceCase, type CourierCharge, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
@@ -42,8 +42,8 @@ export interface ReturnLineOption {
   image: { src: string; alt: string; swatch: boolean }
   /** Every size of the item in its colour, in the product's own order. */
   sizeOrder: string[]
-  /** Sizes in stock in the same colour, in that order; the size bought is offered only when the fault is ours. */
-  exchangeSizes: { size: string; label: string }[]
+  /** Sizes in stock in the same colour, in that order, and how many of each; the size bought is offered only when the fault is ours. */
+  exchangeSizes: { size: string; label: string; stock: number }[]
   /** Said when no size can be sent. */
   exchangeNote: string
   /** Sold as not returnable, or for exchange only: otherwise only the reasons that put the fault with us are taken. */
@@ -118,25 +118,52 @@ function sizesFor(line: ReturnLineOption, reason: ReturnReason | undefined): Ret
   return line.exchangeSizes.filter((s) => s.size !== line.size || reason?.fault)
 }
 
-/** The size to offer first for an exchange. */
-function suggestedSize(line: ReturnLineOption, reason: ReturnReason | undefined): string | null {
-  return suggestedExchangeSize(line.sizeOrder, line.size, sizesFor(line, reason).map((s) => s.size), reason?.words ?? '')
+/** What an exchange of this many offers, to work out the size offered first: never one with fewer left. */
+function offerOf(line: ReturnLineOption, reason: ReturnReason | undefined, quantity: number): Parameters<typeof suggestedExchangeSize> {
+  return [line.sizeOrder, line.size, enoughLeft(sizesFor(line, reason), quantity).map((s) => s.size), reason?.words ?? '']
 }
 
 /** Said beside the sizes when none is smaller or larger, as the reason asks. */
-function noSuchSize(line: ReturnLineOption, reason: ReturnReason | undefined, refund: boolean): string | undefined {
+function noSuchSize(line: ReturnLineOption, reason: ReturnReason | undefined, quantity: number, refund: boolean): string | undefined {
   const wanted = misfitOf(reason?.words ?? '')
-  return wanted && !suggestedSize(line, reason) ? `No ${wanted} size is available. You can choose another size${refund ? ' or a refund' : ''}.` : undefined
+  if (!wanted || suggestedExchangeSize(...offerOf(line, reason, quantity))) return undefined
+  const fewer = quantity > 1 && suggestedExchangeSize(...offerOf(line, reason, 1))
+  return `No ${wanted} size is available${fewer ? ' in this quantity' : ''}. You can choose another size${refund ? ' or a refund' : ''}.`
 }
 
+/** "L (42)" */
+const shortLabel = (size: ReturnLineOption['exchangeSizes'][number]) => size.label.replace(/^Size /, '')
+
 function sizeName(line: ReturnLineOption, size: string | null): string {
-  return line.exchangeSizes.find((s) => s.size === size)?.label.replace(/^Size /, '') ?? size ?? ''
+  const found = line.exchangeSizes.find((s) => s.size === size)
+  return found ? shortLabel(found) : (size ?? '')
 }
 
 /** "XS (UK 6), M (UK 12) and XL (UK 16)" */
 function sizeList(sizes: ReturnLineOption['exchangeSizes']): string {
-  const labels = sizes.map((s) => s.label.replace(/^Size /, ''))
+  const labels = sizes.map(shortLabel)
   return labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`
+}
+
+/** The sizes in stock with fewer left than are returned: "Only 1 left in L (42)."; "Only 1 left in each of L (42) and XL (44)." */
+function fewLeft(sizes: ReturnLineOption['exchangeSizes'], quantity: number): string {
+  const few = sizes.filter((s) => s.stock < quantity)
+  return [...new Set(few.map((s) => s.stock))]
+    .map((stock) => {
+      const same = few.filter((s) => s.stock === stock)
+      return `${onlyLeft(stock, `${same.length > 1 ? 'each of ' : ''}${sizeList(same)}`)}.`
+    })
+    .join(' ')
+}
+
+/** Whether the item can be refunded: one that is not returnable is offered for the reasons that allow it alone. */
+const refundable = (line: ReturnLineOption, reason: ReturnReason | undefined) => line.noReturns || itemChoices(line, Boolean(reason?.fault), true).refund
+
+/** Said when sizes are in stock and none has enough left: "Only 1 left in L (42). Please reduce the quantity or choose a refund." */
+function tooFew(line: ReturnLineOption, reason: ReturnReason | undefined, quantity: number): string | null {
+  const sizes = sizesFor(line, reason)
+  if (!sizes.length || enoughLeft(sizes, quantity).length) return null
+  return `${fewLeft(sizes, quantity)} Please reduce the quantity${refundable(line, reason) ? ' or choose a refund' : ''}.`
 }
 
 /** What is refunded for this many of a line. */
@@ -170,12 +197,14 @@ interface OutcomeProps {
 
 /** Refund or exchange, for one item: what its reason and the terms it was sold on allow. */
 function Outcome({ line, choice, reason, refundTo, after, sent, error, uid, onChange }: OutcomeProps) {
-  // Before a reason is chosen, an item for exchange only waits for one that puts the fault with us.
-  const can = itemChoices(line, Boolean(reason?.fault), true)
-  const sizes = sizesFor(line, reason)
+  const inStock = sizesFor(line, reason)
+  const sizes = enoughLeft(inStock, choice.quantity)
+  const few = fewLeft(inStock, choice.quantity)
+  const suggested = suggestedExchangeSize(...offerOf(line, reason, choice.quantity))
   const sameSize = sizes.some((s) => s.size === line.size)
   const arrives = after ? `We will dispatch ${sizes.length === 1 ? 'it' : 'the new size'} once ${sent ? 'we have received' : 'the courier has collected'}` : `The courier will deliver ${sizes.length === 1 ? 'it' : 'the new size'} when collecting`
-  const refundOffered = can.refund || line.noReturns
+  // Before a reason is chosen, an item for exchange only waits for one that puts the fault with us.
+  const refundOffered = refundable(line, reason)
   return (
     <RadioCardGroup legend="Refund or exchange" className={styles.outcome} error={sizes.length ? undefined : error}>
       <RadioCard
@@ -196,22 +225,23 @@ function Outcome({ line, choice, reason, refundTo, after, sent, error, uid, onCh
         name={`${uid}-outcome-${line.orderLineId}`}
         value="exchange"
         checked={choice.resolution === 'exchange'}
-        onChange={() => onChange({ resolution: 'exchange', exchangeSize: sizes.some((s) => s.size === choice.exchangeSize) ? choice.exchangeSize : suggestedSize(line, reason) })}
+        onChange={() => onChange({ resolution: 'exchange', exchangeSize: sizes.some((s) => s.size === choice.exchangeSize) ? choice.exchangeSize : suggested })}
         title={sameSize ? 'Exchange' : 'Exchange for another size'}
-        description={`${sizes.length === 1 ? `Size ${sizeList(sizes)} is` : `Sizes ${sizeList(sizes)} are`} available. ${arrives} the ${line.shortName}.`}
+        description={`${sizes.length === 1 ? `Size ${sizeList(sizes)} is` : `Sizes ${sizeList(sizes)} are`} available. ${arrives} the ${line.shortName}.${few ? ` ${few}` : ''}`}
         disabled={sizes.length === 0}
-        disabledReason={sizes.length ? undefined : `${line.exchangeNote}${refundOffered ? ' You can return it for a refund.' : ' Please contact customer care.'}`}
+        disabledReason={sizes.length ? undefined : (tooFew(line, reason, choice.quantity) ?? `${line.exchangeNote}${refundOffered ? ' You can return it for a refund.' : ' Please contact customer care.'}`)}
       >
-        {choice.resolution === 'exchange' && (sizes.length > 1 || !suggestedSize(line, reason)) ? (
-          <Field id={`${uid}-size-${line.orderLineId}`} label="New size" hint={noSuchSize(line, reason, can.refund)} error={error}>
+        {choice.resolution === 'exchange' && sizes.length && (inStock.length > 1 || !suggested) ? (
+          <Field id={`${uid}-size-${line.orderLineId}`} label="New size" hint={noSuchSize(line, reason, choice.quantity, refundOffered)} error={error}>
             {(p) => (
               <Select {...p} value={choice.exchangeSize ?? ''} onChange={(e) => onChange({ exchangeSize: e.currentTarget.value || null })}>
                 <option value="" disabled>
                   Choose a size
                 </option>
-                {sizes.map((s) => (
-                  <option key={s.size} value={s.size}>
+                {inStock.map((s) => (
+                  <option key={s.size} value={s.size} disabled={s.stock < choice.quantity}>
                     {s.label}
+                    {s.stock < choice.quantity ? `, only ${s.stock} left` : ''}
                   </option>
                 ))}
               </Select>
@@ -429,23 +459,19 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       const before = current[id]
       if (!before) return current
       const next = { ...before, ...change }
-      // A new reason suggests the size to exchange for, unless the customer picked one of their own.
       const line = lines.find((l) => l.orderLineId === id)
-      if (change.reason !== undefined && line) {
-        const reason = reasonOf(next.reason)
-        // An item for exchange only can be refunded when the fault is ours, and not otherwise.
-        if (next.resolution === 'refund' && !itemChoices(line, Boolean(reason?.fault), terms.exchanges).refund) next.resolution = 'exchange'
-        const sizes = sizesFor(line, reason).map((s) => s.size)
-        if (next.resolution === 'exchange' && (!before.exchangeSize || !sizes.includes(before.exchangeSize) || before.exchangeSize === suggestedSize(line, reasonOf(before.reason)))) {
-          next.exchangeSize = suggestedSize(line, reason)
-        }
+      const reason = reasonOf(next.reason)
+      // An item for exchange only can be refunded when the fault is ours, and not otherwise.
+      if (line && change.reason !== undefined && next.resolution === 'refund' && !itemChoices(line, Boolean(reason?.fault), terms.exchanges).refund) next.resolution = 'exchange'
+      if (line && next.resolution === 'exchange' && (change.reason !== undefined || change.quantity !== undefined)) {
+        next.exchangeSize = heldExchangeSize(before.exchangeSize, offerOf(line, reasonOf(before.reason), before.quantity), offerOf(line, reason, next.quantity))
       }
       return { ...current, [id]: next }
     })
     setLineErrors((errors) => {
       const copy = { ...errors }
       if (change.reason) delete copy[`${id}-reason`]
-      if (change.exchangeSize || change.resolution === 'refund') delete copy[`${id}-size`]
+      if (change.exchangeSize || change.quantity || change.resolution === 'refund') delete copy[`${id}-size`]
       return copy
     })
     setFormError(null)
@@ -487,8 +513,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
         first ??= `${uid}-reason-${line.orderLineId}`
       }
       if (choice.resolution === 'exchange' && !choice.exchangeSize) {
-        const none = sizesFor(line, reasonOf(choice.reason)).length === 0
-        errors[`${line.orderLineId}-size`] = none ? 'No size is available for this exchange. Please contact customer care.' : 'Choose the new size you would like.'
+        const reason = reasonOf(choice.reason)
+        const none = enoughLeft(sizesFor(line, reason), choice.quantity).length === 0
+        errors[`${line.orderLineId}-size`] = none ? (tooFew(line, reason, choice.quantity) ?? 'No size is available for this exchange. Please contact customer care.') : 'Choose the new size you would like.'
         first ??= none ? `${uid}-reason-${line.orderLineId}` : `${uid}-size-${line.orderLineId}`
       }
     }

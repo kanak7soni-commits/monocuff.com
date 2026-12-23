@@ -22,6 +22,7 @@ import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
+import { onlyLeft } from '@/lib/exchange-size'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
@@ -44,7 +45,7 @@ import {
 import { exchangeOffered } from '../off-shop'
 import { addressSchema, snapshot } from '../orders'
 import { lookupPinCode } from '../pincode'
-import { deliveredOn, exchangeInStock, insertReturn, problemWithItems, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
+import { deliveredOn, exchangeVariant, insertReturn, problemWithItems, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
@@ -130,8 +131,8 @@ const ourParcel = z
 /* ───────────────────────── Booking a return for a customer ───────────────────────── */
 
 export interface BookableLine extends ReturnableLine {
-  /** The sizes in stock in the same colour, in the product's order; the size bought is sent again only when the fault is ours. */
-  sizes: string[]
+  /** The sizes in stock in the same colour, in the product's order, and how many of each; the size bought is sent again only when the fault is ours. */
+  sizes: SizeInStock[]
 }
 
 export interface BookableReturn {
@@ -206,8 +207,13 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
   }
 }
 
+export interface SizeInStock {
+  size: string
+  stock: number
+}
+
 /** The sizes of an item bought, in its colour, that are in stock and offered, in the product's order. */
-export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>): Promise<string[]> {
+export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>): Promise<SizeInStock[]> {
   if (!bought.productId || !bought.variantId) return []
   const [own] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, bought.variantId)).limit(1)
   if (!own) return []
@@ -216,7 +222,7 @@ export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 
     .from(variants)
     .where(and(eq(variants.productId, bought.productId), eq(variants.colourId, own.colourId), exchangeOffered))
     .orderBy(variants.sort)
-  return rows.filter((r) => r.stock > 0).map((r) => r.size)
+  return rows.filter((r) => r.stock > 0)
 }
 
 const bookSchema = z.object({
@@ -379,7 +385,10 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
     const fault = isOurFault(line)
     const units = line.receivedQuantity ?? line.quantity
-    if (size && !(await exchangeInStock(ordered, size, units, fault))) return check({ outcome: `Size ${size} is not in stock. Choose another size or a refund.` })
+    if (size) {
+      const stock = (await exchangeVariant(ordered, size, fault))?.stock ?? 0
+      if (stock < units) return check({ outcome: `${stock ? onlyLeft(stock, size) : `Size ${size} is not in stock`}. Choose another size or a refund.` })
+    }
     if (!itemChoices(ordered, fault, policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
