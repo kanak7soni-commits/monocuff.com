@@ -32,13 +32,18 @@ export function subscriberSource(source: string): string {
  * One cell of a CSV file, safe to open in a spreadsheet. A cell that starts with =, +, - or @ (or a
  * tab or carriage return) would be read as a formula there, so it is kept as text with a leading
  * apostrophe, except an amount below zero ("-250.00"), which a column's sum must count; a cell with a
- * comma, quote or line break is quoted, its quotes doubled.
+ * comma, quote or line break is quoted, its quotes doubled. A tracking number that a spreadsheet would
+ * change (it drops the noughts in front, and rounds after 15 figures) is written as the text it is.
  */
 export function csvCell(value: string | number | null | undefined): string {
   let text = value == null ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(text) && !/^-\d+(\.\d+)?$/.test(text)) text = `'${text}`
+  if (typeof value === 'string' && /^(0\d+|\d{16,})$/.test(text)) text = `="${text}"`
+  else if (/^[=+\-@\t\r]/.test(text) && !/^-\d+(\.\d+)?$/.test(text)) text = `'${text}`
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
+
+/** "+919820041873" as "9820041873", in every download: a number that starts with + would be read as a formula. */
+export const mobileCell = (e164: string | null | undefined) => e164?.replace(/^\+91/, '') ?? ''
 
 /** Rows of cells as a CSV file (CRLF line ends, as spreadsheets expect). */
 export function csvFile(rows: readonly (readonly (string | number | null | undefined)[])[]): string {

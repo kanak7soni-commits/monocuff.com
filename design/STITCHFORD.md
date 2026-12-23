@@ -1089,7 +1089,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Prices and stock** can be downloaded, changed in a spreadsheet and uploaded; every change is shown
   before it is made. The file also holds each figure as downloaded: a cell left alone changes nothing,
   and one edited from a figure the shop no longer has is listed with both figures and not applied. A
-  comma counts only between thousands or lakhs, and a point never does.
+  comma counts only between thousands or lakhs, and a point never does. The stock in the file is what can
+  still be sold; the items sold and not yet packed, which a count of the shelf finds too, are named beside it.
 - **Ratings and reviews** can be hidden from the shop, with the section about them in the terms of sale. They
   are kept, so the privacy policy still speaks of them, and appear again when shown.
 

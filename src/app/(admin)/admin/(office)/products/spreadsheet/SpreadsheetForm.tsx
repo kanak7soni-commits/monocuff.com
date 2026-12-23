@@ -160,11 +160,14 @@ function PriceChanges({ rows }: { rows: readonly PriceChange[] }) {
 }
 
 function StockChanges({ rows }: { rows: readonly StockChange[] }) {
+  // A count of the shelf finds these too, and they are not for sale any more.
+  const sold = rows.some((row) => row.toPack > 0)
   return (
     <section aria-labelledby="sheet-stock">
       <h3 id="sheet-stock" className={catalogue.groupTitle}>
         Stock of {countLabel(rows.length, 'size')} will change
       </h3>
+      {sold ? <p className={catalogue.note}>Items sold and not yet packed are still on the shelf and are not part of the stock. If you entered a shelf count, please take them off it first.</p> : null}
       <DataTable
         caption="Stock that will change"
         rows={rows}
@@ -174,6 +177,7 @@ function StockChanges({ rows }: { rows: readonly StockChange[] }) {
           { key: 'sku', header: 'SKU', cell: (row) => row.sku },
           { key: 'from', header: 'Now', align: 'end', cell: (row) => <span className="num">{row.from.toLocaleString('en-IN')}</span> },
           { key: 'to', header: 'Will be', align: 'end', cell: (row) => <span className="num">{row.to.toLocaleString('en-IN')}</span> },
+          ...(sold ? [{ key: 'toPack', header: 'Sold and not yet packed', align: 'end' as const, cell: (row: StockChange) => <span className="num">{row.toPack.toLocaleString('en-IN')}</span> }] : []),
         ]}
       />
     </section>

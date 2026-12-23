@@ -4,7 +4,7 @@
  * (csvCell in admin-newsletter.ts keeps a cell that looks like a formula as text).
  */
 
-import { csvFile } from './admin-newsletter'
+import { csvFile, mobileCell } from './admin-newsletter'
 import { istDateTimeValue, istDateValue } from './admin-orders'
 import { formatFullDate } from './dates'
 import type { Paise } from './money'
@@ -17,8 +17,6 @@ export function rupeesCell(amount: Paise): string {
   return (amount / 100).toFixed(2)
 }
 
-/** "+919820041873" as "9820041873": a number that starts with + would be read as a formula. */
-const mobileCell = (e164: string) => e164.replace(/^\+91/, '')
 const time = (at: Date | null) => (at ? istDateTimeValue(at).replace('T', ' ') : '')
 
 /** "orders-2026-11-01.csv" */

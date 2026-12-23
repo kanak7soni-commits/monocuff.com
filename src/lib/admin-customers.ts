@@ -3,7 +3,7 @@
  * customer's own data. Pure: the pages, the download routes and the unit tests share it.
  */
 
-import { csvFile } from './admin-newsletter'
+import { csvFile, mobileCell } from './admin-newsletter'
 import { istDateValue } from './admin-orders'
 import type { Paise } from './money'
 
@@ -97,7 +97,7 @@ export function customersCsv(rows: readonly CustomerExportRow[], { spent }: { sp
     ['Name', 'Mobile', 'Email address', 'City', 'Customer', 'Orders', ...(spent ? ['Amount spent (₹)'] : []), 'Last order', 'Customer since', 'Newsletter'],
     ...rows.map((r) => [
       r.name,
-      r.mobile?.replace(/^\+/, ''),
+      mobileCell(r.mobile),
       r.email,
       r.city,
       r.kind === 'account' ? 'Account' : 'Guest',

@@ -10,7 +10,7 @@ import { parseCsv } from '@/lib/product-sheet'
 import { signInStaff } from '@/server/admin/auth'
 import { applySheet, type SheetPlan } from '@/server/admin/spreadsheet'
 import { db } from '@/server/db/client'
-import { notifyRequests, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
+import { notifyRequests, orderLines, orders, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
 import { recordedPrices } from '@/server/price-history'
 
 /* Products as a spreadsheet: the file downloaded, every change shown before it is made, and the prices and stock changed through the same records as in the office. Against a real database. */
@@ -167,6 +167,26 @@ describe('a file downloaded before the shop changed', () => {
     expect(await row(OXFORD)).toMatchObject({ price: reduced.price, compareAtPrice: regular })
     expect((await row(LINEN)).compareAtPrice).not.toBeNull()
     expect(await sale(endSaleAction, { products: `${OXFORD},${LINEN}` })).toMatchObject({ ok: true })
+  })
+
+  it('names what is sold and not yet packed beside the stock, for who has counted the shelf', async () => {
+    const size = (await sizesOf(POPLIN)).at(-1)!
+    const [order] = await db.select().from(orders).where(eq(orders.number, 'SF-0322'))
+    const [like] = await db.select().from(orderLines).where(eq(orderLines.orderId, order!.id)).limit(1)
+    const [waiting] = await db.insert(orders).values({ ...order!, id: undefined, number: 'SF-8990', invoiceNumber: null, status: 'confirmed' }).returning()
+    await db.insert(orderLines).values({ ...like!, id: undefined, orderId: waiting!.id, variantId: size.id, quantity: 3 })
+    try {
+      const text = await (await download()).text()
+      const [head = [], ...rows] = parseCsv(text)
+      const at = (name: string) => head.indexOf(name)
+      expect(rows.find((cells) => cells[at('SKU')] === size.sku)![at('Sold and not yet packed')]).toBe('3')
+      expect(rows.filter((cells) => cells[at('Sold and not yet packed')] !== '0').length).toBeGreaterThanOrEqual(1)
+      const plan = planOf(await check(edited(text, ({ SKU }) => (SKU === size.sku ? { Stock: String(size.stock + 3) } : undefined))))
+      expect(plan.stock).toEqual([expect.objectContaining({ sku: size.sku, from: size.stock, to: size.stock + 3, toPack: 3 })])
+    } finally {
+      await db.delete(orderLines).where(eq(orderLines.orderId, waiting!.id))
+      await db.delete(orders).where(eq(orders.id, waiting!.id))
+    }
   })
 
   it('names an edited figure the shop has changed since, with both, and uses the rest', async () => {

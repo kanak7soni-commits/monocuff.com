@@ -25,7 +25,8 @@ describe('the customer list as a file', () => {
   it('has one row a customer, amounts in rupees, and nothing a spreadsheet runs', () => {
     const [head, row] = customersCsv(rows, { spent: true }).split('\r\n')
     expect(head).toBe('Name,Mobile,Email address,City,Customer,Orders,Amount spent (₹),Last order,Customer since,Newsletter')
-    expect(row).toContain('919900100001,a@example.in,Pune,Guest,2,4999.5,2026-10-29,2026-10-01,Subscribed')
+    // Ten digits, as in the orders' and returns' downloads: the files can be matched by it.
+    expect(row).toContain(',9900100001,a@example.in,Pune,Guest,2,4999.5,2026-10-29,2026-10-01,Subscribed')
     expect(row!.startsWith('=')).toBe(false)
   })
 

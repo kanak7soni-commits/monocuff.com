@@ -542,6 +542,12 @@ describe('the newsletter list as a CSV file', () => {
     expect(csvCell('Iyer, Meera')).toBe('"Iyer, Meera"')
     expect(csvCell(null)).toBe('')
     expect(csvCell(42)).toBe('42')
+    // A spreadsheet drops the noughts a number begins with, and rounds one of more than 15 figures.
+    expect(csvCell('00012345678901')).toBe('"=""00012345678901"""')
+    expect(csvCell('7741000000000001')).toBe('"=""7741000000000001"""')
+    expect(csvCell('774100000000001')).toBe('774100000000001')
+    expect(csvCell('9820041873')).toBe('9820041873')
+    expect(csvCell('0')).toBe('0')
   })
 
   it('lists each subscriber with the day they signed up in India and where, in lines a spreadsheet expects', () => {

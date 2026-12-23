@@ -302,7 +302,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   shop has changed since: a cell that still holds its downloaded figure changes nothing, and an edited
   one is used only while the shop still has the figure it was changed from, and is named with both
   figures otherwise (a price and its sale price together or not at all). A file without these columns,
-  or a row added by hand, is used as it is typed.
+  or a row added by hand, is used as it is typed. Stock is what can still be sold, as everywhere: "Sold
+  and not yet packed" stands beside it, and beside each stock change of the plan, for who has counted a shelf.
 - **Photographs** (`images.ts`): uploaded through the route handler
   `POST /admin/products/<slug>/photographs` (a photograph is up to 15 MB; Server Actions take 1 MB),
   which src/proxy.ts leaves out so the body is not buffered twice. `processPhotograph` checks the

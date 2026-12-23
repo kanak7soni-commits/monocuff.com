@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseCsv, pricesAsked, productsCsv, productsFileName, readSheet, SHEET_MAX_ROWS, sheetText, type SheetLine } from '@/lib/product-sheet'
 
-const HEAD = 'Product,Category,Fabric,Colour,Size,SKU,Price,Sale price,Stock,HSN,Status,Price when downloaded,Sale price when downloaded,Stock when downloaded'
+const HEAD = 'Product,Category,Fabric,Colour,Size,SKU,Price,Sale price,Stock,Sold and not yet packed,HSN,Status,Price when downloaded,Sale price when downloaded,Stock when downloaded'
+/** The columns a file needs are found by their names: a spreadsheet kept from before one was added is read as well. */
 const read = (...rows: string[]) => {
-  const result = readSheet([HEAD, ...rows].join('\r\n'))
+  const result = readSheet([HEAD.replace('Sold and not yet packed,', ''), ...rows].join('\r\n'))
   if (!result.ok) throw new Error(result.message)
   return result
 }
@@ -11,16 +12,16 @@ const read = (...rows: string[]) => {
 describe('the products file', () => {
   it('has a row for each size, with its prices in rupees and its stock twice: to change, and as downloaded', () => {
     const csv = productsCsv([
-      { product: 'The Oxford Shirt, long', category: 'Oxford shirts', fabric: 'Oxford cotton', colour: 'Sky', size: 'M', sku: 'OX-101-01-M', price: 1_299_00, salePrice: 999_00, stock: 12, hsn: '62052000', status: 'Published' },
-      { product: 'New', category: 'Oxford shirts', fabric: null, colour: '=Red', size: 'M', sku: 'N-1', price: null, salePrice: null, stock: 0, hsn: '6205', status: 'Draft' },
+      { product: 'The Oxford Shirt, long', category: 'Oxford shirts', fabric: 'Oxford cotton', colour: 'Sky', size: 'M', sku: '00012345', price: 1_299_00, salePrice: 999_00, stock: 12, toPack: 3, hsn: '62052000', status: 'Published' },
+      { product: 'New', category: 'Oxford shirts', fabric: null, colour: '=Red', size: 'M', sku: 'N-1', price: null, salePrice: null, stock: 0, toPack: 0, hsn: '6205', status: 'Draft' },
     ])
-    expect(csv).toBe(`${HEAD}\r\n"The Oxford Shirt, long",Oxford shirts,Oxford cotton,Sky,M,OX-101-01-M,1299,999,12,62052000,Published,1299,999,12\r\nNew,Oxford shirts,,'=Red,M,N-1,,,0,6205,Draft,,,0\r\n`)
+    expect(csv).toBe(`${HEAD}\r\n"The Oxford Shirt, long",Oxford shirts,Oxford cotton,Sky,M,"=""00012345""",1299,999,12,3,62052000,Published,1299,999,12\r\nNew,Oxford shirts,,'=Red,M,N-1,,,0,0,6205,Draft,,,0\r\n`)
     // Read back untouched, it asks for nothing.
     expect(readSheet(`\uFEFF${csv}`)).toEqual({
       ok: true,
       problems: [],
       lines: [
-        { row: 2, sku: 'OX-101-01-M', price: '1299', salePrice: '999', was: { price: '1299', salePrice: '999', stock: 12 } },
+        { row: 2, sku: '00012345', price: '1299', salePrice: '999', was: { price: '1299', salePrice: '999', stock: 12 } },
         { row: 3, sku: 'N-1', price: undefined, salePrice: '', was: { price: '', salePrice: '', stock: 0 } },
       ],
     })

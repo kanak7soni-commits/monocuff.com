@@ -13,7 +13,7 @@ import { settleSales } from '../sale-dates'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
 import { listWhere, updateProductPrice, type ProductListFilter, type Staff } from './products'
-import { notifyBackInStock, officeLowStock } from './stock'
+import { notifyBackInStock, officeLowStock, piecesToPack } from './stock'
 
 /*
  * Products as a spreadsheet: every size of the products listed, for the file downloaded
@@ -40,6 +40,7 @@ export async function productSheet(filter: ProductListFilter): Promise<SheetRow[
       size: variants.size,
       sku: variants.sku,
       stock: variants.stock,
+      variantId: variants.id,
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
@@ -48,9 +49,10 @@ export async function productSheet(filter: ProductListFilter): Promise<SheetRow[
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
     .where(listWhere(filter, await officeLowStock()))
     .orderBy(asc(categories.sort), asc(products.sort), asc(products.id), asc(productColours.sort), asc(variants.sort), asc(variants.id))
-  return rows.map(({ price, compareAtPrice, status, ...row }) => {
+  const sold = await piecesToPack(db, rows.map((row) => row.variantId))
+  return rows.map(({ price, compareAtPrice, status, variantId, ...row }) => {
     const prices = officePrices({ price, compareAtPrice })
-    return { ...row, price: prices.price || null, salePrice: prices.salePrice, status: statusChip('product', status).label }
+    return { ...row, price: prices.price || null, salePrice: prices.salePrice, toPack: sold.get(variantId)?.quantity ?? 0, status: statusChip('product', status).label }
   })
 }
 
@@ -69,6 +71,8 @@ export interface StockChange {
   sku: string
   from: number
   to: number
+  /** Sold and not yet packed, so not part of either. */
+  toPack: number
 }
 
 export interface SheetPlan {
@@ -110,7 +114,7 @@ export async function planSheet(text: string): Promise<SheetPlanned> {
     : []
   const bySku = new Map(rows.map((row) => [row.sku, row]))
   const problems = [...read.problems]
-  const stock: StockChange[] = []
+  const stock: Omit<StockChange, 'toPack'>[] = []
   const byProduct = new Map<string, { row: (typeof rows)[number]; lines: SheetLine[] }>()
   for (const line of read.lines) {
     const row = bySku.get(line.sku)
@@ -145,7 +149,8 @@ export async function planSheet(text: string): Promise<SheetPlanned> {
   }
   problems.sort((a, b) => a.row - b.row)
   const key = createHash('sha256').update(JSON.stringify([prices, stock, problems])).digest('hex')
-  return { ok: true, prices, stock, problems, key }
+  const sold = await piecesToPack(db, stock.map((change) => change.variantId))
+  return { ok: true, prices, stock: stock.map((change) => ({ ...change, toPack: sold.get(change.variantId)?.quantity ?? 0 })), problems, key }
 }
 
 /** Makes the changes of a plan: each product's price on its own, then every size's stock together. Answers with what was refused after all. */

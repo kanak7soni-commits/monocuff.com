@@ -21,7 +21,10 @@ export interface SheetRow {
   /** The regular price; null while the product has none. */
   price: Paise | null
   salePrice: Paise | null
+  /** What can still be sold. */
   stock: number
+  /** Sold and still on the shelf: taken off the stock already, so a count of the shelf finds them besides. */
+  toPack: number
   hsn: string
   status: string
 }
@@ -32,7 +35,7 @@ export interface SheetRow {
  * shop has changed meanwhile; an edited one is used only while the shop still has the figure it was
  * changed from.
  */
-const COLUMNS = ['Product', 'Category', 'Fabric', 'Colour', 'Size', 'SKU', 'Price', 'Sale price', 'Stock', 'HSN', 'Status', 'Price when downloaded', 'Sale price when downloaded', 'Stock when downloaded'] as const
+const COLUMNS = ['Product', 'Category', 'Fabric', 'Colour', 'Size', 'SKU', 'Price', 'Sale price', 'Stock', 'Sold and not yet packed', 'HSN', 'Status', 'Price when downloaded', 'Sale price when downloaded', 'Stock when downloaded'] as const
 type Column = (typeof COLUMNS)[number]
 
 const rupees = (paise: Paise | null) => (paise === null ? '' : paise / 100)
@@ -42,7 +45,7 @@ export function productsCsv(rows: readonly SheetRow[]): string {
     [...COLUMNS],
     ...rows.map((r) => {
       const figures = [rupees(r.price), rupees(r.salePrice), r.stock]
-      return [r.product, r.category, r.fabric, r.colour, r.size, r.sku, ...figures, r.hsn, r.status, ...figures]
+      return [r.product, r.category, r.fabric, r.colour, r.size, r.sku, ...figures, r.toPack, r.hsn, r.status, ...figures]
     }),
   ])
 }
@@ -154,8 +157,8 @@ export function readSheet(text: string): SheetRead {
   const problems: SheetProblem[] = []
   const seen = new Map<string, number>()
   for (const [index, cells] of rows.entries()) {
-    // A leading apostrophe marks a cell as text in a spreadsheet; it is not part of the words.
-    const cell = (at: number | undefined) => (at === undefined ? undefined : (cells[at] ?? '').trim().replace(/^'/, ''))
+    // A leading apostrophe, or ="…", marks a cell as text in a spreadsheet; it is not part of the words.
+    const cell = (at: number | undefined) => (at === undefined ? undefined : (cells[at] ?? '').trim().replace(/^'/, '').replace(/^="(.*)"$/, '$1'))
     if (cells.every((value) => !value.trim())) continue
     const row = index + 2
     const code = cell(sku)!.toUpperCase()
