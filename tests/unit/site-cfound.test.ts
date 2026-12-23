@@ -394,9 +394,9 @@ describe('the copy checks', () => {
       'menu: There is no page at /men/oxford-shirts. The link does not open until there is one.',
       'words: There is no page at /fabrics/linen. The link does not open until there is one.',
       'words: There is no page at /products/the-denim-shirt. The link does not open until there is one.',
-      'look: There is no product at /products/the-denim-shirt. It is left out until there is one.',
-      'journal: There is no story at /journal/linen-in-summer. It is left out until there is one.',
-      'row: There is no category at /men/kurtas. It is left out until there is one.',
+      'look: The denim shirt is not in the catalogue, so it is left out. Remove it, or choose another product.',
+      'journal: The story “Linen in summer” is not in the journal, so it is left out. Remove it, or choose another story.',
+      'row: The category “Kurtas” is not in the catalogue, so it is left out. Remove it, or choose another category.',
       'draft: Monsoon is not published yet. The link does not open until it is.',
     ])
     // An address typed wrong beside them is still refused.

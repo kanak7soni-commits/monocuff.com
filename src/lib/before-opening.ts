@@ -209,7 +209,7 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
   },
   'sample-orders': ({ samples }) => (samples ? `Clear the ${samples} supplied as samples, so that your sales figures and invoice numbers start with real orders.` : null),
   'sample-staff': ({ sampleStaff }) =>
-    sampleStaff.length ? `The password of ${listed(sampleStaff, 'and')} has been published. Add accounts for your own staff, then deactivate ${sampleStaff.length === 1 ? 'this one' : 'these'}.` : undefined,
+    sampleStaff.length ? `The sample password of ${listed(sampleStaff, 'and')} is publicly known, so other people could sign in to the office with it. Add accounts for your own staff, then deactivate ${sampleStaff.length === 1 ? 'this one' : 'these'}.` : undefined,
   products: ({ startingProducts: n }) =>
     n ? `${countLabel(n, 'product')} in the shop ${are(n)} from the starting catalogue, with sample details. Replace ${them(n)} with your own, or check the details and confirm ${them(n)}.` : null,
   'product-photographs': ({ illustrated: n }) => (n ? `${countLabel(n, 'product')} in the shop ${are(n)} shown with illustrations. Upload photographs, so that customers see what they will receive.` : null),
@@ -235,9 +235,9 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
   fees: always('Customers are promised the delivery fees, the return window and the reply times entered here. Please check that you can keep them.'),
   couriers: always('Keep the couriers you use, and add the address of each one’s tracking page, so that customers can track an order.'),
   holidays: always('Enter the days when nothing is dispatched. They are left out of the delivery dates customers are given.'),
-  'range-words': always('The home page, the About page, the FAQs, the journal and the description for search engines name the fabrics, styles and sizes of the starting range. Change what does not match the clothing you sell.'),
+  'range-words': always('The home page, the About page, the FAQs, the journal, the introductions of collections and the description for search engines name the fabrics, styles and sizes of the starting range. Change what does not match the clothing you sell.'),
   'size-guide': always('Customers choose their size from these measurements. Ask whoever makes your clothing to check them.'),
-  'legal-pages': always('Read the terms of sale, the privacy policy and the other legal pages, and ask a lawyer to check them with your company’s details in place. When every product has its own photographs, remove the sentence about illustrations from the terms of sale.'),
+  'legal-pages': always('Read the terms of sale, the privacy policy and the other legal pages, and ask a lawyer to check them with your company’s details in place. When every product has its own photographs, remove the sentence about illustrations from the terms of sale, and correct the one on the Credits page.'),
 }
 
 export interface OpeningLine extends Item {

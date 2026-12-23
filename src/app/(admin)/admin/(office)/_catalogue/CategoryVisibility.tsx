@@ -73,7 +73,7 @@ export function CategoryVisibility({ category, links, compact = false }: Categor
         {published.length ? `, or its ${products}: ${productNames(published)}. ${published.length === 1 ? 'It is' : 'They are'} also removed from New in, Sale and all other pages.` : '.'}
       </p>
       <p>Nothing is deleted, and you can show {name} again at any time. Existing orders are not affected.</p>
-      <LinkedFrom places={links}>The shop will not show these links until you show {name} again. The words around them stay.</LinkedFrom>
+      <LinkedFrom places={links}>Until you show {name} again, menu links and buttons to it are hidden. Where a text links to it, the words stay without the link.</LinkedFrom>
     </ConfirmDialog>
   )
 }

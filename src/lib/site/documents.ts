@@ -104,7 +104,7 @@ export const DOCUMENTS = {
   'settings.announcement': {
     ...settings('announcement', {
       label: 'Announcement',
-      changes: 'The message above the header on every page of the shop.',
+      changes: 'The message above the header on the shop’s pages.',
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/announcement',

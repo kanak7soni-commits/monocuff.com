@@ -11,13 +11,14 @@ import StockPage from '@/app/(admin)/admin/(office)/stock/page'
 import SearchPage from '@/app/(shop)/search/page'
 import { createProductAction } from '@/app/actions/admin/products'
 import { addCategoryAction } from '@/app/actions/admin/site/categories'
+import { collectionIntroduction } from '@/content/collections'
 import { STARTING_AUTHOR } from '@/content/journal'
 import { signInStaff } from '@/server/admin/auth'
 import { openingList } from '@/server/admin/before-opening'
 import { duplicateProduct } from '@/server/admin/products'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { loadDocumentEditor } from '@/server/admin/site/editor'
-import { listOfficeStories, readStory, saveStory } from '@/server/admin/site/stories'
+import { listOfficeStories, publishStory, readStory, saveStory } from '@/server/admin/site/stories'
 import { db } from '@/server/db/client'
 import { categories, products, staff } from '@/server/db/schema'
 import { publishEverything } from './site-everything'
@@ -111,7 +112,7 @@ describe('the words it starts with', () => {
     expect(await saveDocument(await actor(), 'home.men', { ...home.value, intro: 'Khadi shirts, woven by hand.' }, home.info.version, { publish: true })).toMatchObject({
       ok: true,
       message: 'Home page published.',
-      notes: [{ path: 'categoryFeature.slug', message: 'There is no product at /products/the-linen-shirt. It is left out until there is one.' }],
+      notes: [{ path: 'categoryFeature.slug', message: 'The linen shirt is not in the catalogue, so the newest product in the first category is shown. Choose another product.' }],
     })
     const words = await readDocument('collections')
     expect(await saveDocument(await actor(), 'collections', { ...words.value, introductions: { ...words.value.introductions, 'men/new-in': 'New khadi shirts.' } }, words.info.version, { publish: true })).toMatchObject({ ok: true })
@@ -126,6 +127,32 @@ describe('the words it starts with', () => {
     expect(await signed()).toMatchObject({ done: true })
   })
 
+  it('tell the second of two people who saved first, not that a link they never touched is wrong', async () => {
+    const first = await actor()
+    // The menus: the first person removes a link to a category the shop does not have, the second changes a word.
+    const menus = await readDocument('settings.menus')
+    const opened = menus.info.version
+    const nav = menus.value.nav.men.filter((link) => link.href !== '/men/cuban-collar-shirts')
+    expect(nav.length).toBe(menus.value.nav.men.length - 1)
+    const without = { ...menus.value, nav: { ...menus.value.nav, men: nav } }
+    expect(await saveDocument(first, 'settings.menus', without, opened, { publish: true })).toMatchObject({ ok: true })
+    const saidFirst = { ok: false, conflict: true, message: expect.stringMatching(/^Asha Rao saved this at .+ Open the latest version to see their changes\.$/) }
+    expect(await saveDocument(first, 'settings.menus', { ...menus.value, popularSearches: ['khadi'] }, opened, { publish: true })).toMatchObject(saidFirst)
+
+    // A story: the first person takes a product out that the shop does not have.
+    const [row] = await listOfficeStories()
+    const story = (await readStory(row!.id))!
+    expect(story.value.productSlugs.length).toBeGreaterThan(0)
+    const before = new Date()
+    expect(await saveStory(first, row!.id, { ...story.value, productSlugs: [] }, story.info.version, { publish: true })).toMatchObject({ ok: true })
+    expect(await saveStory(first, row!.id, { ...story.value, title: 'Khadi in summer' }, story.info.version, { publish: true })).toMatchObject(saidFirst)
+    expect(await publishStory(first, row!.id, story.info.version)).toMatchObject(saidFirst)
+    // Its line names the latest publication, not the day it was first in the journal.
+    const { info } = (await readStory(row!.id))!
+    expect(info.publishedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime())
+    expect(info.publishedBy).toBe('Asha Rao')
+  })
+
   it('still refuse a link typed wrong, and show the others as links without a page', async () => {
     const { document, context } = await loadDocumentEditor('settings.menus')
     const menus = document.value
@@ -135,6 +162,24 @@ describe('the words it starts with', () => {
       fieldErrors: { [`menuLinks.${menus.menuLinks.length}.href`]: 'There is no page at /men/kurtas. Check the address, or choose a page from the list.' },
     })
     expect(context.linkChoices.filter((choice) => choice.off === 'missing').map((choice) => choice.href)).toContain('/men/linen-shirts')
+  })
+})
+
+describe('a category added under the name of a starting one', () => {
+  it('shows the owner’s description, not the introduction it would have started with, and what its items are called', async () => {
+    const introduction = async (slug: string) => {
+      const { published } = await readDocument('collections')
+      const [row] = await db.select({ description: categories.description }).from(categories).where(eq(categories.slug, slug))
+      return { own: published.introductions[`men/${slug}`], shown: collectionIntroduction('men', slug, row!.description, published) }
+    }
+    expect((await readDocument('collections')).published.introductions['men/denim-shirts']).toBeTruthy()
+    const added = await asBrowser(owner, () => addCategoryAction(null, form({ name: 'Denim shirts', slug: 'denim-shirts', description: 'Hand-spun denim from Karur.', itemName: 'overshirt', shown: 'on' })))
+    expect(added).toMatchObject({ ok: true, message: 'Denim shirts added. Its page is now visible at /men/denim-shirts.' })
+    expect(await introduction('denim-shirts')).toEqual({ own: undefined, shown: 'Hand-spun denim from Karur.' })
+    expect((await db.select({ itemName: categories.itemName }).from(categories).where(eq(categories.slug, 'denim-shirts')))[0]).toEqual({ itemName: 'Overshirt' })
+    // The introductions of the others stay.
+    expect((await readDocument('collections')).published.introductions['men/linen-shirts']).toBeTruthy()
+    await db.delete(categories).where(eq(categories.slug, 'denim-shirts'))
   })
 })
 

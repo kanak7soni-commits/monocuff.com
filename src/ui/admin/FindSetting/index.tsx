@@ -180,7 +180,7 @@ export function FindSetting({ places }: FindSettingProps) {
             </p>
             {asked && !found.length ? (
               <p className={styles.note}>
-                No results for “{query.trim()}”. Try another word, or open <PlainLink href="/admin/site" label="Site" follow={follow} /> or{' '}
+                No results for “{query.trim()}”. Try another word, or open <PlainLink href="/admin/products" label="Catalogue" follow={follow} />, <PlainLink href="/admin/site" label="Site" follow={follow} /> or{' '}
                 <PlainLink href="/admin/settings" label="Settings" follow={follow} />.
               </p>
             ) : null}

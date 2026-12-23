@@ -23,8 +23,8 @@ export function CategoryRemoved({ id, name, version, path, menus }: { id: number
     >
       <p>
         {path ? `The page at ${path} will no longer be available.` : null}
-        {menus.length ? ` Its links in ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')} are also removed.` : null} This cannot be undone. To take the category off the shop temporarily, hide it
-        instead.
+        {menus.length ? ` Its links in ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')} are also removed.` : null} This cannot be undone. To remove the category from the shop temporarily,
+        hide it instead.
       </p>
     </ConfirmDialog>
   )

@@ -165,7 +165,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="saleReturns"
           label="Returns of Sale items"
-          hint="For items ordered after you save. A single product can be made exchange only or not returnable in its details. A faulty or incorrect item can always be returned."
+          hint="For items ordered after you save. A single product can be made exchange only or not returnable in its details. A faulty, incorrect or late item can always be returned."
           options={SALE_ITEMS}
         />
         <ReturnReasonsField />

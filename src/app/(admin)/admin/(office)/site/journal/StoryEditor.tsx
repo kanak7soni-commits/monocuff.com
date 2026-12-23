@@ -23,6 +23,7 @@ import { CropPicker, type CropFrame } from '@/ui/admin/CropPicker'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
+import { productNamed } from '@/ui/admin/ProductPicker/named'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
@@ -146,9 +147,7 @@ export function StoryEditor(props: StoryEditorProps) {
   )
   const toFinish = useToFinish(storyDocumentSchema, sent, { copy: storyFields, values, linkChoices })
   const set = (next: Partial<StoryDocument>) => setValue((current) => ({ ...current, ...next }))
-  const picked: PickedProduct[] = value.productSlugs.map(
-    (slug) => known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null },
-  )
+  const picked: PickedProduct[] = value.productSlugs.map((slug) => productNamed(slug, known))
   const descriptionLength = withFacts(value.description, values).length
   const minutes = readingMinutes(blocksFor(resolveFacts(value.blocks as Block[], values), props.shopState))
   const shownSlug = slugTyped ? slug : anchorFor(value.title || '') === 'section' ? '' : anchorFor(value.title || '')

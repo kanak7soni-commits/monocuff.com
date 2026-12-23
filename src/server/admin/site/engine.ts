@@ -145,9 +145,11 @@ async function versionJustPublished(kind: RevisionKind, ref: string): Promise<nu
 
 /**
  * The refusal when the form was opened at an older version than the one stored: "Priya Nair saved
- * this at 3:40 pm. Open the latest version to see their changes." Null when the versions agree.
+ * this at 3:40 pm. Open the latest version to see their changes." Null when the versions agree. Asked
+ * before a save is checked too (with `db`): the checks go by what is published now, and would blame the
+ * second person for what the first one changed.
  */
-export async function conflictFor(tx: Tx, row: Pick<VersionedRow, 'version' | 'updatedAt' | 'updatedBy'>, version: number): Promise<SiteFailure | null> {
+export async function conflictFor(tx: Tx | typeof db, row: Pick<VersionedRow, 'version' | 'updatedAt' | 'updatedBy'>, version: number): Promise<SiteFailure | null> {
   if (row.version === version) return null
   const name = row.updatedBy ? ((await staffNames([row.updatedBy], tx)).get(row.updatedBy) ?? null) : null
   return { ok: false, conflict: true, message: conflictMessage(name, row.updatedAt) }

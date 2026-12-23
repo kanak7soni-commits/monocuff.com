@@ -391,6 +391,12 @@ describe('two people editing a page', () => {
     const second = await savePage(await actor('manager'), row!.id, { ...document, title: 'Delivery times' }, opened, { publish: false })
     expect(second).toMatchObject({ ok: false, conflict: true })
     expect(second.message).toMatch(/^Priya Nair saved this at \d{1,2}(:\d\d)? (am|pm)\. Open the latest version to see their changes\.$/)
+    // Before anything wrong with the words: they may link to what the first person has just taken out.
+    const intro = 'Delivery to [Kochi](/help/kochi) takes three days.'
+    for (const publish of [false, true]) {
+      expect(await savePage(await actor('manager'), row!.id, { ...document, intro }, opened, { publish })).toMatchObject({ ok: false, conflict: true, message: expect.stringContaining('Priya Nair saved this at') })
+    }
+    expect(await publishPage(await actor('manager'), row!.id, opened)).toMatchObject({ ok: false, conflict: true })
     const [after] = await db.select().from(contentPages).where(eq(contentPages.id, row!.id))
     expect((after!.draft as { title: string }).title).toBe('Delivery')
     // Nothing on the shop moved: a draft only.

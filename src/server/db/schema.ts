@@ -1703,7 +1703,7 @@ export const journalStories = pgTable(
     createdBy: uuid('created_by').references(() => staff.id),
     updatedAt: updatedAt(),
     updatedBy: uuid('updated_by').references(() => staff.id),
-    /** When the story was first published. */
+    /** When what the journal shows was published; the day customers read is the story’s own date (`story_date`). */
     publishedAt: timestamp('published_at', { withTimezone: true }),
     publishedBy: uuid('published_by').references(() => staff.id),
     ...scheduled(),

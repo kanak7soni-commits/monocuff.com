@@ -186,7 +186,11 @@ export async function saveStory(actor: Actor, id: number, input: unknown, versio
   if (no) return refused(no)
   const late = timeRefusal(at)
   if (late) return late
-  const verdict = await check(input, { publish, at }, (await storyRow(id))?.published)
+  const current = await storyRow(id)
+  if (!current) return refused(GONE_MESSAGE)
+  const newer = await conflictFor(db, current, version)
+  if (newer) return newer
+  const verdict = await check(input, { publish, at }, current.published)
   if (!verdict.ok) return verdict
   let slug = ''
   let opened = false
@@ -206,7 +210,7 @@ export async function saveStory(actor: Actor, id: number, input: unknown, versio
       .update(journalStories)
       .set(
         publish
-          ? { published: verdict.value, draft: null, status: 'published', storyDate: verdict.value.date, version: next, updatedAt: now, updatedBy: actor.id, publishedAt: row.publishedAt ?? now, publishedBy: actor.id, ...NOT_SCHEDULED }
+          ? { published: verdict.value, draft: null, status: 'published', storyDate: verdict.value.date, version: next, updatedAt: now, updatedBy: actor.id, publishedAt: now, publishedBy: actor.id, ...NOT_SCHEDULED }
           : { draft: verdict.value, version: next, updatedAt: now, updatedBy: actor.id, ...(at ? { scheduledAt: at, scheduledBy: actor.id } : {}) },
       )
       .where(eq(journalStories.id, id))
@@ -225,6 +229,8 @@ export async function publishStory(actor: Actor, id: number, version: number): P
   if (no) return refused(no)
   const current = await storyRow(id)
   if (!current) return refused(NOT_FOUND)
+  const newer = await conflictFor(db, current, version)
+  if (newer) return newer
   const verdict = await check(current.draft ?? current.published, { publish: true }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'The story could not be published. Please correct the highlighted fields.' }
   let slug = ''
@@ -241,7 +247,7 @@ export async function publishStory(actor: Actor, id: number, version: number): P
     const now = new Date()
     await tx
       .update(journalStories)
-      .set({ published: verdict.value, draft: null, status: 'published', storyDate: verdict.value.date, version: next, updatedAt: now, updatedBy: actor.id, publishedAt: row.publishedAt ?? now, publishedBy: actor.id, ...NOT_SCHEDULED })
+      .set({ published: verdict.value, draft: null, status: 'published', storyDate: verdict.value.date, version: next, updatedAt: now, updatedBy: actor.id, publishedAt: now, publishedBy: actor.id, ...NOT_SCHEDULED })
       .where(eq(journalStories.id, id))
     await addRevision(tx, { kind: 'story', ref: String(id), version: next, snapshot: verdict.value, state: 'published', staffId: actor.id })
     await recordAction(tx, actor, 'story.published', 'story', row.slug, { id, version: next, changed: changedPaths(row.published, verdict.value) })
@@ -346,7 +352,11 @@ export async function restoreStory(actor: Actor, id: number, revisionId: number,
   if (no) return refused(no)
   const revision = await revisionById('story', String(id), revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
-  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false }, (await storyRow(id))?.published)
+  const current = await storyRow(id)
+  if (!current) return refused(GONE_MESSAGE)
+  const newer = await conflictFor(db, current, version)
+  if (newer) return newer
+  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)

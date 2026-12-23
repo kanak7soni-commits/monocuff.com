@@ -64,20 +64,20 @@ export interface MenusEditorProps {
 /** "Link 3", or "Link 3 (hidden)": a row's name says when the shop does not show it. */
 const rowName = (item: SiteMenuLink, i: number) => `Link ${i + 1}${item.show === 'hidden' ? ' (hidden)' : ''}`
 
-/** What staff call each part of the form, for the house-style notes ("Menu, link 3: text"). */
+/** What staff call each part of the form, for the points to check ("Menu, link 3, text"). */
 function labelFor(path: string): string {
   const parts = path.split('.')
   const n = (i: number) => Number(parts[i]) + 1
   const what = parts.at(-1) === 'href' ? 'address' : parts.at(-1) === 'label' ? 'text' : ''
-  if (parts[0] === 'nav' && parts[3] === 'panel') return `Menu, link ${n(2)}: panel`
-  if (parts[0] === 'nav') return `Menu, link ${n(2)}${what ? `: ${what}` : ''}`
-  if (parts[0] === 'menuLinks') return `Phone menu, link ${n(1)}${what ? `: ${what}` : ''}`
+  if (parts[0] === 'nav' && parts[3] === 'panel') return `Menu, link ${n(2)}, panel`
+  if (parts[0] === 'nav') return `Menu, link ${n(2)}${what ? `, ${what}` : ''}`
+  if (parts[0] === 'menuLinks') return `Phone menu, link ${n(1)}${what ? `, ${what}` : ''}`
   if (parts[0] === 'popularSearches') return `Popular search ${n(1)}`
   if (path === 'footer.newsletter.title') return 'Newsletter heading'
   if (path === 'footer.newsletter.text') return 'Newsletter text'
   if (path === 'footer.acceptedPaymentsSentence') return 'Payment methods text'
   if (path === 'footer.regionLine') return 'Delivery and price note'
-  if (parts[0] === 'footer' && parts[1] === 'columns') return parts[3] === 'links' ? `Footer column ${n(2)}, link ${n(4)}${what ? `: ${what}` : ''}` : `Footer column ${n(2)}: heading`
+  if (parts[0] === 'footer' && parts[1] === 'columns') return parts[3] === 'links' ? `Footer column ${n(2)}, link ${n(4)}${what ? `, ${what}` : ''}` : `Footer column ${n(2)}, heading`
   return path
 }
 

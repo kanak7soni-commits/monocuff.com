@@ -3,7 +3,7 @@ import { Notice } from '@/ui/Notice'
 import styles from './CopyNotes.module.css'
 
 export interface CopyNotesProps {
-  /** House-style notes (checkCopy(...).notes, or a save's `notes`): kept or changed as the editor sees fit. */
+  /** Points to check (checkCopy(...).notes, or a save's `notes`): kept or changed as the editor sees fit. */
   notes: readonly CopyIssue[]
   /**
    * Problems that stop saving, when they are not shown beside a field of their own (a list's rows
@@ -21,10 +21,10 @@ const fallbackLabel = (path: string) => {
 }
 
 /**
- * What the checks found in the words (CONTENT.md, Checks before saving): problems that stop saving,
- * in red and announced, and house-style notes (DESIGN.md §13: exclamation marks, [brackets],
- * words joined with a dot, words that describe the screen, the glossary, spelling) that the editor
- * may keep. Each says which field it is about. Nothing is shown when there is nothing to say.
+ * What the checks found (CONTENT.md, Checks before saving): problems that stop saving, in red and
+ * announced, and points to check that the editor may keep: the house style (DESIGN.md §13: exclamation
+ * marks, [brackets], words joined with a dot, words that describe the screen, the glossary, spelling),
+ * and a product, story, category or page named here that is not in the shop now. Each says which field it is about. Nothing is shown when there is nothing to say.
  */
 export function CopyNotes({ notes, problems = [], labelFor = fallbackLabel, className }: CopyNotesProps) {
   if (!notes.length && !problems.length) return null
@@ -43,7 +43,7 @@ export function CopyNotes({ notes, problems = [], labelFor = fallbackLabel, clas
       ) : null}
       {notes.length ? (
         <div aria-live="polite">
-          <Notice tone="info" title={notes.length === 1 ? '1 writing suggestion.' : `${notes.length} writing suggestions.`}>
+          <Notice tone="info" title={notes.length === 1 ? '1 point to check.' : `${notes.length} points to check.`}>
             <p className={styles.lead}>You can still save without making these changes.</p>
             <ul className={styles.list}>
               {notes.map((n, i) => (

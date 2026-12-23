@@ -223,6 +223,15 @@ describe('the stored home pages and collection words', () => {
     expect(second.error?.issues[0]).toMatchObject({ path: ['lookRows', 1, 'slug'], message: 'This collection already has a Shop the look section.' })
   })
 
+  it('say what stands beside Shop by category while the product chosen for it is not in the shop', () => {
+    const home = homeDocumentSchema.parse(startingDocument('home.men'))
+    const { slug } = home.categoryFeature
+    const noteWith = (context: Partial<Parameters<typeof checkCopy>[1]>) =>
+      checkCopy(homeFields(home), { facts: startingFacts, ...context }).notes.filter((note) => note.path === 'categoryFeature.slug').map((note) => note.message)
+    expect(noteWith({ offShop: new Map([[slug, 'The Linen Shirt']]) })).toEqual(['The Linen Shirt is not in the shop. Until it is published, the newest product in the first category is shown.'])
+    expect(noteWith({ sitePaths: { paths: [], missing: new Set([`/products/${slug}`]) } })).toEqual(['The linen shirt is not in the catalogue, so the newest product in the first category is shown. Choose another product.'])
+  })
+
   it('check the journal band’s stories against the journal, by name', () => {
     const home = { ...startingDocument('home.women'), journal: ['caring-for-cotton-and-linen', 'not-a-story'] }
     const report = checkCopy(homeFields(homeDocumentSchema.parse(home)), { facts: startingFacts, sitePaths: { paths: ['/journal/caring-for-cotton-and-linen'] } })
@@ -598,7 +607,7 @@ describe('a collection’s editor', () => {
     expect(collectionFieldLabel('lookRows.0.image.alt')).toBe('Description of the photograph')
     expect(collectionFieldLabel('lookRows.0')).toBe('Shop the look')
     // A label already written for staff (another collection's problem) stays as it is.
-    expect(collectionFieldLabel('Shop the look: Linen shirts')).toBe('Shop the look: Linen shirts')
+    expect(collectionFieldLabel('Shop the look, Linen shirts')).toBe('Shop the look, Linen shirts')
   })
 })
 

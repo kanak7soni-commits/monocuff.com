@@ -39,8 +39,8 @@ const SIDE = 'men'
 
 /**
  * Add a category: its name, its address (worked out from the name until it is typed over, checked
- * as it is typed: the form, New in, Sale and All products, an address a category has), a sentence about it, Add
- * to the menu, and whether it shows on the shop at once. Adding opens its screen.
+ * as it is typed: the form, New in, Sale and All products, an address a category has), a sentence about it, what
+ * one of its items is called, Add to the menu, and whether it shows on the shop at once. Adding opens its screen.
  */
 export function NewCategoryForm({ taken }: NewCategoryFormProps) {
   const router = useRouter()
@@ -94,6 +94,15 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
           </Field>
           <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection heading unless an introduction is added in Site, Collections. Up to 200 characters." error={form.errors.description}>
             {(p) => <TextInput {...p} name="description" value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} />}
+          </Field>
+          <Field
+            id={`${id}-itemName`}
+            label="Product type"
+            optional
+            hint={`What one item is called, for example Shirt or Kurta. Customers see it in Product details, the size guide and delivery information. Leave blank to use ${garmentWord(address, 'shirt')}.`}
+            error={form.errors.itemName}
+          >
+            {(p) => <TextInput {...p} name="itemName" maxLength={30} autoComplete="off" />}
           </Field>
         </div>
 
@@ -168,7 +177,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, introduced,
           </Field>
           <Field
             key={`type-${doc.loaded}`}
-            id={`${id}-itemName`}
+            id="category-product-type"
             label="Product type"
             optional
             hint={`Used in the size guide, delivery information and Product details, for example Shirt or Kurta. Leave blank to use ${garmentWord(stored.slug, start.sizeSystem)}.`}

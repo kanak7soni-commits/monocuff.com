@@ -37,13 +37,15 @@ export default function ProvidersPage() {
 
 /** What a channel without a provider means for customers. */
 const WITHOUT: Record<MessageChannel, string> = {
-  email: 'Order confirmations and other emails are saved in Messages and are not sent.',
-  sms: 'Until it is connected, customers sign in with a code sent to their email address, and order updates are sent by email only.',
+  email: 'Sign-in codes, order confirmations and other emails are saved in Messages and are not sent.',
+  sms: 'Sign-in codes and order updates by SMS are saved in Messages and are not sent.',
   whatsapp: 'Order updates by WhatsApp are saved in Messages and are not sent.',
 }
+/** SMS without a provider while emails are sent: they take its place. */
+const BY_EMAIL_INSTEAD = 'Until it is connected, customers sign in with a code sent to their email address, and order updates are sent by email only.'
 
-function describe({ channel, provider, name, from, replyTo }: ChannelStatus): string {
-  if (!provider) return WITHOUT[channel]
+function describe({ channel, provider, name, from, replyTo }: ChannelStatus, emailConnected: boolean): string {
+  if (!provider) return channel === 'sms' && emailConnected ? BY_EMAIL_INSTEAD : WITHOUT[channel]
   return from ? `Sent by ${provider} from ${name}, ${from}. Replies go to ${replyTo}.` : `Sent by ${provider}.`
 }
 
@@ -55,7 +57,7 @@ async function Providers() {
   return (
     <>
       <AdminSection title="Connections">
-        <KeyValue items={channels.map((c) => ({ label: CHANNEL_LABELS[c.channel], value: c.provider ? 'Connected' : 'Not connected', hint: describe(c) }))} />
+        <KeyValue items={channels.map((c) => ({ label: CHANNEL_LABELS[c.channel], value: c.provider ? 'Connected' : 'Not connected', hint: describe(c, connected('email')) }))} />
         {connected('email') && can(staff.role, 'messages.send') ? (
           <div className={styles.test}>
             <ActionButton label="Send a test email" pendingLabel="Sending" action={sendTestEmailAction} hidden={{}} variant="secondary" />
@@ -71,10 +73,10 @@ async function Providers() {
             </li>
             <li>Under API keys, create a key with the permission “Sending access”.</li>
             <li>
-              In the hosting’s environment variables (on Vercel: Settings, Environment Variables), set <code>MESSAGE_PROVIDER</code> to <code>resend</code>, <code>RESEND_API_KEY</code> to the key and{' '}
-              <code>EMAIL_FROM</code> to the address emails should come from, such as orders@{domain}.
+              Ask a developer to set these environment variables in the shop’s hosting (on Vercel: Settings, Environment Variables), then deploy the shop again: <code>MESSAGE_PROVIDER</code> as{' '}
+              <code>resend</code>, <code>RESEND_API_KEY</code> as the key, and <code>EMAIL_FROM</code> as the address emails should come from, such as orders@{domain}.
             </li>
-            <li>Deploy the shop again, then return to this page and send a test email.</li>
+            <li>Return to this page and send a test email.</li>
           </ol>
         </AdminSection>
       ) : null}

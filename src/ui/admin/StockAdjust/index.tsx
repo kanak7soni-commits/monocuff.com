@@ -35,8 +35,8 @@ export interface StockAdjustProps {
   variant?: 'disclosure' | 'open'
 }
 
-function pieces(n: number) {
-  return `${n.toLocaleString('en-IN')} ${n === 1 ? 'piece' : 'pieces'}`
+function items(n: number) {
+  return `${n.toLocaleString('en-IN')} ${n === 1 ? 'item' : 'items'}`
 }
 
 /**
@@ -90,12 +90,12 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
           ? `The stock is already ${stock.toLocaleString('en-IN')}.`
           : toPack.quantity
             ? null
-            : `Current stock: ${pieces(stock)}.`
+            : `Current stock: ${items(stock)}.`
         : null
       : after < 0
         ? stock <= 0
           ? 'This size is out of stock.'
-          : `Only ${pieces(stock)} in stock.`
+          : `Only ${stock.toLocaleString('en-IN')} in stock.`
         : `Stock will change from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
             after > 0 && waiting > 0
               ? ` A message will be queued for ${waiting === 1 ? '1 customer' : `${waiting} customers`}${inShop ? '' : ' once the product is published'}.`

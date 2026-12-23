@@ -102,7 +102,7 @@ test('the announcement: changed in the office, seen on the shop at once, never w
 
   await signIn(page, 'manager', '/admin/site/announcement')
   await expect(page.getByRole('heading', { level: 1, name: 'Announcement' })).toBeVisible()
-  await expect(page.getByText('The announcement bar at the top of every page, every day or for certain days.')).toBeVisible()
+  await expect(page.getByText('The announcement bar at the top of the shop’s pages, every day or for certain days.')).toBeVisible()
   await expect(page.getByRole('link', { name: /View in shop/ })).toHaveAttribute('href', '/')
 
   await usual(page).getByLabel('Full text').fill(changed.text)

@@ -235,7 +235,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `linkedPlaces()` (every address at once, for lists), `whereProductShown(slug)`, `whereStoryChosen(slug)` (the home page's journal section), `photographUsage()`, `placesSentence(places)` |
 | Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { before, copy, factsAllowed })` (schema, facts, copy checks; problems by field path; a link, product, story or category that `before`, the published value, already names and that is not in the shop is a note and never a problem: `missingIn` in src/lib/site/copy-checks.ts), `checkForDraft` (what an unfinished draft may not hold), `linkChoices()` (everything a link can open, by name and group, marked when it is hidden or not published), `sitePathIndex()` (the same as addresses), `shopProductSlugs()`, `offShopProducts()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext(published?)` (facts with values now, `linkChoices`, and what the published words name that has no page, marked `missing`, so the editor’s own checks agree with the server’s), `loadDocumentEditor(key)` (document, history, context) |
-| Pickers (`products.ts`) | `searchShopProducts(q, from)` (twenty from there, with how many there are), `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
+| Pickers (`products.ts`) | `searchShopProducts(q, from)` (twenty from there, with how many there are), `pickedProducts(slugs)` (names, prices and photographs for ProductPicker). A list that knows a product only by its address (`productNamed` in src/ui/admin/ProductPicker/named.ts) has it looked up with `namedProductsAction(slugs)`; one left out of the answer is not in the catalogue |
 | Screens (`overview.ts`) | `lastChange(section)`, `lastChanges(sections)`, `SECTION_SOURCES` |
 
 **Histories and what was removed**: `revisionsOf` marks the versions that hold the words in the shop
@@ -248,7 +248,10 @@ draft (`removed.ts`), are the Removed list at the end of Pages and Journal.
 
 **Versions and conflicts**: every form carries the version it was opened at. Saving over a newer
 version is refused, with who saved and when: "Priya Nair saved this at 3:40 pm. Open the latest
-version to see their changes." (`conflict: true`; the editor shows `ConflictNotice`). Restoring an
+version to see their changes." (`conflict: true`; the editor shows `ConflictNotice`). A save, a publish
+and a restore look at this before anything else, so that the second of two people reads who saved first
+and never that a link they did not touch is wrong; they look again inside the transaction, for two saves
+at the same moment. Restoring an
 old version saves it again as a new version (published at once for documents without drafts, as the
 draft otherwise), after checking it again (a page it links to may have gone).
 
@@ -998,7 +1001,7 @@ the tags and path lists):
 | Function | Permission | What it does |
 |---|---|---|
 | `listOfficeCategories()`, `getOfficeCategory(id)`, `categoryLinks(category)`, `linksOfCategories(categories)` | content.view | Every category by side and order, with its products (any status) and items on sale; where its collection is linked from |
-| `addCategory(actor, input)` | content.edit | Name, address (`categoryAddressProblem`: its form, New in and Sale, an address the side has, hidden ones included; one addition at a time), description, shown or hidden; "Add to the menu" saves the side's menu through the engine (`settings.menus`, versioned and audited; `menuWithCategory` puts it after the side's last category link). Expires `catalog`, `site:categories`, the proxy's `collections` |
+| `addCategory(actor, input)` | content.edit | Name, address (`categoryAddressProblem`: its form, New in and Sale, an address the side has, hidden ones included; one addition at a time), description, what one item is called (`itemName`), shown or hidden; the words the collections still hold for that address, those of the starting content, are removed (`wordsWithout`), so the owner's description is shown; "Add to the menu" saves the side's menu through the engine (`settings.menus`, versioned and audited; `menuWithCategory` puts it after the side's last category link). Expires `catalog`, `site:categories`, the proxy's `collections` |
 | `updateCategory(actor, id, input, newProduct, version)` | content.edit | Rename, describe, search words, what one item is called (`item_name`, read by `itemWord()` in src/lib/product-page.ts), and what a new product in it starts with (`new_product`, read by `newProductValues()` in src/lib/admin-products.ts; null leaves it); a menu link that read the old name follows; a stale form is refused with who saved |
 | `setCategoryHidden(actor, id, hidden)` | content.edit | Hide or show (no version: pressing twice does no harm) |
 | `addCategoryLink(actor, id, 'menu' \| 'footer')` | content.edit | Ready for the shop: adds its link to the menu (`menuWithCategory`) or the footer (`footerWithLink`: beside its other collections, else in a column named Shop, first), once; through `addMenuLink` |
@@ -1013,7 +1016,7 @@ the tags and path lists):
 
 **Actions** (each checks the permission, then the function checks again; results are `SiteResult`
 or `AdminResult`): src/app/actions/admin/site/categories.ts `addCategoryAction` (`side`, `name`,
-`slug`, `description`, `shown`, `addToMenu`; the result carries `id` and `path`),
+`slug`, `description`, `itemName`, `shown`, `addToMenu`; the result carries `id` and `path`),
 `updateCategoryAction`, `setCategoryHiddenAction`, `moveCategoryAction`, `removeCategoryAction`;
 src/app/actions/admin/site/fabrics.ts `addFabricAction` (`value` as JSON with `slug`),
 `updateFabricAction`, `moveFabricAction`, `removeFabricAction`; src/app/actions/admin/newsletter.ts
@@ -1029,7 +1032,7 @@ download in the audit log.
 | Screen | Who | What it holds |
 |---|---|---|
 | `/admin/categories` | everyone reads; managers and owners change | The categories (the men's), each with its address, whether it is visible and its items, Up and Down; Add category |
-| `/admin/categories/new` | managers and owners | Name, address (created from the name, checked as typed, fixed once added), description, "Show in the shop", "Add to the menu"; every category is the men's |
+| `/admin/categories/new` | managers and owners | Name, address (created from the name, checked as typed, fixed once added), description, product type (what one item is called), "Show in the shop", "Add to the menu"; every category is the men's |
 | `/admin/categories/[id]` | as above | Name and description (Save in the bar, conflict notice); the address; Visibility (Hide from the shop, asked first, saying what happens and which pages link to it in their words; Show in the shop; while it is hidden, a note naming the pages, stories and home page whose words still link to it, each linked to its editor, as those links are not shown until the category is); its products, linked to Products filtered by it; Remove (asked first; or why not, with the link to move its products); its changes. The product editor's category list and the Products filter mark a hidden category “(hidden from the shop)” (`productFormOptions()` carries `hidden`). |
 | `/admin/fabrics`, `/admin/fabrics/new`, `/admin/fabrics/[id]` | as above | The list with swatches and Up and Down; `FabricEditor`: name and address, origin, weight, description, used for, the swatch (`PhotoPicker`, upload in place) with its description, "Replacement text"; the products made in it; Remove (asked first, or why not); its changes |
 | `/admin/size-guide` | as above | `SizeChartsEditor`: each chart a table (on phones each size a group of labelled cells), a size added, moved or removed (Undo), measurements of the shop's own added, named, measured in cm or in, removed (Undo); every cell checked as it is left, the problem beside it; versions with Restore |

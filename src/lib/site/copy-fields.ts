@@ -164,7 +164,7 @@ const written = (path: string, text: string | undefined): CopyField[] => (text ?
 /** The picture beside Shop by category: the product, or the photograph with its words and link; only the one in use is checked. */
 function categoryPictureFields(feature: HomeDocument['categoryFeature']): CopyField[] {
   if (feature.show === 'none') return []
-  if (feature.show !== 'photo') return [{ path: 'categoryFeature.slug', text: feature.slug, kind: 'product' }]
+  if (feature.show !== 'photo') return [{ path: 'categoryFeature.slug', text: feature.slug, kind: 'product', instead: 'the newest product in the first category is shown' }]
   return [
     ...(feature.photo ? photoFields(feature.photo, 'categoryFeature.photo') : []),
     ...written('categoryFeature.caption', feature.caption),

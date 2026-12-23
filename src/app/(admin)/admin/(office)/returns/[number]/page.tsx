@@ -161,7 +161,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             ) : null}
             {exchanges.length && ret.exchangeAt === 'after' && waiting ? (
               <Notice tone="info" className={styles.notice} title="New size sent separately.">
-                Use Send the new size once {ret.sentBy === 'customer' ? 'the parcel has been received' : 'the courier has collected the return'}. Stock is deducted then.
+                When {ret.sentBy === 'customer' ? 'the parcel has been received' : 'the courier has collected the return'}, choose “Send the new size”. Stock is deducted then.
               </Notice>
             ) : null}
             {exchanges.length && waiting && ret.exchangeAt === 'pickup' ? (

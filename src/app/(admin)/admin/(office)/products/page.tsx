@@ -201,7 +201,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
         }
       />
       </BulkActions>
-      {total ? <DownloadProducts label={active ? 'Download these products as CSV' : 'Download all products as CSV'} filters={{ q, category: categoryId, status, stock, 'new-in': newIn }} /> : null}
+      {total ? <DownloadProducts label={active ? 'Download these products as a spreadsheet' : 'Download all products as a spreadsheet'} filters={{ q, category: categoryId, status, stock, 'new-in': newIn }} /> : null}
       <Pagination page={page} pageSize={PRODUCTS_PAGE_SIZE} total={total} path={PATH} params={params} noun={['product', 'products']} />
     </>
   )

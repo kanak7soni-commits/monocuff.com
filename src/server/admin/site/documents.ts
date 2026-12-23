@@ -112,8 +112,11 @@ export async function readDocument<K extends DocumentKey>(key: K): Promise<Edita
   return { key, label: definition.label, changes: definition.changes, shopHref: definition.shopHref, drafts: definition.drafts, value, published, info }
 }
 
-/** What is in the shop now, for the checks of a change to it: what it links to already never stops the change. */
-const publishedNow = async (key: DocumentKey): Promise<unknown> => (await documentRow(key))?.published ?? startingDocument(key)
+/** What a change is checked against: what is in the shop now, whose links never stop the change, and the refusal when a colleague saved since `version`. */
+async function storedNow(key: DocumentKey, version: number): Promise<{ before: unknown; conflict: SiteFailure | null }> {
+  const row = await documentRow(key)
+  return { before: row?.published ?? startingDocument(key), conflict: row ? await conflictFor(db, row, version) : null }
+}
 
 /** The tags and path lists a change to a document expires. */
 function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
@@ -178,7 +181,9 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
   const live = publish || !definition.drafts
   const late = timeRefusal(at)
   if (late) return late
-  const verdict = await checkFor({ publish: live, at }, definition.schema, input, { copy: definition.copy, factsAllowed: definition.facts, before: await publishedNow(key) })
+  const { before, conflict: newer } = await storedNow(key, version)
+  if (newer) return newer
+  const verdict = await checkFor({ publish: live, at }, definition.schema, input, { copy: definition.copy, factsAllowed: definition.facts, before })
   if (!verdict.ok) return verdict
   const refusal = documentRefusal(key, verdict.value)
   if (refusal) return refusal
@@ -341,9 +346,11 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   const definition = documentDefinition(key)
   const revision = await revisionById('document', key, revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
+  const { before, conflict: newer } = await storedNow(key, version)
+  if (newer) return newer
   const snapshot = await withAddressesNow(key === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
   const live = !definition.drafts
-  const verdict = await checkFor({ publish: live }, definition.schema, snapshot, { copy: definition.copy, factsAllowed: definition.facts, before: await publishedNow(key) })
+  const verdict = await checkFor({ publish: live }, definition.schema, snapshot, { copy: definition.copy, factsAllowed: definition.facts, before })
   if (!verdict.ok) {
     return { ...verdict, message: 'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.' }
   }

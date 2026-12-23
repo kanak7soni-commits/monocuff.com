@@ -3,6 +3,8 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { addCategoryLinkAction } from '@/app/actions/admin/site/categories'
 import { countLabel } from '@/lib/admin-format'
+import { newProductValues } from '@/lib/admin-products'
+import { itemWord } from '@/lib/product-page'
 import type { OfficeCategory } from '@/server/admin/site/categories'
 import type { MenuLinks } from '@/server/admin/site/menu-links'
 import type { PickedProduct } from '@/server/admin/site/products'
@@ -48,8 +50,19 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
     if (menus.lists.includes(list)) return { done: false, says: `Its link in ${list} is hidden.${optional}` }
     return { done: false, says: `Not in ${list}.${optional}`, add }
   }
+  // What customers read each item is: a word nobody chose is right only for shirts.
+  const type = itemWord(undefined, category, newProductValues(category).sizeSystem)
+  const typed = category.itemName !== null || /shirt/i.test(category.name)
+  const typeShown = `Customers see “${type}” in Product details, the size guide and delivery information.`
   const beside = menus.shown.includes('the menu') ? 'is shown beside the category in the menu' : 'will be shown beside the category once it is in the menu'
   const points: Point[] = [
+    {
+      name: 'Product type',
+      done: typed,
+      says: typed ? typeShown : `${typeShown} ${type === 'Shirt' ? 'Enter another product type if these are not shirts.' : 'Enter the product type, for example Trousers.'}`,
+      // The field in this page's form (../CategoryForm.tsx).
+      screen: { label: 'Edit the product type', href: '#category-product-type' },
+    },
     { name: 'Introduction', done: introduction !== null, says: introduction ?? 'A sentence or two at the top of its page.', screen: { label: 'Edit the introduction', href: editor } },
     {
       name: 'Products',

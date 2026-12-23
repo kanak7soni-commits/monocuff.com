@@ -6,11 +6,14 @@ import { asBrowser, newBrowser } from './setup'
 import BagPage from '@/app/(shop)/bag/page'
 import FabricPage from '@/app/(shop)/fabrics/[slug]/page'
 import { PAGE_SIZE } from '@/lib/listing'
-import { searchShopProducts } from '@/server/admin/site/products'
+import { namedProductsAction } from '@/app/actions/admin/site/products'
+import { signInStaff } from '@/server/admin/auth'
+import { pickedProducts, searchShopProducts } from '@/server/admin/site/products'
 import { getFabrics } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { productColours, productImages, products, variants } from '@/server/db/schema'
 import { addToWishlist } from '@/server/wishlist'
+import { productNamed } from '@/ui/admin/ProductPicker/named'
 
 /* A shop of more than two hundred products: a fabric's page says how many are made in it and leads to every one, the bag knows each one saved, and the office's product picker finds them all. Against a real database. */
 
@@ -120,5 +123,19 @@ describe('the search of the office’s product picker', () => {
     expect(new Set(found).size).toBe(ADDED + 1)
     expect(found.at(-1)).toBe('denim-shirt-1')
     expect(await searchShopProducts('no such product')).toEqual({ products: [], total: 0 })
+  })
+
+  it('looks up the products a list knows only by address, and leaves out one that is not in the catalogue', async () => {
+    const known = productNamed('the-oxford-shirt', { 'the-oxford-shirt': (await pickedProducts(['the-oxford-shirt']))[0]! })
+    expect(known).toMatchObject({ name: 'The Oxford Shirt', inShop: true })
+    expect(known).not.toHaveProperty('known')
+    // Its name is read from its address, and it has no price to show.
+    expect(productNamed('the-khadi-kurta', {})).toMatchObject({ slug: 'the-khadi-kurta', name: 'The khadi kurta', inShop: false, known: false })
+
+    expect(await asBrowser(newBrowser(), () => namedProductsAction(['the-oxford-shirt']))).toMatchObject({ ok: false })
+    const neha = newBrowser()
+    expect(await asBrowser(neha, () => signInStaff('neha@stitchford.com', 'stitchford-office-2026'))).toMatchObject({ ok: true })
+    const answer = await asBrowser(neha, () => namedProductsAction(['the-khadi-kurta', 'the-oxford-shirt']))
+    expect(answer.ok && answer.products.map((product) => product.name)).toEqual(['The Oxford Shirt'])
   })
 })

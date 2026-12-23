@@ -406,7 +406,7 @@ const AFTER_SHOP = 'Customers who bought it can still return it, or exchange it 
 
 /** Where the site shows the product or links to it, said before it leaves the shop. */
 function ShownIn({ places }: { places: readonly Place[] }) {
-  return <LinkedFrom places={places}>The shop will leave the product out of these, and show links to it in a text as plain words, until you publish it again.</LinkedFrom>
+  return <LinkedFrom places={places}>Until you publish it again, the product is left out of these places. Where a text links to it, the words stay without the link.</LinkedFrom>
 }
 
 /* ───────────────────────── Sizes and stock ───────────────────────── */

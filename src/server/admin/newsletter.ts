@@ -126,9 +126,9 @@ export async function recordLeavers(actor: Actor, raw: string): Promise<AdminRes
   return db.transaction(async (tx) => {
     let left = 0
     for (const email of emails) if (await leaveNewsletter(tx, email)) left += 1
-    if (!left) return beside(emails.length === 1 ? 'This address does not receive the newsletter.' : 'None of these addresses receive the newsletter.')
+    if (!left) return beside(emails.length === 1 ? 'This address is not subscribed.' : 'None of these addresses are subscribed.')
     await recordAction(tx, actor, 'subscriber.left', 'subscriber', emails.length === 1 ? maskedEmail(emails[0]!) : 'list', emails.length === 1 ? {} : { count: left })
     const others = emails.length - left
-    return { ok: true, message: `${left} ${left === 1 ? 'address' : 'addresses'} marked as unsubscribed.${others ? ` ${others} did not receive the newsletter.` : ''}` }
+    return { ok: true, message: `${left} ${left === 1 ? 'address' : 'addresses'} marked as unsubscribed.${others ? ` ${others} ${others === 1 ? 'was' : 'were'} not subscribed.` : ''}` }
   })
 }

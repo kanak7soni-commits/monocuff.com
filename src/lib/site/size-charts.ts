@@ -108,9 +108,9 @@ export const EXTRA_MEASUREMENTS_MAX = 3
 /** A measurement staff added to a chart: its name ("Collar") and whether it is in centimetres or inches. */
 export const extraColumnSchema = z.object({
   label: z
-    .string({ error: 'Enter a name, for example Collar.' })
+    .string({ error: 'Enter a name, for example Hem width.' })
     .trim()
-    .min(1, 'Enter a name, for example Collar.')
+    .min(1, 'Enter a name, for example Hem width.')
     .max(24, 'Use up to 24 characters for the name.')
     .refine((value) => !/[\r\n()]/.test(value), 'The name cannot contain brackets or line breaks. The unit is added automatically.'),
   unit: z.enum(['cm', 'in'], { error: 'Choose centimetres or inches.' }),

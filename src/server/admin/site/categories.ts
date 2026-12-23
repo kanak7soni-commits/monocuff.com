@@ -210,7 +210,9 @@ export function wordsWithout(words: CollectionsDocument, { side, slug }: { side:
 /**
  * Adds a category (always for men): its name, address (checked: the form, New in, Sale and All products, an
  * address a category has, hidden ones included) and description; shown on the shop at once or kept
- * hidden; with "Add to the menu", a link in the menu. Its collection answers at once.
+ * hidden; with "Add to the menu", a link in the menu. Its collection answers at once, with these words
+ * alone: any starting introduction, picture or Shop the look for the address goes, since the owner did
+ * not write it (a shop that began empty still holds those of the starting categories).
  */
 export async function addCategory(actor: Actor, input: unknown): Promise<SiteResult<{ id?: number; path?: string }>> {
   const denied = permitted(actor)
@@ -230,7 +232,7 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
     const [{ last } = { last: 0 }] = await tx.select({ last: sql<number>`coalesce(max(${categories.sort}), 0)::int` }).from(categories)
     const [row] = await tx
       .insert(categories)
-      .values({ side: value.side, slug: value.slug, name: value.name, description: value.description, hidden: value.hidden, sort: last + 1, version: 1, updatedAt: new Date(), updatedBy: actor.id })
+      .values({ side: value.side, slug: value.slug, name: value.name, description: value.description, itemName: value.itemName, hidden: value.hidden, sort: last + 1, version: 1, updatedAt: new Date(), updatedBy: actor.id })
       .returning({ id: categories.id })
     await recordAction(tx, actor, 'category.created', 'category', row!.id, { side: value.side, slug: value.slug, name: value.name, hidden: value.hidden, addToMenu: value.addToMenu })
     const path = `/${value.side}/${value.slug}`
@@ -244,6 +246,7 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
     }
   })
   if (!result.ok) return result
+  await amendDocument(actor, 'collections', (words) => wordsWithout(words, value))
   expireCollections()
 
   if (value.addToMenu && result.path) {

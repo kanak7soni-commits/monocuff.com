@@ -200,7 +200,7 @@ export const TOLD = {
     notServedMessage: text('Message for PIN codes not served'),
     pinCodes: list('PIN codes added', (row) => String(row.pin), { town: text('town or city'), state: { label: 'state', read: (v) => stateByCode(String(v))?.name ?? words(v) } }),
     couriers: list('Couriers', (row) => String(row.name), { trackingUrl: text('tracking address'), on: onOff('offered') }),
-    deliveryCode: choice('Delivery code', { none: 'No code', courier: 'The courier’s own', shop: 'Made by the shop' }),
+    deliveryCode: choice('Delivery code', { none: 'Not used', courier: 'Provided by the courier', shop: 'Provided by the shop' }),
   },
   'settings.status': {
     mode: choice('The shop is', MODES),

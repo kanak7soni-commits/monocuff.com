@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Browser, type Page } from './base'
+import { expect, test, tick, type Browser, type Page } from './base'
 import postgres from 'postgres'
 import { OXFORD_SHIRTS } from './fixtures'
 import { interactive } from './helpers'
@@ -225,6 +225,41 @@ test('a category: added with its menu link, given a product, open on the shop, h
   await expect(page).toHaveURL(/\/admin\/categories$/)
   expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
   await shop.close()
+})
+
+test('a category of another kind of clothing: what one item is called is asked when it is added, and named missing until it is entered', async ({ page }, testInfo) => {
+  const add = async (name: string, type: string) => {
+    await page.goto('/admin/categories/new')
+    await page.getByRole('textbox', { name: 'Name' }).fill(name)
+    await page.getByRole('textbox', { name: 'Web address' }).fill(`e2e-${name.toLowerCase()}-${testInfo.project.name}`)
+    await page.getByRole('textbox', { name: /^Product type/ }).fill(type)
+    // Hidden from the start, so the shop is as it was. The box is drawn over the field by its label.
+    for (const box of [/Add to the menu/, /Show in the shop/]) await tick(page.getByRole('checkbox', { name: box }), false)
+    await page.getByRole('button', { name: 'Add category' }).click()
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  }
+  const point = page.getByRole('region', { name: 'Ready for the shop' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name: /^Product type/ }) })
+  const field = page.getByRole('textbox', { name: /^Product type/ })
+  await signIn(page, 'manager', '/admin/categories')
+  try {
+    await add('Kurtas', 'kurta')
+    await expect(field).toHaveValue('Kurta')
+    await expect(point.getByRole('heading')).toHaveText('Product type: done')
+    await expect(point).toContainText('Customers see “Kurta” in Product details, the size guide and delivery information.')
+
+    // Without one, customers would read "Shirt": the page says so, and leads to the field.
+    await add('Waistcoats', '')
+    await expect(point.getByRole('heading')).toHaveText('Product type: missing')
+    await expect(point).toContainText('Customers see “Shirt” in Product details, the size guide and delivery information. Enter another product type if these are not shirts.')
+    await point.getByRole('link', { name: 'Edit the product type' }).click()
+    await expect(field).toBeInViewport()
+    await field.fill('Waistcoat')
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(toast(page, /^Waistcoats saved\./)).toBeVisible()
+    await expect(point.getByRole('heading')).toHaveText('Product type: done')
+  } finally {
+    await db`delete from categories where slug like 'e2e-%'`
+  }
 })
 
 test('a fabric: added with a swatch from the library, on /fabrics and its own page, then removed (404)', async ({ page, browser }, testInfo) => {
@@ -453,7 +488,7 @@ test('the newsletter list is downloaded as a spreadsheet, safe to open', async (
   await page.getByRole('searchbox', { name: 'Email address' }).fill('e2e.example.in')
   await page.getByRole('button', { name: 'Apply filters' }).click()
   await expect(page.getByRole('cell', { name: `meera.${who}@e2e.example.in` }).or(page.getByText(`meera.${who}@e2e.example.in`)).first()).toBeVisible()
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download filtered list as CSV/ }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download filtered list as a spreadsheet/ }).click()])
   expect(download.suggestedFilename()).toMatch(/^newsletter-subscribers-\d{4}-\d{2}-\d{2}\.csv$/)
   const text = readFileSync((await download.path())!, 'utf8').replace(/^﻿/, '')
   const lines = text.split('\r\n')

@@ -102,14 +102,14 @@ function partLabel(path: string): string {
   return `${names[parts[0]!] ?? 'Section'}${side}`
 }
 
-/** What a field of the sections is called outside their editor ("Section 2, Photograph: description of the photograph"), by its path ("blocks.1.alt"). */
+/** What a field of the sections is called outside their editor ("Section 2, Photograph, description of the photograph"), by its path ("blocks.1.alt"). */
 export function sectionFieldLabel(blocks: readonly Block[], path: string, name = 'blocks'): string | null {
   const [, index, rest = ''] = new RegExp(`^${name}\\.(\\d+)(?:\\.(.+))?$`).exec(path) ?? []
   const block = index === undefined ? undefined : blocks[Number(index)]
   if (!block) return null
   const part = rest ? partLabel(rest) : 'Section'
   const where = `Section ${Number(index) + 1}, ${BLOCK_LABELS[block.type]}`
-  return part === 'Section' || part === 'Text' ? where : `${where}: ${part.charAt(0).toLowerCase()}${part.slice(1)}`
+  return part === 'Section' || part === 'Text' ? where : `${where}, ${part.charAt(0).toLowerCase()}${part.slice(1)}`
 }
 
 /**

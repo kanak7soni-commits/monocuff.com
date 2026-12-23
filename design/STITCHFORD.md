@@ -642,7 +642,7 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   shirts and fabric by other makers (the fit guide's has a double cuff Stitchford does not make); they
   are credited, name no product, and are replaced by photographs of Stitchford's own shirts before
   launch. When every product has its own photographs, take the sentence about illustrations out of
-  the terms (`/legal/terms`) too.
+  the terms (`/legal/terms`) and correct the one on the Credits page (`/credits`) too.
 - **For the owner's accountant:** the day a GST invoice is dated (when the order is packed); GST on the
   delivery and cash on delivery fees at the goods' rate; GST on a pack by the value of one piece; and the
   credit notes (§5): one for every refund on an invoiced order, a refund without a return included, and
@@ -991,8 +991,11 @@ rules below are the ones a builder must keep; the screens' own words say the res
   product in the shop uses it, and a chart in use cannot be removed. It opens in inches, for every size
   system except one size.
 - **A category's page** says what it still needs before customers find it, and adds its menu and footer
-  links. A category without items is left out of the menu, and Shop by category goes when nothing is
-  listed.
+  links. The first point is the product type, what one item is called: it is asked when a category is
+  added, and marked missing while customers would read "Shirt" for something else. A category without
+  items is left out of the menu, and Shop by category goes when nothing is listed.
+- **A category added at an address the starting content wrote words for** (`/men/linen-shirts` in a shop
+  that starts empty) shows the owner's own description, never those words.
 - **Fabrics** can be hidden one by one, or the whole Fabrics section at once, with every link to them. A
   knitted fabric is "made in" a place, a woven one "woven in" it. One kept off the shop by the hidden
   section, or by the hidden categories of its products, reads Hidden in the office, and showing it says
@@ -1081,6 +1084,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   so. Downloads are recorded in History.
 - **The menu** opens one group at a time. **Find a setting**, in the header of every screen, leads from the
   owner's own words to the field itself (`src/lib/office-finder.ts` lists every section; a test keeps the
-  list complete). "Google title" leads to every screen where one is edited. Policies, Delivery, and Menus and
+  list complete). "Google title" leads to every screen where one is edited, and the words read on a product
+  page ("made in India", "badge", "composition") lead to Products. Policies, Delivery, and Menus and
   footer start with links to their sections.
 - **A form waits until its page is ready** (`OfficeForm`), so nothing typed early is lost.

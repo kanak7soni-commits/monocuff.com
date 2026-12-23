@@ -80,8 +80,8 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
         {total > 0 ? (
           <DownloadLink
             href={download}
-            label={`Download ${active ? 'filtered list' : 'list'} as CSV`}
-            note={`${countLabel(total, noun, state === 'left' ? 'unsubscribed addresses' : 'subscribers')}, for a spreadsheet or mailing service. Please include each address’s unsubscribe link in every email you send.`}
+            label={`Download ${active ? 'filtered list' : 'list'} as a spreadsheet`}
+            note={`${countLabel(total, noun, state === 'left' ? 'unsubscribed addresses' : 'subscribers')}, ready for a mailing service. Please include each address’s unsubscribe link in every email you send.`}
           />
         ) : null}
         <div className={newsletterStyles.actions}>

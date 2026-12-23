@@ -257,7 +257,7 @@ export async function DeliverySection({ detail, role, now }: { detail: OrderDeta
                   ]
                 : []),
             ]}
-            empty={shipment ? 'None' : 'Not yet available'}
+            empty={shipment || order.status === 'cancelled' ? 'None' : order.status === 'delivered' ? 'Not recorded' : 'Not yet available'}
           />
         )}
         <div>
@@ -512,7 +512,7 @@ export function ReturnsSection({ detail, now }: { detail: OrderDetail; now: Date
             ),
           },
           { key: 'status', header: 'Status', phone: 'title', cell: (r) => <ReturnChip ret={r} /> },
-          { key: 'type', header: 'Type', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
+          { key: 'type', header: 'Outcome', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
           { key: 'items', header: 'Items', align: 'end', cell: (r) => <span className="num">{r.items}</span> },
           { key: 'value', header: 'Refund amount', align: 'end', cell: (r) => <Amount value={r.refundAmount} /> },
           { key: 'requested', header: 'Requested', cell: (r) => formatStamp(r.createdAt, now) },

@@ -89,6 +89,12 @@ export function pagePath(href: string): string {
   return path.length > 1 ? path.replace(/\/+$/, '') : path
 }
 
+/** The last part of an address read as words, for naming what is not there to give its name: "the-linen-shirt" → "The linen shirt". */
+export function slugInWords(slug: string): string {
+  const words = slug.replaceAll('-', ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 /** Whether a site address is one the shop answers. */
 export function isKnownSitePath(href: string, index: SitePathIndex): boolean {
   const path = pagePath(href)

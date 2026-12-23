@@ -23,7 +23,7 @@ export function CollectionRemoved({ slug, name, path, version }: { slug: string;
     >
       <p>
         The page at {path} will no longer be available, and its introduction, its Shop the look section and its links in the menus are also removed. Its products stay in the shop. This cannot be undone. To
-        take the collection off the shop temporarily, hide it instead.
+        remove the collection from the shop temporarily, hide it instead.
       </p>
     </ConfirmDialog>
   )

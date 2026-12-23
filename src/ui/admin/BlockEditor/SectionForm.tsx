@@ -14,6 +14,7 @@ import { LinkField } from '@/ui/admin/LinkField'
 import { CropPicker, type CropFrame } from '@/ui/admin/CropPicker'
 import { PhotoPicker, type PickedPhoto } from '@/ui/admin/PhotoPicker'
 import { ProductPicker, type PickedProduct } from '@/ui/admin/ProductPicker'
+import { productNamed } from '@/ui/admin/ProductPicker/named'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { SideOptions, useTools, WordsField, type WordingOption } from './parts'
 import styles from './BlockEditor.module.css'
@@ -53,8 +54,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
   const story = tools.variant === 'story'
   const err = (rest: string) => errors[rest]
   // A product no longer in the catalogue keeps its place under its address, to be taken out.
-  const productFor = (slug: string): PickedProduct =>
-    tools.products[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
+  const productFor = (slug: string): PickedProduct => productNamed(slug, tools.products)
   const collections = tools.linkChoices.flatMap((choice) => (choice.group === 'Collections' && choice.off !== 'missing' ? [{ slug: choice.href.split('/').at(-1)!, name: choiceName(choice) }] : []))
   const when = (
     <SideOptions

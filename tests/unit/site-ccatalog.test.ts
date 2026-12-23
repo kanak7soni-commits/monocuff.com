@@ -172,7 +172,7 @@ describe('the size charts', () => {
     const own = { ...base, extra: { shirts: [{ label: 'Sleeve', unit: 'cm' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [62] })) }
     expect(problems(own)['extra.shirts.0.label']).toBe('Sleeve is already a column of this chart. Choose another name.')
     const nameless = { ...base, extra: { shirts: [{ label: ' ', unit: 'cm' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [40] })) }
-    expect(problems(nameless)['extra.shirts.0.label']).toBe('Enter a name, for example Collar.')
+    expect(problems(nameless)['extra.shirts.0.label']).toBe('Enter a name, for example Hem width.')
     const huge = { ...base, extra: { shirts: [{ label: 'Collar', unit: 'in' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [400] })) }
     expect(problems(huge)['shirts.0.more.0']).toBe('Collar for size S must be 120 in or less.')
     const four = { ...base, extra: { shirts: ['A', 'B', 'C', 'D'].map((label) => ({ label, unit: 'cm' as const })) } }

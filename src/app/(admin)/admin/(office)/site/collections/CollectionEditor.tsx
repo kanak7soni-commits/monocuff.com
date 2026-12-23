@@ -25,6 +25,7 @@ import { CropPicker } from '@/ui/admin/CropPicker'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
+import { productNamed } from '@/ui/admin/ProductPicker/named'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
@@ -59,10 +60,6 @@ const OWN_ORDER: Record<Exclude<ReturnType<typeof openingOrder>, 'price-asc' | '
   shop: 'The order of its products above (Recommended)',
   new: 'Newest first, or your order of its products',
   reduction: 'Largest reduction first, or your order of its products',
-}
-
-function productFor(known: Record<string, PickedProduct>, slug: string): PickedProduct {
-  return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
 }
 
 export interface CollectionEditorProps {
@@ -167,7 +164,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
   }
 
   const empty = emptyCollection(collection, resolveFacts(value, values), MEN_ONLY)
-  const piecesShown = row ? shownPicks(row.productSlugs, shown).map((slug) => productFor(known, slug).name) : []
+  const piecesShown = row ? shownPicks(row.productSlugs, shown).map((slug) => productNamed(slug, known).name) : []
   const where = 'Shown beside the heading. Phones show the first two lines, with Read more.'
   // What search engines are told while the fields are blank.
   const automaticTitle = collectionTitle(collection)
@@ -267,7 +264,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
                   <ProductPicker
                     legend="Products"
                     hint="Up to four products from the photograph, in order. Unpublished products are left out, and the section is hidden if none remain."
-                    value={row.productSlugs.map((slug) => productFor(known, slug))}
+                    value={row.productSlugs.map((slug) => productNamed(slug, known))}
                     onChange={(list, order) => {
                       reorder(`${at}.productSlugs`, order)
                       setChosen((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))

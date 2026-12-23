@@ -159,7 +159,7 @@ test('the newsletter: a subscriber added with how they agreed, who leaves by the
   await confirm(add, 'Add subscriber')
 
   await page.goto(`/admin/newsletter?q=${encodeURIComponent(email)}`)
-  const line = (await saved(page, /Download filtered list as CSV/)).split('\r\n').find((l) => l.startsWith(email))!
+  const line = (await saved(page, /Download filtered list as a spreadsheet/)).split('\r\n').find((l) => l.startsWith(email))!
   const link = new URL(line.split(',').at(-1)!).pathname
 
   const reader = await (await browser.newContext()).newPage()
@@ -236,7 +236,7 @@ test('an owner: recovery codes made, one used on Forgotten password, a device si
   await expect(main(page).getByRole('heading', { level: 2, name: 'Today' })).toBeVisible()
   await expect(main(page).getByRole('link', { name: `${name} Rao` }).first()).toHaveAttribute('href', `/admin/staff/${kavya!.id}`)
   await look(page, 'History')
-  expect(await saved(page, 'Download filtered history as CSV')).toContain(`${name} Rao`)
+  expect(await saved(page, 'Download filtered history as a spreadsheet')).toContain(`${name} Rao`)
   await db`update staff set active = false where id = ${kavya!.id}`
 })
 

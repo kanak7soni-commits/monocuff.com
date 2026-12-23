@@ -656,7 +656,7 @@ describe('the newsletter subscribers', () => {
 
     const leave = (emails: string) => as('manager', () => recordLeaversAction(null, form({ emails })))
     expect(await leave('nita@example.in, not-an-address')).toMatchObject({ ok: false, fieldErrors: { emails: 'not-an-address is not an email address.' } })
-    expect(await leave('NITA@example.in\nnobody@example.in')).toMatchObject({ ok: true, message: '1 address marked as unsubscribed. 1 did not receive the newsletter.' })
+    expect(await leave('NITA@example.in\nnobody@example.in')).toMatchObject({ ok: true, message: '1 address marked as unsubscribed. 1 was not subscribed.' })
     expect((await read()).unsubscribedAt).toBeInstanceOf(Date)
     expect(await leave('nita@example.in')).toMatchObject({ ok: false })
     // Signing up again in the shop clears the date.

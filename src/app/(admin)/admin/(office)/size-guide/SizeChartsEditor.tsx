@@ -243,14 +243,14 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
                       Additional measurements
                     </h3>
                     <p className={styles.note}>
-                      Up to {EXTRA_MEASUREMENTS_MAX}, such as collar or half sleeve. Each is added as the last column on the size guide page and in the size guide on product pages.
+                      Up to {EXTRA_MEASUREMENTS_MAX}, such as waist or hem width. Each is added as the last column on the size guide page and in the size guide on product pages.
                     </p>
                     {added.map((column, index) => {
                       const base = `extra.${chart.key}.${index}`
                       const name = column.label.trim() || `Measurement ${index + 1}`
                       return (
                         <div key={index} className={styles.measure}>
-                          <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="For example Collar. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
+                          <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="For example Hem width. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
                             {(p) => <TextInput {...p} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={leave(`${base}.label`)} />}
                           </Field>
                           <Field id={`${formId}-${chart.key}-unit-${index}`} label="Unit" error={form.errors[`${base}.unit`]}>

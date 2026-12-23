@@ -350,7 +350,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             <Field
               id={`${id}-returns`}
               label="Returns"
-              hint="Customers are told on the product page, in the bag and at checkout. A faulty or incorrect item can always be returned. Applies to orders placed after you save. A rule for all Sale items is in Settings, Policies."
+              hint="Customers are told on the product page, in the bag and at checkout. A faulty, incorrect or late item can always be returned. Applies to orders placed after you save. A rule for all Sale items is in Settings, Policies."
             >
               {(f) => (
                 <Select {...f} name="returns" defaultValue={initial.returns}>

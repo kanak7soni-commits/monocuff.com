@@ -232,7 +232,11 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
   if (no) return refused(no)
   const late = timeRefusal(at)
   if (late) return late
-  const verdict = await check(input, { publish, at }, (await pageRow(id))?.published)
+  const current = await pageRow(id)
+  if (!current) return refused(GONE_MESSAGE)
+  const newer = await conflictFor(db, current, version)
+  if (newer) return newer
+  const verdict = await check(input, { publish, at }, current.published)
   if (!verdict.ok) return verdict
   let href = ''
   let opened = false
@@ -280,6 +284,8 @@ export async function publishPage(actor: Actor, id: number, version: number): Pr
   if (no) return refused(no)
   const current = await pageRow(id)
   if (!current) return refused(NOT_FOUND)
+  const newer = await conflictFor(db, current, version)
+  if (newer) return newer
   const verdict = await check(current.draft ?? current.published, { publish: true }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'The page could not be published. Please correct the highlighted fields.' }
   let href = ''
@@ -437,7 +443,11 @@ export async function restorePage(actor: Actor, id: number, revisionId: number, 
   if (no) return refused(no)
   const revision = await revisionById('page', String(id), revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
-  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false }, (await pageRow(id))?.published)
+  const current = await pageRow(id)
+  if (!current) return refused(GONE_MESSAGE)
+  const newer = await conflictFor(db, current, version)
+  if (newer) return newer
+  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)

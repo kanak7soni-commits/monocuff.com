@@ -19,7 +19,7 @@ const text = (form: FormData, name: string) => {
 }
 const ticked = (form: FormData, name: string) => form.get(name) === 'on' || form.get(name) === 'true'
 
-/** Adds a category: `name`, `slug` (its address), `description`, `addToMenu`, `hidden`. Always for men (the shop sells men's clothing only). The result carries its `id` and `path`. */
+/** Adds a category: `name`, `slug` (its address), `description`, `itemName`, `addToMenu`, `hidden`. Always for men (the shop sells men's clothing only). The result carries its `id` and `path`. */
 export async function addCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult<{ id?: number; path?: string }>> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
@@ -29,6 +29,7 @@ export async function addCategoryAction(_previous: unknown, form: FormData): Pro
       name: text(form, 'name'),
       slug: text(form, 'slug'),
       description: text(form, 'description'),
+      itemName: text(form, 'itemName'),
       addToMenu: ticked(form, 'addToMenu'),
       hidden: !ticked(form, 'shown'),
     }),

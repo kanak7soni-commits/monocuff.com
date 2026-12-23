@@ -73,10 +73,10 @@ export function problemsElsewhere(
     if (own?.key === collection.key) continue
     if (rowIndex >= 0 && (path === `lookRows.${rowIndex}` || path.startsWith(`lookRows.${rowIndex}.`))) continue
     if (own) {
-      issues.push({ path: `${own.part}: ${labelForKey(own.key, collections)}`, message })
+      issues.push({ path: `${own.part}, ${labelForKey(own.key, collections)}`, message })
     } else if (path.startsWith('lookRows.')) {
       const row = value.lookRows[Number(path.split('.')[1])]
-      issues.push({ path: row ? `Shop the look: ${labelForKey(`${row.side}/${row.slug}`, collections)}` : 'Shop the look', message })
+      issues.push({ path: row ? `Shop the look, ${labelForKey(`${row.side}/${row.slug}`, collections)}` : 'Shop the look', message })
     } else if (path.startsWith('empty') || path.startsWith('filtersLeftOut')) {
       issues.push({ path: 'Filters and empty collections', message })
     } else if (path !== 'form') {

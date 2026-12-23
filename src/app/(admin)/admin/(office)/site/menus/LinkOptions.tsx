@@ -9,6 +9,7 @@ import { CropPicker } from '@/ui/admin/CropPicker'
 import { LinkField } from '@/ui/admin/LinkField'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
+import { productNamed } from '@/ui/admin/ProductPicker/named'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
@@ -78,8 +79,6 @@ export function PanelFields({ id, item, onChange, isCategory, products, facts, l
     setKept((current) => ({ ...current, [next.kind]: next }))
     onChange(next)
   }
-  const known = (slug: string): PickedProduct =>
-    picked[slug] ?? products[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'men', image: null, inShop: false, hiddenWith: null }
 
   return (
     <>
@@ -100,7 +99,7 @@ export function PanelFields({ id, item, onChange, isCategory, products, facts, l
           <ProductPicker
             legend="Product in the panel"
             hint="If the product is not in the shop, the panel shows the first product in the category, or the newest product if the link is not to a category."
-            value={panel.slug ? [known(panel.slug)] : []}
+            value={panel.slug ? [productNamed(panel.slug, picked, products)] : []}
             onChange={(list) => {
               const product = list[0]
               if (product) setPicked((current) => ({ ...current, [product.slug]: product }))

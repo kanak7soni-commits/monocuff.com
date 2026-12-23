@@ -478,7 +478,7 @@ test('ratings and reviews not shown in the shop, kept in the office, and shown a
 test('prices and stock from a spreadsheet: downloaded, changed, checked and put back', async ({ page, browser }) => {
   const downloaded = async () => {
     await openOffice(page, '/admin/products?q=the-denim-shirt')
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download these products as CSV' }).click()])
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download these products as a spreadsheet' }).click()])
     expect(download.suggestedFilename()).toMatch(/^products-\d{4}-\d\d-\d\d\.csv$/)
     return (await readFile(await download.path(), 'utf8')).trim().split('\r\n').map((line) => line.split(','))
   }

@@ -406,6 +406,24 @@ test('a page and a story changed in the office show their new words on the shop�
   await check.close()
 })
 
+test('a story naming a product that is no longer in the catalogue: said beside it, with no price, and found by its name once it is there', async ({ page }) => {
+  // A draft from before the product was removed. The shop keeps what is published.
+  await db`update journal_stories set draft = jsonb_set(published, '{productSlugs}', '["the-khadi-kurta", "the-linen-shirt"]') where slug = 'caring-for-cotton-and-linen'`
+  try {
+    const [story] = await db<{ id: number }[]>`select id from journal_stories where slug = 'caring-for-cotton-and-linen'`
+    await signIn(page, 'manager', `/admin/site/journal/${story!.id}`)
+    const products = page.getByRole('group', { name: 'Shop the story' })
+    const gone = products.getByRole('listitem').filter({ hasText: 'The khadi kurta' })
+    await expect(gone).toContainText('This product is not in the catalogue, so customers do not see it here. Remove it, or choose one of your products.')
+    await expect(gone).not.toContainText(/Free|₹/)
+    const linen = products.getByRole('listitem').filter({ hasText: 'The Linen Shirt' })
+    await expect(linen).toContainText('₹')
+    await expect(linen).not.toContainText('catalogue')
+  } finally {
+    await db`update journal_stories set draft = null where slug = 'caring-for-cotton-and-linen'`
+  }
+})
+
 test('the journal’s introduction: changed on its own screen, published, and shown on the journal', async ({ page, browser }) => {
   // The office page must not load the journal itself, so the shop's visit after Publish is the first.
   await page.route((url) => /^\/journal(\/|$)/.test(url.pathname), (route) => route.abort())

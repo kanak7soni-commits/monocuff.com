@@ -32,6 +32,8 @@ export interface PickedProduct {
   inShop: boolean
   /** The name of its category while that is hidden from the shop, and the product with it; null while it is shown. */
   hiddenWith: string | null
+  /** False for one a page knows only by its address (src/ui/admin/ProductPicker/named.ts): its price is not known. */
+  known?: false
 }
 
 async function withImages(rows: { id: number; slug: string; name: string; fabricLine: string; price: number; priorPrice: number | null; label: string | null; side: 'women' | 'men' | 'unisex'; status: string; category: string; categoryHidden: boolean }[]): Promise<PickedProduct[]> {

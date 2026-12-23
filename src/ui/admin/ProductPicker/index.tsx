@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
-import { pickerProductsAction } from '@/app/actions/admin/site/products'
+import { namedProductsAction, pickerProductsAction } from '@/app/actions/admin/site/products'
 import { countLabel } from '@/lib/admin-format'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { Button } from '@/ui/Button'
@@ -34,6 +34,7 @@ export interface ProductPickerProps {
   name?: string
 }
 
+const readNamed = (slugs: string[]) => namedProductsAction(slugs).catch(() => ({ ok: false as const }))
 const readProducts = (q: string, from: number) => pickerProductsAction(q, from).catch(() => ({ ok: false as const, message: 'The products could not be loaded. Please try again.' }))
 
 /**
@@ -43,7 +44,8 @@ const readProducts = (q: string, from: number) => pickerProductsAction(q, from).
  * or address as staff type, twenty at a time, drafts after those on sale. Where more than one more
  * may be added, each has a tick box and those ticked are added together, in the order they were
  * ticked, whatever was searched for meanwhile; where one may, it is added at once. A product not in
- * the shop is marked so: the shop leaves it out until it is published.
+ * the shop is marked so: the shop leaves it out until it is published. One the page knows only by its
+ * address (./named.ts) is looked up, and shown without a price while it is not found.
  */
 export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12, error, itemErrors = {}, name }: ProductPickerProps) {
   const id = useId()
@@ -57,6 +59,9 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
   const [searching, startSearch] = useTransition()
   const pickerRef = useRef<HTMLDivElement>(null)
   const resultsRef = useRef<HTMLUListElement>(null)
+  /** The products the page knows only by address, as the server answered; null for one not in the catalogue. */
+  const [named, setNamed] = useState<Readonly<Record<string, PickedProduct | null>>>({})
+  const unknown = value.flatMap((p) => (p.known === false && !(p.slug in named) ? [p.slug] : [])).join(' ')
   /** The latest search asked for: an earlier one that answers late is passed over. */
   const asked = useRef(0)
   const focusFrom = useRef<number | null>(null)
@@ -64,6 +69,18 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
   const tickedSlugs = new Set(ticked.map((p) => p.slug))
   const places = max - value.length
   const placesLeft = Math.max(0, places - ticked.length)
+
+  useEffect(() => {
+    if (!unknown) return
+    let current = true
+    const slugs = unknown.split(' ')
+    void readNamed(slugs).then((answer) => {
+      if (current && answer.ok) setNamed((before) => ({ ...before, ...Object.fromEntries(slugs.map((slug) => [slug, answer.products.find((p) => p.slug === slug) ?? null])) }))
+    })
+    return () => {
+      current = false
+    }
+  }, [unknown])
 
   useEffect(() => {
     if (!open) return
@@ -136,23 +153,30 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
         error={error}
         positions
         empty="No products added yet."
-        render={(product, index) => (
-          <div className={styles.product}>
-            <Thumb product={product} />
-            <span className={styles.details}>
-              <span className={styles.name}>{product.name}</span>
-              <span className={styles.meta}>{product.fabricLine}</span>
-              <Price amount={product.price} size="sm" />
-              {!product.inShop ? <span className={styles.problem}>Not in the shop, so customers do not see it here.</span> : product.hiddenWith ? <span className={styles.problem}>In {product.hiddenWith}, which is hidden from the shop, so customers do not see it here.</span> : null}
-              {itemErrors[String(index)] ? (
-                <span className={styles.problem} role="alert">
-                  <Icon name="alert" size={16} /> {itemErrors[String(index)]}
-                </span>
-              ) : null}
-            </span>
-            {name ? <input type="hidden" name={name} value={product.slug} /> : null}
-          </div>
-        )}
+        render={(chosen, index) => {
+          const product = (chosen.known === false && named[chosen.slug]) || chosen
+          return (
+            <div className={styles.product}>
+              <Thumb product={product} />
+              <span className={styles.details}>
+                <span className={styles.name}>{product.name}</span>
+                {product.known === false ? null : (
+                  <>
+                    <span className={styles.meta}>{product.fabricLine}</span>
+                    <Price amount={product.price} size="sm" />
+                  </>
+                )}
+                <Standing product={product} gone={named[product.slug] === null} />
+                {itemErrors[String(index)] ? (
+                  <span className={styles.problem} role="alert">
+                    <Icon name="alert" size={16} /> {itemErrors[String(index)]}
+                  </span>
+                ) : null}
+              </span>
+              {name ? <input type="hidden" name={name} value={product.slug} /> : null}
+            </div>
+          )
+        }}
       />
       {places > 0 ? (
         <Button type="button" variant="secondary" onClick={show} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog">
@@ -247,6 +271,15 @@ function Thumb({ product }: { product: PickedProduct }) {
       {product.image ? <Image src={product.image.src} alt="" width={product.image.width} height={product.image.height} sizes="64px" quality={60} className={styles.thumbImage} /> : null}
     </span>
   )
+}
+
+/** Why customers do not see a product of the list: it is not in the catalogue, not published, or in a hidden category. Nothing for one they do. */
+function Standing({ product, gone }: { product: PickedProduct; gone: boolean }) {
+  if (gone) return <span className={styles.problem}>This product is not in the catalogue, so customers do not see it here. Remove it, or choose one of your products.</span>
+  if (product.known === false) return null
+  if (!product.inShop) return <span className={styles.problem}>Not in the shop, so customers do not see it here.</span>
+  if (product.hiddenWith) return <span className={styles.problem}>In {product.hiddenWith}, which is hidden from the shop, so customers do not see it here.</span>
+  return null
 }
 
 /** A product as the search finds it: its photograph, name, fabric and price, and where it stands. */

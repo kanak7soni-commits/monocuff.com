@@ -239,7 +239,7 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
             action={unpublish}
           >
             <p>Customers who open {href} will see Page not found. The {what} is kept as a draft, so you can publish it again.</p>
-            <LinkedFrom places={linkedFrom}>Until you publish it again, the shop shows these links as plain words and leaves out buttons and menu links to it.</LinkedFrom>
+            <LinkedFrom places={linkedFrom}>Until you publish it again, menu links and buttons to it are hidden. Where a text links to it, the words stay without the link.</LinkedFrom>
           </ConfirmDialog>
         ) : null}
         {linked ? null : (

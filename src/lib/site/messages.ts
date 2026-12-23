@@ -44,7 +44,7 @@ export const SHOP_DETAILS = {
   carePhone: { label: 'Customer care telephone' },
   careEmail: { label: 'Customer care email address' },
   careHours: { label: 'Opening hours' },
-  shopPage: { label: 'Address of the shop', link: true },
+  shopPage: { label: 'Web address of the shop', link: true },
   legalName: { label: 'Legal name' },
   registeredOffice: { label: 'Registered office' },
 } as const satisfies Record<string, DetailDefinition>
@@ -77,7 +77,7 @@ const MESSAGE_DETAILS = {
   courier: { label: 'Courier', phrase: true },
   trackingNumber: { label: 'Tracking number (AWB)' },
   trackingLink: { label: 'Tracking link', link: true },
-  trackingPage: { label: 'Address of Track an order', link: true },
+  trackingPage: { label: 'Web address of Track an order', link: true },
   courierPage: { label: 'Courier and its tracking page', link: true },
   courierLink: { label: 'Courier’s tracking page', link: true },
   arrivalSentence: { label: 'When it will arrive, and any delay', sentence: true },
@@ -112,13 +112,13 @@ const MESSAGE_DETAILS = {
   returnWindowSentence: { label: 'Last day to request a return', sentence: true },
 
   item: { label: 'Item, with its colour and size', phrase: true },
-  productLink: { label: 'Address of the product', link: true },
+  productLink: { label: 'Web address of the product', link: true },
 
   mobileEnding: { label: 'Last digits of the mobile number' },
   signInSentence: { label: 'Signing in with the new address', sentence: true },
   unusedYears: { label: 'How long the account has been unused' },
   noticeTime: { label: 'Time until the account is closed' },
-  signInPage: { label: 'Address of the sign-in page', link: true },
+  signInPage: { label: 'Web address of the sign-in page', link: true },
 
   complaintNumber: { label: 'Complaint number' },
   answerDate: { label: 'Date of the answer' },
@@ -170,8 +170,8 @@ export interface MessageKind {
 
 type KindDefinition = Pick<MessageKind, 'label' | 'group' | 'when' | 'details' | 'keep'> & { template?: string; channels?: readonly MessageChannel[]; sometimes?: readonly DetailName[] } & ({ always: string } | { without: string })
 
-const PROMISED = 'The shop’s pages promise this message.'
-const ASKED = 'The customer has asked for this message.'
+const PROMISED = 'The shop’s pages promise it to customers.'
+const ASKED = 'The customer has asked for it.'
 const MONEY = 'It confirms a payment or a refund.'
 /** For a message staff choose to send or not each time. */
 export const CHOSEN = 'You choose each time whether to send it.'
@@ -265,7 +265,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When an order will arrive later than the date the customer was given.',
     details: ['orderNumber', 'deliveryDate', 'previousDate', 'trackingPage'],
     keep: ['orderNumber', 'deliveryDate'],
-    always: 'The terms of sale promise this message.',
+    always: 'The terms of sale promise it.',
   },
   'delivery-date-earlier': {
     template: 'delivery-date-changed',

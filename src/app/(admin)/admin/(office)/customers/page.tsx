@@ -79,7 +79,7 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
       ) : null}
       {total > 0 && can(staff.role, 'customers.edit') ? (
         <p className={styles.download}>
-          <DownloadLink href={hrefWith(`${PATH}/export`, params, { page: undefined, erased: undefined })} label={`Download ${active ? 'filtered list' : 'list'} as CSV`} note={`${countLabel(total, 'customer')}, for a spreadsheet. Downloads are recorded in History.`} />
+          <DownloadLink href={hrefWith(`${PATH}/export`, params, { page: undefined, erased: undefined })} label={`Download ${active ? 'filtered list' : 'list'} as a spreadsheet`} note={`${countLabel(total, 'customer')}. Downloads are recorded in History.`} />
         </p>
       ) : null}
 

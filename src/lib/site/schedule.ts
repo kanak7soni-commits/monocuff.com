@@ -27,16 +27,14 @@ export function isDue(row: Pick<ScheduledRow, 'draft' | 'scheduledAt'>, now: Dat
  */
 export function settled<Row extends ScheduledRow>(row: Row, now: Date = new Date()): Row {
   if (!isDue(row, now)) return row
-  const story = 'storyDate' in row
-  const date = story ? (row.draft as { date?: string }).date : undefined
+  const date = 'storyDate' in row ? (row.draft as { date?: string }).date : undefined
   return {
     ...row,
     published: row.draft,
     draft: null,
     ...('status' in row ? { status: 'published' } : {}),
     ...(date ? { storyDate: date } : {}),
-    // A story keeps the day it was first published; a page or document, its last.
-    publishedAt: (story ? row.publishedAt : null) ?? row.scheduledAt,
+    publishedAt: row.scheduledAt,
     publishedBy: row.scheduledBy,
     scheduledAt: null,
     scheduledBy: null,

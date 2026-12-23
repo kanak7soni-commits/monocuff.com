@@ -15,11 +15,9 @@ describe('Publish on (src/lib/site/schedule.ts)', () => {
     expect(settled(row, ten)).toEqual({ published: { title: 'New' }, draft: null, status: 'published', version: 4, scheduledAt: null, scheduledBy: null, publishedAt: ten, publishedBy: 'priya' })
   })
 
-  it('gives a story the date of the words published, and keeps the day it first appeared', () => {
-    const first = at('2026-09-01T09:00:00')
-    const story = { ...row, storyDate: '2026-09-01', publishedAt: first, draft: { title: 'New', date: '2026-10-29' } }
-    expect(settled(story, ten)).toMatchObject({ storyDate: '2026-10-29', publishedAt: first })
-    expect(settled({ ...story, publishedAt: null }, ten).publishedAt).toBe(ten)
+  it('gives a story the date of the words published', () => {
+    const story = { ...row, storyDate: '2026-09-01', publishedAt: at('2026-09-01T09:00:00'), draft: { title: 'New', date: '2026-10-29' } }
+    expect(settled(story, ten)).toMatchObject({ storyDate: '2026-10-29', publishedAt: ten })
   })
 
   it('adds no status to a document, and leaves a time without a draft alone', () => {

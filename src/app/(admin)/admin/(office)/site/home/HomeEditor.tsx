@@ -23,6 +23,7 @@ import { LinkField } from '@/ui/admin/LinkField'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
+import { productNamed } from '@/ui/admin/ProductPicker/named'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
@@ -48,29 +49,29 @@ const LABELS: Record<string, string> = {
   'primary.href': 'Button address',
   'secondary.label': 'Second link text',
   'secondary.href': 'Second link address',
-  'words.look': 'Shop the look: link text',
-  'words.newIn': 'New in: heading',
-  'words.newInLink': 'New in: link text',
-  'words.categories': 'Shop by category: heading',
-  'words.fabric': 'Featured fabric: label',
-  'words.fabricLink': 'Featured fabric: link to its products',
-  'words.fabricsLink': 'Featured fabric: link to all fabrics',
-  'words.assistance': 'Services: size assistance heading',
-  'words.journal': 'Journal: heading',
-  'words.journalLink': 'Journal: link text',
-  'categoryFeature.slug': 'Shop by category: product',
-  'categoryFeature.photo.src': 'Shop by category: photograph',
-  'categoryFeature.photo.alt': 'Shop by category: description of the photograph',
-  'categoryFeature.caption': 'Shop by category: caption',
-  'categoryFeature.link.label': 'Shop by category: link text',
-  'categoryFeature.link.href': 'Shop by category: link address',
+  'words.look': 'Shop the look, link text',
+  'words.newIn': 'New in, heading',
+  'words.newInLink': 'New in, link text',
+  'words.categories': 'Shop by category, heading',
+  'words.fabric': 'Featured fabric, label',
+  'words.fabricLink': 'Featured fabric, link to its products',
+  'words.fabricsLink': 'Featured fabric, link to all fabrics',
+  'words.assistance': 'Services, size assistance heading',
+  'words.journal': 'Journal, heading',
+  'words.journalLink': 'Journal, link text',
+  'categoryFeature.slug': 'Shop by category, product',
+  'categoryFeature.photo.src': 'Shop by category, photograph',
+  'categoryFeature.photo.alt': 'Shop by category, description of the photograph',
+  'categoryFeature.caption': 'Shop by category, caption',
+  'categoryFeature.link.label': 'Shop by category, link text',
+  'categoryFeature.link.href': 'Shop by category, link address',
   fabric: 'Featured fabric',
-  'making.title': 'Why choose us: title',
-  'making.photo.src': 'Why choose us: photograph',
-  'making.photo.alt': 'Why choose us: description of the photograph',
-  'services.title': 'Services: title',
-  'services.assistance.text': 'Services: size assistance text',
-  'services.assistance.whatsappLink': 'Services: WhatsApp link',
+  'making.title': 'Why choose us, title',
+  'making.photo.src': 'Why choose us, photograph',
+  'making.photo.alt': 'Why choose us, description of the photograph',
+  'services.title': 'Services, title',
+  'services.assistance.text': 'Services, size assistance text',
+  'services.assistance.whatsappLink': 'Services, WhatsApp link',
 }
 
 /** What the fields of an added section are called. */
@@ -87,22 +88,22 @@ const SECTION_FIELDS: Record<string, string> = {
   category: 'category',
 }
 
-/** What a field is called, for the notes under the form ("Photograph and text, “Diwali”: heading"). */
+/** What a field is called, for the notes under the form ("Photograph and text, “Diwali”, heading"). */
 function labelFor(path: string, sections: readonly HomeSection[]): string {
   if (LABELS[path]) return LABELS[path]
   if (path.startsWith('look')) return 'Shop the look'
   if (path.startsWith('journal')) return 'Journal stories'
-  if (path.startsWith('newIn.picks')) return 'New in: products'
+  if (path.startsWith('newIn.picks')) return 'New in, products'
   if (path.startsWith('secondaryOneSide')) return 'Second link for men’s clothing only'
   const fact = /^making\.facts\.(\d)\.(title|text)$/.exec(path)
-  if (fact) return `Why choose us: point ${Number(fact[1]) + 1}, ${fact[2] === 'title' ? 'heading' : 'text'}`
+  if (fact) return `Why choose us, point ${Number(fact[1]) + 1}, ${fact[2] === 'title' ? 'heading' : 'text'}`
   const service = /^services\.rows\.(\d)\.(name|text|href)$/.exec(path)
-  if (service) return `Services: service ${Number(service[1]) + 1}, ${{ name: 'heading', text: 'text', href: 'link address' }[service[2] as 'name' | 'text' | 'href']}`
+  if (service) return `Services, service ${Number(service[1]) + 1}, ${{ name: 'heading', text: 'text', href: 'link address' }[service[2] as 'name' | 'text' | 'href']}`
   const [, at, field = ''] = /^sections\.(\d+)\.(.+)$/.exec(path) ?? []
   const section = at ? sections[Number(at)] : undefined
   if (section) {
     const heading = 'heading' in section && section.heading ? `, “${section.heading}”` : ''
-    return `${SECTION_NAMES[section.type]}${heading}: ${SECTION_FIELDS[field] ?? 'products'}`
+    return `${SECTION_NAMES[section.type]}${heading}, ${SECTION_FIELDS[field] ?? 'products'}`
   }
   return path
 }
@@ -114,11 +115,6 @@ const OWN_PARTS: Record<BuiltInSection, readonly string[]> = {
   making: ['making'],
   services: ['services', 'words.assistance'],
   journal: ['journal', 'journalCount', 'words.journal', 'words.journalLink'],
-}
-
-/** The product a list names, from what the page knows of it (a placeholder until the server sends it). */
-function productFor(known: Record<string, PickedProduct>, slug: string): PickedProduct {
-  return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
 }
 
 /**
@@ -254,7 +250,7 @@ export function HomeEditor(props: HomeEditorProps) {
     set,
     errors,
     reorder,
-    productFor: (slug) => productFor(known, slug),
+    productFor: (slug) => productNamed(slug, known),
     remember,
     linkChoices,
     facts,
@@ -360,7 +356,7 @@ export function HomeEditor(props: HomeEditorProps) {
               <ProductPicker
                 legend="Shop the look"
                 hint="Up to four products worn in the photograph, in order. The model’s height and size come from the first published product. Leave blank if the photograph shows no products."
-                value={value.look.map((slug) => productFor(known, slug))}
+                value={value.look.map((slug) => productNamed(slug, known))}
                 onChange={(list, order) => {
                   reorder('look', order)
                   remember(list)
@@ -457,7 +453,7 @@ export function HomeEditor(props: HomeEditorProps) {
                     <ProductPicker
                       legend="Products"
                       hint={newInPicks.length > newInCount ? `Only the first ${newInCount} are shown.` : 'Unpublished products are left out.'}
-                      value={newInPicks.map((slug) => productFor(known, slug))}
+                      value={newInPicks.map((slug) => productNamed(slug, known))}
                       onChange={(list, order) => {
                         reorder('newIn.picks', order)
                         remember(list)

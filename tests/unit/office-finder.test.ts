@@ -80,6 +80,15 @@ describe('findPlaces', () => {
     expect(first('button label')).toBe('/admin/site/wording')
   })
 
+  it('knows the words read on a product page and on the home page', () => {
+    for (const words of ['badge', 'bestseller', 'new season badge', 'made in india', 'composition', 'country of origin', 'care instructions', 'technical drawing', 'complete the look', 'fabric details']) {
+      expect(first(words), words).toBe('/admin/products')
+    }
+    expect(first('recommended size')).toBe('/admin/size-guide')
+    expect(first('product type')).toBe('/admin/categories')
+    expect(first('why choose')).toBe('/admin/site/home#home-sections')
+  })
+
   it('names every screen where a title for Google is edited, the home page’s first', () => {
     const labels = findPlaces(OFFICE_PLACES, 'google title').map((place) => place.label)
     expect(labels.slice(0, 2)).toContain('Title after the store name')
