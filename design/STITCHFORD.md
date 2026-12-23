@@ -1021,10 +1021,16 @@ rules below are the ones a builder must keep; the screens' own words say the res
   grievance policy gives.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is
   closed.
-- **An address that has unsubscribed** stays so until its owner asks again: with the tick at checkout, beside
-  an order that goes to it; in an account that signs in with it; or through staff (Newsletter, Add a
+- **An address has unsubscribed** only when its owner asked for it: with the link in an email, in an account
+  that signs in with it, or through staff. It stays so until its owner asks again: with the tick at checkout,
+  beside an order that goes to it; in an account that signs in with it; or through staff (Newsletter, Add a
   subscriber). The form in the footer leaves it as it is and answers every address alike, so it never shows
   who is or was on the list. An account where the address was only typed says to sign in with it.
+- **The newsletter of an account** goes to a new email address with the consent as it was given, whether the
+  customer or staff change it. The old address leaves the list unmarked, so it can join again. A new address
+  that has unsubscribed ends the newsletter, and the answer says so. An address that was only typed may be
+  somebody else's: the account ends only what was joined there, never what was joined in the footer, with an
+  order placed without signing in or through staff, and says how to stop a newsletter that still comes.
 - **Staff.** An owner can hold ten recovery codes, each of which sets a new password once. Owners see
   every change in History, and can sign a device out.
 - **Office notices** email the addresses the owner lists about new orders, returns, refunds and sizes that

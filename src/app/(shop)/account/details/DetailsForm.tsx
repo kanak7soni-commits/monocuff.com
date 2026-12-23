@@ -44,9 +44,10 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
   const [name, setName] = useState(initial.name)
   const [email, setEmail] = useState(initial.email)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [status, setStatus] = useState<string | null>(null)
+  const [status, setStatus] = useState<{ text: string; notice?: string } | null>(null)
   const [pending, setPending] = useState(false)
-  const [consentStatus, setConsentStatus] = useState('')
+  // Read aloud alone, unless it says more than the switch shows.
+  const [consentStatus, setConsentStatus] = useState<{ text: string; shown: boolean } | null>(null)
   const [consentError, setConsentError] = useState<string | null>(null)
   // Each choice saves on its own, so the second can be switched while the first is still saving.
   const [busy, setBusy] = useState<{ whatsappUpdates: boolean; newsletter: boolean }>({ whatsappUpdates: false, newsletter: false })
@@ -64,7 +65,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
   }
   useWhenHidden(() => {
     setStatus(null)
-    setConsentStatus('')
+    setConsentStatus(null)
     setConsentError(null)
   })
 
@@ -72,6 +73,8 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
     event.preventDefault()
     if (pending) return
     setStatus(null)
+    setConsentStatus(null)
+    setConsentError(null)
     const local: Record<string, string> = {}
     if (name.trim().length < 2) local.name = 'Enter your full name.'
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) local.email = 'Enter an email address, for example name@example.in.'
@@ -88,7 +91,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         setName(result.details.name)
         setEmail(result.details.email)
         setErrors({})
-        setStatus('Your details have been saved.')
+        setStatus({ text: 'Your details have been saved.', notice: result.notice })
       } else {
         setErrors(result.fieldErrors ?? {})
         if (result.fieldErrors?.name) nameRef.current?.focus()
@@ -106,6 +109,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
   async function setConsent(key: 'whatsappUpdates' | 'newsletter', on: boolean) {
     if (busy[key]) return
     setBusy((current) => ({ ...current, [key]: true }))
+    setConsentStatus(null)
     setConsentError(null)
     const before = saved[key]
     setSaved((current) => ({ ...current, [key]: on }))
@@ -114,7 +118,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
       if (result.ok) {
         // Only this choice: the other may be saving too, and its own answer settles it.
         setSaved((current) => ({ ...current, [key]: result.details[key] }))
-        setConsentStatus(
+        const text =
           key === 'whatsappUpdates'
             ? on
               ? 'You will now receive order updates on WhatsApp.'
@@ -123,8 +127,8 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
                 : 'You will no longer receive order updates on WhatsApp.'
             : on
               ? 'You are now subscribed to our newsletter.'
-              : 'You have unsubscribed from our newsletter.',
-        )
+              : 'You have unsubscribed from our newsletter.'
+        setConsentStatus({ text: result.notice ?? text, shown: result.notice !== undefined })
       } else {
         setSaved((current) => ({ ...current, [key]: before }))
         setConsentError(result.fieldErrors?.email ?? result.message)
@@ -193,11 +197,14 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               {status ? (
                 <>
                   <Icon name="check-circle" size={18} />
-                  {status}
+                  {status.text}
                 </>
               ) : null}
             </p>
           </div>
+          <p className={styles.notice} role="status">
+            {status?.notice}
+          </p>
           {errors.form ? (
             <p role="alert" className={styles.error}>
               <Icon name="alert" size={16} />
@@ -232,8 +239,8 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
             />
           ) : null}
         </div>
-        <p className="visually-hidden" role="status">
-          {consentStatus}
+        <p className={consentStatus?.shown ? styles.notice : 'visually-hidden'} role="status">
+          {consentStatus?.text}
         </p>
         {consentError ? (
           <p role="alert" className={styles.error}>

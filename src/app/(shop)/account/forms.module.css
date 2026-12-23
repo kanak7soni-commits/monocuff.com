@@ -104,6 +104,16 @@
   display: none;
 }
 
+/* What a change also means, said beside it. */
+.notice {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.notice:empty {
+  display: none;
+}
+
 .error {
   display: flex;
   align-items: flex-start;

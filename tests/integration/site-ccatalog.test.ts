@@ -35,7 +35,7 @@ import { productFormOptions } from '@/server/admin/products'
 import { saleCandidates } from '@/server/admin/sales'
 import { getCategories, getCategory, getFabrics, getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, contentRevisions, fabrics, newsletterSubscribers, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import { categories, contentRevisions, fabrics, newsletterSubscribers, products, rateLimitHits, siteDocuments, staff, staffActions, users } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
 import { readCollectionSlugs } from '@/server/listing-paths'
 import { getCollection } from '@/server/listing'
@@ -692,8 +692,11 @@ describe('the newsletter subscribers', () => {
   })
 
   it('are removed one at a time when asked, audited with the address masked', async () => {
+    const [rohan] = await db.insert(users).values({ mobile: '+919820000171', email: 'Rohan.Mehta@example.in', marketingEmailConsentAt: people[1]!.consentAt }).returning()
     const removed = await as('manager', () => removeSubscriberAction(null, form({ email: 'Rohan.Mehta@example.in' })))
     expect(removed).toMatchObject({ ok: true, message: 'rohan.mehta@example.in removed from the newsletter list.' })
+    // The account that joined with the address keeps no consent of it either.
+    expect(await db.delete(users).where(eq(users.id, rohan!.id)).returning()).toMatchObject([{ marketingEmailConsentAt: null }])
     expect(cache.refreshed).toBe(1)
     expect(await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'rohan.mehta@example.in'))).toEqual([])
     const entries = await db.select().from(staffActions).where(and(eq(staffActions.entity, 'subscriber'), eq(staffActions.action, 'subscriber.removed')))

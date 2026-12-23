@@ -89,7 +89,7 @@ async function resetMC0371(deliveredDaysAgo?: number) {
 async function resetAnanya() {
   const [user] = await db<{ id: string }[]>`select id from users where mobile = ${ANANYA.e164}`
   await db`update users set name = 'Ananya Rao', email = 'ananya.rao@gmail.com', marketing_whatsapp_consent_at = null, marketing_email_consent_at = null where id = ${user!.id}`
-  await db`delete from newsletter_subscribers where email = 'ananya.rao@gmail.com'`
+  await db`delete from newsletter_subscribers where email in ('ananya.rao@gmail.com', 'ananya.roa@gmail.com')`
   await db`delete from addresses where user_id = ${user!.id} and pin <> '400050'`
   await db`update addresses set is_default = true where user_id = ${user!.id}`
 }
@@ -394,9 +394,23 @@ test.describe('details and addresses', () => {
     await expect(form.getByRole('switch', { name: 'Order updates on WhatsApp' })).toHaveAttribute('aria-checked', 'true')
     await expect(letters).toHaveAttribute('aria-checked', 'true')
 
-    // Once it has unsubscribed, an address that was only typed here joins again when it signs in.
+    // Off and on again: the address was only typed here, so it is not marked as unsubscribed.
     await letters.click()
-    await expect(form.getByRole('status').filter({ hasText: 'You have unsubscribed from our newsletter.' })).toBeAttached()
+    await expect(form.getByRole('status').filter({ hasText: 'You have unsubscribed from our newsletter. If you still receive it, please use the unsubscribe link in the email.' })).toBeVisible()
+    await letters.click()
+    await expect(letters).toHaveAttribute('aria-checked', 'true')
+
+    // The newsletter goes with the customer to a new address, but not to one that has unsubscribed, which the page says.
+    const email = form.getByRole('textbox', { name: 'Email address' })
+    await email.fill('ananya.roa@gmail.com')
+    await form.getByRole('button', { name: 'Save changes' }).click()
+    await expect(letters).toHaveAccessibleDescription(/Sent to ananya\.roa@gmail\.com\./)
+    await expect(letters).toHaveAttribute('aria-checked', 'true')
+    await db`insert into newsletter_subscribers (email, source, unsubscribed_at) values ('ananya.rao@gmail.com', 'footer', now())`
+    await email.fill('ananya.rao@gmail.com')
+    await form.getByRole('button', { name: 'Save changes' }).click()
+    await expect(form.getByRole('status').filter({ hasText: 'You will no longer receive our newsletter, as this email address has been unsubscribed from it.' })).toBeVisible()
+    await expect(letters).toHaveAttribute('aria-checked', 'false')
     await letters.click()
     await expect(form.getByRole('alert').filter({ hasText: 'To subscribe again, please sign in with this email address.' })).toBeVisible()
     await expect(letters).toHaveAttribute('aria-checked', 'false')

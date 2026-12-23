@@ -50,7 +50,7 @@ import { codeRefusedNow, discountChoices, pricingLines, type DiscountCustomer } 
 import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
 import { noticeNewOrder, noticeRefundDue } from './office-notices'
-import { subscribe } from './newsletter'
+import { setAccountNewsletter, subscribe } from './newsletter'
 import { categoryShown, variantOffered } from './off-shop'
 import { lookupPinCode } from './pincode'
 import { clientAddress, releaseRate, takeRate, waitPhrase, type RateRule } from './rate-limit'
@@ -631,9 +631,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       }
     }
     if (joins) {
-      const joined = await subscribe(tx, input.email, 'checkout', { theirs: true, now })
-      // Joined with the account's own address, so Account details shows it and can end it.
-      if (viewer.userId) await tx.update(users).set({ marketingEmailConsentAt: joined }).where(and(eq(users.id, viewer.userId), eq(users.email, input.email)))
+      const [account] = viewer.userId ? await tx.select().from(users).where(and(eq(users.id, viewer.userId), eq(users.email, input.email))) : []
+      // With the account's own address the account joins, so Account details shows it and can end it.
+      if (account) await setAccountNewsletter(tx, account, { email: input.email, on: true, source: 'checkout', now })
+      else await subscribe(tx, input.email, 'checkout', { theirs: true, now })
     }
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
     if (isCod) await takeOrdered(cart.id!, { lines: cart.lines, discountCode: order.discountCode }, tx)

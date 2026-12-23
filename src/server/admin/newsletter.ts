@@ -9,7 +9,7 @@ import { addDays } from '@/lib/dates'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { db } from '../db/client'
 import { newsletterSubscribers } from '../db/schema'
-import { leaveNewsletter, subscribe } from '../newsletter'
+import { leaveNewsletter, subscribe, withdrawFromAccounts } from '../newsletter'
 import { recordAction } from './audit'
 import { can } from './permissions'
 import type { Actor } from './refunds'
@@ -88,6 +88,7 @@ export async function removeSubscriber(actor: Actor, email: string): Promise<Adm
   return db.transaction(async (tx) => {
     const [row] = await tx.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, address)).returning()
     if (!row) return refused('This address is no longer on the list. It may already have been removed.')
+    await withdrawFromAccounts(tx, address)
     await recordAction(tx, actor, 'subscriber.removed', 'subscriber', maskedEmail(row.email), { source: row.source, signedUp: row.consentAt.toISOString(), left: row.unsubscribedAt?.toISOString() ?? null })
     return { ok: true, message: `${row.email} removed from the newsletter list.` }
   })

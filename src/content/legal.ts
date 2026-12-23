@@ -384,7 +384,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Complaints and our answers', `${keptFor('complaints')} after we have answered them`],
           ['Messages with customer care', keptFor('messages')],
           ['Reviews', 'Until you remove them or we close your account'],
-          ['Marketing consent', 'Until you withdraw it. We then keep a record that you have opted out, so that we do not contact you again.'],
+          ['Marketing consent', 'Until you withdraw it. We may then keep a record that you have opted out, so that we do not contact you again.'],
           ['Security and access logs', `${keptFor('accessLog')}, as required by the rules made under the Act`],
         ],
       },

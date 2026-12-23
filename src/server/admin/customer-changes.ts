@@ -12,9 +12,9 @@ import { normaliseMobile } from '../auth'
 import { codBlocked, offerCod, stopCod } from '../cod-blocks'
 import { customerPerson, eraseCustomer, guestOrdersOf, guestOrdersOfAccounts, stillNeeded, whoseNumber, type CustomerPerson } from '../customer-data'
 import type { Tx } from '../db/client'
-import { customerNotes, newsletterSubscribers, orders, otpChallenges, sessions, users } from '../db/schema'
+import { customerNotes, orders, otpChallenges, sessions, users } from '../db/schema'
 import { sendEmailChanged, sendMobileChanged } from '../messages'
-import { leaveNewsletter } from '../newsletter'
+import { leaveNewsletter, setAccountNewsletter } from '../newsletter'
 import { expireReviews } from '../reviews'
 import { normaliseOrderNumber } from '../track'
 import { recordAction } from './audit'
@@ -139,18 +139,16 @@ export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminRes
     }
     if (changed.email) {
       if (user!.email) await tx.delete(otpChallenges).where(eq(otpChallenges.email, user!.email.toLowerCase()))
-      // The newsletter follows the customer to the new address, with the consent as it was given.
-      if (user!.email) {
-        const [subscriber] = await tx.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, user!.email.toLowerCase()))
-        if (subscriber && !subscriber.unsubscribedAt) {
-          await tx.update(newsletterSubscribers).set({ unsubscribedAt: now }).where(eq(newsletterSubscribers.email, subscriber.email))
-          if (email) await tx.insert(newsletterSubscribers).values({ email, source: subscriber.source, consentAt: subscriber.consentAt }).onConflictDoNothing()
-        }
-      }
       if (email) await sendEmailChanged({ was: user!.email, now: email, signsIn: emailSignsIn }, tx)
     }
+    const newsletter = changed.email ? await setAccountNewsletter(tx, user!, { email, now }) : null
     await recordAction(tx, actor, 'customer.updated', 'customer', user!.id, { changed: Object.entries(changed).filter(([, yes]) => yes).map(([field]) => field), reason })
-    return { ok: true, message: signedOut ? 'Customer updated and signed out on all devices.' : 'Customer updated.' }
+    const updated = signedOut ? 'Customer updated and signed out on all devices.' : 'Customer updated.'
+    const ended = email && newsletter?.had && !newsletter.has
+    return {
+      ok: true,
+      message: ended ? `${updated} The new email address has been unsubscribed from the newsletter, so the customer no longer receives it. To subscribe it again at their request, use Newsletter, Add a subscriber.` : updated,
+    }
   }).catch((error: unknown) => {
     // Another change took the number or address in this very moment.
     const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code
