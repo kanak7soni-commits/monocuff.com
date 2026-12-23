@@ -308,6 +308,21 @@ test.describe('bag', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (1)' })).toBeVisible()
     await expectProfessionalCopy(page)
   })
+
+  test('an item moved from the bag page’s wishlist to the bag and back is listed there again', async ({ page }) => {
+    await sessionWithBag(page)
+    await page.goto('/bag', { waitUntil: 'networkidle' })
+    const items = page.getByRole('list', { name: 'Items in your bag' })
+    const wishlist = page.getByRole('list', { name: 'Items in your wishlist' })
+    for (let time = 1; time <= 2; time++) {
+      await items.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
+      await expect(page.getByRole('heading', { name: 'Your wishlist (1)' })).toBeVisible()
+      await expect(items.getByRole('listitem')).toHaveCount(1)
+      await wishlist.getByRole('button', { name: 'Move to bag: the Oxford Shirt in Sky' }).click()
+      await expect(wishlist).toHaveCount(0)
+      await expect(items.getByRole('listitem')).toHaveCount(2)
+    }
+  })
 })
 
 test.describe('without JavaScript', () => {

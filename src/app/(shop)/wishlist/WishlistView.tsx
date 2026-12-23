@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useId, useRef, useState, type CSSProperties } from 'react'
+import { startTransition, useId, useOptimistic, useRef, useState, type CSSProperties } from 'react'
 import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { setWishlistAction, setWishlistSizeAction } from '@/app/actions/wishlist'
@@ -106,49 +106,44 @@ type Notice = { kind: 'removed'; piece: WishlistCardData; size: string | null; t
  */
 export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: WishlistViewProps) {
   const words = useWording().wishlist
-  const [removed, setRemoved] = useState<string[]>([])
+  // A piece being taken out leaves the page at once, and is back by itself if that fails: `pieces` says what is saved.
+  const [leaving, leave] = useOptimistic<string[], string>([], (keys, key) => [...keys, key])
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeRef = useRef<HTMLParagraphElement>(null)
-  // What was taken away here is gone from `pieces` by the next visit; kept, it would hide a piece saved again since.
-  useWhenHidden(() => {
-    setRemoved([])
-    setNotice(null)
-  })
-  const shown = pieces.filter((p) => !removed.includes(keyOf(p)))
-  const unavailableShown = unavailable.filter((p) => !removed.includes(wishlistKey(p)))
-  const unavailableRows: UnavailableRow[] = unavailableShown.map((p) => ({ key: wishlistKey(p), name: p.name, title: p.title, fabricLine: p.fabricLine, detail: p.colourName, image: p.image }))
+  useWhenHidden(() => setNotice(null))
+  const shown = pieces.filter((p) => !leaving.includes(keyOf(p)))
+  const unavailableRows: UnavailableRow[] = unavailable.map((p) => ({ key: wishlistKey(p), name: p.name, title: p.title, fabricLine: p.fabricLine, detail: p.colourName, image: p.image }))
   // Anything saved here, on sale or not: a guest's sign-in line then keeps its "saved" wording (§14).
-  const anythingSaved = shown.length + unavailableShown.length > 0
+  const anythingSaved = shown.length + unavailable.length > 0
 
   /** Removes a piece of the "No longer available" group. It cannot be saved again while its side is off, so there is no Undo. */
   async function removeUnavailable(row: UnavailableRow): Promise<string | null> {
     const piece = unavailable.find((p) => wishlistKey(p) === row.key)
     if (!piece) return null
     await setWishlistAction(piece.productId, { colourId: piece.colourId }, false)
-    setRemoved((list) => [...list, wishlistKey(piece)])
     setNotice({ kind: 'info', text: `${hasOrHave(piece)} been removed from your wishlist.` })
     requestAnimationFrame(() => noticeRef.current?.focus())
     return null
   }
 
-  async function remove(piece: WishlistCardData, size: string | null) {
-    setRemoved((list) => [...list, keyOf(piece)])
-    try {
-      await setWishlistAction(piece.productId, { colourId: piece.colour.id }, false)
-      setNotice({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
-    } catch {
-      setRemoved((list) => list.filter((key) => key !== keyOf(piece)))
-      setNotice({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
-    }
-    // The card has gone; keep the shopper's place on the message that says so.
-    requestAnimationFrame(() => noticeRef.current?.focus())
+  function remove(piece: WishlistCardData, size: string | null) {
+    startTransition(async () => {
+      leave(keyOf(piece))
+      try {
+        await setWishlistAction(piece.productId, { colourId: piece.colour.id }, false)
+        setNotice({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
+      } catch {
+        setNotice({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+      }
+      // The card has gone; keep the shopper's place on the message that says so.
+      requestAnimationFrame(() => noticeRef.current?.focus())
+    })
   }
 
   async function undo(piece: WishlistCardData, size: string | null) {
     try {
       // Back with its colour and size in one step, so the redrawn wishlist shows the size chosen.
       const result = await setWishlistAction(piece.productId, { colourId: piece.colour.id, size }, true)
-      setRemoved((list) => list.filter((key) => key !== keyOf(piece)))
       setNotice({ kind: 'info', text: result.ok ? `${hasOrHave(piece)} been added back to your wishlist.` : result.message })
     } catch {
       setNotice({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
@@ -198,7 +193,7 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
         <ul role="list" className={styles.grid} aria-label="Items in your wishlist">
           {shown.map((piece, index) => (
             <li key={keyOf(piece)} className={styles.cell}>
-              <WishlistCard piece={piece} priority={index < 2} onRemove={(size) => void remove(piece, size)} />
+              <WishlistCard piece={piece} priority={index < 2} onRemove={(size) => remove(piece, size)} />
             </li>
           ))}
         </ul>

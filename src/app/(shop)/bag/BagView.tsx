@@ -104,25 +104,17 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
 }
 
 function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: (cart: CartView) => void }) {
-  const [moved, setMoved] = useState<string[]>([])
-  const shown = items.filter((item) => !moved.includes(wishlistKey(item)))
-  if (!shown.length) return null
+  if (!items.length) return null
 
   return (
     <section aria-labelledby="bag-wishlist" className={styles.wishlist}>
       <h2 id="bag-wishlist" className={styles.wishlistTitle}>
-        Your wishlist ({shown.length})
+        Your wishlist ({items.length})
       </h2>
       <ul aria-label="Items in your wishlist" className={styles.wishlistItems}>
-        {shown.map((item) => (
+        {items.map((item) => (
           <li key={wishlistKey(item)}>
-            <WishlistRow
-              item={item}
-              onMoved={(cart) => {
-                onCart(cart)
-                setMoved((keys) => [...keys, wishlistKey(item)])
-              }}
-            />
+            <WishlistRow item={item} onCart={onCart} />
           </li>
         ))}
       </ul>
@@ -133,7 +125,7 @@ function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: 
   )
 }
 
-function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: (cart: CartView) => void }) {
+function WishlistRow({ item, onCart }: { item: BagWishlistItem; onCart: (cart: CartView) => void }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const name = inSentence(item.title)
@@ -149,9 +141,9 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: (cart:
           setError(result.message)
           return
         }
-        // It now sits in the bag, so it leaves the wishlist.
+        // It now sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
         await setWishlistAction(item.productId, { colourId: item.colourId }, false)
-        onMoved(result.cart)
+        onCart(result.cart)
       } catch {
         setError('Something went wrong. Please try again.')
       }
