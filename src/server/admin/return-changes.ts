@@ -348,6 +348,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
         newSizes: items.flatMap((l) => l.exchangeSize ?? []),
         exchangeOnly: items.every((l) => l.exchangeSize),
         exchangeAt,
+        refundAmount: ret.refundAmount,
         returnFee: ret.fee,
       },
       tx,

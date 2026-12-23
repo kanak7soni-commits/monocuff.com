@@ -329,6 +329,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
     mobile: info.order.mobile,
     email: info.order.email,
     returnNumber: ret.number,
+    refundAmount: ret.refundAmount,
     returnFee: ret.fee,
     pickup,
     courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },

@@ -85,7 +85,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.refundIssued(s, { ...refunded, destination: null }),
     say.refundIssued(s, ofReturn),
     say.refundIssued(s, { ...ofReturn, destination: null }),
-    say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge, returnFee }),
+    say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge, refundAmount: refundOfReturn.amount, returnFee }),
     say.returnChanged(s, aReturn, { item, exchangeSize: null, received: false, refund: refundOfReturn }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: true }),

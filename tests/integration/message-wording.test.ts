@@ -189,7 +189,7 @@ describe('the owner’s words', () => {
     const booked = withMessage(NOTHING, 'return-scheduled', { mobile: 'Return {{returnNumber}} is booked. {{handoverSentence}}' })
     await saved(withMessage(booked, 'return-refunded', { mobile: 'Return {{returnNumber}}: we have paid {{refundAmount}} to {{refundTo}}.\nRefund: {{refundAmount}}.' }))
     const about = { ...ANANYA, returnNumber: 'RT-0120', returnFee: 100_00 }
-    await messages.sendReturnScheduled({ ...about, pickup: null, parcel: { carrier: 'India Post', awb: null } })
+    await messages.sendReturnScheduled({ ...about, refundAmount: 699_00, pickup: null, parcel: { carrier: 'India Post', awb: null } })
     await messages.sendRefundIssued({ ...about, amount: 699_00, destination: 'your UPI account', expectedBy: 'Friday 30 October', dependsOnBank: false })
     expect((await written()).filter((m) => m.channel === 'sms').map((m) => m.body)).toEqual([
       'Return RT-0120 is booked. Your parcel is on its way to us with India Post. The ₹100 return fee will be deducted from your refund.',

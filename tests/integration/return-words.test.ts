@@ -558,6 +558,46 @@ describe('a return of an order with less left to refund than its items came to',
     expect((await onOrder(order)).line).toBe('Return RT-0: exchange completed for the Oxford Shirt. No refund was due for the Linen Shirt.')
     expect(await page(order, ReturnPage)).toContain('size M (40) Returned. ₹981.34')
   })
+
+  it.each<[string, Partial<PoliciesSettings>, (order: Placed) => Promise<string>]>([
+    [
+      'all that was paid has been refunded',
+      { returnFee: 0 },
+      async (order) => {
+        done(await issueRefund(await actor('manager'), { number: order.number, amount: String(order.total / 100), reason: 'goodwill', method: 'original' }))
+        return ask(order, ['refund'])
+      },
+    ],
+    ['the return fee is more than was paid for the item', { returnFee: 1_000_00 }, (order) => ask(order, ['refund'])],
+    [
+      'it is of a replacement, sent free of charge',
+      { returnFee: 0 },
+      async (first) => {
+        const order = await taken(first, { source: 'replacement', replaces: first.number, address: ADDRESS, expectedTotal: 0 })
+        await packAndShip(order.number, nextAwb())
+        await deliver(order.number)
+        const { lines, firstPickup } = (await getBookable(order.number))!
+        return done(await bookReturn(await actor('assistant'), { number: order.number, lines: [{ orderLineId: lines[0]!.orderLineId, quantity: 1, reason: 'Too small', outcome: 'refund' }], sentBy: 'pickup', pickupDate: firstPickup })).returnNumber!
+      },
+    ],
+  ])('is booked, collected and received without the promise of a refund when %s', async (_, policies, book) => {
+    await savePolicies(policies)
+    const order = await place([await variant('the-poplin-shirt', 'White', 'M')])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    const number = await book(order)
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, [came('refund')])
+    for (const recipient of [order.email, order.mobile]) {
+      expect(await told({ email: recipient })).toMatchObject({
+        'return-scheduled':
+          'Your Stitchford return RT-0 is booked. The courier will collect your parcel on [day], between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.',
+        'return-picked-up': 'We have collected your Stitchford return RT-0.',
+        'return-received': 'We have received the parcel for your Stitchford return RT-0. No further action is needed. Thank you for shopping with us.',
+      })
+    }
+  })
 })
 
 /** A customer with an account, and an order of a Poplin Shirt that staff take for them, paid in cash. */

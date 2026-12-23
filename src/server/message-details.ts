@@ -577,7 +577,9 @@ export interface ReturnBooked {
   newSizes?: readonly string[]
   exchangeOnly?: boolean
   exchangeAt?: 'pickup' | 'after'
-  /** The return fee to be taken from its refund; 0 for none. */
+  /** What it is to refund: 0 for an exchange, and for a return with no refund due. */
+  refundAmount: Paise
+  /** The return fee to be taken from that; 0 for none. */
   returnFee?: Paise
 }
 
@@ -585,7 +587,7 @@ const chargeInWords = (s: SiteSettings, charge: CourierCharge) => courierChargeS
 
 export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
   const sizes = input.newSizes ?? []
-  const kind = kindOf(sizes, Boolean(input.exchangeOnly))
+  const refund = input.refundAmount > 0
   const later = sizes.length > 0 && (input.exchangeAt === 'after' || !input.pickup)
   const handOver = later || !sizes.length ? '' : `, and deliver ${sizesInWords(sizes)} at the same time`
   const pack = packingFor(s.policies, input.pickup ? 'pickup' : 'customer')
@@ -599,12 +601,12 @@ export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
     kind: 'return-scheduled',
     details: {
       returnNumber: input.returnNumber,
-      returnKind: kind,
+      returnKind: kindOf(sizes, Boolean(input.exchangeOnly)),
       // With the detail that every text of this message keeps, so that the fee is told in the owner's own words too.
-      handoverSentence: `${handover}${input.returnFee ? ` The ${formatINR(input.returnFee)} return fee will be deducted from your refund.` : ''}`,
+      handoverSentence: `${handover}${refund && input.returnFee ? ` The ${formatINR(input.returnFee)} return fee will be deducted from your refund.` : ''}`,
       newSizeSentence: and(later, `We will dispatch ${sizesInWords(sizes)} once ${input.pickup ? 'the courier has collected' : 'we have received'} your parcel.`),
-      // An exchange has no refund to wait for.
-      checkTime: and(kind === 'return', checkTime(s)),
+      // Its sentence ends with the refund, so it is left out when none is due.
+      checkTime: and(refund, checkTime(s)),
     },
   }
 }
