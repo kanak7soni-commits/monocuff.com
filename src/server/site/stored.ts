@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { z } from 'zod'
 import type { ContentSection } from '@/content/types'
-import { earlierBandsSchema, pageDocumentSchema, storyDocumentSchema, type HomeDocument, type PageDocument, type StoryDocument } from '@/lib/site/content'
+import { earlierBandsSchema, pageDatesSchema, pageDocumentSchema, storyDocumentSchema, type HomeDocument, type PageDocument, type StoryDocument } from '@/lib/site/content'
 import { documentDefinition, SETTINGS_KEYS, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { SETTINGS_GROUPS, settingsKey, type SiteSettings } from '@/lib/site/settings'
 import { db } from '../db/client'
@@ -84,6 +84,8 @@ export async function contentLoaded(): Promise<boolean> {
 }
 
 export interface StoredPage {
+  /** Its row's id; none for a starting page before the content is loaded. */
+  id?: number
   href: string
   section: ContentSection
   slug: string
@@ -100,8 +102,17 @@ export async function readPublishedPages(): Promise<StoredPage[]> {
     const fallback = starting.get(row.href)
     // A page with nothing valid to show and no starting version is left off the shop.
     const document = checked(pageDocumentSchema, row.published, () => fallback ?? (null as unknown as PageDocument), `page ${row.href}`)
-    return document ? [{ href: row.href, section: row.section, slug: row.slug, sort: row.sort, document }] : []
+    return document ? [{ id: row.id, href: row.href, section: row.section, slug: row.slug, sort: row.sort, document }] : []
   })
+}
+
+/** The row of site_documents that src/server/admin/site/page-dates.ts keeps. The office has no screen for it, so it is not among DOCUMENTS. */
+export const PAGE_DATES_KEY = 'page-dates'
+
+/** The day each page's words last changed without the page being edited, by the page's id. */
+export async function readPageDates(): Promise<Record<string, string>> {
+  const row = await documentRow(PAGE_DATES_KEY)
+  return checked(pageDatesSchema, row?.published, () => ({}), PAGE_DATES_KEY)
 }
 
 /** Whether the journal is on the shop (Site, Journal, Journal page): off, nothing under /journal answers. */

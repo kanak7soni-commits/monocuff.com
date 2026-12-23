@@ -29,10 +29,15 @@ export function formatFullDate(date: Date): string {
   return fullDate.format(date)
 }
 
+/** "Thursday 29 October", with the year when it is not this one ("Friday 1 January 2027"). */
+export function formatDate(date: Date, now: Date = new Date()): string {
+  const { year } = istParts(date)
+  return year === istParts(now).year ? formatWeekdayDate(date) : `${formatWeekdayDate(date)} ${year}`
+}
+
 /** "Thursday 29 October at 10 am", with the year when it is not this one ("Friday 1 January 2027 at 9 am"). */
 export function formatMoment(date: Date, now: Date = new Date()): string {
-  const year = istParts(date).year
-  return `${formatWeekdayDate(date)}${year === istParts(now).year ? '' : ` ${year}`} at ${formatTime(date)}`
+  return `${formatDate(date, now)} at ${formatTime(date)}`
 }
 
 /** "8:12 am", "1 pm" */
@@ -86,6 +91,11 @@ export function istNoon(year: number, month: number, day: number): Date {
 
 export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000)
+}
+
+/** Whether a day in India begins at this moment. */
+export function isMidnight(moment: Date): boolean {
+  return istDay(moment) !== istDay(new Date(moment.getTime() - 1))
 }
 
 /** The last moment of a date's day in India: what customers are told is open "until 23 December" is open all of that day. */

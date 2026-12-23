@@ -354,9 +354,9 @@ describe('the limits of an order', () => {
   })
 
   it('refuse an order below the smallest value set', async () => {
-    await setPolicies({ minOrder: 50_000_00 })
+    await setPolicies({ minOrder: 2_500_00 })
     await bagOf()
-    expect(await placeOrder(checkout())).toMatchObject({ ok: false, overLimit: true, message: expect.stringMatching(/^The minimum order value is ₹50,000\./) })
+    expect(await placeOrder(checkout())).toMatchObject({ ok: false, overLimit: true, message: expect.stringMatching(/^The minimum order value is ₹2,500\./) })
   })
 
   it('count that value before any discount, so a code never takes an order below it', async () => {

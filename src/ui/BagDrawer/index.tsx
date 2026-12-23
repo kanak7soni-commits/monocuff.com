@@ -204,6 +204,7 @@ function DrawerContents({ cart, setCart }: { cart: CartView | null; setCart: (ca
             deliveryLabel={delivery.label}
             freeDeliveryProgress
             offerProgress={shown.nextOffer}
+            note={shown.discount?.ends}
             editable
             renderLine={(line) => <BagLine line={line} onChange={editor.onLineChange} />}
             footer={<DiscountCode id="bag-drawer" code={shown.code} codes={shown.codes} onCart={setCart} />}

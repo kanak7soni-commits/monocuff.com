@@ -133,7 +133,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Delivery times', id: 'times' },
       {
         type: 'p',
-        text: `Delivery times are in working days, counted from the day your order is dispatched. Deliveries are made ${f.courierDays}, except holidays, and the delivery date shown for your PIN code allows for this.`,
+        text: `Delivery times are in working days, counted from the day your order is dispatched. Our delivery days are ${f.courierDays}, except holidays, and the delivery date shown for your PIN code allows for this.`,
       },
       {
         type: 'table',
@@ -483,7 +483,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         items: [
           {
             question: 'When will my order arrive?',
-            answer: `Enter your PIN code on any product page or at checkout to see your delivery date. After dispatch, standard delivery takes ${f.standardTimes}, and up to ${f.standardDaysRemote} to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep. Standard delivery is ${f.deliveryCharges}. See [Delivery](/help/delivery) for details.`,
+            answer: `Enter your PIN code on any product page or at checkout to see your delivery date. After dispatch, standard delivery takes ${f.standardTimes}, and up to ${f.standardDaysRemote} working days to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep. Standard delivery is ${f.deliveryCharges}. See [Delivery](/help/delivery) for details.`,
           },
           {
             question: 'Do you deliver outside India?',

@@ -7,6 +7,7 @@ import type { PathList } from '@/lib/catalogue-changes'
 import { HISTORY_PAGE, restoredNote, STARTING_CONTENT_NOTE } from '@/lib/site/versions'
 import { db, type Tx } from '../../db/client'
 import { siteDocuments } from '../../db/schema'
+import { wordsOfDatedPages } from '../../site'
 import { documentRow } from '../../site/rows'
 import { checked, withEarlierBands } from '../../site/stored'
 import { startingDocument } from '../../site/starting-content'
@@ -40,8 +41,9 @@ import {
   type SiteResult,
   type VersionInfo,
 } from './engine'
+import { dateChangedPages } from './page-dates'
 import { appearanceProblems } from '@/lib/site/appearance'
-import type { AppearanceSettings } from '@/lib/site/settings'
+import { policiesProblems, type AppearanceSettings, type PoliciesSettings } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ShopStatus } from '@/lib/site/shop-status'
 import { getDyeBook } from '../../site/dye-book'
@@ -58,7 +60,8 @@ import { getDyeBook } from '../../site/dye-book'
  * - Every write carries the version the form was opened at; a newer one stored is refused with who
  *   saved it and when (the conflict refusal), so nobody overwrites a colleague's change unseen.
  * - Every write keeps a version in content_revisions, writes an audit entry in the same
- *   transaction, and then expires the document's cache tags (and every fact's, for settings).
+ *   transaction, and then expires the document's cache tags (and every fact's, for settings). What
+ *   goes on the shop also dates the written pages that it made read differently (./page-dates.ts).
  * - `restoreDocument` brings back an older version as a new one: published at once for settings,
  *   as the draft for documents that keep one (to check and publish).
  * - A draft may be unfinished (`checkForDraft` in ./engine.ts); what is published passes every check.
@@ -136,7 +139,8 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
  * What a document must pass beyond its schema and the copy checks: a palette (Settings, Appearance)
  * whose text would be too faint to read is refused, with each pair named beside its colours
  * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css); and a time to close or to open the
- * shop again that has already passed is refused (Settings, Shop status). Null when it passes.
+ * shop again that has already passed is refused (Settings, Shop status), as are policies that contradict
+ * each other (`policiesProblems`, src/lib/site/settings.ts). Null when it passes.
  */
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
   if (key === 'settings.status') {
@@ -146,6 +150,11 @@ function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
     if (!past) return null
     const message = 'Choose a date and time in the future, or leave the field blank.'
     return { ok: false, message: `This date and time has already passed. ${message}`, fieldErrors: { [past]: message } }
+  }
+  if (key === 'settings.policies') {
+    const problems = policiesProblems(value as PoliciesSettings)
+    const messages = Object.values(problems)
+    return messages.length ? { ok: false, message: `${messages.join(' ')} Your changes have not been saved.`, fieldErrors: problems } : null
   }
   if (key !== 'settings.appearance') return null
   const book = getDyeBook()
@@ -188,6 +197,7 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
   const refusal = documentRefusal(key, verdict.value)
   if (refusal) return refusal
   const value = verdict.value
+  const words = live ? await wordsOfDatedPages() : null
 
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockRow(tx, key)
@@ -223,6 +233,7 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
     const { tags, lists } = invalidation(key)
     expireSiteContent(tags, lists)
   }
+  if (result.ok && words) await dateChangedPages(words)
   return result
 }
 
@@ -259,6 +270,7 @@ export async function publishDocument(actor: Actor, key: DocumentKey, version: n
   const denied = permitted(actor, key)
   if (denied) return refused(denied)
   const definition = documentDefinition(key)
+  const words = await wordsOfDatedPages()
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockRow(tx, key)
     const conflict = await conflictFor(tx, row, version)
@@ -280,6 +292,7 @@ export async function publishDocument(actor: Actor, key: DocumentKey, version: n
   if (result.ok) {
     const { tags, lists } = invalidation(key)
     expireSiteContent(tags, lists)
+    await dateChangedPages(words)
   }
   return result
 }
@@ -357,6 +370,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   const refusal = documentRefusal(key, verdict.value)
   if (refusal) return { ...refusal, message: `This version cannot be restored. ${refusal.message.replace(/ Your changes have not been saved\.$/, '')} The shop has not changed.` }
   const note = restoredNote(revision)
+  const words = live ? await wordsOfDatedPages() : null
   const result = await db.transaction(async (tx): Promise<SiteResult<{ value?: unknown }>> => {
     const row = await lockRow(tx, key)
     const conflict = await conflictFor(tx, row, version)
@@ -379,9 +393,10 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
       message: live ? `${definition.label}: version ${revision.version} restored.` : `${definition.label}: version ${revision.version} restored as a draft. ${row.scheduledAt ? 'It is no longer scheduled. ' : ''}${verdict.finished ? (definition.publishLine ?? 'Publish it to update the shop.') : UNFINISHED_LINE}`,
     }
   })
-  if (result.ok && live) {
+  if (result.ok && words) {
     const { tags, lists } = invalidation(key)
     expireSiteContent(tags, lists)
+    await dateChangedPages(words)
   }
   return result
 }

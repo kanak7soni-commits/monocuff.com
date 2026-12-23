@@ -31,7 +31,7 @@ Stitchford customer care
 ── back-in-stock, email to ananya.rao@gmail.com
 Subject: The Oxford Shirt in Sky, size M, is back in stock
 
-The Oxford Shirt in Sky, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+The Oxford Shirt in Sky, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt?colour=sky
 
 You are receiving this email because you asked to be notified when this item is back in stock.
 
@@ -57,7 +57,7 @@ Stitchford customer care
 ── back-in-stock, email to ananya.rao@gmail.com
 Subject: The Oxford Shirt in Sky is back in stock
 
-The Oxford Shirt in Sky is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+The Oxford Shirt in Sky is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt?colour=sky
 
 You are receiving this email because you asked to be notified when this item is back in stock.
 
@@ -82,7 +82,7 @@ Stitchford customer care
 
 ── back-in-stock, sms to +919820041873
 
-The Oxford Shirt in Sky, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+The Oxford Shirt in Sky, size M, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt?colour=sky
 
 ════ back in stock, by SMS, M, one colour
 
@@ -94,7 +94,7 @@ The Oxford Shirt, size M, is back in stock at Stitchford. You can now order it a
 
 ── back-in-stock, sms to +919820041873
 
-The Oxford Shirt in Sky is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt
+The Oxford Shirt in Sky is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-oxford-shirt?colour=sky
 
 ════ back in stock, by SMS, One size, one colour
 

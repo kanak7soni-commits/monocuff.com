@@ -19,7 +19,7 @@ import { refundTimes, refundWithin } from './refunds'
 import type { PoliciesSettings, SiteSettings } from './site/settings'
 import { indianSize, type BodyCharts } from './size-chart'
 import type { SizeSystem } from './sizes'
-import { dispatchPhrase } from './working-days'
+import { dispatchPhrase, workingDaysRange } from './working-days'
 import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
 
 /** The woven label on the buy box: "Made in India" (and "Made in the UK", "Made in the USA" with their article). */
@@ -268,7 +268,7 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   // Nothing about cash on delivery while it is not offered.
   const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
-    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
+    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${workingDaysRange([days.metro, days.sameState, days.rest])} from dispatch.${express}`,
     `${itemReturnsSentence(item) ?? [returnsSentence(terms), sendingSentences(terms)].filter(Boolean).join(' ')} ${refundSentence(policies, piece)}`,
     ...cash,
   ]

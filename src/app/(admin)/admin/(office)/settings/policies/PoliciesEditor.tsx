@@ -169,7 +169,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           options={SALE_ITEMS}
         />
         <ReturnReasonsField />
-        <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
+        <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" hint="Counted from the day the item is received, and included in the refund times below." />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="Enter a time in working days, for example 5 to 7 working days. The refund date given to customers is based on the longer time." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
         <SettingField name="promises.damageReportHours" label="Hours to report damage" kind="number" unit="hours" hint="Counted from delivery." />

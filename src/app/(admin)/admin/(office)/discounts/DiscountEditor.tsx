@@ -6,7 +6,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { addDiscountAction, updateDiscountAction } from '@/app/actions/admin/discounts'
 import { coveredBy, COVERS, DISCOUNT_TYPES, discountEffect, MAX_ITEMS, MAX_PERCENT, namesItems, readDiscount, type DiscountFormValue } from '@/lib/admin-discounts'
 import { countLabel } from '@/lib/admin-format'
-import { discountLabel, goodsWord, shownCodeLine, withCoverage, wordFits } from '@/lib/discounts'
+import { discountConditions, discountLabel, goodsWord, shownCodeLine, withCoverage, wordFits } from '@/lib/discounts'
 import { formatINR } from '@/lib/money'
 import { deliveryFeeFor } from '@/lib/pricing'
 import { PICKED_PRODUCTS_MAX } from '@/lib/site/catalogue'
@@ -336,6 +336,8 @@ function Outcome({ value, options }: { value: DiscountFormValue; options: Discou
   const titleId = useId()
   const terms = read.ok ? withCoverage(read.terms, options.words, (id) => options.collections.find((collection) => collection.id === id)?.productIds ?? []) : null
   const effect = terms ? discountEffect(terms, options.products, (goods) => deliveryFeeFor('standard', goods, options.rules)) : null
+  const [now] = useState(() => new Date())
+  const conditions = terms ? discountConditions(terms, now) : null
   const example = effect?.example ?? null
   const delivery = value.type === 'delivery'
   return (
@@ -351,6 +353,7 @@ function Outcome({ value, options }: { value: DiscountFormValue; options: Discou
             <dt>Wording</dt>
             <dd>
               <Typeset text={terms.shown && terms.code ? shownCodeLine({ code: terms.code, label: discountLabel(terms) }) : discountLabel(terms)} />
+              {conditions ? <span className={own.conditions}>{conditions}</span> : null}
             </dd>
           </div>
           {delivery ? null : (

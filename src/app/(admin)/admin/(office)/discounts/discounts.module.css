@@ -83,6 +83,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Its end and limit for each customer, under the wording as in the shop. */
+.conditions {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
 /* On touch screens each choice keeps a target of 44 px to itself. */
 @media (pointer: coarse) {
   .choices,

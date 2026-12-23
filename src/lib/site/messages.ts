@@ -99,7 +99,7 @@ const MESSAGE_DETAILS = {
   newSizeSentence: { label: 'When a new size is dispatched', sentence: true },
   checkTime: { label: 'Time to check a return' },
   pickupDate: { label: 'Pickup date' },
-  pickupHours: { label: 'Pickup hours' },
+  pickupHours: { label: 'Pickup hours', phrase: true },
   pickupAddress: { label: 'Pickup address' },
   returnAddress: { label: 'Address for returns' },
   courierChargeSentence: { label: 'What you reimburse of the courier charge', sentence: true },

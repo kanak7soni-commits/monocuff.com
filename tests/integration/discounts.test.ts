@@ -5,6 +5,7 @@ import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { addDiscountAction, removeDiscountAction, setDiscountActiveAction, updateDiscountAction } from '@/app/actions/admin/discounts'
 import { enterCodeAction, removeCodeAction } from '@/app/actions/bag'
 import { discountToForm, NEW_DISCOUNT, type DiscountFormValue } from '@/lib/admin-discounts'
+import { addDays, formatDate, istDay } from '@/lib/dates'
 import { rupees } from '@/lib/money'
 import { invoiceRows, orderFees } from '@/lib/tax-invoice'
 import { signInStaff } from '@/server/admin/auth'
@@ -146,7 +147,7 @@ describe('the bag', () => {
     await addToBag(linen.id)
     const cart = await getCart()
     const saves = oxford.price + linen.price - rupees(1_799)
-    expect(cart.discount).toEqual({ code: null, label: 'Any 2 shirts for ₹1,799', amount: saves })
+    expect(cart.discount).toEqual({ code: null, label: 'Any 2 shirts for ₹1,799', amount: saves, ends: null })
     expect(cart.totals).toMatchObject({ subtotal: oxford.price + linen.price + chambray.price, discount: saves, total: rupees(1_799) + chambray.price })
     expect(cart.lines.reduce((t, l) => t + l.discount, 0)).toBe(saves)
     expect(cart.lines.find((l) => l.variantId === chambray.id)!.discount).toBe(0)
@@ -156,7 +157,7 @@ describe('the bag', () => {
   it('takes a code however it is typed, keeps it, and gives it up when asked', async () => {
     await addToBag((await item('the-oxford-shirt')).id)
     const entered = await enterCodeAction(' welcome 10 ')
-    expect(entered.ok && entered.cart.code).toEqual({ code: 'WELCOME10', applied: true, refused: false, message: null })
+    expect(entered.ok && entered.cart.code).toEqual({ code: 'WELCOME10', applied: true, refused: false, message: 'One use per customer.' })
     const cart = await getCart()
     expect(cart.discount).toMatchObject({ code: 'WELCOME10', amount: Math.ceil((await item('the-oxford-shirt')).price / 1000) * 100 })
     // Two shirts: the offer saves more, and the bag says so; the code stays for the next order.
@@ -190,9 +191,26 @@ describe('the bag', () => {
 
   it('tells an offer on the product pages it covers', async () => {
     const told = async (slug: string) => (await getProductOffers((await item(slug)).productId)).offers
-    expect(await told('the-oxford-shirt')).toEqual(['Any 2 shirts for ₹1,799'])
+    expect(await told('the-oxford-shirt')).toEqual([{ label: 'Any 2 shirts for ₹1,799', conditions: null }])
     expect(await told('the-chambray-shirt')).toEqual([])
     expect(await told('the-crew-neck-t-shirt')).toEqual([])
+  })
+
+  it('tells an offer with its last day: on the product page, as the bag comes near it, and once it applies', async () => {
+    const [offer] = (await listDiscounts()).filter((d) => d.kind === 'offer')
+    const lastDay = addDays(new Date(), 3)
+    // As the office keeps a last day: the midnight after it.
+    await db.update(discounts).set({ endsAt: new Date(new Date(`${istDay(lastDay)}T00:00:00+05:30`).getTime() + 86_400_000) }).where(eq(discounts.id, offer!.id))
+    try {
+      const oxford = await item('the-oxford-shirt')
+      expect((await getProductOffers(oxford.productId)).offers).toEqual([{ label: 'Any 2 shirts for ₹1,799', conditions: `Valid until ${formatDate(lastDay)}.` }])
+      await addToBag(oxford.id)
+      expect(await getCart()).toMatchObject({ discount: null, nextOffer: `Add 1 more to get any 2 shirts for ₹1,799. Offer valid until ${formatDate(lastDay)}.` })
+      await addToBag(oxford.id)
+      expect(await getCart()).toMatchObject({ discount: { label: 'Any 2 shirts for ₹1,799', ends: `Offer valid until ${formatDate(lastDay)}.` }, nextOffer: null })
+    } finally {
+      await db.update(discounts).set({ endsAt: null }).where(eq(discounts.id, offer!.id))
+    }
   })
 })
 

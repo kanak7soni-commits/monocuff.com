@@ -296,6 +296,38 @@ describe('the checks before saving', () => {
     expect(policies.expressFee).toBe(900_00)
   })
 
+  it('refuses policies that contradict each other in what customers read, with the reason beside the field, while a shop that has one keeps working', async () => {
+    // Both are counted from the day the item is received: checked within 4 working days, refunded within 3.
+    const checkTime = 'Refunds to UPI are promised within 3 working days of receiving the item, and this includes checking it. Enter 3 or fewer, or increase the refund time.'
+    expect(await saveSettings('owner', 'policies', { 'promises.returnCheckDays': '4' })).toMatchObject({ ok: false, message: `${checkTime} Your changes have not been saved.`, fieldErrors: { 'promises.returnCheckDays': checkTime } })
+    // The same when the refund time is made shorter than the check.
+    expect(await saveSettings('owner', 'policies', { 'promises.fastRefundWindow': '1 working day' })).toMatchObject({ ok: false, fieldErrors: { 'promises.returnCheckDays': expect.stringMatching(/within 1 working day of receiving the item, .* Enter 1, or increase the refund time\.$/) } })
+    // Cash on delivery offered only on orders smaller than the shop takes.
+    expect(await saveSettings('owner', 'policies', { minOrder: '3,500' })).toMatchObject({ ok: false, fieldErrors: { minOrder: 'Cash on delivery is offered on orders up to ₹3,000, less than this minimum. Enter ₹3,000 or less, increase its maximum, or turn it off.' } })
+    expect((await readDocument('settings.policies')).info.version).toBe(1)
+
+    // As long as the refund takes is accepted.
+    expect((await saveSettings('owner', 'policies', { 'promises.returnCheckDays': '3' })).ok).toBe(true)
+
+    // Stored before it was refused: the shop reads every value as it is, and saving asks for the change.
+    const { value } = await readDocument('settings.policies')
+    const older = { ...value, returnDays: 21, promises: { ...value.promises, returnCheckDays: 10 } }
+    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.policies'))
+    expect((await getSettings()).policies).toMatchObject({ returnDays: 21, promises: { returnCheckDays: 10 } })
+    expect(await saveSettings('owner', 'policies', { returnDays: '30' })).toMatchObject({ ok: false, fieldErrors: { 'promises.returnCheckDays': checkTime } })
+    expect((await saveSettings('owner', 'policies', { returnDays: '30', 'promises.returnCheckDays': '2' })).ok).toBe(true)
+
+    // Nor does an earlier version bring it back.
+    const [revision] = await db
+      .insert(contentRevisions)
+      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: older, state: 'published', note: null })
+      .returning({ id: contentRevisions.id })
+    const latest = await readDocument('settings.policies')
+    const restored = await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.policies', version: String(latest.info.version), revision: String(revision!.id) })))
+    expect(restored).toMatchObject({ ok: false, message: `This version cannot be restored. ${checkTime} The shop has not changed.` })
+    expect((await getSettings()).policies.returnDays).toBe(30)
+  })
+
   it('checks every link in the menus and refuses an unknown fact', async () => {
     const dead = await saveMenus('owner', (m) => ({ ...m, nav: { ...m.nav, men: [{ label: 'Kids', href: '/kids-and-babies' }, ...m.nav.men.slice(1)] } }))
     expect(dead.ok).toBe(false)

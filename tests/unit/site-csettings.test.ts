@@ -20,6 +20,7 @@ import {
   derivedSettings,
   menusSettingsSchema,
   officeNameUnderWordmark,
+  policiesProblems,
   policiesSettingsSchema,
   sellerStateCode,
   sellerStateName,
@@ -152,6 +153,35 @@ describe('the seller’s GST state follows the GSTIN', () => {
     expect(withFacts('{{hours}}.', values)).toBe('Every day, 9 am to 8 pm IST.')
     expect(withFacts('Please call us. **{{ hours }}**', values)).toBe('Please call us. **Every day, 9 am to 8 pm IST**')
     expect(withFacts('{{phone}}, {{hours}}', values)).toBe(`${startingSettings.contact.clientServices.phone}, every day, 9 am to 8 pm IST`)
+  })
+
+  it('keeps the reply times, pickup hours and refund times for the middle of a sentence, however they are typed', () => {
+    const promisesFrom = (typed: Partial<SiteSettings['policies']['promises']>) => {
+      const { policies } = startingSettings
+      return policiesSettingsSchema.parse({ ...policies, promises: { ...policies.promises, ...typed } }).promises
+    }
+    const typed = {
+      whatsappReply: 'Within one hour',
+      emailReply: 'Within 1 working day.',
+      pickupHours: 'Between 10 am and 6 pm',
+      refundWindow: 'Within 5 to 7 working days',
+      fastRefundWindow: 'up to 3 working days',
+    }
+    const promises = promisesFrom(typed)
+    expect(promises).toMatchObject({
+      whatsappReply: 'within one hour',
+      emailReply: 'within 1 working day',
+      pickupHours: 'between 10 am and 6 pm',
+      refundWindow: '5 to 7 working days',
+      fastRefundWindow: '3 working days',
+    })
+    const values = factValues(settingsWith({ policies: { promises } }))
+    expect(withFacts('We reply {{whatsappReply}}. Refunds arrive within {{refundWindow}}.', values)).toBe('We reply within one hour. Refunds arrive within 5 to 7 working days.')
+    // Where they open a sentence, with a capital.
+    expect(withFacts('{{emailReply}}, you will have our answer.', values)).toBe('Within 1 working day, you will have our answer.')
+    // Written for it already, or starting with a name: as typed.
+    for (const pickupHours of ['between 10 a.m. and 6 p.m.', 'Monday to Friday, 10 am to 6 pm']) expect(promisesFrom({ pickupHours })).toMatchObject({ pickupHours })
+    expect(promisesFrom({})).toEqual(startingSettings.policies.promises)
   })
 
   it('charges CGST and SGST within the seller’s state, IGST elsewhere', () => {
@@ -455,6 +485,40 @@ describe('the money rules in a Policies document (STITCHFORD.md §5)', () => {
     expect(problem({ expressOn: 'yes' })).toBe('Choose whether express delivery is offered.')
     expect(problem({ codMaxOrder: 5_00_001_00 })).toBe('Enter no more than ₹5,00,000 for the maximum cash on delivery order.')
     expect(problem({ returnDays: 6 })).toBe('Enter at least 7 for the days to return.')
+  })
+})
+
+describe('policies that contradict each other', () => {
+  const problems = ({ promises = {}, ...change }: Partial<Omit<SiteSettings['policies'], 'promises'>> & { promises?: Partial<SiteSettings['policies']['promises']> } = {}) => {
+    const { policies } = startingSettings
+    return policiesProblems({ ...policies, ...change, promises: { ...policies.promises, ...promises } })
+  }
+
+  it('are a return checked after its refund is promised, whichever refund is sooner', () => {
+    expect(problems()).toEqual({})
+    // As long as the refund takes is no contradiction: a refund to UPI is immediate once issued.
+    expect(problems({ promises: { returnCheckDays: 3 } })).toEqual({})
+    expect(problems({ promises: { returnCheckDays: 4 } })).toEqual({
+      'promises.returnCheckDays': 'Refunds to UPI are promised within 3 working days of receiving the item, and this includes checking it. Enter 3 or fewer, or increase the refund time.',
+    })
+    expect(problems({ promises: { fastRefundWindow: '1 working day' } })).toEqual({
+      'promises.returnCheckDays': 'Refunds to UPI are promised within 1 working day of receiving the item, and this includes checking it. Enter 1, or increase the refund time.',
+    })
+    expect(problems({ promises: { returnCheckDays: 9, refundWindow: '5 to 7 working days', fastRefundWindow: '8 working days' } })).toEqual({
+      'promises.returnCheckDays': 'Refunds to cards and banks are promised within 5 to 7 working days of receiving the item, and this includes checking it. Enter 7 or fewer, or increase the refund time.',
+    })
+  })
+
+  it('are a minimum order above the most a payment method takes, while that method is offered', () => {
+    expect(problems({ minOrder: 3_000_00 })).toEqual({})
+    const codOutOfReach = { minOrder: 'Cash on delivery is offered on orders up to ₹3,000, less than this minimum. Enter ₹3,000 or less, increase its maximum, or turn it off.' }
+    expect(problems({ minOrder: 3_500_00 })).toEqual(codOutOfReach)
+    expect(problems({ minOrder: 3_500_00, codMaxOrder: 5_000_00 })).toEqual({})
+    const without = (off: string) => startingSettings.policies.payMethods.map((way) => ({ ...way, on: way.method !== off }))
+    expect(problems({ minOrder: 3_500_00, payMethods: without('cod') })).toEqual({})
+    expect(problems({ minOrder: 3_500_00, payMethods: without('cod'), upiMaxPerTransaction: 2_000_00 })).toEqual({
+      minOrder: 'UPI is offered on orders up to ₹2,000, less than this minimum. Enter ₹2,000 or less, increase its maximum, or turn it off.',
+    })
   })
 })
 

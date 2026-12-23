@@ -22,6 +22,7 @@ import { db, type Tx } from '../../db/client'
 import { categories, fabrics, products, variants, type NewProductDefaults } from '../../db/schema'
 import { recordOffering } from '../../price-history'
 import { settleSales } from '../../sale-dates'
+import { wordsOfDatedPages } from '../../site'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
 import { discountsOfCategory } from '../discounts'
@@ -34,6 +35,7 @@ import { amendDocument } from './documents'
 import { renameLinks } from './renamed-links'
 import { staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { addMenuLink, changeMenus, linksFound, type MenuPlace } from './menu-links'
+import { dateChangedPages } from './page-dates'
 import { takenAddresses } from './paths'
 import { linkedPlaces, placesSentence, whereLinked, type Place } from './usage'
 
@@ -346,6 +348,7 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
   const { links, note } = path ? await linksFound(path) : { links: '', note: '' }
   // A sale that started or ended while its category was shown, or hidden, is recorded as it was then.
   await settleSales()
+  const words = await wordsOfDatedPages()
   const result = await transact(async (tx): Promise<SiteResult> => {
     await tx.select({ id: products.id }).from(products).where(eq(products.categoryId, id)).orderBy(asc(products.id)).for('update')
     const row = await lockCategory(tx, id)
@@ -382,7 +385,10 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
         : `${row.name} shown in the shop${path ? ` at ${path}` : ''}${has ? `, with ${has}` : ''}.${note}${notified ? ` ${queuedMessages(notified)} to say a size is in stock.` : ''}`,
     }
   })
-  if (result.ok) expireCollections()
+  if (result.ok) {
+    expireCollections()
+    await dateChangedPages(words)
+  }
   return result
 }
 

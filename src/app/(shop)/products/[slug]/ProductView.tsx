@@ -2,10 +2,10 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { unstable_rethrow } from 'next/navigation'
 import { connection } from 'next/server'
-import { Suspense } from 'react'
+import { Fragment, Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { fabricLines } from '@/lib/composition'
-import { shownCodeLine } from '@/lib/discounts'
+import { shownCodeLine, type ToldDiscount } from '@/lib/discounts'
 import { formatINR } from '@/lib/money'
 import { itemReturns, itemReturnsSentence, returnsSentence, returnTerms } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, pinCheckDelivery, stockLine, type LowStock, type PinCheckDelivery } from '@/lib/product-display'
@@ -173,9 +173,9 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
                 )}
               </p>
               {rated ? <RatingLink rating={product.rating!} count={product.reviewCount} className={styles.rating} /> : null}
-              {offers.offers.length ? <Told lines={offers.offers} how={offers.offers.length === 1 ? 'Applied automatically in your bag.' : 'The offer that saves you the most is applied automatically in your bag.'} /> : null}
-              {offers.codes ? (
-                <Suspense fallback={<Skeleton lines={offers.codes + 1} />}>
+              {offers.offers.length ? <Told discounts={offers.offers} how={offers.offers.length === 1 ? 'Applied automatically in your bag.' : 'The offer that saves you the most is applied automatically in your bag.'} /> : null}
+              {offers.codeLines ? (
+                <Suspense fallback={<Skeleton lines={offers.codeLines + 1} />}>
                   <ShownCodes productId={product.id} />
                 </Suspense>
               ) : null}
@@ -322,14 +322,17 @@ async function LiveBuyBox({ product, box, help, settings, reviews, preview }: { 
   )
 }
 
-/** Discounts that cover the product, in the thread's colour, and how a customer gets them. */
-function Told({ lines, how }: { lines: string[]; how: string }) {
+/** Discounts that cover the product, in the thread's colour, each with its conditions under it, and how a customer gets them. */
+function Told({ discounts, how }: { discounts: ToldDiscount[]; how: string }) {
   return (
     <div className={styles.offers}>
-      {lines.map((line) => (
-        <p key={line} className={styles.offer}>
-          <Typeset text={line} />
-        </p>
+      {discounts.map(({ label, conditions }) => (
+        <Fragment key={label}>
+          <p className={styles.offer}>
+            <Typeset text={label} />
+          </p>
+          {conditions ? <p className={styles.small}>{conditions}</p> : null}
+        </Fragment>
       ))}
       <p className={styles.small}>{how}</p>
     </div>
@@ -349,7 +352,7 @@ async function ShownCodes({ productId }: { productId: number }) {
       console.error('[product] could not read the codes', error)
       return []
     })
-  return codes.length ? <Told lines={codes.map(shownCodeLine)} how={codes.length === 1 ? 'Apply the code in your bag.' : 'Apply one of these codes in your bag.'} /> : null
+  return codes.length ? <Told discounts={codes.map((code) => ({ ...code, label: shownCodeLine(code) }))} how={codes.length === 1 ? 'Apply the code in your bag.' : 'Apply one of these codes in your bag.'} /> : null
 }
 
 /** Request-time: the delivery check starts from a signed-in customer's saved PIN code (or none, if it cannot be read). */

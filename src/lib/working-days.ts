@@ -75,7 +75,7 @@ export function workingDaysLeft(now: Date, day: Date, whose: DaysOf, calendar: W
 
 /* ───────────────────────── In words ───────────────────────── */
 
-/** "Monday to Saturday", "Monday to Friday and Sunday", "Tuesday, Thursday and Saturday". */
+/** "Monday to Saturday", "Monday to Friday and Sunday", "Tuesday, Thursday and Saturday", and one day alone as "Wednesdays", to complete "Our working days are …". */
 export function weekdaysPhrase(days: readonly number[]): string {
   const runs: number[][] = []
   for (const day of WEEK) {
@@ -85,7 +85,39 @@ export function weekdaysPhrase(days: readonly number[]): string {
     else runs.push([day])
   }
   const words = runs.flatMap((run) => (run.length > 2 ? [`${WEEKDAYS[run[0]!]} to ${WEEKDAYS[run.at(-1)!]}`] : run.map((day) => WEEKDAYS[day]!)))
+  if (days.length === 1) return `${words[0]}s`
   return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
+}
+
+/** "1 working day", "3 working days". */
+export function workingDays(count: number | string): string {
+  return `${count} working ${String(count) === '1' ? 'day' : 'days'}`
+}
+
+/** The shortest of several times to the longest, whatever their order: "3 to 5 working days", or "4 working days" when they are all the same. */
+export function workingDaysRange(times: readonly number[]): string {
+  const [shortest, longest] = [Math.min(...times), Math.max(...times)]
+  return shortest === longest ? workingDays(longest) : `${shortest} to ${workingDays(longest)}`
+}
+
+/**
+ * The standard delivery times in one phrase: "3 working days to Mumbai, Delhi NCR, Bengaluru and the
+ * rest of Maharashtra, 5 to the rest of India", with the home state apart when it takes longer or
+ * less than the express cities. "Working days" is said once, and again where one day stands beside
+ * several. The office's editor gives the days as they are typed.
+ */
+export function standardTimesPhrase(days: Readonly<Record<'metro' | 'sameState' | 'rest', number | string>>, cities: string, homeState: string): string {
+  const near: [number | string, string][] =
+    days.metro === days.sameState
+      ? [[days.metro, `${cities.replace(' and ', ', ')} and the rest of ${homeState}`]]
+      : [
+          [days.metro, cities],
+          [days.sameState, `the rest of ${homeState}`],
+        ]
+  const one = (count: number | string) => String(count) === '1'
+  return [...near, [days.rest, 'the rest of India'] as const]
+    .map(([count, place], i, all) => `${i > 0 && one(count) === one(all[i - 1]![0]) ? count : workingDays(count)} to ${place}`)
+    .join(', ')
 }
 
 /**

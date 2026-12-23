@@ -14,7 +14,9 @@ import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
-import { ALL_PAY_METHODS, offeredMethods, PAY_METHODS } from '@/lib/pay-methods'
+import { formatINR } from '@/lib/money'
+import { ALL_PAY_METHODS, methodLimits, offeredMethods, PAY_METHOD_LABELS, PAY_METHODS } from '@/lib/pay-methods'
+import { windowDays } from '@/lib/refunds'
 import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
@@ -330,9 +332,26 @@ export function sellerStateName(gstin: string): string | null {
 
 /* ───────────────────────── Policies and service promises ───────────────────────── */
 
-/** A time in working days, ending with its longest number: "5 to 7 working days", "3 working days". */
+const NAMES_A_DAY = /^(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?s?\b/i
+
+/**
+ * Words as they read in the middle of a sentence, after "available", "We reply" or a comma, even when
+ * they were typed as one of their own: "every day, 9 am to 8 pm IST" for "Every day, 9 am to 8 pm IST.". A day of
+ * the week keeps its capital ("Monday to Saturday, 10 am to 7 pm IST").
+ */
+export function midSentence(words: string): string {
+  const inside = words.replace(/(?<!\b[ap]\.m)\.$/i, '')
+  return /^\p{Lu}\p{Ll}/u.test(inside) && !NAMES_A_DAY.test(inside) ? inside.charAt(0).toLowerCase() + inside.slice(1) : inside
+}
+
+/** A line that customers always read in the middle of a sentence. */
+const phrase = (what: string, max: number) => line(what, max).transform(midSentence)
+
+/** A time in working days, ending with its longest number: "5 to 7 working days", "3 working days". Sentences say "within" before it. */
 const workingDays = (what: string, example: string) =>
-  line(what, 40).refine((value) => /(\d+) working days?$/.test(value), `End ${what} with a number of working days, for example ${example}.`)
+  line(what, 40)
+    .refine((value) => /(\d+) working days?$/.test(value), `End ${what} with a number of working days, for example ${example}.`)
+    .transform((value) => midSentence(value).replace(/^(within|in|up to) /, ''))
 
 /*
  * The policies and promises are plain objects: a key they no longer have is dropped when a stored
@@ -349,11 +368,11 @@ export const promisesSchema = z.object({
   /** "3 working days" */
   fastRefundWindow: workingDays('the refund time to UPI', '3 working days'),
   /** "within the hour during opening times" */
-  whatsappReply: line('the WhatsApp reply time', 80),
+  whatsappReply: phrase('the WhatsApp reply time', 80),
   /** "between 10 am and 6 pm" */
-  pickupHours: line('the pickup hours', 60),
+  pickupHours: phrase('the pickup hours', 60),
   /** "within one working day" */
-  emailReply: line('the email reply time', 60),
+  emailReply: phrase('the email reply time', 60),
   /** The most repaid of a courier's charge when the customer sends the return, in paise (₹0: none of it). All of it is repaid when the fault is ours. */
   selfShipCap: paise('the courier charge reimbursed', 10_000),
   damageReportHours: count('the hours to report damage', 1, 720),
@@ -545,6 +564,31 @@ export const policiesSettingsSchema = z.preprocess(
   }),
 )
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
+
+/**
+ * Policies that contradict each other in what customers read, by the field to change: a return
+ * checked after its refund is promised to have arrived (both are counted from the day the item is
+ * received), and a minimum order above the most a payment method on offer takes. The office refuses
+ * them when the document is saved or restored (src/server/admin/site/documents.ts). They are not part
+ * of the schema, which the shop reads with, so a shop that has already stored one keeps its settings.
+ */
+export function policiesProblems(policies: PoliciesSettings): Record<string, string> {
+  const problems: Record<string, string> = {}
+  const { returnCheckDays, refundWindow, fastRefundWindow } = policies.promises
+  const [to, refundTime] = windowDays(fastRefundWindow) <= windowDays(refundWindow) ? ['UPI', fastRefundWindow] : ['cards and banks', refundWindow]
+  const longest = windowDays(refundTime)
+  if (returnCheckDays > longest) {
+    problems['promises.returnCheckDays'] =
+      `Refunds to ${to} are promised within ${refundTime} of receiving the item, and this includes checking it. Enter ${longest === 1 ? '1' : `${longest} or fewer`}, or increase the refund time.`
+  }
+  const limits = methodLimits(policies)
+  const outOfReach = offeredMethods(policies).find((method) => (limits[method] ?? Infinity) < policies.minOrder)
+  if (outOfReach) {
+    const limit = formatINR(limits[outOfReach]!)
+    problems.minOrder = `${PAY_METHOD_LABELS[outOfReach]} is offered on orders up to ${limit}, less than this minimum. Enter ${limit} or less, increase its maximum, or turn it off.`
+  }
+  return problems
+}
 
 /* ───────────────────────── Delivery ───────────────────────── */
 
@@ -1028,14 +1072,6 @@ export function officeNameUnderWordmark(brand: Brand, officeName: string): strin
   return rest || office
 }
 
-const NAMES_A_DAY = /^(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?s?\b/i
-
-/**
- * Opening hours as they read after a comma or "available": "every day, 9 am to 8 pm IST" for "Every day, …",
- * while a day of the week keeps its capital ("Monday to Saturday, 10 am to 7 pm IST").
- */
-export const hoursInSentence = (hours: string) => (/^\p{Lu}\p{Ll}/u.test(hours) && !NAMES_A_DAY.test(hours) ? hours.charAt(0).toLowerCase() + hours.slice(1) : hours)
-
 /** Values the shop works out from the settings rather than storing them. */
 export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
   const { contact } = settings
@@ -1043,7 +1079,7 @@ export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
   return {
     phoneHref: telHref(contact.clientServices.phone),
     /** Customer care's opening hours inside a sentence, and on a line of their own. */
-    hours: hoursInSentence(hours),
+    hours: midSentence(hours),
     hoursAlone: hours.charAt(0).toUpperCase() + hours.slice(1),
     /** The address of a WhatsApp chat with customer care, or null while WhatsApp is not offered. */
     whatsappHref: contact.whatsapp.on ? whatsappHref(whatsappNumber(contact)) : null,

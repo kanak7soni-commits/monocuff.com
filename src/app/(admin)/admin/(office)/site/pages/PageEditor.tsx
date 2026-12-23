@@ -341,7 +341,7 @@ export function PageEditor(props: PageEditorProps) {
                     id={`${uid}updated`}
                     label="Last updated"
                     optional
-                    hint="Shown under the introduction, for example Last updated 26 October 2026. Leave blank to hide it."
+                    hint="Shown under the introduction, for example Last updated 26 October 2026. If a change in Settings alters the page after this date, the date of that change is shown. Leave blank to hide it."
                     error={errors.updated}
                   >
                     {(p) => <TextInput {...p} name="updated" type="date" value={value.updated ?? ''} onChange={(e) => set({ updated: (e.target.value || undefined) as PageDocument['updated'] })} />}

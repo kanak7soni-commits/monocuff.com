@@ -6,6 +6,7 @@ import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { actor, contact, orderOf, sent } from './office-orders'
 import { enterCodeAction, removeCodeAction } from '@/app/actions/bag'
 import { discountToForm, NEW_DISCOUNT, type DiscountFormValue } from '@/lib/admin-discounts'
+import { addDays, formatDate, istDay } from '@/lib/dates'
 import { rupees } from '@/lib/money'
 import { orderDiscountLabel, orderTotals } from '@/lib/order-summary'
 import { shopRules } from '@/lib/shop-rules'
@@ -112,13 +113,13 @@ describe('a code shown in the shop', () => {
     const oxford = await item('the-oxford-shirt')
     await addToBag(oxford.id)
     expect(await onPage('the-oxford-shirt')).toEqual([])
-    expect(await getProductOffers(oxford.productId)).toEqual({ offers: [], codes: 0 })
+    expect(await getProductOffers(oxford.productId)).toEqual({ offers: [], codeLines: 0 })
     expect(await inBag()).toEqual([])
 
     expect(await change(id, { shown: true })).toMatchObject({ ok: true, message: 'FESTIVE15 saved.' })
-    expect(await getProductCodes(oxford.productId, { userId: null, sessionId: null, mobile: null })).toEqual([{ code: 'FESTIVE15', label: '15% off orders of ₹1,999 or more' }])
-    expect(await getProductOffers(oxford.productId)).toEqual({ offers: [], codes: 1 })
-    expect((await getCart()).codes).toEqual([{ code: 'FESTIVE15', label: '15% off orders of ₹1,999 or more' }])
+    expect(await getProductCodes(oxford.productId, { userId: null, sessionId: null, mobile: null })).toEqual([{ code: 'FESTIVE15', label: '15% off orders of ₹1,999 or more', conditions: null }])
+    expect(await getProductOffers(oxford.productId)).toEqual({ offers: [], codeLines: 1 })
+    expect((await getCart()).codes).toEqual([{ code: 'FESTIVE15', label: '15% off orders of ₹1,999 or more', conditions: null }])
     // The Chambray Shirt is on Sale, which the code leaves out.
     expect(await onPage('the-chambray-shirt')).toEqual([])
 
@@ -143,10 +144,26 @@ describe('a code shown in the shop', () => {
     await db.update(discounts).set({ endsAt: new Date(Date.now() - 1000) }).where(eq(discounts.id, id))
     expect(await onPage('the-oxford-shirt')).toEqual([])
     expect(await inBag()).toEqual([])
-    expect(await getProductOffers(oxford.productId)).toMatchObject({ codes: 0 })
+    expect(await getProductOffers(oxford.productId)).toMatchObject({ codeLines: 0 })
     await db.update(discounts).set({ endsAt: null, startsAt: new Date(Date.now() + 60_000) }).where(eq(discounts.id, id))
     expect(await onPage('the-oxford-shirt')).toEqual([])
     expect(await inBag()).toEqual([])
+  })
+
+  it('is told with its last day and how often each customer can use it: on the page, in the bag, and once it is entered', async () => {
+    const lastDay = addDays(new Date(), 3)
+    const id = await add({ code: 'DIWALI15', percent: '15', shown: true, customerLimit: '1', endDate: istDay(lastDay) })
+    const oxford = await item('the-oxford-shirt')
+    await addToBag(oxford.id)
+    const told = { code: 'DIWALI15', label: '15% off your order', conditions: `Valid until ${formatDate(lastDay)}. One use per customer.` }
+    expect(await getProductCodes(oxford.productId, { userId: null, sessionId: null, mobile: null })).toEqual([told])
+    // The page keeps the room of both lines until the code is read.
+    expect(await getProductOffers(oxford.productId)).toEqual({ offers: [], codeLines: 2 })
+    expect((await getCart()).codes).toEqual([told])
+    expect(await enterCodeAction('DIWALI15')).toMatchObject({ ok: true, cart: { code: { applied: true, message: told.conditions } } })
+
+    expect(await change(id, { endTime: '18:00', customerLimit: '3' })).toMatchObject({ ok: true })
+    expect((await getCart()).code).toMatchObject({ applied: true, message: `Valid until ${formatDate(lastDay)} at 6 pm. Up to 3 uses per customer.` })
   })
 
   it('is told only to customers who can use it: not once it is used up, nor a first-order code to one who has ordered', async () => {
@@ -265,7 +282,7 @@ describe('buy some, get some free', () => {
   it('gives the lowest priced of each full group, shared so that GST, the invoice and each return stay right to the paisa', async () => {
     const [linen, band] = [await item('the-linen-shirt'), await item('the-band-collar-linen')]
     await add({ kind: 'offer', code: '', type: 'getfree', buy: '2', free: '1', covers: 'categories', categoryIds: [linen.categoryId] })
-    expect((await getProductOffers(linen.productId)).offers).toEqual(['Buy 2 linen shirts, get 1 free'])
+    expect((await getProductOffers(linen.productId)).offers).toEqual([{ label: 'Buy 2 linen shirts, get 1 free', conditions: null }])
     const [customer] = await db.insert(users).values({ mobile: '+919900488001', name: 'Meera Iyer' }).returning()
     const browser = newBrowser()
     await asBrowser(browser, () => signInAs(customer!.id))
@@ -304,7 +321,7 @@ describe('free delivery', () => {
     const rules = await getShopRules()
     const poplin = await item('the-poplin-shirt')
     expect(poplin.price).toBeLessThan(rules.freeDeliveryFrom)
-    expect((await getProductOffers(poplin.productId)).offers).toEqual(['Free delivery on orders of ₹799 or more'])
+    expect((await getProductOffers(poplin.productId)).offers).toEqual([{ label: 'Free delivery on orders of ₹799 or more', conditions: null }])
     const { order, lines, who, browser } = await buy([['the-poplin-shirt']], UPI)
     expect(order).toMatchObject({ discountId: id, discount: 0, deliveryDiscount: rules.standardFee, deliveryFee: 0, deliveryFeeTax: 0, total: poplin.price })
     expect(lines[0]!.discount).toBe(0)
@@ -357,7 +374,7 @@ describe('online payment only', () => {
     const off = Math.ceil(linen.price / 2000) * 100
     await addToBag(linen.id)
     const cart = await getCart()
-    expect(cart.discount).toEqual({ code: null, label: '5% off your order when you pay online', amount: off })
+    expect(cart.discount).toEqual({ code: null, label: '5% off your order when you pay online', amount: off, ends: null })
     const { standard } = await getDeliveryTotals(cart, await getShopRules())
     expect(standard.online).toMatchObject({ discount: off, total: linen.price - off })
     expect(standard.cod).toMatchObject({ discount: 0, total: linen.price + standard.cod.codFee })

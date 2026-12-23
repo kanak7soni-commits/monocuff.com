@@ -199,6 +199,7 @@ test.describe('in the office', () => {
   test('a code shown in the shop is told where it applies and applied by its button, until it is hidden', async ({ page, browser }, info) => {
     const code = info.project.name === 'phone' ? 'LINENPHONE' : 'LINENDESKTOP'
     const line = `Code ${code}: 25% off linen shirts`
+    const once = 'One use per customer.'
     const manager = await office(browser, page, 'arjun@stitchford.com')
     await addDiscount(
       manager,
@@ -212,7 +213,9 @@ test.describe('in the office', () => {
         await tick(form.getByRole('checkbox', { name: 'Linen shirts' }))
         // The items are called what is covered, until another word is typed.
         await expect(form.getByLabel(/^What the items are called/)).toHaveAttribute('placeholder', 'linen shirts')
+        await form.getByLabel('Uses per customer').fill('1')
         await expect(form.getByRole('region', { name: 'What customers see' })).toContainText(line)
+        await expect(form.getByRole('region', { name: 'What customers see' })).toContainText(once)
       },
       code,
     )
@@ -223,8 +226,11 @@ test.describe('in the office', () => {
     await expect(main(page).getByText(line)).toHaveCount(0)
     const drawer = await addToBag(page, 'the-linen-shirt', 'S')
     await expect(main(page).getByText(line)).toBeAttached()
+    await expect(main(page).getByText(once)).toBeAttached()
+    await expect(drawer.getByText(once)).toBeVisible()
     await drawer.getByRole('button', { name: `Apply code ${code}` }).click()
     await expect(drawer.getByText(`${code} applied`)).toBeVisible()
+    await expect(drawer.getByText(once)).toBeVisible()
     await expect(drawer.getByRole('region', { name: 'Order summary' })).toContainText(`Code ${code}−₹300`)
     await check(page)
 

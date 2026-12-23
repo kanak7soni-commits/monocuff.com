@@ -242,7 +242,9 @@ export function cashOnDeliveryListed(policies: CodPolicies): string {
 
 /** "in most PIN codes on orders up to ₹3,000, for a fee of ₹49"; in a list, `after` sets the PIN codes apart with a comma too. */
 function codTerms(policies: CodPolicies, after = ' '): string {
-  const orders = `${policies.codExcludedPins.length ? `in most PIN codes${after}` : ''}on orders ${policies.codMinOrder > 0 ? `from ${formatINR(policies.codMinOrder)} to` : 'up to'} ${formatINR(policies.codMaxOrder)}`
+  const [least, most] = [policies.codMinOrder, policies.codMaxOrder]
+  const value = least === most ? `of ${formatINR(most)}` : least > 0 ? `from ${formatINR(least)} to ${formatINR(most)}` : `up to ${formatINR(most)}`
+  const orders = `${policies.codExcludedPins.length ? `in most PIN codes${after}` : ''}on orders ${value}`
   return policies.codFee > 0 ? `${orders}, for a fee of ${formatINR(policies.codFee)}` : `${orders}, free of charge`
 }
 

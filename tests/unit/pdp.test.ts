@@ -277,6 +277,18 @@ describe('deliveryParagraphs', () => {
     expect(refund(only('upi', 'cod'))).toContain('within 3 working days for UPI, and within 5 to 7 working days for bank accounts.')
   })
 
+  it('gives the delivery time once when it is the same everywhere, and the shorter one first', () => {
+    const takes = (metro: number, sameState: number, rest: number) => {
+      const settings = { ...startingSettings, delivery: { ...startingSettings.delivery, standardDays: { metro, sameState, rest, remote: 9 } } }
+      return /takes .*? from dispatch\./.exec(deliveryParagraphs(699_00, 'Shirt', settings)[0]!)?.[0]
+    }
+    expect(takes(3, 3, 5)).toBe('takes 3 to 5 working days from dispatch.')
+    expect(takes(4, 4, 4)).toBe('takes 4 working days from dispatch.')
+    expect(takes(5, 4, 3)).toBe('takes 3 to 5 working days from dispatch.')
+    expect(takes(3, 2, 6)).toBe('takes 2 to 6 working days from dispatch.')
+    expect(takes(1, 1, 1)).toBe('takes 1 working day from dispatch.')
+  })
+
   it('states express while it is switched on', () => {
     const on = { ...startingSettings, policies: { ...startingSettings.policies, expressOn: true } }
     expect(deliveryParagraphs(699_00, 'Shirt', on)[0]).toContain('Express next-day delivery is available in Mumbai, Delhi NCR and Bengaluru for ₹149 when you order by 1 pm.')

@@ -1647,6 +1647,7 @@ const scheduled = () => ({
  * One document per key: `settings.store`, `settings.announcement`, `home.women`, `collections`,
  * `size-charts`… (DOCUMENT_KEYS in src/lib/site/documents.ts). Settings publish on save (`draft`
  * stays null); the home pages, collection words and journal index keep a draft until it is published.
+ * `page-dates`, which no screen edits, holds the days src/server/admin/site/page-dates.ts keeps.
  */
 export const siteDocuments = pgTable('site_documents', {
   key: text('key').primaryKey(),

@@ -15,6 +15,7 @@ import {
   type DiscountLine,
   type GoodsWords,
   type ShownCode,
+  type ToldDiscount,
   type ToldProduct,
 } from '@/lib/discounts'
 import { sentenceName } from '@/lib/listing'
@@ -137,10 +138,10 @@ async function toldProduct(productId: number): Promise<ToldProduct | null> {
 
 /** What a product page says of discounts in its static shell. */
 export interface ProductOffers {
-  /** The offers that cover its product: "Any 2 shirts for ₹1,799". */
-  offers: string[]
-  /** How many codes shown in the shop cover it. Who can use them is read at request time, so none is named here (`getProductCodes`). */
-  codes: number
+  /** The offers that cover its product: "Any 2 shirts for ₹1,799", with their conditions. */
+  offers: ToldDiscount[]
+  /** How many lines the codes shown in the shop that cover it take, their conditions included. Who can use them is read at request time, so none is named here (`getProductCodes`). */
+  codeLines: number
 }
 
 /**
@@ -155,9 +156,11 @@ export async function getProductOffers(productId: number): Promise<ProductOffers
   const [offers, shown, product, rules] = await Promise.all([getOffers(), getShownTerms(), toldProduct(productId), getShopRules()])
   const moments = [saleChange, ...[...offers, ...shown.map((code) => code.discount)].flatMap((discount) => [discount.startsAt, discount.endsAt])].filter((moment): moment is Date => moment !== null && moment > now)
   cacheLife(lifeUntil('hours', moments.length ? new Date(Math.min(...moments.map(Number))) : null, now))
-  if (!product) return { offers: [], codes: 0 }
+  if (!product) return { offers: [], codeLines: 0 }
   const terms = orderTerms(rules)
-  return { offers: offersFor(offers, product, now, terms), codes: offersFor(shown.map((code) => code.discount), product, now, terms).length }
+  // As for a customer who has used none of them.
+  const codes = codesOnProduct(shown.map((code) => ({ ...code, uses: 0, customerUses: 0, hasOrdered: false })), product, now, terms)
+  return { offers: offersFor(offers, product, now, terms), codeLines: codes.reduce((lines, code) => lines + (code.conditions ? 2 : 1), 0) }
 }
 
 /** The codes a product page tells this customer of, with their terms: those shown in the shop that they can use now. Request-time: render inside Suspense. */

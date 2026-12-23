@@ -400,6 +400,7 @@ export function CheckoutForm({
       deliveryLabel={deliveryLabel}
       freeDeliveryProgress
       offerProgress={told.nextOffer}
+      note={told.discount?.ends}
       footer={<DiscountCode id={id} code={told.code} codes={told.codes} />}
     />
   )

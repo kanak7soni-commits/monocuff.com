@@ -7,7 +7,7 @@ import { dispatchDate } from '@/lib/delivery'
 import { CUTOFF_HOURS, deliveryToForm, listFrom, rowsFrom, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import { STATES } from '@/lib/states'
-import { addWorkingDays, istDay, type Holiday } from '@/lib/working-days'
+import { addWorkingDays, istDay, standardTimesPhrase, workingDays, type Holiday } from '@/lib/working-days'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -303,15 +303,15 @@ function PrefixCount({ name }: { name: string }) {
   return <LiveNote>{count === 0 ? 'No PIN codes added.' : count === 1 ? '1 entry added.' : `${count} entries added.`}</LiveNote>
 }
 
-/** The standard delivery times in a sentence, from what is typed. */
+/** The standard delivery times in a sentence, worded as customers read them, from what is typed. */
 function StandardTimes({ homeState }: { homeState: string }) {
   const v = useFormValues()
   const days = (name: string) => (v[`standardDays.${name}`] ?? '').trim() || '…'
   const cities = (v.expressCities ?? '').trim() || 'the express cities'
   return (
     <LiveNote wide>
-      Shown to customers: {days('metro')} working days to {cities}, {days('sameState')} within {homeState}, {days('rest')} to the rest of India and up to{' '}
-      {days('remote')} to remote areas.
+      Shown to customers: {standardTimesPhrase({ metro: days('metro'), sameState: days('sameState'), rest: days('rest') }, cities, homeState)}, and up to {workingDays(days('remote'))} to
+      remote areas.
     </LiveNote>
   )
 }
