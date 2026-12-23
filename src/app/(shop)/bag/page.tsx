@@ -50,8 +50,10 @@ async function wishlistForBag(): Promise<BagWishlistItem[]> {
     const size = saved ? sizeLabel(piece.sizeSystem, saved.size, charts) : null
     return {
       productId: piece.productId,
+      colourId: piece.colour.id,
       href: piece.href,
       name: piece.name,
+      title: piece.title,
       fabricLine: piece.fabricLine,
       detail: [piece.colour.name, size ? size.charAt(0).toLowerCase() + size.slice(1) : null].filter(Boolean).join(', '),
       price: piece.price,

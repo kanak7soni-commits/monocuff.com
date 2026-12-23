@@ -33,7 +33,7 @@ import type { AlsoLike } from '@/server/related'
 import { getProductReviews, type ReviewView } from '@/server/reviews'
 import { getViewer } from '@/server/session'
 import { getSavedPin } from '@/server/shopper'
-import { getWishlistProductIds } from '@/server/wishlist'
+import { getWishlist } from '@/server/wishlist'
 import { railPlan, type RailPlan } from '@/lib/rails'
 import { Accordion, type AccordionItem } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -307,17 +307,18 @@ function RailCard({ card, stock, low, sizes }: { card: ProductCardData; stock: A
  * before them: every size offered, with the bag checking stock when something is added.
  */
 async function LiveBuyBox({ product, box, help, settings, reviews, preview }: { product: ProductData; box: BuyBoxProduct; help: SizeHelp; settings: SiteSettings; reviews: ReviewView[]; preview: boolean }) {
-  const live = await Promise.all([getStock(product.id), getWishlistProductIds()]).catch((error: unknown) => {
+  const live = await Promise.all([getStock(product.id), getWishlist()]).catch((error: unknown) => {
     unstable_rethrow(error)
     console.error('[product] could not read live stock', error)
     return null
   })
   if (!live) return <BuyBox product={box} stock={null} help={help} preview={preview} />
-  const [stock, saved] = live
+  const [stock, wishlist] = live
+  const savedColourIds = wishlist.filter((entry) => entry.productId === product.id).map((entry) => entry.colourId)
   return (
     <>
       {preview ? null : <JsonLd data={productJsonLd(product, settings, { stock, reviews })} />}
-      <BuyBox preview={preview} product={box} stock={stock} inWishlist={saved.includes(product.id)} help={help} />
+      <BuyBox preview={preview} product={box} stock={stock} savedColourIds={savedColourIds} help={help} />
     </>
   )
 }
@@ -357,11 +358,11 @@ async function ShownCodes({ productId }: { productId: number }) {
 
 /** Request-time: the delivery check starts from a signed-in customer's saved PIN code (or none, if it cannot be read). */
 async function SavedPinCheck({ delivery }: { delivery: PinCheckDelivery }) {
-  const pin = await getSavedPin().catch((error: unknown) => {
+  const savedPin = await getSavedPin().catch((error: unknown) => {
     unstable_rethrow(error)
     return null
   })
-  return <PinCheck initialPin={pin} delivery={delivery} />
+  return <PinCheck savedPin={savedPin} delivery={delivery} />
 }
 
 /** The size whose measurements are shown until one is chosen: the one the model wears while it is offered, otherwise the middle one. */

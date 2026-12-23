@@ -12,6 +12,7 @@ import { getWishlist } from '@/server/wishlist'
 import { editorialImage } from '@/lib/images'
 import { sentenceName } from '@/lib/listing'
 import { linksOn } from '@/lib/site/menus'
+import { wishlistKey } from '@/lib/wishlist'
 import { brandOf, derivedSettings, type MenuPanel, type SiteNavItem, type SiteSettings } from '@/lib/site/settings'
 import type { ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
@@ -307,14 +308,14 @@ async function Account() {
   return <AccountButton signedIn={Boolean(user.value)} firstName={firstNameOf(user.value?.name)} />
 }
 
-/** The Wishlist link, and the viewer's saved products for every heart on the page (search results, cards). */
+/** The Wishlist link, and what the viewer has saved for every heart on the page (search results, cards). */
 async function WishlistCount() {
   const items = await settled(wishlist())
   if (!items.ok) return <WishlistLink count={0} />
   return (
     <>
       <WishlistLink count={items.value.length} current />
-      <WishlistSync productIds={items.value.map((item) => item.productId)} />
+      <WishlistSync saved={items.value.map(wishlistKey)} />
     </>
   )
 }

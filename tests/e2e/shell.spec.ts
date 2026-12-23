@@ -26,12 +26,12 @@ async function axe(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
-/** A browser session holding the Linen Shirt (Sand, S) and the Oxford Shirt (Sky, S) in its bag. */
-async function sessionWithBag(page: Page) {
+/** A browser session holding the Linen Shirt (Sand, S) and the Oxford Shirt (Sky, S) in its bag, signed in where a customer is given. */
+async function sessionWithBag(page: Page, customer: string | null = null) {
   const token = randomBytes(24).toString('base64url')
   const id = createHash('sha256').update(token).digest('hex')
-  await db`insert into sessions (id, expires_at) values (${id}, now() + interval '1 day')`
-  const [cart] = await db<{ id: string }[]>`insert into carts (session_id) values (${id}) returning id`
+  await db`insert into sessions (id, user_id, expires_at) values (${id}, ${customer}, now() + interval '1 day')`
+  const [cart] = await db<{ id: string }[]>`insert into carts (session_id, user_id) values (${customer ? null : id}, ${customer}) returning id`
   const variants = await db<{ id: number }[]>`
     select v.id from variants v
     join products p on p.id = v.product_id
@@ -276,9 +276,9 @@ test.describe('bag', () => {
     await expect(page.getByRole('link', { name: 'Bag, 3 items' })).toBeAttached()
 
     await drawer.getByRole('button', { name: 'Remove the Oxford Shirt' }).click()
-    await expect(drawer.getByText('The Oxford Shirt has been removed from your bag.')).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt in Sky has been removed from your bag.')).toBeVisible()
     await drawer.getByRole('button', { name: /^Undo/ }).click()
-    await expect(drawer.getByText('The Oxford Shirt has been added back to your bag.')).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt in Sky has been added back to your bag.')).toBeVisible()
     await expect(drawer.getByRole('link', { name: /The Oxford Shirt/ })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
@@ -305,10 +305,69 @@ test.describe('bag', () => {
     await expect(page.getByText('₹2,198').first()).toBeVisible()
 
     await items.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
-    await expect(page.getByText('The Oxford Shirt has been moved to your wishlist.')).toBeVisible()
+    await expect(page.getByText('The Oxford Shirt in Sky has been moved to your wishlist.')).toBeVisible()
     await expect(items.getByRole('listitem')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (1)' })).toBeVisible()
     await expectProfessionalCopy(page)
+  })
+
+  test('an item moved from the bag page’s wishlist to the bag and back is listed there again', async ({ page }) => {
+    await sessionWithBag(page)
+    await page.goto('/bag', { waitUntil: 'networkidle' })
+    const items = page.getByRole('list', { name: 'Items in your bag' })
+    const wishlist = page.getByRole('list', { name: 'Items in your wishlist' })
+    for (let time = 1; time <= 2; time++) {
+      await items.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
+      await expect(page.getByRole('heading', { name: 'Your wishlist (1)' })).toBeVisible()
+      await expect(items.getByRole('listitem')).toHaveCount(1)
+      await wishlist.getByRole('button', { name: 'Move to bag: the Oxford Shirt in Sky' }).click()
+      await expect(wishlist).toHaveCount(0)
+      await expect(items.getByRole('listitem')).toHaveCount(2)
+    }
+  })
+
+  test('delivery is dated for one PIN code everywhere: the one checked last, else the saved address’s', async ({ page }) => {
+    const mobile = `+9197${String(Date.now()).slice(-8)}`
+    const [customer] = await db<{ id: string }[]>`insert into users (name, mobile) values ('Meera Iyer', ${mobile}) returning id`
+    await db`insert into addresses (user_id, full_name, mobile, pin, line1, line2, city, state_code, is_default)
+      values (${customer!.id}, 'Meera Iyer', ${mobile}, '400050', '14 Hill Road', 'Bandra West', 'Mumbai', '27', true)`
+    await sessionWithBag(page, customer!.id)
+    const check = page.getByRole('region', { name: 'Delivery and returns' })
+    /** The bag gives the date of the product page open. */
+    const bagAgrees = async () => {
+      const promise = (await check.getByText(/^Arrives .*\.$/).first().textContent())!
+      await page.goto('/bag')
+      await expect(page.getByRole('main').getByText(promise.replace(/^A(.*)\.$/, 'Delivery, a$1'), { exact: true })).toBeVisible()
+    }
+    await page.goto('/products/the-oxford-shirt')
+    await expect(check.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
+    await bagAgrees()
+
+    await page.goto('/products/the-oxford-shirt')
+    await check.getByRole('button', { name: 'Change the PIN code' }).click()
+    await check.getByLabel('PIN code').fill('781001')
+    await check.getByRole('button', { name: 'Check' }).click()
+    await expect(check.getByText('Delivering to 781001, Guwahati', { exact: true })).toBeVisible()
+    await page.goto('/products/the-poplin-shirt')
+    await expect(check.getByText('Delivering to 781001, Guwahati', { exact: true })).toBeVisible()
+    await bagAgrees()
+  })
+
+  test('a size bought by others while the bag is open is shown as sold out, without a reload', async ({ page }) => {
+    await sessionWithBag(page)
+    await page.goto('/bag', { waitUntil: 'networkidle' })
+    const [sky] = await db<{ id: number; stock: number }[]>`
+      select v.id, v.stock from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id
+      where p.slug = 'the-oxford-shirt' and c.name = 'Sky' and v.size = 'S'`
+    await db`update variants set stock = 0 where id = ${sky!.id}`
+    try {
+      const more = page.getByRole('button', { name: 'Increase quantity of the Oxford Shirt' })
+      await more.click()
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText('Size S is sold out. Please remove this item to continue.')
+      await expect(more).toHaveAttribute('aria-disabled', 'true')
+    } finally {
+      await db`update variants set stock = ${sky!.stock} where id = ${sky!.id}`
+    }
   })
 })
 

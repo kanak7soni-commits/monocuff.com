@@ -346,11 +346,35 @@ describe('the limits of an order', () => {
     expect(mine.lines[0]).toMatchObject({ stock: 2, quantity: 2, maxQuantity: 2 })
     expect(await setLineQuantity(mine.lines[0]!.id, 1)).toMatchObject({ ok: true })
     expect(await setLineQuantity(mine.lines[0]!.id, 2)).toMatchObject({ ok: true })
-    expect(await setLineQuantity(mine.lines[0]!.id, 3)).toMatchObject({ ok: false, message: 'Only 2 left in this size.' })
+    expect(await setLineQuantity(mine.lines[0]!.id, 3)).toMatchObject({ ok: false, message: 'Only 2 left in M.' })
     expect(await asBrowser(newBrowser(), () => addToBag(variant))).toMatchObject({ ok: false, message: 'Size M is sold out.' })
     // Placed again, the first order gives its items to the second.
     expect(await placeOrder(checkout())).toMatchObject({ ok: true })
     expect((await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variant)))[0]!.stock).toBe(0)
+  })
+
+  it('say what is left of a size that others have bought since, and show the line as it now is', async () => {
+    const variant = await bagOf('M', 1)
+    const { id } = (await getCart()).lines[0]!
+    const left = (stock: number, size = 'M') => db.update(variants).set({ stock, size }).where(eq(variants.id, variant))
+    try {
+      // More are asked for on a page that shows it in stock; the bag that comes back says so by itself.
+      await left(0)
+      expect(await setLineQuantity(id, 2)).toMatchObject({
+        ok: false,
+        message: 'Size M is sold out. Please remove this item to continue.',
+        cart: { lines: [{ id, quantity: 1, stock: 0 }] },
+      })
+      await left(1)
+      expect(await setLineQuantity(id, 2)).toMatchObject({ ok: false, message: 'Only 1 left in M.', cart: { lines: [{ quantity: 1, stock: 1, maxQuantity: 1 }] } })
+      // An item in one size names none.
+      await left(0, 'One size')
+      expect(await setLineQuantity(id, 2)).toMatchObject({ ok: false, message: 'This item is sold out. Please remove this item to continue.' })
+      await left(1, 'One size')
+      expect(await setLineQuantity(id, 2)).toMatchObject({ ok: false, message: 'Only 1 left.' })
+    } finally {
+      await left(40)
+    }
   })
 
   it('refuse an order below the smallest value set', async () => {

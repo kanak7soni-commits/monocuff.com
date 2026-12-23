@@ -8,7 +8,7 @@ import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, placeOrder, retryPayment } from '@/server/orders'
 import { sendCode, verifyCode } from '@/server/auth'
 import { getReturnable, requestReturn } from '@/server/returns'
-import { toggleWishlist, getWishlist } from '@/server/wishlist'
+import { addToWishlist, getWishlist } from '@/server/wishlist'
 import { getSignedInUser, signInAs } from '@/server/session'
 
 const env = { ...process.env }
@@ -170,7 +170,7 @@ describe('sign in with a one-time code', () => {
   it('sends a code, rejects a wrong one, signs in and keeps the anonymous bag', async () => {
     const linen = await variantId('the-band-collar-linen', 'L')
     await addToBag(linen.id)
-    await toggleWishlist((await db.select().from(products).where(eq(products.slug, 'the-pinstripe-shirt')))[0]!.id)
+    await addToWishlist((await db.select().from(products).where(eq(products.slug, 'the-pinstripe-shirt')))[0]!.id)
     const sent = await sendCode('98200 41873')
     expect(sent.ok).toBe(true)
     const [msg] = await db.select().from(outbox).where(eq(outbox.recipient, '+919820041873')).orderBy(desc(outbox.createdAt)).limit(1)

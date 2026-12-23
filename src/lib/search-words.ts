@@ -1,3 +1,5 @@
+import { withoutAccents } from './slugify'
+
 /** How a search is read word by word: against the names of categories and fabrics (the dialog and the results page), and for a T-shirt. */
 
 /** What was typed into a search, as it is looked up: in one line, no longer than anybody types, and without the null character, which the database refuses. */
@@ -13,14 +15,26 @@ const T_SHIRT = /\b(?:(?:t|tee)[\s\u2010-\u2015-]?shirt|tee)(s?)\b/giu
 export const withTShirts = (query: string): string => query.replace(T_SHIRT, 'T-shirt$1')
 
 const wordsOf = (text: string): string[] =>
-  text
+  withoutAccents(text)
     .replace(T_SHIRT, 'tshirt$1')
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
 
-/** The words of a search worth matching: two letters or more, lower case. */
+/** The words of a search worth matching: two letters or more, lower case, without accents. */
 export function searchWords(query: string): string[] {
   return wordsOf(query).filter((word) => word.length >= 2)
+}
+
+/**
+ * A line of text cut where it holds the words of a search (`searchWords`) of three letters or more, to mark them: every
+ * second piece is one, with the accents the text has ("in ", "Écru", " linen").
+ */
+export function searchedWords(text: string, words: readonly string[]): string[] {
+  const long = words.filter((word) => word.length >= 3)
+  if (!long.length) return [text]
+  // With the accents apart (NFD), each letter of a word may be followed by its own.
+  const pattern = long.map((word) => [...word].map((letter) => `${letter}[\\u0300-\\u036f]*`).join('')).join('|')
+  return text.normalize('NFD').split(new RegExp(`(${pattern})`, 'giu')).map((piece) => piece.normalize('NFC'))
 }
 
 /**

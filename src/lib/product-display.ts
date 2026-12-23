@@ -8,6 +8,7 @@ import { store } from '@/theme/store'
 import { formatINR } from './money'
 import { offeredMethods, type PayPolicies } from './pay-methods'
 import type { PoliciesSettings, SiteSettings } from './site/settings'
+import { ONE_SIZE } from './sizes'
 
 /**
  * When customers read that stock is low (Settings, Policies): this many or fewer left in a size ("Only
@@ -62,6 +63,11 @@ export function colourSummary(colours: readonly { name: string; hex: string }[])
   return { chips, text }
 }
 
+/** "The Oxford Shirt in Pink": a product named with the colour that is meant, when it comes in more than one. */
+export function nameInColour(name: string, colour: string | null | undefined, colours: number): string {
+  return colour && colours > 1 ? `${name} in ${colour}` : name
+}
+
 /* ───────────────────────── Stock ───────────────────────── */
 
 export interface SizeStock {
@@ -83,6 +89,23 @@ export function sizeStockNote(stock: number, low: LowStock): 'Sold out' | `Only 
   return null
 }
 
+/** "Only 2 left in M"; an item in one size has none to name: "Only 2 left". */
+export function onlyLeft(stock: number, size: string): string {
+  return `Only ${stock} left${size === ONE_SIZE ? '' : ` in ${size}`}`
+}
+
+/** "Size M is sold out.", or "This item is sold out." of an item in one size. */
+export function sizeSoldOut(size: string): string {
+  return size === ONE_SIZE ? 'This item is sold out.' : `Size ${size} is sold out.`
+}
+
+/** What is said under a line of the bag that holds more than is left, with what to do about it; null while it can be ordered. */
+export function bagStockNote(line: { size: string; stock: number; quantity: number }): string | null {
+  if (line.stock <= 0) return `${sizeSoldOut(line.size)} Please remove this item to continue.`
+  if (line.stock < line.quantity) return `${onlyLeft(line.stock, line.size)}. Please reduce the quantity.`
+  return null
+}
+
 /** "S", "S and M", "XS, S and M" */
 function listSizes(sizes: readonly string[]): string {
   if (sizes.length < 2) return sizes.join('')
@@ -96,7 +119,7 @@ function listSizes(sizes: readonly string[]): string {
  * - Otherwise, when the whole product is nearly gone: "Only 1 left in S", or "Only 3 left, in
  *   S and M" when the last few are spread over sizes.
  * - "Sold out" when nothing is left in any size.
- * - One-size products drop the size: "Only 2 left".
+ * - An item in one size drops the size: "Only 2 left".
  */
 export function stockLine(
   rows: readonly SizeStock[],
@@ -111,13 +134,13 @@ export function stockLine(
   if (options.size) {
     const chosen = sizes.find((s) => s.size === options.size)
     if (!chosen || chosen.stock === 0 || chosen.stock > low.size) return null
-    return `Only ${chosen.stock} left in ${chosen.size}`
+    return onlyLeft(chosen.stock, chosen.size)
   }
 
   if (total > low.product) return null
   if (options.oneSize) return `Only ${total} left`
   const inStock = sizes.filter((s) => s.stock > 0)
-  if (inStock.length === 1) return `Only ${total} left in ${inStock[0]!.size}`
+  if (inStock.length === 1) return onlyLeft(total, inStock[0]!.size)
   return `Only ${total} left, in ${listSizes(inStock.map((s) => s.size))}`
 }
 

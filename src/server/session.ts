@@ -136,12 +136,13 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string, maxPerIt
       await tx.delete(carts).where(eq(carts.id, anonCart.id))
     }
   }
+  // By product and colour: one the account has already takes the size chosen in this browser.
   const anonWishlist = await tx.select().from(wishlistItems).where(eq(wishlistItems.sessionId, sessionId))
-  for (const item of anonWishlist) {
+  for (const { productId, colourId, size, createdAt } of anonWishlist) {
     await tx
       .insert(wishlistItems)
-      .values({ userId, productId: item.productId, colourId: item.colourId, size: item.size })
-      .onConflictDoNothing()
+      .values({ userId, productId, colourId, size, createdAt })
+      .onConflictDoUpdate({ target: [wishlistItems.userId, wishlistItems.productId, wishlistItems.colourId], set: { size: sql`coalesce(excluded.size, ${wishlistItems.size})` } })
   }
   await tx.delete(wishlistItems).where(and(eq(wishlistItems.sessionId, sessionId), isNull(wishlistItems.userId)))
 

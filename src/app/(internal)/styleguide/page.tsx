@@ -247,7 +247,6 @@ export default function StyleguidePage() {
                     type="tel"
                     inputMode="numeric"
                     autoComplete="tel-national"
-                    maxLength={11}
                     defaultValue="98200 41873"
                   />
                 )}
@@ -258,7 +257,6 @@ export default function StyleguidePage() {
                     {...field}
                     inputMode="numeric"
                     autoComplete="postal-code"
-                    maxLength={6}
                     defaultValue="40005"
                     className={styles.narrowField}
                   />

@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { cropStyle } from '@/lib/images'
+import { bagStockNote } from '@/lib/product-display'
 import { itemReturnsNote } from '@/lib/return-terms'
 import { moveToWishlistAction, removeLineAction, setQuantityAction } from '@/app/actions/bag'
 import type { BagResult, CartLineView, CartView } from '@/server/cart'
@@ -22,7 +23,7 @@ export interface BagLineChange {
 
 export interface BagLineProps {
   line: CartLineView
-  /** Called with the bag returned by the action; the owner replaces its bag with it. */
+  /** Called with the bag returned by the action, also with a refusal that brings one; the owner replaces its bag with it. */
   onChange: (cart: CartView, change?: BagLineChange) => void
   /** `drawer`: 64 × 96 image (Bag board). `page`: 96 × 144 image, actions under the row (MBag board). */
   variant?: 'drawer' | 'page'
@@ -36,7 +37,8 @@ export function inSentence(name: string): string {
 /**
  * One editable bag row: image, name, fabric, colour and size, a quantity stepper, Move to
  * wishlist and Remove, and the line price. Each change calls its Server Action and hands the
- * returned bag to `onChange`; a refusal ("Only 2 left in this size.") is announced under the row.
+ * returned bag to `onChange`; a refusal ("Only 2 left in M.") is announced under the row, or, where the
+ * row says it by itself ("Size M is sold out. Please remove this item to continue."), there.
  */
 export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
   const [pending, startTransition] = useTransition()
@@ -49,20 +51,16 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
     startTransition(async () => {
       try {
         const result = await action()
-        if (result.ok) onChange(result.cart, { kind, line })
-        else setError(result.message)
+        if (result.ok) return onChange(result.cart, { kind, line })
+        if (result.cart) onChange(result.cart)
+        setError(result.message)
       } catch {
         setError('Something went wrong. Please try again.')
       }
     })
   }
 
-  const stockNote =
-    line.stock === 0
-      ? `${line.size === 'One size' ? 'This item' : `Size ${line.size}`} is sold out. Please remove this item to continue.`
-      : line.stock < line.quantity
-        ? `Only ${line.stock} left${line.size === 'One size' ? '' : ` in ${line.size}`}. Please reduce the quantity.`
-        : null
+  const stockNote = bagStockNote(line)
 
   // 4:5, as the product images are; on the bag page the photograph is 120 px wide from 768 px.
   const imageSize = variant === 'page' ? { width: 96, height: 120, sizes: '(min-width: 768px) 120px, 96px' } : { width: 64, height: 80, sizes: '64px' }
@@ -82,7 +80,11 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
         </Link>
         <span className={styles.meta}>{lineDetail(line)}</span>
         {itemReturnsNote(line) ? <span className={styles.meta}>{itemReturnsNote(line)}</span> : null}
-        {stockNote ? <span className={styles.stock}>{stockNote}</span> : null}
+        {stockNote ? (
+          <span role={stockNote === error ? 'alert' : undefined} className={styles.stock}>
+            {stockNote}
+          </span>
+        ) : null}
         <QuantityStepper
           value={line.quantity}
           min={1}
@@ -123,7 +125,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
         </button>
       </div>
 
-      {error ? (
+      {error && error !== stockNote ? (
         <p role="alert" className={styles.error}>
           <Icon name="alert" size={16} strokeWidth={1.4} />
           {error}

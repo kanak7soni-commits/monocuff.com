@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
+import { isPinCode, pinCodeTyped } from '@/lib/pin-code'
 import { STATES } from '@/lib/states'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -21,7 +22,6 @@ export interface AddressValue {
 
 export const EMPTY_ADDRESS: AddressValue = { fullName: '', pin: '', line1: '', line2: '', landmark: '', city: '', stateCode: '' }
 
-const PIN_PATTERN = /^[1-9]\d{5}$/
 export const PIN_FORMAT_ERROR = 'Enter a 6-digit PIN code, for example 400050.'
 
 export interface PinLookup {
@@ -42,7 +42,7 @@ export function usePinLookup(initial: PinCheckResult | null) {
 
   async function check(pin: string): Promise<PinCheckResult | null> {
     const request = ++latest.current
-    if (!PIN_PATTERN.test(pin)) {
+    if (!isPinCode(pin)) {
       setState({ pin, info: null, checking: false, error: PIN_FORMAT_ERROR })
       return null
     }
@@ -133,11 +133,10 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
               {...named('pin')}
               aria-describedby={[control['aria-describedby'], `${idPrefix}-pin-place`].filter(Boolean).join(' ')}
               value={value.pin}
-              onChange={(event) => onPinInput(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              onChange={(event) => onPinInput(pinCodeTyped(event.target.value))}
               onBlur={onPinBlur}
               inputMode="numeric"
               autoComplete={autofill('postal-code')}
-              maxLength={6}
               className="num"
             />
           )}

@@ -427,6 +427,11 @@ test.describe('checkout', () => {
     await expect(m.locator('#co-pin-place')).toHaveText('New Delhi, Delhi')
     await expect(m.getByLabel('City')).toHaveValue('New Delhi')
 
+    // Pasted or filled in as addresses write it, the PIN code keeps its last figure.
+    await m.getByLabel('PIN code').fill('400 050')
+    await expect(m.getByLabel('PIN code')).toHaveValue('400050')
+    await expect(m.locator('#co-pin-place')).toHaveText('Mumbai, Maharashtra')
+
     // An incomplete PIN code is explained on leaving the field.
     await m.getByLabel('PIN code').fill('4000')
     await m.getByLabel('Flat, house no., building').focus()

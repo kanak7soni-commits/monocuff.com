@@ -9,16 +9,18 @@ import styles from './NoLongerAvailable.module.css'
 
 /*
  * The quiet "No longer available" group (spec/SIDES.md §13.1, §14; DESIGN.md §13 glossary): pieces
- * in a bag or a wishlist whose side of the shop is turned off. They are kept until the customer
- * removes them, never counted or charged, and come back as ordinary lines when the side is turned
- * on again. Each row: a small photograph at 60%, the name and fabric in muted ink, the colour (and
- * size), and "Remove". No price, no quantity, no link to a page that is not there. Used by the bag
- * drawer, the bag page and the wishlist; with nothing in it, nothing is drawn.
+ * in a bag or a wishlist taken off the shop (archived, hidden, or their side turned off). They are
+ * kept until the customer removes them, never counted or charged, and come back as ordinary lines
+ * when they are on the shop again. Each row: a small photograph at 60%, the name and fabric in muted
+ * ink, the colour (and size), and "Remove". No price, no quantity, no link to a page that is not
+ * there. Used by the bag drawer, the bag page and the wishlist; with nothing in it, nothing is drawn.
  */
 
 export interface UnavailableRow {
-  key: number
+  key: string | number
   name: string
+  /** The name with its colour, for the Remove button: "The Oxford Shirt in Pink". */
+  title: string
   fabricLine: string
   /** "Sky, size M (40)" in a bag, the colour alone in a wishlist (null when none was saved). */
   detail: string | null
@@ -102,7 +104,7 @@ function Row({ row, onRemove }: { row: UnavailableRow; onRemove: NoLongerAvailab
         <span className={styles.name}>{row.name}</span>
         <span className={styles.fabric}>{row.fabricLine}</span>
         {row.detail ? <span className={styles.detail}>{row.detail}</span> : null}
-        <button type="button" className={styles.remove} aria-label={`Remove ${inSentence(row.name)}`} aria-disabled={pending || undefined} onClick={remove}>
+        <button type="button" className={styles.remove} aria-label={`Remove ${inSentence(row.title)}`} aria-disabled={pending || undefined} onClick={remove}>
           Remove
         </button>
         {error ? (

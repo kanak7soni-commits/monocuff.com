@@ -46,6 +46,11 @@ describe('the colour a search asks for', () => {
     expect(named('striped', checks)).toBe('Sky stripe')
   })
 
+  it('is found with its accents or without them', () => {
+    expect(named('écru linen', [{ name: 'White' }, { name: 'Ecru' }])).toBe('Ecru')
+    expect(named('ecru', [{ name: 'White' }, { name: 'Écru' }])).toBe('Écru')
+  })
+
   it('is one in stock before one sold out', () => {
     expect(named('blue', checks)).toBe('Navy check')
     expect(named('blue', [checks[0]!, { ...checks[1]!, soldOut: true }, checks[2]!])).toBe('Sky stripe')

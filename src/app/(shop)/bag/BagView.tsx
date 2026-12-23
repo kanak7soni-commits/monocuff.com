@@ -5,8 +5,9 @@ import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
-import { toggleWishlistAction } from '@/app/actions/wishlist'
+import { setWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
+import { wishlistKey } from '@/lib/wishlist'
 import type { CartView } from '@/server/cart'
 import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery } from '@/ui/BagDrawer'
 import { BagLine, inSentence } from '@/ui/BagLine'
@@ -18,8 +19,11 @@ import styles from './bag.module.css'
 
 export interface BagWishlistItem {
   productId: number
+  colourId: number
   href: string
   name: string
+  /** The name with its colour, when it comes in more than one: "The Oxford Shirt in Pink". */
+  title: string
   fabricLine: string
   /** "Ink, size M", or the colour alone when no size was saved. */
   detail: string
@@ -41,7 +45,7 @@ export function BagView({ initialCart, wishlist, placed }: { initialCart: CartVi
     setCart(initialCart)
   }
   const editor = useBagEditor(cart, setCart)
-  const delivery = useBagDelivery(true)
+  const delivery = useBagDelivery(cart.savedPin)
   const hasItems = cart.lines.length > 0
   const count = cart.totals.itemCount
   const shown = (delivery.remote && cart.remote) || cart
@@ -101,25 +105,17 @@ export function BagView({ initialCart, wishlist, placed }: { initialCart: CartVi
 }
 
 function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: (cart: CartView) => void }) {
-  const [moved, setMoved] = useState<number[]>([])
-  const shown = items.filter((item) => !moved.includes(item.productId))
-  if (!shown.length) return null
+  if (!items.length) return null
 
   return (
     <section aria-labelledby="bag-wishlist" className={styles.wishlist}>
       <h2 id="bag-wishlist" className={styles.wishlistTitle}>
-        Your wishlist ({shown.length})
+        Your wishlist ({items.length})
       </h2>
       <ul aria-label="Items in your wishlist" className={styles.wishlistItems}>
-        {shown.map((item) => (
-          <li key={item.productId}>
-            <WishlistRow
-              item={item}
-              onMoved={(cart) => {
-                onCart(cart)
-                setMoved((ids) => [...ids, item.productId])
-              }}
-            />
+        {items.map((item) => (
+          <li key={wishlistKey(item)}>
+            <WishlistRow item={item} onCart={onCart} />
           </li>
         ))}
       </ul>
@@ -130,10 +126,10 @@ function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: 
   )
 }
 
-function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: (cart: CartView) => void }) {
+function WishlistRow({ item, onCart }: { item: BagWishlistItem; onCart: (cart: CartView) => void }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
-  const name = inSentence(item.name)
+  const name = inSentence(item.title)
 
   function moveToBag() {
     if (pending || item.variantId === null) return
@@ -146,10 +142,9 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: (cart:
           setError(result.message)
           return
         }
-        // It now sits in the bag, so it leaves the wishlist.
-        const stillSaved = await toggleWishlistAction(item.productId)
-        if (stillSaved) await toggleWishlistAction(item.productId)
-        onMoved(result.cart)
+        // It now sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
+        await setWishlistAction(item.productId, { colourId: item.colourId }, false)
+        onCart(result.cart)
       } catch {
         setError('Something went wrong. Please try again.')
       }

@@ -342,10 +342,10 @@ category is shown**. Hiding a category takes off the shop, at once:
 
 Nothing is deleted: showing it again brings everything back as it was, and customers waiting for a
 size that is in stock are notified then. A bag or wishlist keeps the item, marked no longer
-available. Orders, returns, exchanges and invoices carry on. Prices are recorded as offered only
-while a product is on sale (§5, Sale prices), so a price set while its category was hidden can
-never become a "was" price. To take a category's page off and keep its products on sale, move them to
-another category.
+available, as it does one whose product is archived or made a draft again. Orders, returns, exchanges
+and invoices carry on. Prices are recorded as offered only while a product is on sale (§5, Sale
+prices), so a price set while its category was hidden can never become a "was" price. To take a
+category's page off and keep its products on sale, move them to another category.
 
 **T-shirts** is the first section prepared this way: complete, and hidden until the owner sells them.
 
@@ -814,6 +814,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   customers read in the delivery check, at checkout and in the address book; the server refuses an
   order there. A billing address may be anywhere in India. PIN codes the shop does not know can be
   added, and wrong towns corrected.
+- **One PIN code everywhere.** Product pages, the bag and its drawer give the delivery date, and a remote
+  area's fee, for the PIN code the customer checked last in that browser (one given at checkout counts);
+  until there is one, for the default address of a signed-in customer. Checkout goes by the address there.
 - **Delivery fees.** Remote areas may have a fee of their own in place of the standard one, which the bag
   and checkout use once the PIN code is known; the order value for free delivery is the same everywhere.
   Express delivery may be free from an amount.
@@ -861,7 +864,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **One size** is only for a product with a single size. Indian sizes come from the live size charts;
   a placed order keeps the label it was placed with.
 - **Search** matches the name, fabric line, summary, colours, fabric, category and search words
-  together, so "white shirt" finds white shirts.
+  together, so "white shirt" finds white shirts. Capitals and accents make no difference ("écru" finds
+  Ecru, and "ecru" a colour named Écru), and a sign such as % is looked for as it is typed.
 - **Colours and sizes** can be hidden from the shop, one by one or in one step across the product,
   and shown again: a hidden one is not sold, counted, filtered or searched. One never sold and without
   stock can be deleted. A colour may be listed under another name in the colour filter. A new colour starts
@@ -1037,13 +1041,15 @@ rules below are the ones a builder must keep; the screens' own words say the res
   price of the 30 days before the sale (§5).
 - **Filters.** Any filter can be turned off, and each collection has a default sort order. Price ranges are
   two to four round bands worked out from the collection's prices, colours are grouped by the family
-  the owner gives them, and a filter with one choice is not shown.
+  the owner gives them, and a filter with one choice is not shown. An address may name a size or a colour
+  in any capitals (`?size=m`).
 - **The colour asked for.** A list filtered by colour shows each product in that colour, and a list
   filtered by size shows it in a colour that comes in the size; a search for a colour ("blue shirt") does
   the same, and also finds a colour by its family. The product page then opens in that colour, which its
   address names (`/products/the-oxford-shirt?colour=sky`), as it does from the wishlist, the bag, an order and
-  a "back in stock" message. A heart saves the colour and size shown. The plain address opens the first
-  colour, and is the only one given to search engines.
+  a "back in stock" message. A heart saves the colour and size shown: the wishlist holds each colour of a
+  product on its own, once, and names the colour when the product comes in more than one. The plain
+  address opens the first colour, and is the only one given to search engines.
 - **Sales with dates** may be set on several products at once, as a percentage (to the whole rupee) or
   one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
 - **Size charts** can be added for other garments. The size guide shows an added chart only while a

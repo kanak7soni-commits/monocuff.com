@@ -1,19 +1,20 @@
 import { execSync } from 'node:child_process'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { jar } from './setup'
+import { asBrowser, jar, newBrowser } from './setup'
 import { getProduct, getStock, listProducts } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { SHOWN_PRODUCTS } from '../shown-products'
 import { db } from '@/server/db/client'
-import { productColours, products, users, variants } from '@/server/db/schema'
+import { productColours, products, users, variants, wishlistItems } from '@/server/db/schema'
 import { readProductSlugs } from '@/server/product-paths'
 import { getCompleteTheLook, getYouMayAlsoLike, sideOf } from '@/server/related'
-import { signInAs } from '@/server/session'
+import { addToBag, getCart, moveLineToWishlist } from '@/server/cart'
+import { getViewer, signInAs } from '@/server/session'
 import { getSavedPin, getWishlistView } from '@/server/shopper'
 import BagPage from '@/app/(shop)/bag/page'
-import { setWishlistSize, toggleWishlist } from '@/server/wishlist'
-import { restoreWishlistAction, toggleWishlistAction } from '@/app/actions/wishlist'
+import { addToWishlist, getWishlist, removeFromWishlist, setWishlistSize } from '@/server/wishlist'
+import { setWishlistAction, setWishlistSizeAction } from '@/app/actions/wishlist'
 
 beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
@@ -179,11 +180,14 @@ describe('a product’s photographs', () => {
 })
 
 describe('getSavedPin', () => {
-  it('is null for a visitor and the saved address’s PIN code once signed in', async () => {
-    expect(await getSavedPin()).toBeNull()
+  it('is null for a visitor and the saved address’s PIN code once signed in, on the product page and in the bag', async () => {
     const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
+    expect(await getSavedPin()).toBeNull()
+    const { variants: sizes } = (await getProduct('the-oxford-shirt'))!
+    expect(await addToBag(sizes.find((v) => v.size === 'M')!.id)).toMatchObject({ ok: true, cart: { savedPin: null } })
     await signInAs(ananya!.id)
     expect(await getSavedPin()).toBe('400050')
+    expect((await getCart()).savedPin).toBe('400050')
   })
 
   it('never offers another customer’s PIN code', async () => {
@@ -193,6 +197,32 @@ describe('getSavedPin', () => {
   })
 })
 
+/** The id of a product's colour, by the names both are shown with. */
+async function colourId(slug: string, name: string): Promise<number> {
+  const [row] = await db
+    .select({ id: productColours.id })
+    .from(productColours)
+    .innerJoin(products, eq(products.id, productColours.productId))
+    .where(and(eq(products.slug, slug), eq(productColours.name, name)))
+  if (!row) throw new Error(`No ${slug} in ${name}`)
+  return row.id
+}
+
+/** Moves an item to the bag's wishlist from the bag, as its "Move to wishlist" does. */
+async function moveFromBag(slug: string, colour: string, size: string) {
+  const [variant] = await db
+    .select({ id: variants.id })
+    .from(variants)
+    .where(and(eq(variants.colourId, await colourId(slug, colour)), eq(variants.size, size)))
+  const added = await addToBag(variant!.id)
+  if (!added.ok) throw new Error(added.message)
+  const moved = await moveLineToWishlist(added.cart.lines.find((line) => line.variantId === variant!.id)!.id)
+  if (!moved.ok) throw new Error(moved.message)
+}
+
+/** What the wishlist page shows: each entry's name with its colour, and its size. */
+const shown = async () => (await getWishlistView()).pieces.map((piece) => [piece.title, piece.size])
+
 describe('getWishlistView', () => {
   it('is empty for a visitor with nothing saved', async () => {
     expect(await getWishlistView()).toEqual({ signedIn: false, pieces: [], unavailable: [] })
@@ -201,10 +231,11 @@ describe('getWishlistView', () => {
   it('shows each saved piece with live stock by size, the size chosen and the newest first', async () => {
     const oxford = await productId('the-oxford-shirt')
     const denim = await productId('the-denim-shirt')
-    await toggleWishlist(oxford)
+    const white = await colourId('the-oxford-shirt', 'White')
+    await addToWishlist(oxford)
     await new Promise((r) => setTimeout(r, 5))
-    await toggleWishlist(denim)
-    await setWishlistSize(oxford, 'M')
+    await addToWishlist(denim)
+    await setWishlistSize(oxford, white, 'M')
 
     const view = await getWishlistView()
     expect(view.signedIn).toBe(false)
@@ -226,15 +257,11 @@ describe('getWishlistView', () => {
     expect(shirt.sizes.find((s) => s.size === 'M')?.stock).toBe(14)
     expect(shirt.sizes.find((s) => s.size === '3XL')?.stock).toBe(0)
     // Every size offered is the colour shown.
-    const [white] = await db
-      .select({ id: productColours.id })
-      .from(productColours)
-      .where(and(eq(productColours.productId, oxford), eq(productColours.name, 'White')))
     const rows = await db.select({ id: variants.id, colourId: variants.colourId }).from(variants).where(eq(variants.productId, oxford))
-    for (const size of shirt.sizes) expect(rows.find((r) => r.id === size.variantId)?.colourId).toBe(white!.id)
+    for (const size of shirt.sizes) expect(rows.find((r) => r.id === size.variantId)?.colourId).toBe(white)
 
     // A piece no longer sold drops out; a size no longer made is forgotten.
-    await setWishlistSize(denim, '5XL')
+    await setWishlistSize(denim, view.pieces[0]!.colour.id, '5XL')
     await db.update(products).set({ status: 'archived' }).where(eq(products.id, oxford))
     try {
       const after = await getWishlistView()
@@ -245,22 +272,97 @@ describe('getWishlistView', () => {
     }
   })
 
+  it('keeps each colour of a shirt on its own, moved from the bag one after the other', async () => {
+    await moveFromBag('the-oxford-shirt', 'White', 'M')
+    await moveFromBag('the-oxford-shirt', 'Pink', 'M')
+    expect(await shown()).toEqual([
+      ['The Oxford Shirt in Pink', 'M'],
+      ['The Oxford Shirt in White', 'M'],
+    ])
+    expect((await getWishlist()).length).toBe(2)
+    // The bag page lists both below, each ready to move back in its own colour.
+    const { wishlist } = (await BagPage()).props.children.props
+    expect(wishlist).toMatchObject([
+      { title: 'The Oxford Shirt in Pink', detail: 'Pink, size M (40)', href: '/products/the-oxford-shirt?colour=pink' },
+      { title: 'The Oxford Shirt in White', detail: 'White, size M (40)', href: '/products/the-oxford-shirt' },
+    ])
+    expect(wishlist[0].variantId).not.toBe(wishlist[1].variantId)
+
+    // Pink again, in another size: the same entry, in the size moved last. One saved without a size keeps the one it has.
+    await moveFromBag('the-oxford-shirt', 'Pink', 'L')
+    const oxford = await productId('the-oxford-shirt')
+    const [pink, white] = [await colourId('the-oxford-shirt', 'Pink'), await colourId('the-oxford-shirt', 'White')]
+    expect(await addToWishlist(oxford, { colourId: pink })).toBe(true)
+    expect(await shown()).toEqual([
+      ['The Oxford Shirt in Pink', 'L'],
+      ['The Oxford Shirt in White', 'M'],
+    ])
+    // A size chosen, and a colour taken out, leave the other colour as it is.
+    await setWishlistSizeAction(oxford, white, 'S')
+    expect(await setWishlistAction(oxford, { colourId: pink }, false)).toEqual({ ok: true, saved: false, size: 'L' })
+    expect(await shown()).toEqual([['The Oxford Shirt in White', 'S']])
+  })
+
+  it('shows what was saved in a colour deleted or taken off the shop since in the first colour, once, and takes it out whole', async () => {
+    const oxford = await productId('the-oxford-shirt')
+    const [pink, white, sky] = [await colourId('the-oxford-shirt', 'Pink'), await colourId('the-oxford-shirt', 'White'), await colourId('the-oxford-shirt', 'Sky')]
+    const hide = (colour: number, hidden: boolean) => db.update(productColours).set({ hidden }).where(eq(productColours.id, colour))
+    await addToWishlist(oxford, { colourId: pink, size: 'L' })
+    await addToWishlist(oxford, { colourId: sky, size: 'S' })
+    // One whose colour has been deleted holds none.
+    await db.insert(wishlistItems).values({ sessionId: (await getViewer())!.sessionId, productId: oxford, colourId: null, size: 'XL' })
+    try {
+      await hide(pink, true)
+      expect(await shown()).toEqual([
+        ['The Oxford Shirt in White', 'XL'],
+        ['The Oxford Shirt in Sky', 'S'],
+      ])
+      expect(await getWishlist()).toEqual([
+        { productId: oxford, colourId: white, size: 'XL' },
+        { productId: oxford, colourId: sky, size: 'S' },
+      ])
+      // Saved in that colour too, it is still there once, in the size chosen for it.
+      await addToWishlist(oxford, { colourId: white, size: 'M' })
+      expect(await shown()).toEqual([
+        ['The Oxford Shirt in White', 'M'],
+        ['The Oxford Shirt in Sky', 'S'],
+      ])
+      // The colour hidden is no longer one to save: the first is.
+      expect(await addToWishlist(oxford, { colourId: pink })).toBe(true)
+      expect((await getWishlist()).length).toBe(2)
+      await removeFromWishlist(oxford, white)
+      expect(await shown()).toEqual([['The Oxford Shirt in Sky', 'S']])
+      expect(await db.select().from(wishlistItems).where(eq(wishlistItems.sessionId, (await getViewer())!.sessionId))).toHaveLength(1)
+
+      // Taken out on a page drawn before its colour was hidden, it goes alone.
+      await hide(pink, false)
+      await addToWishlist(oxford, { colourId: white })
+      await addToWishlist(oxford, { colourId: pink })
+      await hide(pink, true)
+      await removeFromWishlist(oxford, pink)
+      expect(await shown()).toEqual([
+        ['The Oxford Shirt in White', null],
+        ['The Oxford Shirt in Sky', 'S'],
+      ])
+    } finally {
+      await hide(pink, false)
+    }
+  })
+
   it('puts a removed piece back with its colour and size in one step (Undo)', async () => {
     const oxford = await productId('the-oxford-shirt')
-    const [sky] = await db
-      .select({ id: productColours.id })
-      .from(productColours)
-      .where(and(eq(productColours.productId, oxford), eq(productColours.name, 'Sky')))
-    expect(await toggleWishlist(oxford)).toBe(true)
-    expect(await toggleWishlist(oxford)).toBe(false)
+    const sky = await colourId('the-oxford-shirt', 'Sky')
+    expect(await setWishlistAction(oxford, { colourId: sky, size: 'M' }, true)).toEqual({ ok: true, saved: true })
+    // What Undo needs comes back with the answer: a heart on a card does not know the size.
+    expect(await setWishlistAction(oxford, { colourId: sky }, false)).toEqual({ ok: true, saved: false, size: 'M' })
     expect((await getWishlistView()).pieces).toEqual([])
 
-    expect(await restoreWishlistAction(oxford, { colourId: sky!.id, size: 'M' })).toBe(true)
+    expect(await setWishlistAction(oxford, { colourId: sky, size: 'M' }, true)).toEqual({ ok: true, saved: true })
     const [shirt] = (await getWishlistView()).pieces
     expect(shirt?.colour.name).toBe('Sky')
     expect(shirt?.size).toBe('M')
     // Its sizes and its photograph are the colour saved.
-    const skyVariants = await db.select({ id: variants.id }).from(variants).where(eq(variants.colourId, sky!.id))
+    const skyVariants = await db.select({ id: variants.id }).from(variants).where(eq(variants.colourId, sky))
     expect(shirt!.sizes.every((s) => skyVariants.some((v) => v.id === s.variantId))).toBe(true)
     expect(shirt!.image.src).toBe('/images/products/the-oxford-shirt/sky-front.jpg')
     // The bag lists it below in the same colour and size, ready to move.
@@ -271,57 +373,74 @@ describe('getWishlistView', () => {
     ])
 
     expect(shirt!.href).toBe('/products/the-oxford-shirt?colour=sky')
+  })
 
-    // Already there: nothing changes. Nonsense is refused.
-    expect(await restoreWishlistAction(oxford, { size: 'XL' })).toBe(true)
-    expect((await getWishlistView()).pieces.map((p) => [p.name, p.size])).toEqual([['The Oxford Shirt', 'M']])
-    expect(await restoreWishlistAction(-4)).toBe(false)
-    expect(await restoreWishlistAction(1.5)).toBe(false)
+  it('does what a heart asks for, whatever another tab has done meanwhile', async () => {
+    const oxford = await productId('the-oxford-shirt')
+    const white = { colourId: await colourId('the-oxford-shirt', 'White') }
+    // Saved in one tab; a second one, drawn before, still says "Add to wishlist".
+    expect(await setWishlistAction(oxford, white, true)).toEqual({ ok: true, saved: true })
+    expect(await setWishlistAction(oxford, white, true)).toEqual({ ok: true, saved: true })
+    expect(await shown()).toEqual([['The Oxford Shirt in White', null]])
+    // And the other way round.
+    expect(await setWishlistAction(oxford, white, false)).toEqual({ ok: true, saved: false, size: null })
+    expect(await setWishlistAction(oxford, white, false)).toEqual({ ok: true, saved: false, size: null })
+    expect(await shown()).toEqual([])
+    // Nonsense is refused.
+    for (const id of [-4, 1.5]) expect(await setWishlistAction(id, white, true)).toEqual({ ok: false, message: 'This item is no longer available.' })
   })
 
   it('saves a shirt in the colour and size chosen on its page, and nothing a request makes up', async () => {
     const oxford = await productId('the-oxford-shirt')
-    const colour = async (slug: string, name: string) => {
-      const [row] = await db.select({ id: productColours.id }).from(productColours).innerJoin(products, eq(productColours.productId, products.id)).where(and(eq(products.slug, slug), eq(productColours.name, name)))
-      return row!.id
-    }
-    const pink = await colour('the-oxford-shirt', 'Pink')
-    expect(await toggleWishlistAction(oxford, { colourId: pink, size: 'L' })).toBe(true)
+    const pink = await colourId('the-oxford-shirt', 'Pink')
+    const white = await colourId('the-oxford-shirt', 'White')
+    expect(await setWishlistAction(oxford, { colourId: pink, size: 'L' }, true)).toEqual({ ok: true, saved: true })
     const [shirt] = (await getWishlistView()).pieces
     expect(shirt).toMatchObject({ colour: { name: 'Pink' }, size: 'L', href: '/products/the-oxford-shirt?colour=pink', image: { src: '/images/products/the-oxford-shirt/pink-front.jpg' } })
-    expect(await toggleWishlistAction(oxford, { colourId: pink })).toBe(false)
+    expect(await setWishlistAction(oxford, { colourId: pink }, false)).toMatchObject({ saved: false })
 
-    // Another shirt's colour is not saved with it, nor what is no colour or size at all.
-    for (const choice of [{ colourId: await colour('the-denim-shirt', 'Indigo') }, { colourId: -1, size: 'x'.repeat(200) }, { colourId: '1 or 1=1', size: 4 }, null] as never[]) {
-      expect(await toggleWishlistAction(oxford, choice)).toBe(true)
+    // Another shirt's colour is not saved with it, nor what is no colour or size at all: it is saved in its first.
+    for (const choice of [{ colourId: await colourId('the-denim-shirt', 'Indigo') }, { colourId: -1, size: 'x'.repeat(200) }, { colourId: '1 or 1=1', size: 4 }, null] as never[]) {
+      expect(await setWishlistAction(oxford, choice, true)).toEqual({ ok: true, saved: true })
       expect((await getWishlistView()).pieces).toMatchObject([{ colour: { name: 'White' }, size: null, href: '/products/the-oxford-shirt' }])
-      expect(await toggleWishlistAction(oxford)).toBe(false)
+      expect(await setWishlistAction(oxford, { colourId: white }, false)).toMatchObject({ saved: false })
     }
   })
 
   it('keeps each visitor’s wishlist to themselves', async () => {
     const oxford = await productId('the-oxford-shirt')
-    expect(await toggleWishlist(oxford)).toBe(true)
-    const first = new Map(jar)
-
+    const white = await colourId('the-oxford-shirt', 'White')
+    expect(await addToWishlist(oxford)).toBe(true)
     // Another browser sees nothing of it and cannot change it.
-    jar.clear()
-    expect((await getWishlistView()).pieces).toEqual([])
-    await toggleWishlist(await productId('the-denim-shirt'))
-    await setWishlistSize(oxford, 'S')
-    expect((await getWishlistView()).pieces.map((p) => p.name)).toEqual(['The Denim Shirt'])
-
-    jar.clear()
-    for (const [name, value] of first) jar.set(name, value)
-    const [shirt] = (await getWishlistView()).pieces
-    expect(shirt?.name).toBe('The Oxford Shirt')
-    expect(shirt?.size).toBeNull()
+    await asBrowser(newBrowser(), async () => {
+      expect((await getWishlistView()).pieces).toEqual([])
+      await addToWishlist(await productId('the-denim-shirt'))
+      await setWishlistSize(oxford, white, 'S')
+      await removeFromWishlist(oxford, white)
+      expect((await getWishlistView()).pieces.map((p) => p.name)).toEqual(['The Denim Shirt'])
+    })
+    expect(await shown()).toEqual([['The Oxford Shirt in White', null]])
   })
 
-  it('says when the shopper is signed in', async () => {
-    const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
-    await signInAs(ananya!.id)
-    const view = await getWishlistView()
-    expect(view.signedIn).toBe(true)
+  it('joins the account’s by product and colour as the shopper signs in, the sizes chosen in this browser kept', async () => {
+    const [kabir] = await db.select().from(users).where(eq(users.mobile, '+919811027364'))
+    const oxford = await productId('the-oxford-shirt')
+    const [pink, white, sky] = [await colourId('the-oxford-shirt', 'Pink'), await colourId('the-oxford-shirt', 'White'), await colourId('the-oxford-shirt', 'Sky')]
+    await asBrowser(newBrowser(), async () => {
+      await signInAs(kabir!.id)
+      await addToWishlist(oxford, { colourId: pink, size: 'M' })
+      await addToWishlist(oxford, { colourId: sky, size: 'S' })
+    })
+    // As a guest: White, then Pink in another size, then Sky without one.
+    await addToWishlist(oxford, { colourId: white, size: 'XL' })
+    await addToWishlist(oxford, { colourId: pink, size: 'L' })
+    await addToWishlist(oxford, { colourId: sky })
+    await signInAs(kabir!.id)
+    expect(await shown()).toEqual([
+      ['The Oxford Shirt in White', 'XL'],
+      ['The Oxford Shirt in Sky', 'S'],
+      ['The Oxford Shirt in Pink', 'L'],
+    ])
+    expect((await getWishlistView()).signedIn).toBe(true)
   })
 })

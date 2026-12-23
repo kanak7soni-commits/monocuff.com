@@ -426,8 +426,12 @@ test.describe('details and addresses', () => {
     const pinBottom = (await form.getByRole('textbox', { name: 'PIN code' }).boundingBox())!
     const nextLabel = (await form.getByText('Flat, house no., building', { exact: true }).boundingBox())!
     expect(Math.round(nextLabel.y - (pinBottom.y + pinBottom.height))).toBeLessThanOrEqual(20)
+    // Pasted as addresses and contacts write them, neither loses its last figure.
+    await form.getByRole('textbox', { name: 'Mobile number' }).fill('+91 98200 41873')
+    await expect(form.getByRole('textbox', { name: 'Mobile number' })).toHaveValue('+91 98200 41873')
     // The PIN code fills in the city and state.
-    await form.getByRole('textbox', { name: 'PIN code' }).fill('110017')
+    await form.getByRole('textbox', { name: 'PIN code' }).fill('110 017')
+    await expect(form.getByRole('textbox', { name: 'PIN code' })).toHaveValue('110017')
     await expect(form.getByText('New Delhi, Delhi')).toBeVisible()
     await expect(form.getByRole('textbox', { name: 'City' })).toHaveValue('New Delhi')
     await expect(form.getByRole('combobox', { name: 'State' })).toHaveValue('07')

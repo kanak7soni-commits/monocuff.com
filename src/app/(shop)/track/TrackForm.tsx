@@ -250,7 +250,6 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
               setErrors((x) => ({ ...x, mobile: undefined }))
               setFormError(null)
             }}
-            maxLength={14}
             className="num"
           />
         )}

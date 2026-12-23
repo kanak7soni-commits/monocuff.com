@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
-import { getWishlistProductIds } from '@/server/wishlist'
+import { getWishlist } from '@/server/wishlist'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { SignOutButton } from './SignOutButton'
@@ -71,7 +71,7 @@ function AccountNav({ current }: { current: AccountSection }) {
 }
 
 async function WishlistLabel() {
-  const count = (await getWishlistProductIds()).length
+  const count = (await getWishlist()).length
   return count ? (
     <>
       Wishlist (<span className="num">{count}</span>)

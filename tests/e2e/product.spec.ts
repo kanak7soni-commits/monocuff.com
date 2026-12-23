@@ -27,23 +27,23 @@ test.describe('commerce components', () => {
 
   test('the wishlist heart changes at once, announces the change and can be undone', async ({ page }) => {
     await open(page)
-    const add = page.getByRole('button', { name: 'Add the Striped Oxford to your wishlist' }).first()
+    const add = page.getByRole('button', { name: 'Add the Striped Oxford in Blue stripe to your wishlist' }).first()
     await expect(add).toHaveAttribute('aria-pressed', 'false')
     await add.click()
 
-    const remove = page.getByRole('button', { name: 'Remove the Striped Oxford from your wishlist' }).first()
+    const remove = page.getByRole('button', { name: 'Remove the Striped Oxford in Blue stripe from your wishlist' }).first()
     await expect(remove).toHaveAttribute('aria-pressed', 'true')
     const toasts = page.getByRole('region', { name: 'Notifications' })
     await expect(toasts.getByText('Added to your wishlist')).toBeVisible()
     await expect(toasts.getByText('The Striped Oxford')).toBeVisible()
-    await expect(page.getByRole('status').filter({ hasText: 'Added to your wishlist. The Striped Oxford' })).toHaveCount(1)
+    await expect(page.getByRole('status').filter({ hasText: 'Added to your wishlist. The Striped Oxford in Blue stripe' })).toHaveCount(1)
     // Every heart for the same product agrees.
-    for (const heart of await page.getByRole('button', { name: /The Striped Oxford (to|from) your wishlist/ }).all()) {
+    for (const heart of await page.getByRole('button', { name: /the Striped Oxford in Blue stripe (to|from) your wishlist/ }).all()) {
       await expect(heart).toHaveAttribute('aria-pressed', 'true')
     }
 
     await toasts.getByRole('button', { name: 'Undo' }).click()
-    await expect(page.getByRole('button', { name: 'Add the Striped Oxford to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'Add the Striped Oxford in Blue stripe to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
     await expect(toasts.getByText('Removed from your wishlist')).toBeVisible()
 
     // The buy box button shows the same state in words.
@@ -84,6 +84,10 @@ test.describe('commerce components', () => {
     const pin = section.getByLabel('PIN code')
     const check = section.getByRole('button', { name: 'Check' })
 
+    // Until one is checked, the PIN code of a saved address is looked up as the page opens.
+    const known = page.locator('#pin-known')
+    await expect(known.getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
+
     await pin.fill('12345')
     await check.click()
     await expect(section.getByRole('alert')).toHaveText('Enter a 6-digit PIN code, for example 400050.')
@@ -114,8 +118,8 @@ test.describe('commerce components', () => {
     await expect(section.getByText('Delivering to 403001, Panaji', { exact: true })).toBeVisible()
     await expect(section.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
 
-    // A PIN code from a saved address is checked as the page opens.
-    await expect(page.locator('#pin-known').getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
+    // The one checked last is used everywhere, before that of a saved address.
+    await expect(known.getByText('Delivering to 403001, Panaji', { exact: true })).toBeVisible()
   })
 
   test('changing the PIN code can be abandoned with Esc or Cancel, back on Change', async ({ page }) => {

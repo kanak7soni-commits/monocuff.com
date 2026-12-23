@@ -134,7 +134,7 @@ test.describe('product page', () => {
     await axe(page)
 
     await bag.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
-    await expect(bag.getByText('The Oxford Shirt has been moved to your wishlist.')).toBeVisible()
+    await expect(bag.getByText('The Oxford Shirt in Sky has been moved to your wishlist.')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(bag).toBeHidden()
     await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
@@ -348,7 +348,7 @@ test.describe('product page', () => {
     const adds = page.getByRole('button', { name: 'Add to bag', exact: true })
     // At the top the buy box's own button is below the fold, so the bar is up.
     await expect(adds).toHaveCount(2)
-    await expect(page.getByRole('button', { name: 'Add the Oxford Shirt to your wishlist' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add the Oxford Shirt in White to your wishlist' })).toBeVisible()
 
     await mainAdd(page).scrollIntoViewIfNeeded()
     await expect(adds).toHaveCount(1)
@@ -388,7 +388,7 @@ test.describe('wishlist', () => {
 
   test('a heart on the product page saves it; the wishlist chooses a size and adds it to the bag', async ({ page }) => {
     await openOxford(page)
-    await saveToWishlist(page, 'The Oxford Shirt')
+    await saveToWishlist(page, 'The Oxford Shirt in White')
 
     if (isPhone(page)) {
       await page.goto('/wishlist', { waitUntil: 'networkidle' })
@@ -420,7 +420,7 @@ test.describe('wishlist', () => {
     await expect(card.getByRole('alert')).toHaveText('Please choose a size.')
     await expect(card.getByRole('button', { name: 'S, Indian size 38' })).toBeFocused()
 
-    const group = card.getByRole('group', { name: 'Size, the Oxford Shirt' })
+    const group = card.getByRole('group', { name: 'Size, the Oxford Shirt in White' })
     await group.getByRole('button', { name: '3XL, Indian size 48, sold out' }).click()
     await expect(card.getByText('Size 3XL is sold out')).toBeVisible()
     await expect(card.getByRole('button', { name: 'Notify me' })).toBeVisible()
@@ -445,7 +445,7 @@ test.describe('wishlist', () => {
     await openOxford(page)
     await page.getByRole('button', { name: 'Pink', exact: true }).click()
     await sizes(page).getByRole('button', { name: 'M', exact: true }).click()
-    await saveToWishlist(page, 'The Oxford Shirt')
+    await saveToWishlist(page, 'The Oxford Shirt in Pink')
     await page.goto('/wishlist', { waitUntil: 'networkidle' })
     const card = page.getByRole('article', { name: 'The Oxford Shirt' })
     await expect(card.getByText('Pink', { exact: true })).toBeVisible()
@@ -476,19 +476,42 @@ test.describe('wishlist', () => {
     // Once its contents change, the drawer is simply the bag.
     const drawer = page.getByRole('dialog', { name: /^(Added to your bag|Your bag)/ })
     await drawer.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
-    await expect(drawer.getByText('The Oxford Shirt has been moved to your wishlist.')).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt in Sky has been moved to your wishlist.')).toBeVisible()
     await page.goto('/wishlist', { waitUntil: 'networkidle' })
     const card = page.getByRole('article', { name: 'The Oxford Shirt' })
     await expect(card.getByText('Sky', { exact: true })).toBeVisible()
     await expect(card.getByRole('img').first()).toHaveAttribute('alt', 'The Oxford Shirt in sky, laid flat, seen from the front')
-    await expect(card.getByRole('group', { name: 'Size, the Oxford Shirt' }).getByRole('button', { name: 'L, Indian size 42, only 2 left' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(card.getByRole('group', { name: 'Size, the Oxford Shirt in Sky' }).getByRole('button', { name: 'L, Indian size 42, only 2 left' })).toHaveAttribute('aria-pressed', 'true')
     await expect(card.getByText('Only 2 left in L')).toBeVisible()
+  })
+
+  test('each colour is saved on its own, and a heart does what it says whatever another tab has done', async ({ page, context }) => {
+    const heart = (tab: Page, name: string) => tab.getByRole('main').getByRole('button', { name })
+    await openOxford(page)
+    const other = await context.newPage()
+    await openOxford(other)
+    await saveToWishlist(page, 'The Oxford Shirt in White')
+    // Pink is not saved with it; chosen again, White still is.
+    await page.getByRole('button', { name: 'Pink', exact: true }).click()
+    await expect(heart(page, 'Add to wishlist')).toBeVisible()
+    await saveToWishlist(page, 'The Oxford Shirt in Pink')
+    await page.getByRole('button', { name: 'White', exact: true }).click()
+    await expect(heart(page, 'In your wishlist')).toBeVisible()
+
+    // The other tab, drawn before, still offers to save White: it stays saved.
+    await saveToWishlist(other, 'The Oxford Shirt in White')
+    await other.goto('/wishlist', { waitUntil: 'networkidle' })
+    await expect(other.getByRole('main').getByText('2 items', { exact: true })).toBeVisible()
+    await other.getByRole('button', { name: 'Remove the Oxford Shirt in Pink from your wishlist' }).click()
+    await expect(other.getByRole('status').filter({ hasText: 'The Oxford Shirt in Pink has been removed from your wishlist.' })).toBeVisible()
+    await expect(other.getByRole('button', { name: 'Remove the Oxford Shirt in White from your wishlist' })).toBeVisible()
+    await expect(other.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
   })
 
   test('the heart removes a piece, with Undo', async ({ page }) => {
     for (const [slug, name] of [
-      ['the-pinstripe-shirt', 'The Pinstripe Shirt'],
-      ['the-denim-shirt', 'The Denim Shirt'],
+      ['the-pinstripe-shirt', 'The Pinstripe Shirt in Navy pinstripe'],
+      ['the-denim-shirt', 'The Denim Shirt in Indigo'],
     ] as const) {
       await page.goto(`/products/${slug}`, { waitUntil: 'networkidle' })
       await saveToWishlist(page, name)
@@ -503,14 +526,14 @@ test.describe('wishlist', () => {
     await pinstripe.getByRole('button', { name: 'M, Indian size 40' }).click()
     await expect(pinstripe.getByRole('button', { name: 'M, Indian size 40' })).toHaveAttribute('aria-pressed', 'true')
 
-    await page.getByRole('button', { name: 'Remove the Pinstripe Shirt from your wishlist' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'The Pinstripe Shirt has been removed from your wishlist.' })).toBeVisible()
+    await page.getByRole('button', { name: 'Remove the Pinstripe Shirt in Navy pinstripe from your wishlist' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'The Pinstripe Shirt in Navy pinstripe has been removed from your wishlist.' })).toBeVisible()
     await expect(page.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
     await expect(page.getByRole('article', { name: 'The Pinstripe Shirt' })).toHaveCount(0)
     if (!isPhone(page)) await expect(page.getByRole('banner').getByRole('link', { name: 'Wishlist, 1 item' })).toBeVisible()
 
     await page.getByRole('button', { name: /^Undo/ }).click()
-    await expect(page.getByText('The Pinstripe Shirt has been added back to your wishlist.')).toBeVisible()
+    await expect(page.getByText('The Pinstripe Shirt in Navy pinstripe has been added back to your wishlist.')).toBeVisible()
     await expect(pinstripe).toBeVisible()
     await expect(pinstripe.getByRole('button', { name: 'M, Indian size 40' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('main').getByText('2 items', { exact: true })).toBeVisible()

@@ -3,7 +3,7 @@
  * the grid, sorting, paging, the applied-filter chips and the words around them.
  */
 import { STARTING_LOW_STOCK } from '@/lib/product-display'
-import { matchesSearch, typedSearch, withTShirts } from '@/lib/search-words'
+import { matchesSearch, searchedWords, searchWords, typedSearch, withTShirts } from '@/lib/search-words'
 import { conversionLine, sizeRangeLine, STARTING_BODY_CHARTS } from '@/lib/size-chart'
 import { describe, expect, it } from 'vitest'
 import {
@@ -288,6 +288,22 @@ describe('running a view', () => {
     expect(result.total).toBe(2)
   })
 
+  it('reads a size typed by hand as the collection writes it, whatever its capitals', () => {
+    const socks = item({ id: 9, sizeSystem: 'one-size', variants: [{ colour: 'sky', size: 'One size', stock: 3 }] })
+    const view = (query: string) => runListing([...items, socks], parseListingQuery(new URLSearchParams(query)), { kind: 'all' })
+    expect(view('size=xl&size=m')).toEqual(view('size=XL&size=M'))
+    expect(view('size=xl').matches.map((i) => i.id)).toEqual([4])
+    expect(view('size=ONE+SIZE').query.sizes).toEqual(['One size'])
+    // Typed both ways, it is one filter with one chip.
+    const both = view('size=xl,XL')
+    expect(appliedFilters(both.query, both.facets).map((chip) => chip.label)).toEqual(['Size: XL'])
+    expect(view('size=xs').query.sizes).toEqual([])
+    // Two sizes that differ by their capitals alone are each their own.
+    const small = item({ id: 10, variants: [{ colour: 'sky', size: 'm', stock: 3 }] })
+    expect(runListing([oxfordShirt, small], q({ sizes: ['m'] }), { kind: 'all' }).matches.map((i) => i.id)).toEqual([10])
+    expect(runListing([oxfordShirt, small], q({ sizes: ['M'] }), { kind: 'all' }).matches.map((i) => i.id)).toEqual([2])
+  })
+
   it('sorts by the merchandiser’s order, newness and price', () => {
     expect(sortItems(items, 'recommended').map((i) => i.id)).toEqual([1, 2, 3, 4])
     expect(sortItems(items, 'price-asc').map((i) => i.id)).toEqual([3, 4, 2, 1])
@@ -491,6 +507,21 @@ describe('words', () => {
     expect(matchesSearch('Linen shirts', 'linens')).toBe(true)
     expect(matchesSearch('Linen shirts', 'denim')).toBe(false)
     expect(matchesSearch('Linen shirts', 'a')).toBe(false)
+  })
+
+  it('reads a word with its accents or without them, in the search and in what it finds', () => {
+    for (const [text, typed] of [['Pique polos', 'piqué'], ['Piqué polos', 'pique'], ['Piqué polos', 'PIQUÉ'], ['Pique\u0301 polos', 'piqu'], ['Cotton crêpe', 'crepe cotton']] as const) expect(matchesSearch(text, typed), `${text}: ${typed}`).toBe(true)
+    expect(matchesSearch('Piqué polos', 'pica')).toBe(false)
+  })
+
+  it('finds the words of a search in a line of text, to mark them', () => {
+    const marked = (text: string, query: string) => searchedWords(text, searchWords(query))
+    expect(marked('in striped Oxford cotton', 'oxford stripe')).toEqual(['in ', 'stripe', 'd ', 'Oxford', ' cotton'])
+    expect(marked('Ecru and Sage', 'écru')).toEqual(['', 'Ecru', ' and Sage'])
+    // As the shop writes it, whatever was typed.
+    for (const typed of ['ecru', 'Écru', 'e\u0301cru']) expect(marked('Sage and Écru', typed), typed).toEqual(['Sage and ', 'Écru', ''])
+    // Words of one or two letters are too small to mark.
+    for (const typed of ['in', '%%', '']) expect(marked('in linen', typed), typed).toEqual(['in linen'])
   })
 
   it('reads a T-shirt as one word, however it is written, which no shirt is', () => {

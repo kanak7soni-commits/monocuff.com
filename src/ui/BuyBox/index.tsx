@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import type { Paise } from '@/lib/money'
+import { nameInColour } from '@/lib/product-display'
 import { cutRelaxed, type GarmentMeasurement } from '@/lib/size-chart'
 import { startingSize, type SizeSystem } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
@@ -55,8 +56,8 @@ export interface BuyBoxProps {
    * note, and the bag checks stock when Add to bag is pressed.
    */
   stock: Readonly<Record<number, number>> | null
-  /** Whether the piece is in the viewer's wishlist (`WishlistSync` corrects it either way). */
-  inWishlist?: boolean
+  /** The colours of it in the viewer's wishlist: the hearts stand for the colour chosen (`WishlistSync` corrects them either way). */
+  savedColourIds?: readonly number[]
   /** The size guide's WhatsApp link and size charts, from the store's settings. */
   help: SizeHelp
   /** The office's preview: colours and sizes can be chosen, and nothing can be bought, saved or requested. */
@@ -98,7 +99,7 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
+function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
   const { colourId, setColourId, size, setSize, guideOpen, setGuideOpen } = choice
   const { openBag } = useBag()
   const notTaking = useNotTakingOrders()
@@ -127,8 +128,16 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
     ...c,
     soldOut: stock !== null && sizesFor(c.id).every((s) => s.stock <= 0),
   }))
-  // What a heart here saves: the colour and the size chosen, confirmed by the colour's photograph.
-  const saved = { choice: { colourId: colour?.id, size: chosen?.size }, image: { src: product.imageOf?.[colour?.id ?? 0] ?? product.image } }
+  // What the hearts here stand for: the product in the colour chosen, saved with the size chosen and confirmed by the colour's photograph.
+  const heart = colour && !preview
+    ? {
+        productId: product.id,
+        productName: nameInColour(product.name, colour.name, product.colours.length),
+        initiallySaved: savedColourIds.includes(colour.id),
+        choice: { colourId: colour.id, size: chosen?.size },
+        image: { src: product.imageOf?.[colour.id] ?? product.image },
+      }
+    : null
   const photographed = product.photographedColourIds
   const shownIn =
     colour && photographed.length > 0 && !photographed.includes(colour.id)
@@ -221,27 +230,10 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
           </p>
         ) : null}
         {notTaking && !preview ? <ShopStatusNotice status={notTaking} /> : null}
-        {preview ? null : (
-          <WishlistButton
-            productId={product.id}
-            productName={product.name}
-            initiallySaved={inWishlist}
-            variant="button"
-            {...saved}
-          />
-        )}
+        {heart ? <WishlistButton variant="button" {...heart} /> : null}
       </div>
 
-      {preview ? null : (
-        <StickyAddBar
-          watch={actionsRef}
-          product={product}
-          saved={saved}
-          inWishlist={inWishlist}
-          adding={adding}
-          onAdd={() => void addToBag()}
-        />
-      )}
+      {heart ? <StickyAddBar watch={actionsRef} heart={heart} adding={adding} onAdd={() => void addToBag()} /> : null}
 
       <SizeGuideDrawer
         open={guideOpen}
@@ -271,16 +263,12 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
 /** The phone's bar: shown only while the buy box's own Add to bag is out of view (MProduct board). */
 function StickyAddBar({
   watch,
-  product,
-  saved,
-  inWishlist,
+  heart,
   adding,
   onAdd,
 }: {
   watch: RefObject<HTMLDivElement | null>
-  product: BuyBoxProduct
-  saved: Pick<WishlistButtonProps, 'choice' | 'image'>
-  inWishlist: boolean
+  heart: WishlistButtonProps
   adding: boolean
   onAdd: () => void
 }) {
@@ -320,7 +308,7 @@ function StickyAddBar({
   // must not be reached by Tab (or read as focusable inside aria-hidden) meanwhile.
   return (
     <div ref={barRef} className={styles.bar} data-shown={shown || undefined} aria-hidden={!shown || undefined} inert={!shown || undefined}>
-      <WishlistButton productId={product.id} productName={product.name} initiallySaved={inWishlist} variant="square" {...saved} />
+      <WishlistButton variant="square" {...heart} />
       <Button fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={onAdd} className={styles.barAdd}>
         Add to bag
       </Button>

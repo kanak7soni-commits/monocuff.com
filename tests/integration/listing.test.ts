@@ -130,18 +130,18 @@ describe('a view of a collection', () => {
   it('shows each shirt in the colour asked for, and links to it in that colour', async () => {
     const card = async (query: Partial<ListingQuery>, slug = 'the-oxford-shirt') => (await getListingPage(oxford, q(query))).cards.find((c) => c.product.slug === slug)!.product
     const picture = (name: string, colour: string) => `/images/products/${name}/${colour}-front.jpg`
+    const nameOf = async ({ colourId }: { colourId: number }) => (await db.select({ name: productColours.name }).from(productColours).where(eq(productColours.id, colourId)))[0]?.name
 
     // As ever where no colour or size is asked for: its first colour, at its plain address.
     const plain = await card({})
     expect(plain).toMatchObject({ href: '/products/the-oxford-shirt', image: { src: picture('the-oxford-shirt', 'white') } })
-    expect(plain).not.toHaveProperty('colourId')
+    expect(await nameOf(plain)).toBe('White')
 
     const pink = await card({ colours: ['pink'] })
     expect(pink).toMatchObject({ href: '/products/the-oxford-shirt?colour=pink', image: { src: picture('the-oxford-shirt', 'pink') } })
     expect(pink.hoverImage?.src).toContain('/pink-')
     expect(pink.colours.map((c) => c.name)).toEqual(['Pink', 'White', 'Sky', 'Sage'])
-    const [row] = await db.select({ name: productColours.name }).from(productColours).where(eq(productColours.id, pink.colourId!))
-    expect(row!.name).toBe('Pink')
+    expect(await nameOf(pink)).toBe('Pink')
 
     // White has no 3XL left: in 3XL the shirt is shown in a colour that has one.
     const [inStock] = await db
@@ -246,14 +246,52 @@ describe('search counts', () => {
     expect(await countSearchResults('cuban')).toBe(2)
   })
 
+  /** The addresses a search lists, in their order; its count is theirs. */
+  const found = async (query: string) => {
+    const listed = await searchProducts(query, 100)
+    expect(await countSearchResults(query), query).toBe(listed.length)
+    return listed.map((p) => p.href)
+  }
+
+  it('take %, _ and \\ as they are typed', async () => {
+    for (const query of ['%%', '__', '%_', '\\\\', 'l%n', 'ox_ord']) expect(await found(query), query).toEqual([])
+    const oxford = eq(products.slug, 'the-oxford-shirt')
+    const [before] = await db.select({ searchWords: products.searchWords }).from(products).where(oxford)
+    await db.update(products).set({ searchWords: '100% cotton, OX_01\\A' }).where(oxford)
+    try {
+      for (const query of ['0%', 'x_0', '1\\']) expect(await found(query), query).toEqual(['/products/the-oxford-shirt'])
+    } finally {
+      await db.update(products).set(before!).where(oxford)
+    }
+  })
+
+  it('find a word with its accents or without them, however the shop writes it', async () => {
+    const ecru = await found('ecru')
+    expect([...ecru].sort()).toEqual(['/products/the-band-collar-linen', '/products/the-cuban-collar-shirt?colour=ecru'])
+    expect(await found('écru')).toEqual(ecru)
+    expect(await found('Écru linen')).toEqual(await found('ecru linen'))
+
+    const oxford = eq(products.slug, 'the-oxford-shirt')
+    const [before] = await db.select({ name: products.name, summary: products.summary, searchWords: products.searchWords }).from(products).where(oxford)
+    await db.update(productColours).set({ name: 'Écru' }).where(eq(productColours.name, 'Ecru'))
+    await db.update(products).set({ name: 'The Piqué Shirt', summary: 'A shirt sewn with crème thread.', searchWords: 'façonné' }).where(oxford)
+    try {
+      for (const query of ['ecru', 'écru', 'ÉCRU', 'e\u0301cru']) expect(await found(query), query).toEqual(ecru)
+      // Together with other words, in the plural and in part, as every word is found.
+      for (const query of ['pique shirts', 'piqué shirts', 'piqu', 'creme thread', 'crème pique', 'faconne']) expect(await found(query), query).toEqual(['/products/the-oxford-shirt'])
+    } finally {
+      await db.update(productColours).set({ name: 'Ecru' }).where(eq(productColours.name, 'Écru'))
+      await db.update(products).set(before!).where(oxford)
+    }
+  })
+
   it('show what is found in the colour searched for', async () => {
     const [rust] = await searchProducts('rust')
     expect(rust).toMatchObject({ slug: 'the-cuban-collar-shirt', href: '/products/the-cuban-collar-shirt?colour=rust', image: { src: '/images/products/the-cuban-collar-shirt/rust-front.jpg' } })
     // Named by its first colour, or by none: its plain address.
     const oxford = async (query: string) => (await searchProducts(query, 100)).find((p) => p.slug === 'the-oxford-shirt')!
     expect(await oxford('white oxford')).toMatchObject({ href: '/products/the-oxford-shirt', image: { src: '/images/products/the-oxford-shirt/white-front.jpg' } })
-    expect((await oxford('oxford')).href).toBe('/products/the-oxford-shirt')
-    expect(await oxford('oxford')).not.toHaveProperty('colourId')
+    expect(await oxford('oxford')).toMatchObject({ href: '/products/the-oxford-shirt', colourId: (await oxford('white oxford')).colourId })
   })
 
   it('come back with the search dialog’s quick results', async () => {

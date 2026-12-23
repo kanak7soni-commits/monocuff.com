@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type RefObject } from 'react'
 import { addToBagAction, removeLineAction } from '@/app/actions/bag'
-import { checkPinAction } from '@/app/actions/checkout'
+import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
 import { payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
 import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
@@ -17,7 +17,7 @@ import { Icon } from '@/ui/Icon'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { Notice } from '@/ui/Notice'
 import { lineDetail } from '@/ui/OrderSummary'
-import { readRememberedPin } from '@/ui/PinCheck'
+import { useDeliveryPin } from '@/ui/PinCheck/remembered'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
@@ -91,10 +91,10 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     setCart(next)
     setError(null)
     if (change?.kind === 'removed') {
-      setNotice({ text: `${change.line.name} has been removed from your bag.`, undo: change.line })
+      setNotice({ text: `${change.line.title} has been removed from your bag.`, undo: change.line })
       focusNotice()
     } else if (change?.kind === 'moved') {
-      setNotice({ text: `${change.line.name} has been moved to your wishlist.`, wishlist: true })
+      setNotice({ text: `${change.line.title} has been moved to your wishlist.`, wishlist: true })
       focusNotice()
     } else {
       setNotice(null)
@@ -109,7 +109,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
         const result = await addToBagAction(line.variantId, line.quantity)
         if (result.ok) {
           setCart(result.cart)
-          setNotice({ text: `${line.name} has been added back to your bag.` })
+          setNotice({ text: `${line.title} has been added back to your bag.` })
         } else {
           setError(result.message)
         }
@@ -125,7 +125,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     if (!result.ok) return result.message
     setCart(result.cart)
     setError(null)
-    setNotice({ text: `${line.name} has been removed from your bag.` })
+    setNotice({ text: `${line.title} has been removed from your bag.` })
     focusNotice()
     return null
   }
@@ -134,15 +134,15 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
 }
 
 /**
- * The sentence said once when a line of the bag shown has just become unavailable (its side turned
- * off while the bag was open, SIDES.md §13.1): "The Linen Shirt is no longer available, so it is not
+ * The sentence said once when a line of the bag shown has just become unavailable (taken off the shop
+ * while the bag was open, SIDES.md §13.1): "The Linen Shirt is no longer available, so it is not
  * included in your total." Null otherwise, and again after the next change.
  */
 export function useJustUnavailable(cart: CartView | null): string | null {
   const [seen, setSeen] = useState(() => ({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: null as string | null }))
   if (cart !== seen.cart) {
     const moved = cart ? cart.unavailable.filter((line) => seen.lines.has(line.id)) : []
-    setSeen({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: moved.length ? moved.map((line) => justUnavailable(line.name)).join(' ') : null })
+    setSeen({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: moved.length ? moved.map((line) => justUnavailable(line.title)).join(' ') : null })
   }
   return seen.message
 }
@@ -151,7 +151,7 @@ export function useJustUnavailable(cart: CartView | null): string | null {
 export function UnavailableLines({ cart, editor, id, headingLevel = 2, className }: { cart: CartView | null; editor: BagEditor; id: string; headingLevel?: 2 | 3; className?: string }) {
   const announcement = useJustUnavailable(cart)
   const lines = cart?.unavailable ?? []
-  const rows: UnavailableRow[] = lines.map((line) => ({ key: line.id, name: line.name, fabricLine: line.fabricLine, detail: lineDetail(line), image: line.image }))
+  const rows: UnavailableRow[] = lines.map((line) => ({ key: line.id, name: line.name, title: line.title, fabricLine: line.fabricLine, detail: lineDetail(line), image: line.image }))
   return (
     <NoLongerAvailable
       id={id}
@@ -177,29 +177,29 @@ export interface BagDelivery {
 const NOT_CHECKED: BagDelivery = { label: 'Delivery', remote: false }
 
 /**
- * "Delivery, arrives Thursday 29 October" once the shopper has checked a PIN code (remembered by
- * the product page's delivery check), and whether its delivery fee is the remote one; plain
- * "Delivery" until then, rather than a date we cannot promise.
+ * "Delivery, arrives Thursday 29 October" and whether its delivery fee is the remote one, for the PIN code
+ * the product page's delivery check goes by too: the one checked last, else the one of a signed-in
+ * customer's saved address (`cart.savedPin`). Plain "Delivery" without either, rather than a date we
+ * cannot promise.
  */
-export function useBagDelivery(active: boolean): BagDelivery {
-  const [delivery, setDelivery] = useState(NOT_CHECKED)
+export function useBagDelivery(savedPin: string | null | undefined): BagDelivery {
+  const pin = useDeliveryPin(savedPin)
+  const [found, setFound] = useState<PinCheckResult | null>(null)
   useEffect(() => {
-    if (!active) return
-    const pin = readRememberedPin()
     if (!pin) return
     let current = true
     checkPinAction(pin).then(
       (result) => {
-        if (!current || !result.ok || result.notServed) return
-        setDelivery({ label: result.standardArrives ? `Delivery, arrives ${result.standardArrives}` : NOT_CHECKED.label, remote: Boolean(result.remote) })
+        if (current) setFound(result)
       },
       () => {},
     )
     return () => {
       current = false
     }
-  }, [active])
-  return delivery
+  }, [pin])
+  if (!found?.ok || found.pin !== pin || found.notServed) return NOT_CHECKED
+  return { label: found.standardArrives ? `Delivery, arrives ${found.standardArrives}` : NOT_CHECKED.label, remote: Boolean(found.remote) }
 }
 
 /** What has just been done to the bag, or could not be. `placed` is the number of an order just placed, named while nothing else is. */
@@ -220,7 +220,7 @@ export function BagNotice({ editor, placed = null }: { editor: BagEditor; placed
             <button
               type="button"
               className={styles.noticeAction}
-              aria-label={`Undo: add ${inSentence(notice.undo.name)} back to your bag`}
+              aria-label={`Undo: add ${inSentence(notice.undo.title)} back to your bag`}
               aria-disabled={editor.undoPending || undefined}
               onClick={editor.undo}
             >

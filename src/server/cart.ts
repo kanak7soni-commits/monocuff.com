@@ -9,17 +9,20 @@ import { itemReturns } from '@/lib/return-terms'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { productHref } from '@/lib/product-address'
+import { bagStockNote, nameInColour, onlyLeft, sizeSoldOut } from '@/lib/product-display'
 import { leadPhotographs } from '@/lib/product-page'
-import { isOnSale, type ShopScope } from '@/lib/sides'
+import type { ShopScope } from '@/lib/sides'
+import { isProductShown } from '@/lib/site/shown'
 import { packedSizeLabel, sizeLabel } from '@/lib/size-chart'
 import { asSizeSystem } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, categories, productColours, productImages, products, variants } from './db/schema'
 import { discountChoices, shownCodes, standingOf } from './discounts'
-import { variantOffered } from './off-shop'
+import { coloursOffered, variantOffered } from './off-shop'
 import { settleSales } from './sale-dates'
 import { getViewer, requireViewer, type Viewer } from './session'
+import { savedPinOf } from './shopper'
 import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 import { heldByUnpaidOrders, releaseOverdueQuietly } from './unpaid-orders'
@@ -35,6 +38,8 @@ export interface CartLineView {
   productSlug: string
   href: string
   name: string
+  /** "The Oxford Shirt in Pink": its name with its colour, when it comes in more than one, to tell two of its colours apart. */
+  title: string
   fabricLine: string
   colourName: string
   size: string
@@ -64,16 +69,18 @@ export interface CartView extends CartFigures {
   /** The lines that can be ordered: counted, priced and charged. */
   lines: CartLineView[]
   /**
-   * Lines of pieces taken off the shop with their side (spec/SIDES.md §13.1), their category
-   * (STITCHFORD.md §4.6), their colour or their size (Catalogue, Products): kept until the customer removes them, never counted, priced or charged;
-   * ordinary lines again when it is shown again. (A product archived or made a draft again stays
-   * among `lines`, as it always did, and checkout refuses it.)
+   * Lines of pieces taken off the shop: archived or made a draft again, or with their side
+   * (spec/SIDES.md §13.1), their category (STITCHFORD.md §4.6), their colour or their size (Catalogue,
+   * Products). Kept until the customer removes them, never counted, priced or charged; ordinary lines
+   * again when they are shown again.
    */
   unavailable: CartLineView[]
   /** The same at a remote PIN code, when delivery there has a fee of its own; null when it has none. */
   remote: CartFigures | null
   /** What must change before this bag can be ordered (src/lib/order-limits.ts), or null. */
   refusal: string | null
+  /** The PIN code of the signed-in customer's saved address, which dates the delivery until one is checked in the browser. */
+  savedPin: string | null
 }
 
 /** An empty bag, with what the store's rules say of a total of nothing. */
@@ -89,6 +96,7 @@ function emptyView(rules: ShopRules): CartView {
     nextOffer: null,
     remote: null,
     refusal: null,
+    savedPin: null,
   }
 }
 
@@ -131,12 +139,13 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   await releaseOverdueQuietly()
   // A sale that has started or ended meanwhile changes what the lines cost.
   await settleSales()
-  const [rows, live, charts] = await Promise.all([db
+  const [rows, live, charts, savedPin] = await Promise.all([db
     .select({
       line: cartLines,
       variant: variants,
       product: products,
       colour: productColours,
+      colours: coloursOffered,
       categoryHidden: categories.hidden,
       offered: sql<boolean>`${variantOffered}`,
       sizeCount: sql<number>`(select count(distinct s.size) from ${variants} s where s.product_id = ${products}.${sql.identifier('id')})::int`,
@@ -147,7 +156,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(cartLines.cartId, cart.id))
-    .orderBy(asc(cartLines.addedAt)), scope ?? getShopScope(), getSizeCharts()])
+    .orderBy(asc(cartLines.addedAt)), scope ?? getShopScope(), getSizeCharts(), viewer.userId ? savedPinOf(viewer.userId) : null])
   const productIds = [...new Set(rows.map((r) => r.product.id))]
   const images = productIds.length
     ? await db
@@ -158,7 +167,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   // What the customer's own order still waiting for its payment holds is theirs: checking out again
   // releases it first, so the bag never tells them that items they have reserved are sold out.
   const held = rows.some((r) => r.variant.stock < r.line.quantity) ? await heldByUnpaidOrders(viewer) : new Map<number, number>()
-  const views = rows.map(({ line, variant, product, colour, sizeCount }): CartLineView => {
+  const views = rows.map(({ line, variant, product, colour, colours, sizeCount }): CartLineView => {
     const stock = variant.stock + (held.get(variant.id) ?? 0)
     // The colour in the bag, photographed in that colour when it has its own photographs.
     const img = leadPhotographs(
@@ -173,6 +182,8 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       productSlug: product.slug,
       href: productHref(product.slug, colour),
       name: product.name,
+      // One taken off the shop is counted with the colours still offered.
+      title: nameInColour(product.name, colour.name, colours + (colour.hidden ? 1 : 0)),
       fabricLine: product.fabricLine,
       colourName: colour.name,
       size: variant.size,
@@ -189,9 +200,9 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       ...itemReturns({ details: product.details, onSale: product.priorPrice !== null }, rules),
     }
   })
-  // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of the sides open, the
-  // categories shown, and the colours and sizes offered are counted and priced.
-  const sellable = rows.map((r) => r.offered && isOnSale({ side: r.product.side, categoryHidden: r.categoryHidden }, live))
+  // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of active products, of the sides
+  // open, the categories shown, and the colours and sizes offered are counted and priced.
+  const sellable = rows.map((r) => r.offered && isProductShown({ ...r.product, categoryHidden: r.categoryHidden }, live))
   const unavailable = views.filter((_, i) => !sellable[i])
   const ordered = rows.filter((_, i) => sellable[i])
   // The one discount the bag gets now, and each line's share of it. The mobile number is not known
@@ -211,12 +222,14 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
     remote: rules.remoteFee === null ? null : asShown(priced(true)),
     // The smallest order counts the items at their prices: a discount never takes a bag below it.
     refusal: lines.length ? overLimits({ lines, goods: figures.totals.subtotal }, rules) : null,
+    savedPin,
   }
 }
 
 const asShown = ({ totals, discount, code, codes, nextOffer }: BagFigures): CartFigures => ({ totals, discount, code, codes, nextOffer })
 
-export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
+/** A refusal brings the bag as well when what is left of a size is no longer what the page shows. */
+export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string; cart?: CartView }
 
 export async function addToBag(variantId: number, quantity = 1): Promise<BagResult> {
   const rules = await getShopRules()
@@ -231,7 +244,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .where(and(eq(variants.id, variantId), variantOffered, sellableWhere(scope)))
     .limit(1)
   if (!variant) return { ok: false, message: NO_LONGER_AVAILABLE }
-  if (variant.stock < 1) return { ok: false, message: variant.size === 'One size' ? 'This item is sold out.' : `Size ${variant.size} is sold out.` }
+  if (variant.stock < 1) return { ok: false, message: sizeSoldOut(variant.size) }
 
   const viewer = await requireViewer()
   const cart = await findOrCreateCart(viewer)
@@ -246,7 +259,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     message:
       allowed === rules.maxPerItem
         ? perItemLimit(rules)
-        : `Only ${variant.stock} left${variant.size === 'One size' ? '' : ` in ${variant.size}`}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
+        : `${onlyLeft(variant.stock, variant.size)}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
   })
   if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)
   if (rules.maxItems !== null && (await itemsIn(cart.id, scope)) + quantity > rules.maxItems) return { ok: false, message: itemsLimit(rules.maxItems) }
@@ -288,7 +301,7 @@ async function ownedLine(lineId: number) {
   const cart = await findCart(viewer)
   if (!cart) return null
   const [line] = await db
-    .select({ line: cartLines, stock: variants.stock, side: products.side, categoryHidden: categories.hidden, offered: sql<boolean>`${variantOffered}` })
+    .select({ line: cartLines, size: variants.size, stock: variants.stock, status: products.status, side: products.side, categoryHidden: categories.hidden, offered: sql<boolean>`${variantOffered}` })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
@@ -297,9 +310,8 @@ async function ownedLine(lineId: number) {
     .limit(1)
   if (!line) return null
   const scope = await getShopScope()
-  // A line of a side that is off, or a category, colour or size that is hidden, offers Remove only; an archived
-  // piece's line is as it always was.
-  return { viewer, cart, line: line.line, stock: line.stock, sellable: line.offered && isOnSale(line, scope) }
+  // A line among `unavailable` offers Remove only.
+  return { viewer, cart, line: line.line, size: line.size, stock: line.stock, sellable: line.offered && isProductShown(line, scope) }
 }
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {
@@ -319,7 +331,10 @@ export async function setLineQuantity(lineId: number, quantity: number): Promise
     if (more > 0) {
       const stock = quantity > owned.stock ? owned.stock + ((await heldByUnpaidOrders(owned.viewer)).get(owned.line.variantId) ?? 0) : owned.stock
       if (quantity > Math.min(rules.maxPerItem, stock)) {
-        return { ok: false, message: stock < rules.maxPerItem ? `Only ${stock} left in this size.` : perItemLimit(rules) }
+        if (stock >= rules.maxPerItem) return { ok: false, message: perItemLimit(rules) }
+        // Bought by others since the page was drawn: the answer is the line's own note where it has one now.
+        const note = bagStockNote({ size: owned.size, stock, quantity: owned.line.quantity })
+        return { ok: false, message: note ?? `${onlyLeft(stock, owned.size)}.`, cart: await loadCart(owned.cart, owned.viewer, rules) }
       }
     }
     if (more > 0 && rules.maxItems !== null && (await itemsIn(owned.cart.id, await getShopScope())) + more > rules.maxItems) {

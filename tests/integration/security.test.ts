@@ -163,11 +163,11 @@ describe('a piece not yet on the shop (a draft)', () => {
   })
 
   it('cannot be saved to a wishlist, so a heart never confirms it exists', async () => {
-    const { toggleWishlistAction } = await import('@/app/actions/wishlist')
+    const { setWishlistAction } = await import('@/app/actions/wishlist')
     const { getWishlist } = await import('@/server/wishlist')
     await asDraft('the-striped-oxford', async ({ productId }) => {
       await asBrowser(newBrowser(), async () => {
-        expect(await toggleWishlistAction(productId)).toBe(false)
+        expect(await setWishlistAction(productId, {}, true)).toEqual({ ok: false, message: 'This item is no longer available.' })
         expect(await getWishlist()).toEqual([])
       })
       expect(await db.select().from(wishlistItems).where(eq(wishlistItems.productId, productId))).toHaveLength(0)

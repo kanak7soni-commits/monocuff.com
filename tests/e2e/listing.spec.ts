@@ -437,6 +437,12 @@ test.describe('unknown and empty collections', () => {
     await axe(page)
   })
 
+  test('a size typed into the address counts whatever its capitals', async ({ page }) => {
+    await page.goto('/men/oxford-shirts?size=3xl', { waitUntil: 'networkidle' })
+    await expectCount(page, '2 items')
+    await expect(page.getByRole('link', { name: 'Remove filter: size 3XL' })).toBeVisible()
+  })
+
   test('filters that match nothing explain how to see more', async ({ page }) => {
     // The added blue shirts stop at XL.
     await page.goto('/men/oxford-shirts?size=3XL&colour=blue', { waitUntil: 'networkidle' })
@@ -478,6 +484,19 @@ test.describe('search', () => {
     await page.goBack()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No results for “qwzx”')
     await expect(field).toHaveValue('qwzx')
+  })
+
+  test('an accent makes no difference, and a sign is looked for as it is typed', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' })
+    await page.getByRole('button', { name: 'Search' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Search' })
+    const field = dialog.getByRole('searchbox', { name: 'Search' })
+    await field.fill('écru')
+    await expect(dialog.getByRole('link', { name: 'See all 2 results' })).toBeVisible()
+    // The rows of a phone name no colours.
+    if (!isPhone(page)) await expect(dialog.locator('mark').filter({ visible: true })).toHaveText(['Ecru'])
+    await field.fill('%%')
+    await expect(dialog.getByRole('heading', { name: 'No results for “%%”' })).toBeVisible()
   })
 
   test('the header search gives the full count and the results page agrees', async ({ page }) => {

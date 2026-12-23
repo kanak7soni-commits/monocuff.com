@@ -1,41 +1,20 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, hourLabel } from '@/lib/dates'
+import { isPinCode, pinCodeTyped } from '@/lib/pin-code'
 import { expressChargePhrase, expressDeliveryLine, freeDeliveryLine, remoteDeliveryLine, standardDeliveryLine, type PinCheckDelivery } from '@/lib/product-display'
-import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
+import { rememberPin, useDeliveryPin } from './remembered'
 import styles from './PinCheck.module.css'
 
-/** Where the shopper's PIN code is remembered, so checkout can fill it in. */
-export const PIN_STORAGE_KEY = store.storageKeys.pin
-
-const PIN_PATTERN = /^[1-9]\d{5}$/
 const FORMAT_ERROR = 'Enter a 6-digit PIN code, for example 400050.'
-
-/** The remembered PIN code, or null (also when storage is blocked). */
-export function readRememberedPin(): string | null {
-  try {
-    const value = window.localStorage.getItem(PIN_STORAGE_KEY)
-    return value && PIN_PATTERN.test(value) ? value : null
-  } catch {
-    return null
-  }
-}
-
-function rememberPin(pin: string) {
-  try {
-    window.localStorage.setItem(PIN_STORAGE_KEY, pin)
-  } catch {
-    // Private browsing or blocked storage: the check still works for this page.
-  }
-}
 
 /** The express sentence for a result, with the store's cut-off hour while it has not passed. */
 function expressText(result: PinCheckResult, now: Date, cutoffHour: number, freeFrom: number | null): string {
@@ -50,8 +29,8 @@ function expressText(result: PinCheckResult, now: Date, cutoffHour: number, free
 export type { PinCheckDelivery }
 
 export interface PinCheckProps {
-  /** A PIN code known for this shopper (a saved address). Otherwise the remembered one is used. */
-  initialPin?: string | null
+  /** The PIN code of a signed-in customer's saved address, used until one is checked in this browser. */
+  savedPin?: string | null
   /** The store's delivery now, from its server parent (`getSettings()`). */
   delivery: PinCheckDelivery
   className?: string
@@ -59,26 +38,22 @@ export interface PinCheckProps {
 
 type Phase = 'starting' | 'showing' | 'editing'
 
-function subscribeStorage(onChange: () => void) {
-  window.addEventListener('storage', onChange)
-  return () => window.removeEventListener('storage', onChange)
-}
-
 /**
  * The delivery check on the product page: "Delivering to 400050, Mumbai" with Change, the dated
  * promise, and then whether express is offered (while it is switched on) or the free-delivery
- * rule. The PIN code is checked with `checkPinAction` and remembered in this browser (localStorage,
- * under store.storageKeys.pin) so checkout can fill it in.
+ * rule. The PIN code is checked with `checkPinAction` and remembered in this browser (./remembered.ts),
+ * so every product page, the bag and checkout go by it.
  */
-export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
+export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const changeRef = useRef<HTMLButtonElement>(null)
-  // undefined until the browser has been asked (the server cannot know), then the PIN or null.
-  const remembered = useSyncExternalStore(subscribeStorage, readRememberedPin, () => undefined)
-  const startPin = initialPin && PIN_PATTERN.test(initialPin) ? initialPin : remembered
-  const [result, setResult] = useState<PinCheckResult | null>(null)
-  const [lookupFailed, setLookupFailed] = useState(false)
+  const pin = useDeliveryPin(savedPin)
+  /** What the last PIN code looked up gave: null when it could not be. */
+  const [lookup, setLookup] = useState<{ pin: string; result: PinCheckResult | null } | null>(null)
+  // Shown only while it is of the PIN code in use: another may have been checked since, in another tab.
+  const current = lookup?.pin === pin ? lookup : null
+  const result = current?.result ?? null
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | undefined>()
@@ -95,25 +70,23 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
     return delivery.express && found.standardArrives ? expressText(found, new Date(), delivery.express.cutoffHour, delivery.express.freeFrom) : freeDeliveryLine(delivery)
   }
 
-  const phase: Phase =
-    editing || (!result && (startPin === null || lookupFailed)) ? 'editing' : result ? 'showing' : 'starting'
+  const phase: Phase = editing || pin === null || current?.result === null ? 'editing' : result ? 'showing' : 'starting'
 
   useEffect(() => {
-    if (!startPin || result) return
+    if (!pin || lookup?.pin === pin) return
     let cancelled = false
-    checkPinAction(startPin)
-      .then((found) => {
-        if (cancelled) return
-        if (found.ok) setResult(found)
-        else setLookupFailed(true)
-      })
-      .catch(() => {
-        if (!cancelled) setLookupFailed(true)
-      })
+    checkPinAction(pin).then(
+      (found) => {
+        if (!cancelled) setLookup({ pin, result: found.ok ? found : null })
+      },
+      () => {
+        if (!cancelled) setLookup({ pin, result: null })
+      },
+    )
     return () => {
       cancelled = true
     }
-  }, [startPin, result])
+  }, [pin, lookup])
 
   useEffect(() => {
     if (focusNext.current === 'input') inputRef.current?.focus()
@@ -123,8 +96,7 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
 
   async function check() {
     if (busy) return
-    const pin = draft
-    if (!PIN_PATTERN.test(pin)) {
+    if (!isPinCode(draft)) {
       setError(FORMAT_ERROR)
       inputRef.current?.focus()
       return
@@ -132,14 +104,14 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
     setBusy(true)
     setError(undefined)
     try {
-      const found = await checkPinAction(pin)
+      const found = await checkPinAction(draft)
       if (!found.ok) {
         setError(found.message ?? FORMAT_ERROR)
         inputRef.current?.focus()
         return
       }
       rememberPin(found.pin)
-      setResult(found)
+      setLookup({ pin: found.pin, result: found })
       setEditing(false)
       focusNext.current = 'change'
       setSpoken(
@@ -216,9 +188,8 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
                   ref={inputRef}
                   inputMode="numeric"
                   autoComplete="postal-code"
-                  // Digits only, the first six: a pasted "400 050" still reads as 400050.
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={(event) => setDraft(pinCodeTyped(event.target.value))}
                   onKeyDown={onKeyDown}
                   className={`${styles.input} num`}
                 />

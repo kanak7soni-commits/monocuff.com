@@ -7,13 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { STARTING_LOW_STOCK } from '@/lib/product-display'
 
-vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn(async () => true) }))
+vi.mock('@/app/actions/wishlist', () => ({ setWishlistAction: vi.fn() }))
 vi.mock('@/app/actions/subscriptions', () => ({ notifyMeAction: vi.fn(async () => ({ ok: true, message: '' })) }))
 vi.mock('@/app/actions/checkout', () => ({ checkPinAction: vi.fn() }))
 
 const { ProductCard } = await import('@/ui/ProductCard')
 const { ProductGrid, ProductGridRow } = await import('@/ui/ProductGrid')
 const { WishlistButton } = await import('@/ui/WishlistButton')
+const { ask, knownState, seed } = await import('@/ui/WishlistButton/record')
 const { SizePicker } = await import('@/ui/SizePicker')
 const { ColourPicker } = await import('@/ui/ColourPicker')
 const { TrackingTimeline } = await import('@/ui/TrackingTimeline')
@@ -39,6 +40,7 @@ const inkCoat = {
     { name: 'Olive', hex: '#5B5E45' },
     { name: 'Tobacco', hex: '#9A7A55' },
   ],
+  colourId: 11,
   soldOut: false,
   rating: null,
   reviewCount: 0,
@@ -57,7 +59,7 @@ describe('ProductCard', () => {
     expect(link.replace(/<[^>]+>/g, '')).toMatch(/^New season\s*The Pinstripe Shirt in cotton poplin\s*₹68,500\s*3 colours\s*Only 2 left in M$/)
     expect(link).not.toContain('<img')
     expect(link).not.toContain('<button')
-    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add the Pinstripe Shirt to your wishlist"/)
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add the Pinstripe Shirt in Ink to your wishlist"/)
   })
 
   it('shows the label, name, fabric, price, colours and stock line', () => {
@@ -95,7 +97,7 @@ describe('ProductCard', () => {
 
   it('shows the saved state when it is in the wishlist', () => {
     const saved = renderToStaticMarkup(h(ProductCard, { product: inkCoat, inWishlist: true }))
-    expect(saved).toMatch(/aria-pressed="true"[^>]*aria-label="Remove the Pinstripe Shirt from your wishlist"/)
+    expect(saved).toMatch(/aria-pressed="true"[^>]*aria-label="Remove the Pinstripe Shirt in Ink from your wishlist"/)
   })
 })
 
@@ -116,19 +118,63 @@ describe('ProductGrid', () => {
 })
 
 describe('WishlistButton', () => {
+  const choice = { colourId: 11 }
+
   it('as the square beside Add to bag, is named after the product and pressed when saved', () => {
-    const html = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Linen Shirt', initiallySaved: true, variant: 'square' }))
+    const html = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Linen Shirt', initiallySaved: true, choice, variant: 'square' }))
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Remove the Linen Shirt from your wishlist"/)
     expect(html).toContain('width="20"')
   })
 
   it('as the buy box button, names itself by its visible words', () => {
-    const off = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Pinstripe Shirt', initiallySaved: false, variant: 'button' }))
+    const off = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Pinstripe Shirt', initiallySaved: false, choice, variant: 'button' }))
     expect(off).toContain('aria-pressed="false"')
     expect(off).toContain('Add to wishlist')
-    const on = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Pinstripe Shirt', initiallySaved: true, variant: 'button' }))
+    const on = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Pinstripe Shirt', initiallySaved: true, choice, variant: 'button' }))
     expect(on).toContain('aria-pressed="true"')
     expect(on).toContain('In your wishlist')
+  })
+})
+
+describe('what every heart on a page goes by', () => {
+  const [white, pink] = ['1-11', '1-12']
+  const saved = async () => ({ ok: true, saved: true })
+  const refused = async () => ({ ok: false, message: 'This item is no longer available.' })
+
+  it('is one record for a product in a colour, apart from its other colours', async () => {
+    expect(knownState(white)).toBeUndefined()
+    seed([pink])
+    expect([knownState(white), knownState(pink)]).toEqual([false, true])
+    await ask(white, true, saved)
+    expect([knownState(white), knownState(pink)]).toEqual([true, true])
+    await ask(pink, false, async () => ({ ok: true, saved: false }))
+    expect([knownState(white), knownState(pink)]).toEqual([true, false])
+  })
+
+  it('shows what was asked for at once, one press at a time, and fresh data from the server after it', async () => {
+    seed([])
+    let answer: (value: { ok: boolean }) => void = () => {}
+    const pressed = ask(white, true, () => new Promise<{ ok: boolean }>((resolve) => (answer = resolve)))
+    expect(knownState(white)).toBe(true)
+    // The other heart for it, pressed meanwhile, sends nothing.
+    const again = vi.fn(saved)
+    expect(await ask(white, false, again)).toBeNull()
+    expect(again).not.toHaveBeenCalled()
+    // What the server held before the press does not undo it.
+    seed([])
+    expect(knownState(white)).toBe(true)
+    answer({ ok: true })
+    expect(await pressed).toEqual({ ok: true })
+    seed([])
+    expect(knownState(white)).toBe(false)
+  })
+
+  it('is not saved when it was refused, and as it was when nothing came back', async () => {
+    seed([pink])
+    expect(await ask(white, true, refused)).toMatchObject({ ok: false })
+    expect(knownState(white)).toBe(false)
+    await expect(ask(pink, false, async () => Promise.reject(new Error('offline')))).rejects.toThrow('offline')
+    expect(knownState(pink)).toBe(true)
   })
 })
 

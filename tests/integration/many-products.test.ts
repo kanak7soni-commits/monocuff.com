@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
   },
   useRouter: () => ({ push: () => {}, replace: () => {} }),
 }))
-vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn() }))
+vi.mock('@/app/actions/wishlist', () => ({ setWishlistAction: vi.fn() }))
 
 const ADDED = 205
 
