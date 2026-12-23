@@ -174,17 +174,19 @@ test.describe('search', () => {
 
     // The Oxford Shirt in pink, then in sky, from its own page.
     await searchFor('pink oxford shirt')
-    const found = dialog.getByRole('article').filter({ has: page.getByRole('heading', { name: 'The Oxford Shirt' }) })
-    await expect(found.getByRole('img').first()).toHaveAttribute('alt', 'The Oxford Shirt in pink, laid flat, seen from the front')
-    await found.getByRole('link').first().click()
+    const found = dialog.getByRole('link', { name: /^The Oxford Shirt/ })
+    const picture = dialog.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^The Oxford Shirt/ }) }).locator('img')
+    await expect(picture).toHaveAttribute('src', /pink/)
+    await found.click()
     await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=pink$/)
     await expect(dialog).toBeHidden()
-    await expect(page.getByText('Colour: Pink')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Colour: Pink' })).toBeVisible()
     await searchFor('sky oxford shirt')
-    await found.getByRole('link').first().click()
+    await expect(picture).toHaveAttribute('src', /sky/)
+    await found.click()
     await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=sky$/)
     await expect(dialog).toBeHidden()
-    await expect(page.getByText('Colour: Sky')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Colour: Sky' })).toBeVisible()
   })
 
   test('says so when nothing matches, and opens with the / key', async ({ page }) => {

@@ -132,7 +132,7 @@ test.describe('a collection', () => {
     const inColour = (colour: string) => `The Oxford Shirt in ${colour}, laid flat, seen from the front`
     const onPage = async (colour: string, address: RegExp) => {
       await expect(page).toHaveURL(address)
-      await expect(page.getByText(`Colour: ${colour}`)).toBeVisible()
+      await expect(page.getByRole('group', { name: `Colour: ${colour}` })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Images of the Oxford Shirt' }).getByRole('img').first()).toHaveAttribute('alt', inColour(colour.toLowerCase()))
     }
     await page.goto('/men/oxford-shirts', { waitUntil: 'networkidle' })
