@@ -159,6 +159,7 @@ export function BagDrawer() {
     <Drawer
       open={state.open}
       onClose={closeBag}
+      closeOnLinkHere
       title={state.added ? 'Added to your bag' : 'Your bag'}
       titleIcon={state.added ? <Icon name="check-circle" size={22} className={styles.addedMark} /> : undefined}
       width={500}

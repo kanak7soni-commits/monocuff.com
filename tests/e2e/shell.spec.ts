@@ -158,6 +158,35 @@ test.describe('search', () => {
     await expect(opener).toBeFocused()
   })
 
+  test('a result on the page already open closes the dialog, and shows the colour searched for', async ({ page }) => {
+    const dialog = page.getByRole('dialog', { name: 'Search' })
+    const searchFor = async (words: string) => {
+      await page.getByRole('button', { name: 'Search' }).first().click()
+      await dialog.getByRole('searchbox', { name: 'Search' }).fill(words)
+      await expect(dialog.getByRole('link', { name: /^See all/ })).toHaveAttribute('href', `/search?q=${encodeURIComponent(words)}`)
+    }
+    await page.goto('/search?q=denim', { waitUntil: 'networkidle' })
+    await searchFor('linen')
+    await dialog.getByRole('link', { name: /^See all/ }).click()
+    await expect(page).toHaveURL(/\/search\?q=linen$/)
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('article').getByRole('heading', { name: 'The Linen Shirt' })).toBeVisible()
+
+    // The Oxford Shirt in pink, then in sky, from its own page.
+    await searchFor('pink oxford shirt')
+    const found = dialog.getByRole('article').filter({ has: page.getByRole('heading', { name: 'The Oxford Shirt' }) })
+    await expect(found.getByRole('img').first()).toHaveAttribute('alt', 'The Oxford Shirt in pink, laid flat, seen from the front')
+    await found.getByRole('link').first().click()
+    await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=pink$/)
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('Colour: Pink')).toBeVisible()
+    await searchFor('sky oxford shirt')
+    await found.getByRole('link').first().click()
+    await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=sky$/)
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('Colour: Sky')).toBeVisible()
+  })
+
   test('says so when nothing matches, and opens with the / key', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' })
     const dialog = page.getByRole('dialog', { name: 'Search' })

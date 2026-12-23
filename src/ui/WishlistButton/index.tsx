@@ -67,6 +67,8 @@ export interface WishlistButtonProps {
   productName: string
   /** Whether it was in the wishlist when the page was rendered. */
   initiallySaved: boolean
+  /** The colour it is shown in and the size chosen, saved with it for the wishlist to show. Left out: its first colour, and no size. */
+  choice?: { colourId?: number; size?: string | null }
   /**
    * `icon`: a 44 px heart over a photograph. `button`: the full-width "Add to wishlist" of the buy
    * box. `square`: a 52 px outlined heart beside Add to bag in the phone's sticky bar (MProduct board).
@@ -95,6 +97,7 @@ export function WishlistButton({
   productId,
   productName,
   initiallySaved,
+  choice,
   variant = 'icon',
   size = 'md',
   image,
@@ -117,7 +120,7 @@ export function WishlistButton({
     const before = knownState(productId) ?? initiallySaved
     setKnown(productId, !before)
     try {
-      const now = await toggleWishlistAction(productId)
+      const now = await toggleWishlistAction(productId, choice)
       setKnown(productId, now)
       if (!before && !now) {
         // Not saved: the piece cannot be ordered any more (its side was turned off, or it was

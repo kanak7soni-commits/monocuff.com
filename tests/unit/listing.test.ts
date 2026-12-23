@@ -13,6 +13,7 @@ import {
   compareSizes,
   EMPTY_QUERY,
   fabricOf,
+  filterColour,
   filterCount,
   isRefinedView,
   isSoldOut,
@@ -37,6 +38,7 @@ import {
   sortOptionsFor,
   withFacetValue,
   withoutFilters,
+  colourShown,
   type ListingItem,
   type ListingQuery,
   nameInSentence,
@@ -44,8 +46,11 @@ import {
 
 const q = (over: Partial<ListingQuery> = {}): ListingQuery => ({ ...EMPTY_QUERY, ...over })
 
-function item(over: Partial<ListingItem> & { id: number }): ListingItem {
-  return {
+type Row = Omit<ListingItem['variants'][number], 'shade'> & { shade?: number }
+
+/** A product with a colour of its own for each the filter lists, numbered from 1, unless `shades` says otherwise. */
+function item({ variants, ...over }: Partial<Omit<ListingItem, 'variants'>> & { id: number; variants?: Row[] }): ListingItem {
+  const made = {
     slug: `p-${over.id}`,
     category: { slug: 'oxford-shirts', name: 'Oxford shirts', sort: 0 },
     price: 999_00,
@@ -56,12 +61,14 @@ function item(over: Partial<ListingItem> & { id: number }): ListingItem {
     sizeSystem: 'shirt',
     fabric: { slug: 'oxford-cotton', name: 'Oxford cotton' },
     colours: [{ slug: 'sky', name: 'Sky', hex: '#A9C1D9' }],
-    variants: [
-      { colour: 'sky', size: 'S', stock: 2 },
-      { colour: 'sky', size: 'M', stock: 3 },
-    ],
     ...over,
-  }
+  } satisfies Omit<ListingItem, 'shades' | 'variants'>
+  const shades = over.shades ?? made.colours.map((colour, index) => ({ id: index + 1, colour: colour.slug }))
+  const rows = variants ?? [
+    { colour: 'sky', size: 'S', stock: 2 },
+    { colour: 'sky', size: 'M', stock: 3 },
+  ]
+  return { ...made, shades, variants: rows.map((row) => ({ shade: shades.find((shade) => shade.colour === row.colour)!.id, ...row })) }
 }
 
 // A small collection: a linen shirt in two colours, an Oxford, a poplin running low and a reduced chambray.
@@ -417,6 +424,58 @@ describe('words', () => {
     expect(cardStockLine(lShirt, q({ sizes: ['L'] }), STARTING_LOW_STOCK)).toBeNull()
     expect(cardStockLine(lShirt, q({ sizes: ['L'], colours: ['olive'] }), STARTING_LOW_STOCK)).toBe('Only 1 left in L')
     expect(cardStockLine(lShirt, q({ sizes: ['L'], colours: ['white', 'olive'] }), STARTING_LOW_STOCK)).toBeNull()
+  })
+
+  it('filters by a colour named in another script and by a fabric with a long name, each by its own', () => {
+    const [pink, blue, brown] = ['गुलाबी', 'नीला', 'Bräunlich & sand'].map((name) => filterColour({ name, hex: '#B07A6E' }))
+    expect([pink!.slug, blue!.slug, brown!.slug]).toEqual(['गुलाबी', 'नीला', 'braunlich-and-sand'])
+    expect(filterColour({ name: '★', hex: '#B07A6E' }).slug).toBe('other')
+    const woven = fabricOf(null, 'in hand-woven, naturally dyed organic cotton and Himalayan nettle from Uttarakhand')
+    expect(woven.slug.length).toBeGreaterThan(40)
+    // What a filter's form sends comes back as the same filter.
+    const query = q({ colours: [pink!.slug, blue!.slug], fabrics: [woven.slug] })
+    expect(parseListingQuery(new URLSearchParams(listingSearch(query)))).toEqual(query)
+    const shirts = [item({ id: 1, colours: [pink!], fabric: woven, variants: [{ colour: pink!.slug, size: 'M', stock: 2 }] }), item({ id: 2, colours: [blue!], variants: [{ colour: blue!.slug, size: 'M', stock: 2 }] })]
+    expect(shirts.filter((one) => matchesQuery(one, q({ colours: [pink!.slug] }))).map((one) => one.id)).toEqual([1])
+    expect(shirts.filter((one) => matchesQuery(one, q({ fabrics: [woven.slug] }))).map((one) => one.id)).toEqual([1])
+  })
+
+  it('shows a product in the colour the view asks for, and says what is left of that one', () => {
+    // White: S and M, none in L. Two blues under one filter: Sky is sold out in M, Navy has one M left. Olive has gone.
+    const shirt = item({
+      id: 9,
+      colours: [{ slug: 'white', name: 'White', hex: '#F4F2EC' }, { slug: 'blue', name: 'Blue', hex: '#3E6A9E' }, { slug: 'olive', name: 'Olive', hex: '#6B6B45' }],
+      shades: [{ id: 1, colour: 'white' }, { id: 2, colour: 'blue' }, { id: 3, colour: 'blue' }, { id: 4, colour: 'olive' }],
+      variants: [
+        { colour: 'white', shade: 1, size: 'S', stock: 9 },
+        { colour: 'white', shade: 1, size: 'M', stock: 9 },
+        { colour: 'white', shade: 1, size: 'L', stock: 0 },
+        { colour: 'blue', shade: 2, size: 'S', stock: 9 },
+        { colour: 'blue', shade: 2, size: 'M', stock: 0 },
+        { colour: 'blue', shade: 3, size: 'M', stock: 1 },
+        { colour: 'blue', shade: 3, size: 'L', stock: 9 },
+        { colour: 'olive', shade: 4, size: 'M', stock: 0 },
+      ],
+    })
+    const shown = (over: Partial<ListingQuery>) => colourShown(shirt, q(over))
+    // Nothing asked of its colours or sizes: its first colour, as ever.
+    expect(shown({})).toBe(1)
+    expect(shown({ sale: true, prices: ['800-999'] })).toBe(1)
+    expect(shown({ colours: ['blue'] })).toBe(2)
+    expect(shown({ colours: ['blue', 'white'] })).toBe(1)
+    // In the size asked for as well: the blue that has it.
+    expect(shown({ colours: ['blue'], sizes: ['M'] })).toBe(3)
+    expect(cardStockLine(shirt, q({ colours: ['blue'], sizes: ['M'] }), STARTING_LOW_STOCK)).toBe('Only 1 left in M')
+    // A size alone: a colour that comes in it, not the first, which has none.
+    expect(shown({ sizes: ['M'] })).toBe(1)
+    expect(shown({ sizes: ['L'] })).toBe(3)
+    // Sold out in the only colour asked for: shown in it all the same, and said so.
+    expect(shown({ colours: ['olive'] })).toBe(4)
+    expect(shown({ colours: ['olive'], sizes: ['M'] })).toBe(4)
+    expect(cardStockLine(shirt, q({ colours: ['olive'] }), STARTING_LOW_STOCK)).toBe('Sold out')
+    // Olive sold out and blue not: blue comes first.
+    expect(shown({ colours: ['olive', 'blue'] })).toBe(2)
+    expect(colourShown({ shades: [], variants: [] }, q({ colours: ['blue'] }))).toBeNull()
   })
 
   it('matches category names to a search, allowing plurals', () => {

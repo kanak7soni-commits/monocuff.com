@@ -115,13 +115,14 @@ export function SizeFinder({ system, sizes, state, onState, recommendation, leng
             <>
               <b className={styles.adviceTitle}>{recommendation.title}</b>
               {recommendation.soldOut && notify && onChoose ? <span>To be notified when it is back in stock, please choose this size.</span> : null}
+              {recommendation.otherColour ? <span>Please choose another colour.</span> : null}
               {length ? <span>{length}</span> : null}
             </>
           ) : (
             <b className={styles.adviceTitle}>This colour is sold out in all sizes.</b>
           )}
         </div>
-        {recommendation && onChoose ? (
+        {recommendation && !recommendation.otherColour && onChoose ? (
           <Button onClick={() => onChoose(recommendation.size)} className={styles.adviceButton}>
             Choose size {recommendation.size}
           </Button>

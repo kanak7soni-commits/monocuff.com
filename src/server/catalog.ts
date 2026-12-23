@@ -5,8 +5,10 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { showsSoldOutLast } from '@/content/collections'
 import { soldOutAfter } from '@/lib/listing'
 import type { Paise } from '@/lib/money'
+import { productHref } from '@/lib/product-address'
 import { lowStockOf } from '@/lib/product-display'
 import { itemWord, leadPhotographs } from '@/lib/product-page'
+import { colourInSearch } from '@/lib/search-words'
 import { asSizeSystem, type SizeSystem } from '@/lib/sizes'
 import type { GstRule } from '@/lib/gst'
 import { fabricWording } from '@/lib/site/catalogue'
@@ -97,7 +99,10 @@ export interface ProductCardData {
   label: string | null
   image: ImageData
   hoverImage: ImageData | null
+  /** Its colours in their order, the one shown first. */
   colours: { name: string; hex: string }[]
+  /** The colour shown, when a view or a search asked for one: `href` opens the page in it, and the heart saves it. */
+  colourId?: number
   /** Every size is at 0. */
   soldOut: boolean
   /** The average of its published reviews, in tenths, and how many there are (src/server/reviews.ts); null and 0 without any. */
@@ -115,6 +120,8 @@ export interface ListFilter {
   onSale?: boolean
   fabric?: string
   slugs?: string[]
+  /** The colour (its id) to show a product in, by its address: what a view filtered by colour or size asks for. Others show their first. */
+  inColour?: Record<string, number>
   ids?: number[]
   excludeSlug?: string
   /** Left out: the catalogue's order, or newest first for new arrivals (`isNew`). */
@@ -196,7 +203,7 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
     .orderBy(...((await soldOutLast()) ? [productSoldOut] : []), ...order)
     .limit(filter.limit ?? 60)
 
-  return withCardExtras(rows, filter.slugs)
+  return withCardExtras(rows, { keepOrderOf: filter.slugs, colourOf: filter.inColour && ((slug) => filter.inColour![slug] ?? null) })
 }
 
 /** A product's average and count, none while Settings, Policies has ratings and reviews not shown: every card, page and search engine reads them here. */
@@ -204,9 +211,23 @@ function ratingShown(product: { rating: number | null; reviewCount: number }, { 
   return reviewsOn ? { rating: product.rating, reviewCount: product.reviewCount } : { rating: null, reviewCount: 0 }
 }
 
+/** One of a product's colours, as a search chooses among them. */
+interface CardColour {
+  id: number
+  name: string
+  family: string | null
+  inStock: boolean
+}
+
+interface CardOptions {
+  keepOrderOf?: string[]
+  /** The colour to show a product in, among its own; null shows its first. */
+  colourOf?: (slug: string, colours: CardColour[]) => number | null
+}
+
 async function withCardExtras(
   rows: { id: number; slug: string; name: string; fabricLine: string; side: 'women' | 'men' | 'unisex'; price: number; priorPrice: number | null; label: string | null; rating: number | null; reviewCount: number }[],
-  keepOrderOf?: string[],
+  { keepOrderOf, colourOf }: CardOptions = {},
 ): Promise<ProductCardData[]> {
   if (!rows.length) return []
   const ids = rows.map((r) => r.id)
@@ -220,32 +241,35 @@ async function withCardExtras(
       .orderBy(asc(productImages.sort)),
     db.select().from(productColours).where(and(inArray(productColours.productId, ids), colourOffered)).orderBy(asc(productColours.sort)),
     db
-      .select({ productId: variants.productId, total: sql<number>`sum(${variants.stock})::int` })
+      .select({ productId: variants.productId, colourId: variants.colourId, total: sql<number>`sum(${variants.stock})::int` })
       .from(variants)
       .where(and(inArray(variants.productId, ids), variantOffered))
-      .groupBy(variants.productId),
+      .groupBy(variants.productId, variants.colourId),
   ])
   const cards = rows.flatMap((r): ProductCardData[] => {
     const own = colours.filter((c) => c.productId === r.id)
-    // The first colour's photographs (or those for every colour), never a mix of two colours.
+    const offered = stock.filter((s) => s.productId === r.id)
+    const total = offered.reduce((sum, s) => sum + s.total, 0)
+    const askedId = colourOf?.(r.slug, own.map((c) => ({ id: c.id, name: c.name, family: c.family, inStock: offered.some((s) => s.colourId === c.id && s.total > 0) })))
+    const asked = own.find((c) => c.id === askedId)
+    // The photographs of the colour asked for, else the first colour's (or those for every colour), never a mix of two.
     const { main, alternate: alt } = leadPhotographs(
       images.filter((i) => i.productId === r.id),
       own.map((c) => c.id),
+      asked?.id,
     )
     if (!main) {
       // The office keeps a main photograph on every published product: one without is left out, so the page around it still opens.
       console.error(`[catalogue] ${r.slug} is published without a main photograph of a colour in the shop, so lists leave it out`)
       return []
     }
-    const offered = stock.find((s) => s.productId === r.id)
-    const total = offered?.total ?? 0
     const label =
       total > 0 && total <= low ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
     return [
       {
         id: r.id,
         slug: r.slug,
-        href: `/products/${r.slug}`,
+        href: productHref(r.slug, asked === own[0] ? null : asked),
         name: r.name,
         fabricLine: r.fabricLine,
         side: r.side,
@@ -254,8 +278,9 @@ async function withCardExtras(
         label,
         image: toImage(main),
         hoverImage: alt ? toImage(alt) : null,
-        colours: own.map((c) => ({ name: c.name, hex: c.hex })),
-        soldOut: offered !== undefined && total <= 0,
+        colours: (asked ? [asked, ...own.filter((c) => c !== asked)] : own).map((c) => ({ name: c.name, hex: c.hex })),
+        ...(asked ? { colourId: asked.id } : {}),
+        soldOut: offered.length > 0 && total <= 0,
         ...ratingShown(r, policies),
       },
     ]
@@ -297,7 +322,8 @@ export interface ProductData {
   /** The sizes offered, in display order (a colour may come in fewer of them). */
   sizes: string[]
   variants: { id: number; colourId: number; size: string; sku: string }[]
-  images: (ImageData & { id: number; role: string })[]
+  /** `colourId`: the colour a photograph shows; null for one that shows every colour. */
+  images: (ImageData & { id: number; role: string; colourId: number | null })[]
 }
 
 /**
@@ -415,7 +441,7 @@ async function readProduct(slug: string, scope: ShopScope, read: ProductRead): P
     colours: colourRows.map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
     sizes: [...new Set([...variantRows].sort((a, b) => a.sort - b.sort).map((v) => v.size))],
     variants: variantRows.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku })),
-    images: imageRows.map((i) => ({ ...toImage(i), id: i.id, role: i.role })),
+    images: imageRows.map((i) => ({ ...toImage(i), id: i.id, role: i.role, colourId: i.colourId })),
   }
 }
 
@@ -581,9 +607,13 @@ async function fabricsIn(state: ShopState) {
   return rows.map(({ active, off, ...row }) => ({ ...fabricWording(row, state), hidden: !section || off || (row.count === 0 && active > 0) }))
 }
 
+/** The colours of a product that a search reads (`pc`): those offered, as `colourOffered` (./off-shop.ts) has it. */
+const searchedColours = sql`${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden and exists (select 1 from ${variants} ov where ov.colour_id = pc.id and not ov.hidden and not ov.size_hidden)`
+
 /**
  * What a search's words are matched against together (SIDES.md §8.1): a piece's name, fabric line
- * and summary, its colours, its fabric and the search words staff gave it; with one side open, its
+ * and summary, its colours and the families the colour filter lists them under ("blue" finds Sky filed
+ * under Blue), its fabric and the search words staff gave it; with one side open, its
  * category's name and search words too. So "white shirt" finds a shirt in white, and "men’s linen"
  * in a men's shop looks for "linen" once its side word is dropped, and finds the linen shirts.
  * `names` leaves out the colours, the fabric and the search words, for the order of the results.
@@ -591,7 +621,7 @@ async function fabricsIn(state: ShopState) {
 function searchVectors(scope: ShopScope): { all: SQL; names: SQL } {
   const category = (column: SQL) => sql`coalesce((select ${column} from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')`
   const names = scope.only ? sql`(${products.search} || to_tsvector('english', ${category(sql`c.name`)}))` : sql`${products.search}`
-  const colours = sql`(select string_agg(pc.name, ' ') from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden)`
+  const colours = sql`(select string_agg(concat_ws(' ', pc.name, pc.family), ' ') from ${searchedColours})`
   const fabric = sql`(select f.name from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')})`
   const words = sql`concat_ws(' ', ${colours}, ${fabric}, ${products.searchWords}, ${scope.only ? category(sql`c.search_words`) : sql`''`})`
   return { all: sql`(${names} || to_tsvector('english', ${words}))`, names }
@@ -614,7 +644,7 @@ export function searchFor(q: string, scope: ShopScope): { where: SQL; order: SQL
       ilike(products.fabricLine, like),
       ilike(products.searchWords, like),
       sql`exists (select 1 from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')} and f.name ilike ${like})`,
-      sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden and pc.name ilike ${like})`,
+      sql`exists (select 1 from ${searchedColours} and (pc.name ilike ${like} or pc.family ilike ${like}))`,
     ),
   )!
   // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear
@@ -659,5 +689,6 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
     .where(where)
     .orderBy(...((await soldOutLast()) ? [productSoldOut] : []), ...order)
     .limit(limit)
-  return withCardExtras(rows)
+  // A search for a colour ("white shirt") shows each product in it.
+  return withCardExtras(rows, { colourOf: (_, colours) => colourInSearch(colours, q) })
 }

@@ -510,6 +510,8 @@ export interface SizeRecommendation {
   title: string
   /** The size is right and sold out, with no other near enough: choosing it offers Notify me. */
   soldOut?: true
+  /** The size is right and the colour shown does not come in it, with no other near enough: another colour does. */
+  otherColour?: true
 }
 
 /**
@@ -524,10 +526,11 @@ export function cutRelaxed(fitNote: string | null | undefined): boolean {
 /**
  * The size finder: the size the shopper usually wears, one size down for a closer fit or one up for a
  * relaxed fit (the usual size in a garment cut relaxed), kept within the product's sizes. When that size is
- * sold out, the one beside it takes its place, with how it fits: the usual size, or one larger, never one
- * smaller than the shopper wears, nor a looser one for a shopper of the smallest size who asked for a closer
- * fit. With neither in stock it still names the right size, as sold out. Null when nothing is left in any size. `stock` is by size for the colour shown; without it every size counts as
- * available.
+ * sold out, or the colour shown does not come in it, the one beside it takes its place, with how it fits: the
+ * usual size, or one larger, never one smaller than the shopper wears, nor a looser one for a shopper of the
+ * smallest size who asked for a closer fit. With neither in stock it still names the right size, and why it
+ * cannot be had. Null when nothing is left in any size. `stock` is by size for the colour shown; without it
+ * every size counts as available.
  */
 export function recommendSize({
   sizes,
@@ -535,6 +538,7 @@ export function recommendSize({
   fit,
   relaxedCut = false,
   stock,
+  offered = sizes,
   lowSize = STARTING_LOW_STOCK.size,
 }: {
   sizes: readonly string[]
@@ -543,6 +547,8 @@ export function recommendSize({
   /** The garment itself is cut relaxed (`cutRelaxed`). */
   relaxedCut?: boolean
   stock?: Readonly<Record<string, number>> | null
+  /** Those of the sizes that the colour shown comes in; all of them when left out. */
+  offered?: readonly string[]
   /** "Only 2 left." from this many left in the size (0: never said). */
   lowSize?: number
 }): SizeRecommendation | null {
@@ -550,7 +556,8 @@ export function recommendSize({
   if (from < 0) return null
   const shift = fit === 'closer' ? -1 : fit === 'relaxed' && !relaxedCut ? 1 : 0
   const ideal = Math.min(sizes.length - 1, Math.max(0, from + shift))
-  const left = (index: number) => (stock ? Math.max(0, stock[sizes[index]!] ?? 0) : Infinity)
+  const made = (index: number) => offered.includes(sizes[index]!)
+  const left = (index: number) => (!made(index) ? 0 : stock ? Math.max(0, stock[sizes[index]!] ?? 0) : Infinity)
   const lowNote = (index: number) => {
     const count = left(index)
     return count <= lowSize ? ` Only ${count} left.` : ''
@@ -564,9 +571,10 @@ export function recommendSize({
   if (next < sizes.length && left(next) > 0 && !(fit === 'closer' && next > from)) {
     return {
       size: sizes[next]!,
-      title: `Size ${sizes[ideal]} is sold out, so we recommend size ${sizes[next]} for a slightly ${next > ideal ? 'looser' : 'closer'} fit.${lowNote(next)}`,
+      title: `Size ${sizes[ideal]} is ${made(ideal) ? 'sold out' : 'not available in this colour'}, so we recommend size ${sizes[next]} for a slightly ${next > ideal ? 'looser' : 'closer'} fit.${lowNote(next)}`,
     }
   }
+  if (!made(ideal)) return { size: sizes[ideal]!, title: `We recommend size ${sizes[ideal]}, which is not available in this colour.`, otherColour: true }
   return { size: sizes[ideal]!, title: `We recommend size ${sizes[ideal]}, which is currently sold out in this colour.`, soldOut: true }
 }
 

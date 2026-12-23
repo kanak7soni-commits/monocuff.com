@@ -12,6 +12,7 @@ import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
+import { productHref } from '@/lib/product-address'
 import { refundWithin, type RefundRoute } from '@/lib/refunds'
 import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type ItemReturns, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
@@ -766,7 +767,7 @@ export const notifyRequest = (input: NotifyItem): Written => ({
 
 export const backInStock = (input: NotifyItem & { slug: string }): Written => ({
   kind: 'back-in-stock',
-  details: { item: itemName(input, input.size === 'One size' ? '' : `size ${input.size}`), productLink: absoluteUrl(`/products/${input.slug}`) },
+  details: { item: itemName(input, input.size === 'One size' ? '' : `size ${input.size}`), productLink: absoluteUrl(productHref(input.slug, input.colourName ? { name: input.colourName } : null)) },
   product: input.slug,
 })
 

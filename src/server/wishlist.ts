@@ -54,12 +54,18 @@ export async function getWishlistProductIds(): Promise<number[]> {
   return (await getWishlist()).map((w) => w.productId)
 }
 
+/** What is saved with a product: the colour and size it was shown in, when they are known. */
+export interface WishlistChoice {
+  colourId?: number | null
+  size?: string | null
+}
+
 /**
  * Saves a product (with the colour, if it is one of the product's, and size). False when there is
  * no such product or it is not on sale (`sellableWhere`: a draft or archived piece, or one whose
  * side is off or category hidden), so a saved heart never confirms that an unreleased piece exists.
  */
-export async function addToWishlist(productId: number, options: { colourId?: number | null; size?: string | null } = {}): Promise<boolean> {
+export async function addToWishlist(productId: number, options: WishlistChoice = {}): Promise<boolean> {
   const scope = await getShopScope()
   const [product] = await db.select({ id: products.id }).from(products).where(and(eq(products.id, productId), sellableWhere(scope))).limit(1)
   if (!product) return false
@@ -89,9 +95,9 @@ export async function removeFromWishlist(productId: number) {
   await db.delete(wishlistItems).where(and(ownerFilter(viewer), eq(wishlistItems.productId, productId)))
 }
 
-/** Adds the product if it is not saved, removes it if it is. Returns the new state. */
-export async function toggleWishlist(productId: number): Promise<boolean> {
-  return (await toggleWishlistChange(productId)).saved
+/** Adds the product (with a colour and size, when they are given) if it is not saved, removes it if it is. Returns the new state. */
+export async function toggleWishlist(productId: number, choice: WishlistChoice = {}): Promise<boolean> {
+  return (await toggleWishlistChange(productId, choice)).saved
 }
 
 /**
@@ -99,7 +105,7 @@ export async function toggleWishlist(productId: number): Promise<boolean> {
  * shop since the page was drawn; SIDES.md §18.4) changes nothing, so the page that asked is left as
  * it is, with its refusal, instead of being drawn again.
  */
-export async function toggleWishlistChange(productId: number): Promise<{ saved: boolean; changed: boolean }> {
+export async function toggleWishlistChange(productId: number, choice: WishlistChoice = {}): Promise<{ saved: boolean; changed: boolean }> {
   // Read without starting a session: a browser with none has saved nothing, and a refused save
   // must not set a cookie either (a cookie set by an action draws the page again).
   const viewer = await getViewer()
@@ -115,7 +121,7 @@ export async function toggleWishlistChange(productId: number): Promise<{ saved: 
     return { saved: false, changed: true }
   }
   // addToWishlist checks the piece first and starts a session only to save it.
-  const saved = await addToWishlist(productId)
+  const saved = await addToWishlist(productId, choice)
   return { saved, changed: saved }
 }
 

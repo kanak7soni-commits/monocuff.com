@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { cache } from 'react'
 import type { Paise } from '@/lib/money'
+import { productHref } from '@/lib/product-address'
 import { leadPhotographs } from '@/lib/product-page'
 import { indianSize } from '@/lib/size-chart'
 import { getProduct, type ImageData, type ProductData } from './catalog'
@@ -125,7 +126,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       return {
         productId: product.id,
         slug: product.slug,
-        href: `/products/${product.slug}`,
+        href: productHref(product.slug, colour === product.colours[0] ? null : colour),
         name: product.name,
         fabricLine: product.fabricLine,
         price: product.price,

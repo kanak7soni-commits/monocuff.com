@@ -4,7 +4,7 @@
  * agrees with the products it lists.
  */
 import { execSync } from 'node:child_process'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { collectionTitle } from '@/content/collections'
 import { EMPTY_QUERY, PAGE_SIZE, type ListingQuery } from '@/lib/listing'
@@ -77,8 +77,9 @@ describe('collections', () => {
     const shirt = oxford.find((i) => i.slug === 'the-oxford-shirt')!
     expect(shirt.fabric).toEqual({ slug: 'oxford-cotton', name: 'Oxford cotton' })
     expect(shirt.colours.map((c) => c.slug)).toEqual(['white', 'sky', 'pink', 'sage'])
-    expect(shirt.variants).toContainEqual({ colour: 'white', size: '3XL', stock: 0 })
-    expect(shirt.variants).toContainEqual({ colour: 'sky', size: 'L', stock: 2 })
+    const [white, sky] = shirt.shades
+    expect(shirt.variants).toContainEqual({ colour: 'white', shade: white!.id, size: '3XL', stock: 0 })
+    expect(shirt.variants).toContainEqual({ colour: 'sky', shade: sky!.id, size: 'L', stock: 2 })
 
     const newIn = await getListingItems('men', 'new-in', 'new-in')
     expect(newIn.map((i) => i.slug).sort()).toEqual(slugsOf((p) => Boolean(p.isNew)).sort())
@@ -124,6 +125,51 @@ describe('a view of a collection', () => {
     }
     // Sizes are offered in the shirt chart's order.
     expect(l.facets.sizes.map((o) => o.value)).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
+  })
+
+  it('shows each shirt in the colour asked for, and links to it in that colour', async () => {
+    const card = async (query: Partial<ListingQuery>, slug = 'the-oxford-shirt') => (await getListingPage(oxford, q(query))).cards.find((c) => c.product.slug === slug)!.product
+    const picture = (name: string, colour: string) => `/images/products/${name}/${colour}-front.jpg`
+
+    // As ever where no colour or size is asked for: its first colour, at its plain address.
+    const plain = await card({})
+    expect(plain).toMatchObject({ href: '/products/the-oxford-shirt', image: { src: picture('the-oxford-shirt', 'white') } })
+    expect(plain).not.toHaveProperty('colourId')
+
+    const pink = await card({ colours: ['pink'] })
+    expect(pink).toMatchObject({ href: '/products/the-oxford-shirt?colour=pink', image: { src: picture('the-oxford-shirt', 'pink') } })
+    expect(pink.hoverImage?.src).toContain('/pink-')
+    expect(pink.colours.map((c) => c.name)).toEqual(['Pink', 'White', 'Sky', 'Sage'])
+    const [row] = await db.select({ name: productColours.name }).from(productColours).where(eq(productColours.id, pink.colourId!))
+    expect(row!.name).toBe('Pink')
+
+    // White has no 3XL left: in 3XL the shirt is shown in a colour that has one.
+    const [inStock] = await db
+      .select({ name: productColours.name })
+      .from(variants)
+      .innerJoin(productColours, eq(variants.colourId, productColours.id))
+      .where(and(eq(productColours.productId, plain.id), eq(variants.size, '3XL'), gt(variants.stock, 0)))
+      .orderBy(asc(productColours.sort))
+      .limit(1)
+    expect(inStock!.name).not.toBe('White')
+    expect((await card({ sizes: ['3XL'] })).colours[0]!.name).toBe(inStock!.name)
+    expect((await card({ sizes: ['M'] })).colours[0]!.name).toBe('White')
+  })
+
+  it('shows a shirt filed under a colour family in the shade asked for', async () => {
+    const [sky] = await db.select().from(productColours).innerJoin(products, eq(productColours.productId, products.id)).where(and(eq(products.slug, 'the-oxford-shirt'), eq(productColours.name, 'Sky')))
+    await db.update(productColours).set({ family: 'Blue' }).where(eq(productColours.id, sky!.product_colours.id))
+    try {
+      const view = await getListingPage(oxford, q({ colours: ['blue'] }))
+      expect(view.cards.map((c) => [c.product.slug, c.product.href])).toEqual([['the-oxford-shirt', '/products/the-oxford-shirt?colour=sky']])
+      // A search for the family finds it too, in the same colour, and counts what it lists.
+      const found = await searchProducts('blue oxford', 100)
+      expect(found.find((p) => p.slug === 'the-oxford-shirt')).toMatchObject({ href: '/products/the-oxford-shirt?colour=sky', colourId: sky!.product_colours.id })
+      expect(await countSearchResults('blue oxford')).toBe(found.length)
+    } finally {
+      await db.update(productColours).set({ family: null }).where(eq(productColours.id, sky!.product_colours.id))
+    }
+    expect((await searchProducts('blue oxford', 100)).map((p) => p.slug)).not.toContain('the-oxford-shirt')
   })
 
   it('sorts by price', async () => {
@@ -198,6 +244,16 @@ describe('search counts', () => {
       expect(await countSearchResults(query), query).toBe(listed.length)
     }
     expect(await countSearchResults('cuban')).toBe(2)
+  })
+
+  it('show what is found in the colour searched for', async () => {
+    const [rust] = await searchProducts('rust')
+    expect(rust).toMatchObject({ slug: 'the-cuban-collar-shirt', href: '/products/the-cuban-collar-shirt?colour=rust', image: { src: '/images/products/the-cuban-collar-shirt/rust-front.jpg' } })
+    // Named by its first colour, or by none: its plain address.
+    const oxford = async (query: string) => (await searchProducts(query, 100)).find((p) => p.slug === 'the-oxford-shirt')!
+    expect(await oxford('white oxford')).toMatchObject({ href: '/products/the-oxford-shirt', image: { src: '/images/products/the-oxford-shirt/white-front.jpg' } })
+    expect((await oxford('oxford')).href).toBe('/products/the-oxford-shirt')
+    expect(await oxford('oxford')).not.toHaveProperty('colourId')
   })
 
   it('come back with the search dialog’s quick results', async () => {

@@ -33,3 +33,25 @@ export function matchesSearch(text: string, query: string): boolean {
     return targets.some((target) => target.startsWith(stem))
   })
 }
+
+/** A word as two of them are compared: "stripe", "stripes" and "striped" are one, as are "blue" and "blues". */
+const rootOf = (word: string): string => (word.length > 3 ? word.replace(/(?:e?s|e?d|e)$/, '') : word)
+
+/**
+ * The colour a search asks for ("white shirt", "navy stripes"), among a product's colours in their order: the one whose
+ * name and family hold the most of its words, one in stock before one sold out. The last word may still be being typed
+ * ("whi"). Null when the search names none of them.
+ */
+export function colourInSearch(colours: readonly { id: number; name: string; family: string | null; inStock: boolean }[], query: string): number | null {
+  const words = searchWords(query)
+  const held = colours.map(({ id, name, family, inStock }) => {
+    const said = wordsOf(`${name} ${family ?? ''}`)
+    const names = (word: string, index: number) =>
+      said.some((target) => rootOf(target) === rootOf(word) || (index === words.length - 1 && word.length >= 3 && target.startsWith(word)))
+    return { id, inStock, words: words.filter(names).length }
+  })
+  const most = Math.max(0, ...held.map((colour) => colour.words))
+  if (most === 0) return null
+  const named = held.filter((colour) => colour.words === most)
+  return (named.find((colour) => colour.inStock) ?? named[0]!).id
+}

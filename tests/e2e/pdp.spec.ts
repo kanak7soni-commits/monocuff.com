@@ -441,6 +441,33 @@ test.describe('wishlist', () => {
     await expect(page.getByRole('article', { name: 'The Oxford Shirt' }).getByRole('button', { name: 'M, Indian size 40' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('a heart saves the colour and size chosen, and the wishlist and the bag lead back to that colour', async ({ page }) => {
+    await openOxford(page)
+    await page.getByRole('button', { name: 'Pink', exact: true }).click()
+    await sizes(page).getByRole('button', { name: 'M', exact: true }).click()
+    await saveToWishlist(page, 'The Oxford Shirt')
+    await page.goto('/wishlist', { waitUntil: 'networkidle' })
+    const card = page.getByRole('article', { name: 'The Oxford Shirt' })
+    await expect(card.getByText('Pink', { exact: true })).toBeVisible()
+    await expect(card.getByRole('img').first()).toHaveAttribute('alt', 'The Oxford Shirt in pink, laid flat, seen from the front')
+    await expect(card.getByRole('button', { name: 'M, Indian size 40' })).toHaveAttribute('aria-pressed', 'true')
+    await card.getByRole('link', { name: 'The Oxford Shirt' }).first().click()
+    await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=pink$/)
+    await expect(page.getByText('Colour: Pink')).toBeVisible()
+
+    // From the bag drawer, a product's name leads to the colour in the bag, on its own page too.
+    await page.getByRole('button', { name: 'Sky', exact: true }).click()
+    await sizes(page).getByRole('button', { name: 'S', exact: true }).click()
+    await mainAdd(page).click()
+    await page.getByRole('button', { name: 'White', exact: true }).evaluate((button: HTMLElement) => button.click())
+    await expect(page).toHaveURL(/\/products\/the-oxford-shirt$/)
+    const drawer = page.getByRole('dialog', { name: 'Added to your bag' })
+    await drawer.getByRole('link', { name: 'The Oxford Shirt' }).last().click()
+    await expect(drawer).toBeHidden()
+    await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=sky$/)
+    await expect(page.getByText('Colour: Sky')).toBeVisible()
+  })
+
   test('moved from the bag, a piece keeps its colour, its photograph and its size', async ({ page }) => {
     await openOxford(page)
     await page.getByRole('button', { name: 'Sky', exact: true }).click()

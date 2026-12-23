@@ -13,6 +13,7 @@ import {
   type SyntheticEvent,
 } from 'react'
 import { Icon } from '@/ui/Icon'
+import { followsLinkHere } from '@/ui/link-click'
 import { Selvedge } from '@/ui/Selvedge'
 import styles from './Drawer.module.css'
 
@@ -20,6 +21,8 @@ export interface DrawerProps {
   open: boolean
   /** Called for the close button, Esc and a press on the scrim. Set `open` to false in response. */
   onClose: () => void
+  /** Closes it when a link inside is followed to the page already open; its owner closes it when the page changes. */
+  closeOnLinkHere?: boolean
   /** The drawer's heading ("Your bag (2)", "Filter and sort"); also its accessible name. */
   title: string
   /** `bottom` becomes a bottom sheet on phones and a right-hand drawer from 768 px; `left` slides in from the left (the phone menu). */
@@ -105,6 +108,7 @@ function unlockScroll() {
 export function Drawer({
   open,
   onClose,
+  closeOnLinkHere = false,
   title,
   side = 'right',
   width = 480,
@@ -206,6 +210,7 @@ export function Drawer({
   function handleClick(event: MouseEvent<HTMLDialogElement>) {
     // Only a press that starts and ends on the scrim closes; dragging out of a field does not.
     if (event.target === event.currentTarget && pressStartedOnScrim.current) onClose()
+    else if (closeOnLinkHere && followsLinkHere(event)) onClose()
     pressStartedOnScrim.current = false
   }
 

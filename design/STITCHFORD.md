@@ -993,6 +993,12 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Filters.** Any filter can be turned off, and each collection has a default sort order. Price ranges are
   two to four round bands worked out from the collection's prices, colours are grouped by the family
   the owner gives them, and a filter with one choice is not shown.
+- **The colour asked for.** A list filtered by colour shows each product in that colour, and a list
+  filtered by size shows it in a colour that comes in the size; a search for a colour ("blue shirt") does
+  the same, and also finds a colour by its family. The product page then opens in that colour, which its
+  address names (`/products/the-oxford-shirt?colour=sky`), as it does from the wishlist, the bag, an order and
+  a "back in stock" message. A heart saves the colour and size shown. The plain address opens the first
+  colour, and is the only one given to search engines.
 - **Sales with dates** may be set on several products at once, as a percentage (to the whole rupee) or
   one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
 - **Size charts** can be added for other garments. The size guide shows an added chart only while a
@@ -1107,8 +1113,6 @@ rules below are the ones a builder must keep; the screens' own words say the res
 None of these is needed to open the shop. Each was considered while the office was built and left out;
 the list tells whoever works on the shop next what is not there.
 
-- **Colours in lists.** A list filtered by colour shows each product in its first colour, and a product
-  page always opens in its first colour. A card could show the colour asked for, and open the page in it.
 - **Home page and menus.** The owner's own pictures for the categories, reviews on the home page, video,
   and the owner's own links in a menu panel.
 - **Catalogue.** A product published at a set time, a last day for a whole page, pictures for colour

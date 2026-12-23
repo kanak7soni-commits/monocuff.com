@@ -18,6 +18,7 @@ import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
+import { followsLinkHere } from '@/ui/link-click'
 import { Typeset } from '@/ui/Typeset'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { Wordmark } from '@/ui/Wordmark'
@@ -146,7 +147,7 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  // Following a result closes the dialog.
+  // Following a result closes the dialog, once its page is there (one to the page already open: `onClick`).
   useEffect(() => {
     if (lastPath.current === pathname) return
     lastPath.current = pathname
@@ -225,8 +226,8 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
     }
   }
 
-  function onScrimClick(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === event.currentTarget && pressOnScrim.current) closeSearch()
+  function onClick(event: MouseEvent<HTMLDialogElement>) {
+    if ((event.target === event.currentTarget && pressOnScrim.current) || followsLinkHere(event)) closeSearch()
     pressOnScrim.current = false
   }
 
@@ -257,7 +258,7 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
       onPointerDown={(event) => {
         pressOnScrim.current = event.target === event.currentTarget
       }}
-      onClick={onScrimClick}
+      onClick={onClick}
     >
       <div className={styles.panel}>
         <Selvedge />
@@ -621,6 +622,7 @@ function ResultCard({ product, words }: { product: ProductCardData; words: strin
           productId={product.id}
           productName={product.name}
           initiallySaved={false}
+          choice={{ colourId: product.colourId }}
           toastOnChange={false}
           className={styles.cardHeart}
         />

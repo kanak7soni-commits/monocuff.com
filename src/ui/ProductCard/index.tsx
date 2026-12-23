@@ -148,6 +148,7 @@ export function ProductCard({
         productId={product.id}
         productName={product.name}
         initiallySaved={inWishlist}
+        choice={{ colourId: product.colourId }}
         size={compact ? 'sm' : 'auto'}
         image={{ src: product.image.src }}
         className={styles.heart}

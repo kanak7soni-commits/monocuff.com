@@ -29,7 +29,7 @@ import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
 import { getProduct, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
 import { getProductCodes, getProductOffers } from '@/server/discounts'
 import { getCardStock } from '@/server/editorial'
-import { getImageColours, type AlsoLike } from '@/server/related'
+import type { AlsoLike } from '@/server/related'
 import { getProductReviews, type ReviewView } from '@/server/reviews'
 import { getViewer } from '@/server/session'
 import { getSavedPin } from '@/server/shopper'
@@ -78,8 +78,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
   const delivery = pinCheckDelivery(settings)
 
   const rated = product.rating !== null && product.reviewCount > 0
-  const [imageColours, offers, reviews] = await Promise.all([
-    getImageColours(product.id),
+  const [offers, reviews] = await Promise.all([
     getProductOffers(product.id),
     rated ? getProductReviews(product.id) : null,
   ])
@@ -102,10 +101,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
   // The drawing shows the cut, not a colour, so it stays in the gallery whichever colour is chosen.
   // A generated flat-lay says it is an illustration under each colour's first frame (STITCHFORD.md §2.7).
   const photos: ProductPhoto[] = withIllustrationNotes(
-    product.images.map((image) => ({
-      ...image,
-      colourId: image.role === 'flat' ? null : (imageColours[image.src] ?? null),
-    })),
+    product.images.map((image) => ({ ...image, colourId: image.role === 'flat' ? null : image.colourId })),
     isIllustration,
     ILLUSTRATION_NOTE,
   )
@@ -128,11 +124,12 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
     garment,
     photographedColourIds: photographed,
     image: (product.images.find((i) => i.role === 'main') ?? product.images[0])?.src ?? '',
+    imageOf: Object.fromEntries(photos.flatMap((photo) => (photo.role === 'main' && photo.colourId !== null ? [[photo.colourId, photo.src]] : []))),
   }
   const sideCrumbs = crumbs.slice(0, -1)
 
   return (
-    <ProductChoiceProvider initialColourId={product.colours[0]?.id ?? 0}>
+    <ProductChoiceProvider colours={product.colours} inAddress>
       <div className={`page-width ${styles.page}`}>
         {preview ? null : <JsonLd data={breadcrumbJsonLd(crumbs)} />}
         <Breadcrumbs items={crumbs} className={styles.crumbs} />

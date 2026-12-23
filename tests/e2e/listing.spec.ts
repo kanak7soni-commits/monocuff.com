@@ -58,6 +58,7 @@ async function namesIn(page: Page, scope: string): Promise<string[]> {
   return hrefs.map((href) =>
     href
       .replace('/products/', '')
+      .replace(/\?.*/, '')
       .split('-')
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(' '),
@@ -124,6 +125,54 @@ test.describe('a collection', () => {
 
     await expectProfessionalCopy(page)
     await axe(page)
+  })
+
+  test('a shirt found by its colour is shown in that colour, on its card and on its page', async ({ page }) => {
+    const card = page.locator('#collection-grid article').filter({ has: page.getByRole('heading', { name: 'The Oxford Shirt' }) })
+    const inColour = (colour: string) => `The Oxford Shirt in ${colour}, laid flat, seen from the front`
+    const onPage = async (colour: string, address: RegExp) => {
+      await expect(page).toHaveURL(address)
+      await expect(page.getByText(`Colour: ${colour}`)).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Images of the Oxford Shirt' }).getByRole('img').first()).toHaveAttribute('alt', inColour(colour.toLowerCase()))
+    }
+    await page.goto('/men/oxford-shirts', { waitUntil: 'networkidle' })
+    await expect(card.getByRole('img').first()).toHaveAttribute('alt', inColour('white'))
+
+    if (isPhone(page)) {
+      const sheet = await openSheet(page)
+      await chooseInSheet(page, { label: 'Pink', exact: false })
+      await sheet.getByRole('button', { name: 'Show 1 item' }).click()
+    } else {
+      await chooseInPanel(page, 'Colour', /^Pink/)
+      await page.keyboard.press('Escape')
+    }
+    await expect(page).toHaveURL(/\?colour=pink$/)
+    await expect(card.getByRole('img').first()).toHaveAttribute('alt', inColour('pink'))
+
+    await card.getByRole('link', { name: /^The Oxford Shirt/ }).first().click()
+    await onPage('Pink', /\/products\/the-oxford-shirt\?colour=pink$/)
+
+    // Another colour chosen is the one the address names, and a reload keeps it; the first has the plain address.
+    await page.getByRole('button', { name: 'Sky', exact: true }).click()
+    await onPage('Sky', /\/products\/the-oxford-shirt\?colour=sky$/)
+    await page.reload()
+    await onPage('Sky', /\/products\/the-oxford-shirt\?colour=sky$/)
+    await page.getByRole('button', { name: 'White', exact: true }).click()
+    await onPage('White', /\/products\/the-oxford-shirt$/)
+
+    // One press of Back returns to the list as it was, whatever was chosen; Forward returns to the last colour.
+    await page.getByRole('button', { name: 'Sage', exact: true }).click()
+    await onPage('Sage', /\?colour=sage$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/men\/oxford-shirts\?colour=pink$/)
+    await expect(card.getByRole('img').first()).toHaveAttribute('alt', inColour('pink'))
+    await page.goForward()
+    await onPage('Sage', /\?colour=sage$/)
+
+    // An address that names no colour of the shirt opens its first, and search engines are given the plain one.
+    await page.goto('/products/the-oxford-shirt?colour=mauve', { waitUntil: 'networkidle' })
+    await onPage('White', /\?colour=mauve$/)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/products\/the-oxford-shirt$/)
   })
 
   test('filters by size and colour, with chips, Clear all and the back button', async ({ page }) => {

@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm
 import { cacheLife, cacheTag } from 'next/cache'
 import {
   cardStockLine,
+  colourShown,
   fabricOf,
   filterColour,
   runListing,
@@ -186,9 +187,10 @@ export async function readListingItems(side: Side, kind: CollectionKind, slug: s
     sizeSystem: asSizeSystem(r.sizeSystem, new Set(variantRows.filter((v) => v.productId === r.id).map((v) => v.size)).size),
     fabric: fabricOf(r.fabricSlug && r.fabricName ? { slug: r.fabricSlug, name: r.fabricName } : null, r.fabricLine),
     colours: [...new Map(colourRows.filter((c) => c.productId === r.id).map((c) => [filterColours.get(c.id)!.slug, filterColours.get(c.id)!])).values()],
+    shades: colourRows.filter((c) => c.productId === r.id).map((c) => ({ id: c.id, colour: filterColours.get(c.id)!.slug })),
     variants: variantRows
       .filter((v) => v.productId === r.id)
-      .map((v) => ({ colour: filterColours.get(v.colourId)?.slug ?? '', size: v.size, stock: Math.max(0, v.stock) })),
+      .map((v) => ({ colour: filterColours.get(v.colourId)?.slug ?? '', shade: v.colourId, size: v.size, stock: Math.max(0, v.stock) })),
   }))
 }
 
@@ -206,7 +208,12 @@ export async function getListingPage(collection: Pick<Collection, 'side' | 'kind
   const low = lowStockOf(settings.policies)
   const result = runListing(items, query, collection, charts.shirts)
   const slugs = result.shown.map((item) => item.slug)
-  const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length }, live) : []
+  // A card shows its product in the colour asked for, where that is not its first.
+  const inColour = result.shown.flatMap((item): [string, number][] => {
+    const shown = colourShown(item, result.query)
+    return shown === null || shown === item.shades[0]?.id ? [] : [[item.slug, shown]]
+  })
+  const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length, ...(inColour.length ? { inColour: Object.fromEntries(inColour) } : {}) }, live) : []
   const bySlug = new Map(cards.map((card) => [card.slug, card]))
   return {
     ...result,

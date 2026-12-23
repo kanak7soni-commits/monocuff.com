@@ -37,7 +37,7 @@ describe('order summary helpers', () => {
       sizeLabel: 'Size S (38)',
       quantity: 2,
       unitPrice: 68_500_00,
-      href: '/products/the-pinstripe-shirt',
+      href: '/products/the-pinstripe-shirt?colour=ink',
       image: { src: '/images/products/pinstripe-shirt/main.jpg', alt: 'Woman in the Pinstripe Shirt' },
     })
     expect(orderSummaryRows([line], { link: false })[0]).not.toHaveProperty('href')

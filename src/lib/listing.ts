@@ -16,6 +16,9 @@ import { COLOUR_FAMILIES } from './colours'
 import { formatINR, type Paise } from './money'
 import { stockLine, type LowStock, type SizeStock } from './product-display'
 import { halfInches, SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
+import { addressWord, LONGEST_ADDRESS_WORD, slugify } from './slugify'
+
+export { slugify }
 
 /** Items per page; a multiple of 2, 3 and 4 so only the last row of a collection can be short. */
 export const PAGE_SIZE = 12
@@ -170,7 +173,6 @@ export const EMPTY_QUERY: ListingQuery = { categories: [], sizes: [], colours: [
 type RawParams = Record<string, string | string[] | undefined> | URLSearchParams
 
 const MAX_VALUES = 24
-const MAX_VALUE_LENGTH = 40
 
 function all(params: RawParams, name: string): string[] {
   const raw = params instanceof URLSearchParams ? params.getAll(name) : ([] as string[]).concat(params[name] ?? [])
@@ -179,7 +181,7 @@ function all(params: RawParams, name: string): string[] {
     // A comma-separated list ("size=S,M") is accepted too, for links typed by hand.
     for (const part of value.split(',')) {
       const v = part.trim()
-      if (v && v.length <= MAX_VALUE_LENGTH && !values.includes(v)) values.push(v)
+      if (v && v.length <= LONGEST_ADDRESS_WORD && !values.includes(v)) values.push(v)
     }
   }
   return values.slice(0, MAX_VALUES)
@@ -282,8 +284,10 @@ export interface ListingItem {
   fabric: { slug: string; name: string }
   /** As the filter lists them (`filterColour`): two blues of one product are one Blue. */
   colours: { slug: string; name: string; hex: string }[]
-  /** Every size in every colour, with its stock. */
-  variants: { colour: string; size: string; stock: number }[]
+  /** The product's own colours in its order; `colour` is what the filter lists each under. */
+  shades: { id: number; colour: string }[]
+  /** Every size in every one of its own colours (`shade`), with its stock. */
+  variants: { colour: string; shade: number; size: string; stock: number }[]
 }
 
 /** In Sale: the shop announces a reduction, so a "was" price shows beside the price (src/lib/prior-price.ts). */
@@ -308,21 +312,10 @@ export function sentenceName({ name, inSentence }: { name: string; inSentence?: 
   return inSentence?.trim() || nameInSentence(name)
 }
 
-/** "Brown check" → "brown-check". */
-export function slugify(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
 /** What the colour filter lists a colour under: the family staff chose for it, else its own name. */
 export function filterColour(colour: { name: string; hex: string; family?: string | null }): { slug: string; name: string; hex: string } {
   const family = COLOUR_FAMILIES.find((f) => f.name === colour.family)
-  return family ? { slug: slugify(family.name), name: family.name, hex: family.hex } : { slug: slugify(colour.name), name: colour.name, hex: colour.hex }
+  return family ? { slug: slugify(family.name), name: family.name, hex: family.hex } : { slug: addressWord(colour.name) || 'other', name: colour.name, hex: colour.hex }
 }
 
 /**
@@ -333,7 +326,7 @@ export function fabricOf(fabric: { slug: string; name: string } | null, fabricLi
   if (fabric) return fabric
   const words = fabricLine.trim().replace(/^in\s+/i, '')
   const name = words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Other'
-  return { slug: slugify(name) || 'other', name }
+  return { slug: addressWord(name) || 'other', name }
 }
 
 function matchesSizeAndColour(item: ListingItem, sizes: readonly string[], colours: readonly string[]): boolean {
@@ -385,6 +378,19 @@ const variantsIn = (item: Pick<ListingItem, 'variants'>, { colours }: Pick<Listi
 export function isSoldOut(item: Pick<ListingItem, 'variants'>, query: Pick<ListingQuery, 'colours'> = EMPTY_QUERY): boolean {
   const sizes = variantsIn(item, query)
   return sizes.length > 0 && sizes.every((v) => v.stock <= 0)
+}
+
+/**
+ * The product's own colour a card shows it in. Where the view asks for a colour or a size, that is the first
+ * of the colours asked for (of all, when none is) that can be bought in a size asked for; else the first of
+ * them that can be bought; else the first of them. So a customer who chooses blue sees the blue shirt, and one
+ * who chooses M sees it in a colour that has an M. Any other view shows its first colour.
+ */
+export function colourShown(item: Pick<ListingItem, 'shades' | 'variants'>, { colours, sizes }: Pick<ListingQuery, 'colours' | 'sizes'>): number | null {
+  const asked = colours.length ? item.shades.filter((shade) => colours.includes(shade.colour)) : item.shades
+  const inStock = (within: readonly string[]) => asked.find((shade) => item.variants.some((v) => v.shade === shade.id && v.stock > 0 && (!within.length || within.includes(v.size))))
+  const shown = colours.length || sizes.length ? (inStock(sizes) ?? inStock([]) ?? asked[0]) : undefined
+  return (shown ?? item.shades[0])?.id ?? null
 }
 
 /** What can be bought first, then what is sold out, each in the order it had: a restocked item is back in its place. */
@@ -655,11 +661,12 @@ export function appliedFilters(query: ListingQuery, facets: Facets): AppliedFilt
 }
 
 /**
- * The low-stock line under a card, for the size the shopper filtered by when there is exactly one,
- * counting only the colours chosen when the view is filtered by colour (as the filters do).
+ * The low-stock line under a card, for the size the shopper filtered by when there is exactly one. In a view
+ * filtered by colour it counts the colour the card shows (`colourShown`), as the product's page then does.
  */
 export function cardStockLine(item: ListingItem, query: ListingQuery, low: LowStock): string | null {
-  const rows: SizeStock[] = variantsIn(item, query).map((v) => ({ size: v.size, stock: v.stock }))
+  const shown = query.colours.length ? colourShown(item, query) : null
+  const rows: SizeStock[] = item.variants.filter((v) => shown === null || v.shade === shown).map((v) => ({ size: v.size, stock: v.stock }))
   return stockLine(rows, low, {
     size: query.sizes.length === 1 ? query.sizes[0] : null,
     oneSize: item.sizeSystem === 'one-size',

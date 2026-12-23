@@ -8,6 +8,7 @@ import { itemsLimit, overLimits, perItemLimit } from '@/lib/order-limits'
 import { itemReturns } from '@/lib/return-terms'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
+import { productHref } from '@/lib/product-address'
 import { leadPhotographs } from '@/lib/product-page'
 import { isOnSale, type ShopScope } from '@/lib/sides'
 import { packedSizeLabel, sizeLabel } from '@/lib/size-chart'
@@ -170,7 +171,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       variantId: variant.id,
       productId: product.id,
       productSlug: product.slug,
-      href: `/products/${product.slug}`,
+      href: productHref(product.slug, colour),
       name: product.name,
       fabricLine: product.fabricLine,
       colourName: colour.name,

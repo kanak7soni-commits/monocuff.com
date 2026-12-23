@@ -74,6 +74,21 @@ describe('size recommendation', () => {
         for (const fit of ['regular', 'relaxed'] as const) expect(SIZES.indexOf(recommendSize({ sizes: SIZES, usual, fit, stock })!.size), `${usual}, ${fit}`).toBeGreaterThanOrEqual(SIZES.indexOf(usual))
   })
 
+  it('says when the colour does not come in the size, which is not to be sold out', () => {
+    // The Denim Shirt in light wash, which has no M: L beside it, or another colour when L is gone too.
+    const offered = SIZES.filter((size) => size !== 'M')
+    const stock = { S: 4, L: 3, XL: 5, XXL: 3, '3XL': 1 }
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'regular', offered, stock })).toEqual({
+      size: 'L',
+      title: 'Size M is not available in this colour, so we recommend size L for a slightly looser fit.',
+    })
+    const other = { size: 'M', title: 'We recommend size M, which is not available in this colour.', otherColour: true }
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'regular', offered, stock: { ...stock, L: 0 } })).toEqual(other)
+    // Before the stock is known too, and L itself is still the size for a shopper of L.
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'regular', offered: ['S'] })).toEqual(other)
+    expect(recommendSize({ sizes: SIZES, usual: 'L', fit: 'regular', offered })?.title).toBe('We recommend size L.')
+  })
+
   it('never offers a looser size to a shopper of the smallest one who asked for a closer fit', () => {
     const stock = { ...WHITE_STOCK, S: 0 }
     expect(recommendSize({ sizes: SIZES, usual: 'S', fit: 'closer', stock })).toEqual({ size: 'S', title: 'We recommend size S, which is currently sold out in this colour.', soldOut: true })

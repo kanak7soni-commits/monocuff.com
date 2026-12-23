@@ -10,6 +10,7 @@ import { formatINR, type Paise } from './money'
 import { splitTax } from './gst'
 import { OFFICE_PROVIDER } from './office-orders'
 import { feeBreakdown, withinCodLimits, type Totals } from './pricing'
+import { productHref } from './product-address'
 import type { ShopRules } from './shop-rules'
 import { ONE_SIZE } from './sizes'
 
@@ -55,7 +56,7 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
     sizeLabel: l.sizeLabel,
     quantity: l.quantity,
     unitPrice: l.unitPrice,
-    ...(link ? { href: `/products/${l.productSlug}` } : {}),
+    ...(link ? { href: productHref(l.productSlug, { name: l.colourName }) } : {}),
     image: { src: l.imageSrc, alt: l.imageAlt },
     ...(l.noReturns ? { noReturns: true } : l.exchangeOnly ? { exchangeOnly: true } : {}),
   }))

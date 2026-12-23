@@ -10,7 +10,6 @@ import { startingSettings } from '@/lib/site/starting-settings'
 import { modelNote } from '@/lib/size-chart'
 import type { TrackingEvent } from '@/lib/tracking'
 import { getProduct, getStock, listProducts, type ProductCardData, type ProductData } from '@/server/catalog'
-import { getImageColours } from '@/server/related'
 import { getSettings } from '@/server/site'
 import { NotifyMe } from '@/ui/NotifyMe'
 import { PinCheck } from '@/ui/PinCheck'
@@ -66,8 +65,6 @@ export default async function CommerceStyleguidePage() {
   ])
   const [oxford, linen, cuban, denim, poplin, chambray] = products
   if (!oxford || !linen || !cuban || !denim || !poplin || !chambray) notFound()
-  // Each photograph's colour, as the product page reads it, so a gallery opens on the first colour's.
-  const [oxfordColours, linenColours] = await Promise.all([getImageColours(oxford.id), getImageColours(linen.id)])
   const card = (slug: string) => cards.find((c) => c.slug === slug)
   const striped = card('the-striped-oxford')
   const oxfordCard = card('the-oxford-shirt')
@@ -165,7 +162,7 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.productLayout}>
             <ProductGallery
               productName={oxford.name}
-              images={firstColourGallery(oxford, oxfordColours)}
+              images={firstColourGallery(oxford)}
               modelNote={modelNote(oxford.details.model)}
               className={styles.productGallery}
               flatAside={
@@ -195,7 +192,7 @@ export default async function CommerceStyleguidePage() {
               <ProductGallery
                 productName={oxford.name}
                 label="Photographs of the Oxford Shirt, as on the Product board"
-                images={boardGallery(oxford, oxfordColours)}
+                images={boardGallery(oxford)}
                 modelNote={modelNote(oxford.details.model)}
                 flatAside={
                   oxfordFlat.length ? (
@@ -211,7 +208,7 @@ export default async function CommerceStyleguidePage() {
           </Demo>
           <Demo caption="Men's gallery: six photographs, no drawing">
             <div className={styles.galleryOnly}>
-              <ProductGallery productName={linen.name} images={firstColourGallery(linen, linenColours)} modelNote={modelNote(linen.details.model)} />
+              <ProductGallery productName={linen.name} images={firstColourGallery(linen)} modelNote={modelNote(linen.details.model)} />
             </div>
           </Demo>
         </Section>
@@ -479,8 +476,8 @@ async function LiveSizeGuides(products: GuideProducts) {
  * A product's gallery as its page opens: the first colour's photographs and the drawing
  * (photographs belong to their colour, design/STITCHFORD.md §4.5).
  */
-function firstColourGallery(product: ProductData, colours: Record<string, number | null>): ProductData['images'] {
-  const photos = product.images.map((image) => ({ ...image, colourId: image.role === 'flat' ? null : (colours[image.src] ?? null) }))
+function firstColourGallery(product: ProductData): ProductData['images'] {
+  const photos = product.images.map((image) => ({ ...image, colourId: image.role === 'flat' ? null : image.colourId }))
   return galleryForColour(photos, product.colours[0]?.id ?? 0, product.colours.map((colour) => colour.id)).images
 }
 
@@ -496,8 +493,8 @@ const LANDSCAPE = '/images/editorial/shirting-button-and-buttonhole.jpg'
  * photograph across both columns, then the drawing. The landscape is an editorial stand-in, since
  * every generated shirt image is upright.
  */
-function boardGallery(product: ProductData, colours: Record<string, number | null>): ProductData['images'] {
-  const images = firstColourGallery(product, colours)
+function boardGallery(product: ProductData): ProductData['images'] {
+  const images = firstColourGallery(product)
   const byRole = (role: string) => images.filter((image) => image.role === role)
   if (images.some((image) => image.src === LANDSCAPE)) return images
   return [
@@ -511,6 +508,7 @@ function boardGallery(product: ProductData, colours: Record<string, number | nul
       alt: 'Grey striped shirting with a pale blue placket, close up, with a four-hole button and a buttonhole',
       caption: 'An editorial photograph across both columns.',
       role: 'gallery',
+      colourId: null,
     },
     ...byRole('flat'),
   ]

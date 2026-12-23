@@ -72,6 +72,8 @@ export interface SizeGuideDrawerProps {
    * low or sold out, and what fits instead; without it every size counts as available.
    */
   stock?: Readonly<Record<string, number>> | null
+  /** Those of `sizes` that the colour shown comes in; all of them when left out. */
+  offered?: readonly string[]
   /**
    * Chooses the recommended size in the buy box ("Choose size S"); the drawer then closes. The
    * button is left out when this is not given.
@@ -100,6 +102,7 @@ export function SizeGuideDrawer({
   model,
   garment = 'Garment',
   stock,
+  offered,
   onChoose,
   help,
 }: SizeGuideDrawerProps) {
@@ -120,7 +123,7 @@ export function SizeGuideDrawer({
   }
   const showFinder = hasSizeFinder(system, order)
   const { low } = useShopChoices()
-  const recommendation = showFinder ? recommendSize({ sizes: order, usual: finder.usual, fit: finder.fit, relaxedCut, stock, lowSize: low.size }) : null
+  const recommendation = showFinder ? recommendSize({ sizes: order, usual: finder.usual, fit: finder.fit, relaxedCut, stock, offered, lowSize: low.size }) : null
   const length = garmentLength(measurements)
   const lengthFor = (size: string | undefined, heightCm: number) => {
     const cm = size ? length?.bySize[size] : undefined

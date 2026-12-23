@@ -14,7 +14,7 @@ import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePicker'
 import { useWhenHidden } from '@/ui/useWhenHidden'
-import { WishlistButton } from '@/ui/WishlistButton'
+import { WishlistButton, type WishlistButtonProps } from '@/ui/WishlistButton'
 import { ProductChoiceProvider, useProductChoice, type ProductChoice } from './context'
 import styles from './BuyBox.module.css'
 
@@ -44,6 +44,8 @@ export interface BuyBoxProduct {
   photographedColourIds: number[]
   /** The main photograph, for the wishlist confirmation. */
   image: string
+  /** The main photograph of each colour that has its own, by the colour's id. */
+  imageOf?: Readonly<Record<number, string>>
 }
 
 export interface BuyBoxProps {
@@ -81,7 +83,7 @@ export function BuyBox(props: BuyBoxProps) {
   const choice = useProductChoice()
   if (choice) return <BuyBoxBody {...props} choice={choice} />
   return (
-    <ProductChoiceProvider initialColourId={props.product.colours[0]?.id ?? 0}>
+    <ProductChoiceProvider colours={props.product.colours}>
       <OwnChoice {...props} />
     </ProductChoiceProvider>
   )
@@ -125,6 +127,8 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
     ...c,
     soldOut: stock !== null && sizesFor(c.id).every((s) => s.stock <= 0),
   }))
+  // What a heart here saves: the colour and the size chosen, confirmed by the colour's photograph.
+  const saved = { choice: { colourId: colour?.id, size: chosen?.size }, image: { src: product.imageOf?.[colour?.id ?? 0] ?? product.image } }
   const photographed = product.photographedColourIds
   const shownIn =
     colour && photographed.length > 0 && !photographed.includes(colour.id)
@@ -223,7 +227,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
             productName={product.name}
             initiallySaved={inWishlist}
             variant="button"
-            image={{ src: product.image }}
+            {...saved}
           />
         )}
       </div>
@@ -232,6 +236,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
         <StickyAddBar
           watch={actionsRef}
           product={product}
+          saved={saved}
           inWishlist={inWishlist}
           adding={adding}
           onAdd={() => void addToBag()}
@@ -251,6 +256,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
         model={product.model}
         garment={product.garment}
         stock={stock ? sizeStock : null}
+        offered={sizes.map((s) => s.size)}
         help={help}
         onChoose={(next) => {
           setSize(next)
@@ -266,12 +272,14 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
 function StickyAddBar({
   watch,
   product,
+  saved,
   inWishlist,
   adding,
   onAdd,
 }: {
   watch: RefObject<HTMLDivElement | null>
   product: BuyBoxProduct
+  saved: Pick<WishlistButtonProps, 'choice' | 'image'>
   inWishlist: boolean
   adding: boolean
   onAdd: () => void
@@ -312,7 +320,7 @@ function StickyAddBar({
   // must not be reached by Tab (or read as focusable inside aria-hidden) meanwhile.
   return (
     <div ref={barRef} className={styles.bar} data-shown={shown || undefined} aria-hidden={!shown || undefined} inert={!shown || undefined}>
-      <WishlistButton productId={product.id} productName={product.name} initiallySaved={inWishlist} variant="square" image={{ src: product.image }} />
+      <WishlistButton productId={product.id} productName={product.name} initiallySaved={inWishlist} variant="square" {...saved} />
       <Button fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={onAdd} className={styles.barAdd}>
         Add to bag
       </Button>

@@ -4,6 +4,7 @@ import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from 
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { orderReturnTerms } from '@/lib/invoice'
+import { productHref } from '@/lib/product-address'
 import type { ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
@@ -90,7 +91,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     image: { src: l.imageSrc, alt: l.imageAlt },
     noReturns: l.noReturns,
     exchangeOnly: l.exchangeOnly,
-    href: products[i] && sold.has(l.productSlug) ? `/products/${l.productSlug}` : null,
+    href: products[i] && sold.has(l.productSlug) ? productHref(l.productSlug, { name: l.colourName }) : null,
   }))
   const returnable = order.lines
     .map((l) => {

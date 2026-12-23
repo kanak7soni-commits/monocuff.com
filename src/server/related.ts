@@ -1,13 +1,10 @@
 import 'server-only'
 
-import { eq } from 'drizzle-orm'
-import { cacheLife, cacheTag } from 'next/cache'
+import { cacheTag } from 'next/cache'
 import { sentenceName } from '@/lib/listing'
 import { listedSide, MEN_ONLY, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { getCategories, getProduct, inStockFirst, listProducts, type ProductCardData, type ProductData } from './catalog'
-import { db } from './db/client'
-import { productImages } from './db/schema'
 import { priceLife } from './sale-dates'
 import { getShopScope } from './site/sides'
 
@@ -143,20 +140,4 @@ async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope
       ? { label: `All ${sentenceName(found)} (${found.count})`, href: `/${side}/${found.slug}`, count: found.count }
       : null
   return { items, category }
-}
-
-/**
- * Which colour each photograph shows, by image address, for a product (null when a photograph is
- * not tied to a colour). The gallery shows the chosen colour's own photographs when it has any.
- */
-export async function getImageColours(productId: number): Promise<Record<string, number | null>> {
-  'use cache'
-  cacheLife('hours')
-  cacheTag('catalog')
-
-  const rows = await db
-    .select({ src: productImages.src, colourId: productImages.colourId })
-    .from(productImages)
-    .where(eq(productImages.productId, productId))
-  return Object.fromEntries(rows.map((r) => [r.src, r.colourId]))
 }
