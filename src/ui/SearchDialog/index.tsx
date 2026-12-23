@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { cropStyle } from '@/lib/images'
+import { nameInColour } from '@/lib/product-display'
 import { searchAction } from '@/app/actions/search'
 import type { ProductCardData } from '@/server/catalog'
 import type { Brand } from '@/lib/site/settings'
@@ -620,7 +621,7 @@ function ResultCard({ product, words }: { product: ProductCardData; words: strin
         {/* Inside the modal dialog a toast cannot be reached, so the heart confirms by voice. */}
         <WishlistButton
           productId={product.id}
-          productName={product.name}
+          productName={nameInColour(product.name, product.colours[0]?.name, product.colours.length)}
           initiallySaved={false}
           choice={{ colourId: product.colourId }}
           toastOnChange={false}

@@ -14,7 +14,8 @@ import { getReturnable, pickupDates, requestReturn } from '@/server/returns'
 import { sendDueMessages } from '@/server/send-messages'
 import { requireViewer } from '@/server/session'
 import { getWishlistView } from '@/server/shopper'
-import { addToWishlist, getWishlist, toggleWishlistChange } from '@/server/wishlist'
+import { addToWishlist, getWishlist } from '@/server/wishlist'
+import { setWishlistAction } from '@/app/actions/wishlist'
 
 /*
  * Customers holding a women's piece from before the shop sold men only (design/STITCHFORD.md §3),
@@ -126,16 +127,17 @@ describe('the wishlist', () => {
     expect(await db.select().from(wishlistItems).where(eq(wishlistItems.productId, dress.productId))).toHaveLength(1)
   })
 
-  it('changes nothing for the women’s piece from a page drawn before, and starts no session for it', async () => {
-    // A first visit: no session yet, and none is started for a save that is refused.
-    expect(await toggleWishlistChange(dress.productId)).toEqual({ saved: false, changed: false })
+  it('refuses the women’s piece from a page drawn before, saying why, and starts no session for it', async () => {
+    const refused = { ok: false, message: 'This item is no longer available.' }
+    // A first visit: no session yet, and none is started for a save that is refused, nor to take out what was never saved.
+    expect(await setWishlistAction(dress.productId, {}, true)).toEqual(refused)
+    expect(await setWishlistAction(dress.productId, {}, false)).toMatchObject({ ok: true, saved: false })
     expect(jar.has('stitchford_session')).toBe(false)
     // A shirt is saved as ever, starting the session.
     const oxford = await variant('the-oxford-shirt', 'M')
-    expect(await toggleWishlistChange(oxford.productId)).toEqual({ saved: true, changed: true })
+    expect(await setWishlistAction(oxford.productId, {}, true)).toEqual({ ok: true, saved: true })
     expect(jar.has('stitchford_session')).toBe(true)
-    expect(await toggleWishlistChange(dress.productId)).toEqual({ saved: false, changed: false })
-    expect(await toggleWishlistChange(oxford.productId)).toEqual({ saved: false, changed: true })
+    expect(await setWishlistAction(dress.productId, {}, true)).toEqual(refused)
   })
 })
 

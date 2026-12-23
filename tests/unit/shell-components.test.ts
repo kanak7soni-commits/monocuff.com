@@ -22,7 +22,7 @@ vi.mock('@/app/actions/bag', () => ({
 }))
 vi.mock('@/app/actions/subscriptions', () => ({ setSideAction: vi.fn(), subscribeAction: vi.fn() }))
 vi.mock('@/app/actions/search', () => ({ searchAction: vi.fn() }))
-vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn(async () => true) }))
+vi.mock('@/app/actions/wishlist', () => ({ setWishlistAction: vi.fn() }))
 vi.mock('@/app/actions/checkout', () => ({ checkPinAction: vi.fn() }))
 
 const { sideFromPath, isSideHome } = await import('@/ui/SideSwitch/side')
@@ -42,6 +42,7 @@ const inkCoatLine = {
   productSlug: 'the-oxford-shirt',
   href: '/products/the-oxford-shirt',
   name: 'The Oxford Shirt',
+  title: 'The Oxford Shirt in Ink',
   fabricLine: 'in Oxford cotton',
   colourName: 'Ink',
   size: 'S',

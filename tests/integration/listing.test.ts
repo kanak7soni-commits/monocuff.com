@@ -130,18 +130,18 @@ describe('a view of a collection', () => {
   it('shows each shirt in the colour asked for, and links to it in that colour', async () => {
     const card = async (query: Partial<ListingQuery>, slug = 'the-oxford-shirt') => (await getListingPage(oxford, q(query))).cards.find((c) => c.product.slug === slug)!.product
     const picture = (name: string, colour: string) => `/images/products/${name}/${colour}-front.jpg`
+    const nameOf = async ({ colourId }: { colourId: number }) => (await db.select({ name: productColours.name }).from(productColours).where(eq(productColours.id, colourId)))[0]?.name
 
     // As ever where no colour or size is asked for: its first colour, at its plain address.
     const plain = await card({})
     expect(plain).toMatchObject({ href: '/products/the-oxford-shirt', image: { src: picture('the-oxford-shirt', 'white') } })
-    expect(plain).not.toHaveProperty('colourId')
+    expect(await nameOf(plain)).toBe('White')
 
     const pink = await card({ colours: ['pink'] })
     expect(pink).toMatchObject({ href: '/products/the-oxford-shirt?colour=pink', image: { src: picture('the-oxford-shirt', 'pink') } })
     expect(pink.hoverImage?.src).toContain('/pink-')
     expect(pink.colours.map((c) => c.name)).toEqual(['Pink', 'White', 'Sky', 'Sage'])
-    const [row] = await db.select({ name: productColours.name }).from(productColours).where(eq(productColours.id, pink.colourId!))
-    expect(row!.name).toBe('Pink')
+    expect(await nameOf(pink)).toBe('Pink')
 
     // White has no 3XL left: in 3XL the shirt is shown in a colour that has one.
     const [inStock] = await db
@@ -252,8 +252,7 @@ describe('search counts', () => {
     // Named by its first colour, or by none: its plain address.
     const oxford = async (query: string) => (await searchProducts(query, 100)).find((p) => p.slug === 'the-oxford-shirt')!
     expect(await oxford('white oxford')).toMatchObject({ href: '/products/the-oxford-shirt', image: { src: '/images/products/the-oxford-shirt/white-front.jpg' } })
-    expect((await oxford('oxford')).href).toBe('/products/the-oxford-shirt')
-    expect(await oxford('oxford')).not.toHaveProperty('colourId')
+    expect(await oxford('oxford')).toMatchObject({ href: '/products/the-oxford-shirt', colourId: (await oxford('white oxford')).colourId })
   })
 
   it('come back with the search dialog’s quick results', async () => {

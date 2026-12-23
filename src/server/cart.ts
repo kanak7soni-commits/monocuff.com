@@ -9,6 +9,7 @@ import { itemReturns } from '@/lib/return-terms'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { productHref } from '@/lib/product-address'
+import { nameInColour } from '@/lib/product-display'
 import { leadPhotographs } from '@/lib/product-page'
 import { isOnSale, type ShopScope } from '@/lib/sides'
 import { packedSizeLabel, sizeLabel } from '@/lib/size-chart'
@@ -17,7 +18,7 @@ import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, categories, productColours, productImages, products, variants } from './db/schema'
 import { discountChoices, shownCodes, standingOf } from './discounts'
-import { variantOffered } from './off-shop'
+import { coloursOffered, variantOffered } from './off-shop'
 import { settleSales } from './sale-dates'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getShopRules, getSizeCharts } from './site'
@@ -35,6 +36,8 @@ export interface CartLineView {
   productSlug: string
   href: string
   name: string
+  /** "The Oxford Shirt in Pink": its name with its colour, when it comes in more than one, to tell two of its colours apart. */
+  title: string
   fabricLine: string
   colourName: string
   size: string
@@ -137,6 +140,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       variant: variants,
       product: products,
       colour: productColours,
+      colours: coloursOffered,
       categoryHidden: categories.hidden,
       offered: sql<boolean>`${variantOffered}`,
       sizeCount: sql<number>`(select count(distinct s.size) from ${variants} s where s.product_id = ${products}.${sql.identifier('id')})::int`,
@@ -158,7 +162,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   // What the customer's own order still waiting for its payment holds is theirs: checking out again
   // releases it first, so the bag never tells them that items they have reserved are sold out.
   const held = rows.some((r) => r.variant.stock < r.line.quantity) ? await heldByUnpaidOrders(viewer) : new Map<number, number>()
-  const views = rows.map(({ line, variant, product, colour, sizeCount }): CartLineView => {
+  const views = rows.map(({ line, variant, product, colour, colours, sizeCount }): CartLineView => {
     const stock = variant.stock + (held.get(variant.id) ?? 0)
     // The colour in the bag, photographed in that colour when it has its own photographs.
     const img = leadPhotographs(
@@ -173,6 +177,8 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       productSlug: product.slug,
       href: productHref(product.slug, colour),
       name: product.name,
+      // One taken off the shop is counted with the colours still offered.
+      title: nameInColour(product.name, colour.name, colours + (colour.hidden ? 1 : 0)),
       fabricLine: product.fabricLine,
       colourName: colour.name,
       size: variant.size,

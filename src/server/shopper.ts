@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { cache } from 'react'
 import type { Paise } from '@/lib/money'
 import { productHref } from '@/lib/product-address'
+import { nameInColour } from '@/lib/product-display'
 import { leadPhotographs } from '@/lib/product-page'
 import { indianSize } from '@/lib/size-chart'
 import { getProduct, type ImageData, type ProductData } from './catalog'
@@ -47,12 +48,14 @@ export interface WishlistPiece {
   slug: string
   href: string
   name: string
+  /** "The Oxford Shirt in Pink": its name with its colour, when it comes in more than one, to tell two of its colours apart. */
+  title: string
   fabricLine: string
   price: Paise
   priorPrice: Paise | null
   /** The full-length photograph, as on the cards. */
   image: ImageData
-  /** The colour saved with the piece, else the colour photographed. */
+  /** The colour it is saved and shown in. */
   colour: { id: number; name: string; hex: string }
   sizes: WishlistSize[]
   /** The size chosen on the wishlist (or when it was saved), if it is still made. */
@@ -63,9 +66,12 @@ export interface WishlistPiece {
 /** A saved piece that cannot be ordered at all (spec/SIDES.md §14): shown apart, with Remove only. */
 export interface UnavailablePiece {
   productId: number
+  /** The colour saved with the piece; null when it has been deleted since. */
+  colourId: number | null
   name: string
+  /** As a piece on sale is named: "The Oxford Shirt in Pink". */
+  title: string
   fabricLine: string
-  /** The colour saved with the piece, else the colour photographed. */
   colourName: string | null
   /** The full-length photograph, shown small. */
   image: ImageData
@@ -80,9 +86,9 @@ export interface WishlistView {
 }
 
 /**
- * The viewer's wishlist with what the Wishlist board shows for each piece: the photograph, price,
- * colour, and each size with its live stock, so a sold-out or low size reads as such.
- * Pieces no longer sold are left out. Read once per request, however many parts of a page ask.
+ * The viewer's wishlist, one piece for each colour of a product saved, with what the Wishlist board shows
+ * for it: the photograph, price, colour, and each size with its live stock, so a sold-out or low size reads
+ * as such. Pieces no longer sold are left out. Read once per request, however many parts of a page ask.
  */
 export const getWishlistView = cache(async (): Promise<WishlistView> => {
   const [all, user] = await Promise.all([getWishlistEntries(), getSignedInUser()])
@@ -110,7 +116,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       const slug = slugs.get(entry.productId)
       const product = slug ? await getProduct(slug) : null
       if (!product) return null
-      const colour = product.colours.find((c) => c.id === entry.colourId) ?? product.colours[0]
+      const colour = product.colours.find((c) => c.id === entry.colourId)
       // The colour saved, in its own photograph: photographs belong to their colour (STITCHFORD.md §4.5).
       const image =
         leadPhotographs(
@@ -128,6 +134,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
         slug: product.slug,
         href: productHref(product.slug, colour === product.colours[0] ? null : colour),
         name: product.name,
+        title: nameInColour(product.name, colour.name, product.colours.length),
         fabricLine: product.fabricLine,
         price: product.price,
         priorPrice: product.priorPrice,
@@ -158,16 +165,18 @@ async function unavailablePieces(entries: readonly { productId: number; colourId
   return entries.flatMap((entry): UnavailablePiece[] => {
     const product = rows.find((r) => r.id === entry.productId)
     const own = images.filter((i) => i.productId === entry.productId)
-    const order = colours.filter((c) => c.productId === entry.productId).map((c) => c.id)
-    const image = leadPhotographs(own, order, entry.colourId).main ?? own[0]
+    const itsColours = colours.filter((c) => c.productId === entry.productId)
+    const image = leadPhotographs(own, itsColours.map((c) => c.id), entry.colourId).main ?? own[0]
     if (!product || !image) return []
+    const colourName = itsColours.find((c) => c.id === entry.colourId)?.name ?? null
     return [
       {
         productId: product.id,
+        colourId: entry.colourId,
         name: product.name,
+        title: nameInColour(product.name, colourName, itsColours.length),
         fabricLine: product.fabricLine,
-        // The colour saved with the piece, else the colour photographed (as the grid's cards do).
-        colourName: (colours.find((c) => c.id === entry.colourId) ?? colours.find((c) => c.productId === entry.productId))?.name ?? null,
+        colourName,
         image: { src: image.src, width: image.width, height: image.height, alt: image.alt, ...(image.position ? { position: image.position } : {}) },
       },
     ]

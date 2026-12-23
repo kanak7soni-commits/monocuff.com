@@ -27,23 +27,23 @@ test.describe('commerce components', () => {
 
   test('the wishlist heart changes at once, announces the change and can be undone', async ({ page }) => {
     await open(page)
-    const add = page.getByRole('button', { name: 'Add the Striped Oxford to your wishlist' }).first()
+    const add = page.getByRole('button', { name: 'Add the Striped Oxford in Blue stripe to your wishlist' }).first()
     await expect(add).toHaveAttribute('aria-pressed', 'false')
     await add.click()
 
-    const remove = page.getByRole('button', { name: 'Remove the Striped Oxford from your wishlist' }).first()
+    const remove = page.getByRole('button', { name: 'Remove the Striped Oxford in Blue stripe from your wishlist' }).first()
     await expect(remove).toHaveAttribute('aria-pressed', 'true')
     const toasts = page.getByRole('region', { name: 'Notifications' })
     await expect(toasts.getByText('Added to your wishlist')).toBeVisible()
     await expect(toasts.getByText('The Striped Oxford')).toBeVisible()
-    await expect(page.getByRole('status').filter({ hasText: 'Added to your wishlist. The Striped Oxford' })).toHaveCount(1)
+    await expect(page.getByRole('status').filter({ hasText: 'Added to your wishlist. The Striped Oxford in Blue stripe' })).toHaveCount(1)
     // Every heart for the same product agrees.
-    for (const heart of await page.getByRole('button', { name: /The Striped Oxford (to|from) your wishlist/ }).all()) {
+    for (const heart of await page.getByRole('button', { name: /the Striped Oxford in Blue stripe (to|from) your wishlist/ }).all()) {
       await expect(heart).toHaveAttribute('aria-pressed', 'true')
     }
 
     await toasts.getByRole('button', { name: 'Undo' }).click()
-    await expect(page.getByRole('button', { name: 'Add the Striped Oxford to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'Add the Striped Oxford in Blue stripe to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
     await expect(toasts.getByText('Removed from your wishlist')).toBeVisible()
 
     // The buy box button shows the same state in words.

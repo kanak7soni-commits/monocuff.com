@@ -101,8 +101,8 @@ export interface ProductCardData {
   hoverImage: ImageData | null
   /** Its colours in their order, the one shown first. */
   colours: { name: string; hex: string }[]
-  /** The colour shown, when a view or a search asked for one: `href` opens the page in it, and the heart saves it. */
-  colourId?: number
+  /** The colour shown: the one a view or a search asked for, otherwise its first. `href` opens the page in it, and the heart stands for it. */
+  colourId: number
   /** Every size is at 0. */
   soldOut: boolean
   /** The average of its published reviews, in tenths, and how many there are (src/server/reviews.ts); null and 0 without any. */
@@ -252,13 +252,14 @@ async function withCardExtras(
     const total = offered.reduce((sum, s) => sum + s.total, 0)
     const askedId = colourOf?.(r.slug, own.map((c) => ({ id: c.id, name: c.name, family: c.family, inStock: offered.some((s) => s.colourId === c.id && s.total > 0) })))
     const asked = own.find((c) => c.id === askedId)
+    const colour = asked ?? own[0]
     // The photographs of the colour asked for, else the first colour's (or those for every colour), never a mix of two.
     const { main, alternate: alt } = leadPhotographs(
       images.filter((i) => i.productId === r.id),
       own.map((c) => c.id),
       asked?.id,
     )
-    if (!main) {
+    if (!main || !colour) {
       // The office keeps a main photograph on every published product: one without is left out, so the page around it still opens.
       console.error(`[catalogue] ${r.slug} is published without a main photograph of a colour in the shop, so lists leave it out`)
       return []
@@ -269,7 +270,7 @@ async function withCardExtras(
       {
         id: r.id,
         slug: r.slug,
-        href: productHref(r.slug, asked === own[0] ? null : asked),
+        href: productHref(r.slug, colour === own[0] ? null : colour),
         name: r.name,
         fabricLine: r.fabricLine,
         side: r.side,
@@ -278,8 +279,8 @@ async function withCardExtras(
         label,
         image: toImage(main),
         hoverImage: alt ? toImage(alt) : null,
-        colours: (asked ? [asked, ...own.filter((c) => c !== asked)] : own).map((c) => ({ name: c.name, hex: c.hex })),
-        ...(asked ? { colourId: asked.id } : {}),
+        colours: [colour, ...own.filter((c) => c !== colour)].map((c) => ({ name: c.name, hex: c.hex })),
+        colourId: colour.id,
         soldOut: offered.length > 0 && total <= 0,
         ...ratingShown(r, policies),
       },

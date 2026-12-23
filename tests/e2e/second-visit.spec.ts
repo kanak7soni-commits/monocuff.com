@@ -127,7 +127,7 @@ test('the wishlist shows an item saved again after it was removed, and Track an 
   await follow(page, '/wishlist')
   await expect(main(page).getByRole('link', { name: /The Pinstripe Shirt/ }).first()).toBeVisible()
   await main(page).getByRole('button', { name: /^Remove .*Pinstripe Shirt/ }).first().click()
-  await expect(main(page).getByText('The Pinstripe Shirt has been removed from your wishlist.')).toBeVisible()
+  await expect(main(page).getByText('The Pinstripe Shirt in Navy pinstripe has been removed from your wishlist.')).toBeVisible()
   await follow(page, '/products/the-pinstripe-shirt')
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   await heart.click()

@@ -17,8 +17,10 @@ import styles from './NoLongerAvailable.module.css'
  */
 
 export interface UnavailableRow {
-  key: number
+  key: string | number
   name: string
+  /** The name with its colour, for the Remove button: "The Oxford Shirt in Pink". */
+  title: string
   fabricLine: string
   /** "Sky, size M (40)" in a bag, the colour alone in a wishlist (null when none was saved). */
   detail: string | null
@@ -102,7 +104,7 @@ function Row({ row, onRemove }: { row: UnavailableRow; onRemove: NoLongerAvailab
         <span className={styles.name}>{row.name}</span>
         <span className={styles.fabric}>{row.fabricLine}</span>
         {row.detail ? <span className={styles.detail}>{row.detail}</span> : null}
-        <button type="button" className={styles.remove} aria-label={`Remove ${inSentence(row.name)}`} aria-disabled={pending || undefined} onClick={remove}>
+        <button type="button" className={styles.remove} aria-label={`Remove ${inSentence(row.title)}`} aria-disabled={pending || undefined} onClick={remove}>
           Remove
         </button>
         {error ? (

@@ -27,7 +27,7 @@ import { store } from '@/theme/store'
 import { figureCaption } from '@/ui/ContentPage/Blocks'
 
 // A page may hold product cards (Blocks), whose wishlist button reads the shop's settings for the server.
-vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn() }))
+vi.mock('@/app/actions/wishlist', () => ({ setWishlistAction: vi.fn() }))
 
 const PUBLIC = join(__dirname, '..', '..', 'public')
 const table = images as Record<string, BuiltInImage>

@@ -17,6 +17,7 @@ import {
   deliveryCostsNothing,
   freeDeliveryLine,
   freeDeliveryPhrase,
+  nameInColour,
   pinCheckDelivery,
   stockBySize,
   stockLine,
@@ -66,6 +67,11 @@ describe('colour summary', () => {
     const many = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ name, hex: '#000000' }))
     expect(colourSummary(many)?.chips).toHaveLength(4)
     expect(colourSummary(many)?.text).toBe('5 colours')
+  })
+  it('names a product with its colour only when it comes in more than one', () => {
+    expect(nameInColour('The Oxford Shirt', 'Pink', 4)).toBe('The Oxford Shirt in Pink')
+    expect(nameInColour('The Denim Shirt', 'Indigo', 1)).toBe('The Denim Shirt')
+    expect(nameInColour('The Oxford Shirt', null, 4)).toBe('The Oxford Shirt')
   })
 })
 

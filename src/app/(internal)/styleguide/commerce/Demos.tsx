@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import { formatINR, type Paise } from '@/lib/money'
 
-import { pinCheckDelivery } from '@/lib/product-display'
+import { nameInColour, pinCheckDelivery } from '@/lib/product-display'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { derivedSettings } from '@/lib/site/settings'
 import type { GarmentMeasurement } from '@/lib/size-chart'
@@ -129,7 +129,14 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
             {added}
           </p>
         ) : null}
-        <WishlistButton productId={product.id} productName={product.name} initiallySaved={false} variant="button" image={{ src: product.image }} />
+        <WishlistButton
+          productId={product.id}
+          productName={nameInColour(product.name, colourName, product.colours.length)}
+          initiallySaved={false}
+          choice={{ colourId: colour, size }}
+          variant="button"
+          image={{ src: product.image }}
+        />
       </div>
       <div className={styles.rows}>
         <PinCheck delivery={DELIVERY} />

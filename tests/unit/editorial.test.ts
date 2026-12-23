@@ -12,7 +12,7 @@ import type { Block } from '@/content/types'
 vi.mock('@/app/actions/bag', () => ({ addToBagAction: vi.fn(), getCartAction: vi.fn() }))
 vi.mock('@/app/actions/editorial', () => ({ lookStockAction: vi.fn() }))
 // A page may hold product cards (Blocks), whose wishlist button reads the shop's settings for the server.
-vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn() }))
+vi.mock('@/app/actions/wishlist', () => ({ setWishlistAction: vi.fn() }))
 
 const { addAllLabel, inSentence, pieceList, shopAllLabel } = await import('@/ui/ShopTheLook/words')
 const { journalLabel, storyKicker } = await import('@/ui/StoryCard')

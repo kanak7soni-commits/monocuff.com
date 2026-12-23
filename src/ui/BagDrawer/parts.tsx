@@ -91,10 +91,10 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     setCart(next)
     setError(null)
     if (change?.kind === 'removed') {
-      setNotice({ text: `${change.line.name} has been removed from your bag.`, undo: change.line })
+      setNotice({ text: `${change.line.title} has been removed from your bag.`, undo: change.line })
       focusNotice()
     } else if (change?.kind === 'moved') {
-      setNotice({ text: `${change.line.name} has been moved to your wishlist.`, wishlist: true })
+      setNotice({ text: `${change.line.title} has been moved to your wishlist.`, wishlist: true })
       focusNotice()
     } else {
       setNotice(null)
@@ -109,7 +109,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
         const result = await addToBagAction(line.variantId, line.quantity)
         if (result.ok) {
           setCart(result.cart)
-          setNotice({ text: `${line.name} has been added back to your bag.` })
+          setNotice({ text: `${line.title} has been added back to your bag.` })
         } else {
           setError(result.message)
         }
@@ -125,7 +125,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     if (!result.ok) return result.message
     setCart(result.cart)
     setError(null)
-    setNotice({ text: `${line.name} has been removed from your bag.` })
+    setNotice({ text: `${line.title} has been removed from your bag.` })
     focusNotice()
     return null
   }
@@ -142,7 +142,7 @@ export function useJustUnavailable(cart: CartView | null): string | null {
   const [seen, setSeen] = useState(() => ({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: null as string | null }))
   if (cart !== seen.cart) {
     const moved = cart ? cart.unavailable.filter((line) => seen.lines.has(line.id)) : []
-    setSeen({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: moved.length ? moved.map((line) => justUnavailable(line.name)).join(' ') : null })
+    setSeen({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: moved.length ? moved.map((line) => justUnavailable(line.title)).join(' ') : null })
   }
   return seen.message
 }
@@ -151,7 +151,7 @@ export function useJustUnavailable(cart: CartView | null): string | null {
 export function UnavailableLines({ cart, editor, id, headingLevel = 2, className }: { cart: CartView | null; editor: BagEditor; id: string; headingLevel?: 2 | 3; className?: string }) {
   const announcement = useJustUnavailable(cart)
   const lines = cart?.unavailable ?? []
-  const rows: UnavailableRow[] = lines.map((line) => ({ key: line.id, name: line.name, fabricLine: line.fabricLine, detail: lineDetail(line), image: line.image }))
+  const rows: UnavailableRow[] = lines.map((line) => ({ key: line.id, name: line.name, title: line.title, fabricLine: line.fabricLine, detail: lineDetail(line), image: line.image }))
   return (
     <NoLongerAvailable
       id={id}
@@ -219,7 +219,7 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
             <button
               type="button"
               className={styles.noticeAction}
-              aria-label={`Undo: add ${inSentence(notice.undo.name)} back to your bag`}
+              aria-label={`Undo: add ${inSentence(notice.undo.title)} back to your bag`}
               aria-disabled={editor.undoPending || undefined}
               onClick={editor.undo}
             >

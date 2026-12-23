@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { staticImage } from '@/lib/images'
-import { cardImageSizes, pinCheckDelivery, STARTING_LOW_STOCK, stockLine } from '@/lib/product-display'
+import { cardImageSizes, nameInColour, pinCheckDelivery, STARTING_LOW_STOCK, stockLine } from '@/lib/product-display'
 import { galleryForColour } from '@/lib/product-page'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { modelNote } from '@/lib/size-chart'
@@ -252,20 +252,20 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.grid2}>
             <Demo caption="On a card: a 44 px poplin plate">
               <div className={styles.swatchGround}>
-                <WishlistButton productId={poplin.id} productName={poplin.name} initiallySaved={false} image={{ src: poplin.images[0]?.src ?? '' }} />
+                <WishlistButton {...heartOf(poplin)} image={{ src: poplin.images[0]?.src ?? '' }} />
               </div>
             </Demo>
             <Demo caption="On a compact card: a 32 px plate inside the 44 px target">
               <div className={styles.swatchGround}>
-                <WishlistButton productId={denim.id} productName={denim.name} initiallySaved={false} size="sm" />
+                <WishlistButton {...heartOf(denim)} size="sm" />
               </div>
             </Demo>
             <Demo caption="In the buy box">
-              <WishlistButton productId={cuban.id} productName={cuban.name} initiallySaved={false} variant="button" />
+              <WishlistButton {...heartOf(cuban)} variant="button" />
             </Demo>
             <Demo caption="Beside Add to bag in the phone's sticky bar: a 52 px square">
               <div className={styles.stickyBar}>
-                <WishlistButton productId={linen.id} productName={linen.name} initiallySaved={false} variant="square" />
+                <WishlistButton {...heartOf(linen)} variant="square" />
               </div>
             </Demo>
           </div>
@@ -331,6 +331,11 @@ export default async function CommerceStyleguidePage() {
       <ToastRegion />
     </>
   )
+}
+
+/** A heart for a product in its first colour. */
+function heartOf({ id, name, colours }: ProductData) {
+  return { productId: id, productName: nameInColour(name, colours[0]?.name, colours.length), initiallySaved: false, choice: { colourId: colours[0]?.id ?? 0 } }
 }
 
 function variantFor(product: ProductData, size: string, colourIndex = 0): number {

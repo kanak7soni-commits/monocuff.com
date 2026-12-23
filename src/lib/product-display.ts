@@ -62,6 +62,11 @@ export function colourSummary(colours: readonly { name: string; hex: string }[])
   return { chips, text }
 }
 
+/** "The Oxford Shirt in Pink": a product named with the colour that is meant, when it comes in more than one. */
+export function nameInColour(name: string, colour: string | null | undefined, colours: number): string {
+  return colour && colours > 1 ? `${name} in ${colour}` : name
+}
+
 /* ───────────────────────── Stock ───────────────────────── */
 
 export interface SizeStock {

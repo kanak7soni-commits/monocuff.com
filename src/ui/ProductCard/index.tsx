@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { coverSizes, cropStyle } from '@/lib/images'
-import { cardImageSizes, cardLabel, colourSummary } from '@/lib/product-display'
+import { cardImageSizes, cardLabel, colourSummary, nameInColour } from '@/lib/product-display'
 import { ratingSentence, ratingText } from '@/lib/reviews'
 import type { ProductCardData } from '@/server/catalog'
 import { Price } from '@/ui/Price'
@@ -20,7 +20,7 @@ export interface ProductCardProps {
    * the compact layout on phones. `compact`: the phone card at every width, for narrow rails.
    */
   variant?: 'full' | 'compact'
-  /** Whether the viewer has it in their wishlist. Unknown in the static shell: `WishlistSync` corrects it. */
+  /** Whether the viewer has it in their wishlist, in the colour shown. Unknown in the static shell: `WishlistSync` corrects it. */
   inWishlist?: boolean
   /** A low-stock line in words ("Only 1 left in S"), from `stockLine()` in src/lib/product-display. */
   stockLine?: string | null
@@ -146,7 +146,7 @@ export function ProductCard({
       </Link>
       <WishlistButton
         productId={product.id}
-        productName={product.name}
+        productName={nameInColour(product.name, product.colours[0]?.name, product.colours.length)}
         initiallySaved={inWishlist}
         choice={{ colourId: product.colourId }}
         size={compact ? 'sm' : 'auto'}

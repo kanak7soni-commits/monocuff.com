@@ -52,7 +52,14 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
     orderIds.length ? db.select().from(refunds).where(inArray(refunds.orderId, orderIds)).orderBy(desc(refunds.createdAt)) : [],
     userId ? db.select({ review: reviews, product: products.name }).from(reviews).innerJoin(products, eq(products.id, reviews.productId)).where(eq(reviews.userId, userId)) : [],
     db.select().from(outbox).where(and(messagesOf(person), notInArray(outbox.template, [...SECRET_TEMPLATES]))).orderBy(desc(outbox.createdAt)),
-    userId ? db.select({ name: products.name, size: wishlistItems.size, at: wishlistItems.createdAt }).from(wishlistItems).innerJoin(products, eq(products.id, wishlistItems.productId)).where(eq(wishlistItems.userId, userId)) : [],
+    userId
+      ? db
+          .select({ name: products.name, colour: productColours.name, size: wishlistItems.size, at: wishlistItems.createdAt })
+          .from(wishlistItems)
+          .innerJoin(products, eq(products.id, wishlistItems.productId))
+          .leftJoin(productColours, eq(productColours.id, wishlistItems.colourId))
+          .where(eq(wishlistItems.userId, userId))
+      : [],
     userId
       ? db
           .select({ name: products.name, colour: productColours.name, size: variants.size, quantity: cartLines.quantity, at: cartLines.addedAt })
@@ -125,7 +132,7 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
       empty: 'None.',
     },
     { title: 'Reviews', head: ['Product', 'Rating', 'Review', 'Signed'], rows: written.map(({ review: r, product }) => [product, `${r.rating} of 5`, [r.title, r.body].filter(Boolean).join('\n'), `${r.name}, ${r.city}`]), empty: 'None.' },
-    { title: 'Wishlist', head: ['Product', 'Added'], rows: saved.map((w) => [w.size ? variantTitle(w.name, w.size, null) : w.name, day(w.at)]), empty: 'Empty.' },
+    { title: 'Wishlist', head: ['Product', 'Added'], rows: saved.map((w) => [w.size ? variantTitle(w.name, w.size, w.colour) : [w.name, w.colour].filter(Boolean).join(' in '), day(w.at)]), empty: 'Empty.' },
     { title: 'Bag', head: ['Product', 'Quantity', 'Added'], rows: bag.map((b) => [variantTitle(b.name, b.size, b.colour), String(b.quantity), day(b.at)]), empty: 'Empty.' },
     { title: 'Notify me requests', head: ['Product', 'Requested'], rows: notify.map((n) => [n.item, day(n.createdAt)]), empty: 'None.' },
     { title: 'Complaints', head: ['Reference', 'Received', 'Complaint', 'Answer'], rows: raised.map((c) => [c.number, day(c.receivedAt), c.words, c.answer ?? 'Not yet answered']), empty: 'None.' },

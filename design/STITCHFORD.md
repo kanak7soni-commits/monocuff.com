@@ -997,8 +997,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   filtered by size shows it in a colour that comes in the size; a search for a colour ("blue shirt") does
   the same, and also finds a colour by its family. The product page then opens in that colour, which its
   address names (`/products/the-oxford-shirt?colour=sky`), as it does from the wishlist, the bag, an order and
-  a "back in stock" message. A heart saves the colour and size shown. The plain address opens the first
-  colour, and is the only one given to search engines.
+  a "back in stock" message. A heart saves the colour and size shown: the wishlist holds each colour of a
+  product on its own, once, and names the colour when the product comes in more than one. The plain
+  address opens the first colour, and is the only one given to search engines.
 - **Sales with dates** may be set on several products at once, as a percentage (to the whole rupee) or
   one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
 - **Size charts** can be added for other garments. The size guide shows an added chart only while a

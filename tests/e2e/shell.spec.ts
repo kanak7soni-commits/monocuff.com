@@ -274,9 +274,9 @@ test.describe('bag', () => {
     await expect(page.getByRole('link', { name: 'Bag, 3 items' })).toBeAttached()
 
     await drawer.getByRole('button', { name: 'Remove the Oxford Shirt' }).click()
-    await expect(drawer.getByText('The Oxford Shirt has been removed from your bag.')).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt in Sky has been removed from your bag.')).toBeVisible()
     await drawer.getByRole('button', { name: /^Undo/ }).click()
-    await expect(drawer.getByText('The Oxford Shirt has been added back to your bag.')).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt in Sky has been added back to your bag.')).toBeVisible()
     await expect(drawer.getByRole('link', { name: /The Oxford Shirt/ })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
@@ -303,7 +303,7 @@ test.describe('bag', () => {
     await expect(page.getByText('₹2,198').first()).toBeVisible()
 
     await items.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
-    await expect(page.getByText('The Oxford Shirt has been moved to your wishlist.')).toBeVisible()
+    await expect(page.getByText('The Oxford Shirt in Sky has been moved to your wishlist.')).toBeVisible()
     await expect(items.getByRole('listitem')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (1)' })).toBeVisible()
     await expectProfessionalCopy(page)

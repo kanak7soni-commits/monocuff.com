@@ -21,7 +21,7 @@ import { bookReturn, saveRefundAccount } from '@/server/admin/return-changes'
 import { addToBag } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
 import { db } from '@/server/db/client'
-import { addresses, carts, codBlocks, customerNotes, newsletterSubscribers, notifyRequests, orderLines, orders, otpChallenges, outbox, products, rateLimitHits, reviews, sessions, users, wishlistItems } from '@/server/db/schema'
+import { addresses, carts, codBlocks, customerNotes, newsletterSubscribers, notifyRequests, orderLines, orders, otpChallenges, outbox, productColours, products, rateLimitHits, reviews, sessions, users, wishlistItems } from '@/server/db/schema'
 import { subscribe } from '@/server/newsletter'
 import { placeOrder } from '@/server/orders'
 import { recountReviews } from '@/server/reviews'
@@ -376,6 +376,19 @@ describe('a customer’s data', () => {
     const returned = page.slice(page.indexOf('<h2>Returns</h2>'), page.indexOf('<h2>Refunds</h2>'))
     for (const words of [booked.returnNumber!, guest.number, '1 x The Oxford Shirt', 'Too big', 'Sent by you', 'UPI ID me••••@okicici']) expect(returned).toContain(words)
     expect(page).not.toContain('meera@okicici')
+  })
+
+  it('names the colour of everything in the wishlist, each on its own', async () => {
+    const customer = await account()
+    const colours = await db.select({ id: productColours.id, name: productColours.name, productId: products.id }).from(productColours).innerJoin(products, eq(products.id, productColours.productId)).where(eq(products.slug, 'the-oxford-shirt'))
+    const colour = (name: string) => colours.find((c) => c.name === name)!
+    await db.insert(wishlistItems).values([
+      { userId: customer.id, productId: colours[0]!.productId, colourId: colour('White').id, size: 'M' },
+      { userId: customer.id, productId: colours[0]!.productId, colourId: colour('Pink').id },
+    ])
+    const page = (await customerFile(customer.id))!
+    const wishlist = page.slice(page.indexOf('<h2>Wishlist</h2>'), page.indexOf('<h2>Bag</h2>'))
+    for (const words of ['The Oxford Shirt in White, size M', 'The Oxford Shirt in Pink<']) expect(wishlist).toContain(words)
   })
 
   it('is erased with the account: the orders stay, everything else goes, and the product is rated again', async () => {
