@@ -109,6 +109,8 @@ const PARTS: Partial<Record<AdminSectionKey, readonly Part[]>> = {
     { id: 'wording-search', title: 'Search without results', words: 'nothing found' },
     { id: 'wording-error', title: 'Error page' },
     { id: 'wording-signIn', title: 'Sign in', words: 'login account' },
+    { id: 'wording-order', title: 'Order confirmation', words: 'thank you page what happens next heading steps save your details create an account after checkout' },
+    { id: 'wording-track', title: 'Track an order', words: 'tracking page introduction have an account cannot find your order number help' },
   ],
   'settings-store': [
     {

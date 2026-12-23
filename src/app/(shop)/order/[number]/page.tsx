@@ -27,6 +27,7 @@ import { orderReturnTerms } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { updatesPhrase } from '@/lib/updates'
 import { derivedSettings } from '@/lib/site/settings'
+import { thanksByName } from '@/lib/site/wording'
 import { homeSide } from '@/lib/sides'
 import { deliveryHeadline, deliveryRow, isComingBack, isDispatched, NOT_DELIVERED, notDeliveredNote } from '@/lib/order-status'
 import { railPlan } from '@/lib/rails'
@@ -40,6 +41,7 @@ import { byMobile, sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { CourierLine } from '@/ui/ParcelWords'
 import { railParts, railSection } from '@/ui/RailForms'
@@ -115,6 +117,8 @@ async function Confirmation({ order }: { order: OrderView }) {
   // The store's promises and contact details now (Settings in the office); the return window is the order's own.
   const settings = await getSettings()
   const { contact } = settings
+  // The headings, and a sentence of the owner's own (Site, Standard wording).
+  const words = settings.words.order
   const cs = contact.clientServices
   const { phoneHref, whatsappHref, hours } = derivedSettings(settings)
   const rules = shopRules(settings)
@@ -251,7 +255,9 @@ async function Confirmation({ order }: { order: OrderView }) {
           </svg>
           Order confirmed
         </p>
-        <h1 className={styles.title}>{firstName ? `Thank you, ${firstName}` : 'Thank you'}</h1>
+        <h1 className={styles.title}>
+          <Typeset text={thanksByName(words.heading, firstName)} />
+        </h1>
         <p className={styles.lead}>
           Your order number is <span className="unbroken">{order.number}</span>.{' '}
           {email ? (
@@ -266,6 +272,11 @@ async function Confirmation({ order }: { order: OrderView }) {
             'You can track your order at any time with this number and your mobile number.'
           )}
         </p>
+        {words.text ? (
+          <p className={styles.lead}>
+            <InlineText text={words.text} />
+          </p>
+        ) : null}
       </div>
 
       <div className={styles.facts}>
@@ -346,7 +357,7 @@ async function Confirmation({ order }: { order: OrderView }) {
         <div className={styles.main}>
           <section aria-labelledby="h-next" className={styles.next}>
             <h2 id="h-next" className={styles.h2}>
-              What happens next
+              <Typeset text={words.stepsHeading} />
             </h2>
             <ol className={styles.steps}>
               {steps.map((step, index) => (
@@ -391,7 +402,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           {signedIn || !signsInBy ? null : (
             <section aria-labelledby="h-account" className={styles.account}>
               <h2 id="h-account" className={styles.smallHeading}>
-                Save your details for next time
+                <Typeset text={words.accountHeading} />
               </h2>
               <p className={styles.muted}>
                 Create an account with {signsInBy.way === 'mobile' ? <span className="num">{mobile}</span> : signsInBy.address} to view this order at any time, check out faster and access

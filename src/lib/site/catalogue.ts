@@ -173,7 +173,9 @@ export function announcementLeading(announcement: AnnouncementSettings, open: Re
 /** The standard wording as the shop shows it: a link to what is not on the shop now is left out of Page not found's list, and drawn as plain words in a text. */
 export function wordingLeading(words: WordingSettings, open: ReadonlySet<string>): WordingSettings {
   const linkIsOpen = (href: string) => leadsSomewhere(href, open)
-  const shown = <T extends { text: string }>(part: T): T => ({ ...part, text: withOpenLinks(part.text, { linkIsOpen }) })
+  const opening = (text: string) => withOpenLinks(text, { linkIsOpen })
+  const shown = <T extends { text: string }>(part: T): T => ({ ...part, text: opening(part.text) })
+  const { track } = words
   return {
     notFound: { ...shown(words.notFound), links: words.notFound.links.filter((link) => linkIsOpen(link.href)) },
     bag: shown(words.bag),
@@ -181,6 +183,8 @@ export function wordingLeading(words: WordingSettings, open: ReadonlySet<string>
     search: shown(words.search),
     error: shown(words.error),
     signIn: shown(words.signIn),
+    order: shown(words.order),
+    track: { ...track, intro: opening(track.intro), accountText: opening(track.accountText), helpText: opening(track.helpText) },
   }
 }
 

@@ -16,7 +16,7 @@ import { tokenFacts, withFacts, type FactValues } from './facts'
 import { fieldsOf, MESSAGE_FIELD_NAMES, MESSAGE_KINDS, withDetailNames } from './messages'
 import { NAMED_COLOURS, SOCIAL_SERVICES, type SocialService } from './settings'
 import { opensAtWords, type ShopMode } from './shop-status'
-import { WORDING_PARTS } from './wording'
+import { WORDING_PARTS, wordingLabel } from './wording'
 import { SIZE_CHART_GARMENTS, SIZE_CHART_KEYS, type ExtraColumn } from './size-charts'
 
 export interface Change {
@@ -239,7 +239,7 @@ export const TOLD = {
     'footer.regionLine': text('Delivery and price note'),
   },
   'settings.words': {
-    ...Object.fromEntries(WORDING_PARTS.flatMap(({ key, title }) => [...(key === 'search' ? [] : [[`${key}.heading`, text(`${title}: heading`)]]), [`${key}.text`, text(`${title}: text`)]])),
+    ...Object.fromEntries(WORDING_PARTS.flatMap(({ key, title, fields }) => fields.map(({ name, label }) => [`${key}.${name}`, text(wordingLabel(title, label))]))),
     'notFound.links': list('Page not found: links', linkName, { href: text('address') }),
     'signIn.benefits': plainList('Sign in: benefits of an account'),
   },

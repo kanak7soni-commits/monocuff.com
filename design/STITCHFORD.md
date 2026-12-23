@@ -1033,8 +1033,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
   to start with), and "Read next" is optional.
 - **Standard wording** holds the shop's standing lines: Page not found, the empty bag and wishlist, a
-  search without results, the error page and signing in. The labels of the shop's own buttons are fixed,
-  and the screen says so.
+  search without results, the error page, signing in, the headings of the order confirmation (with a
+  sentence of the owner's own), and the introduction and notes of Track an order. The labels of the shop's
+  own buttons are fixed, and so are the steps, delivery and payment lines that follow each order; the
+  screen says so.
 - **Photographs** can be uploaded several at once, cropped, and replaced everywhere they are used.
 
 ### 13.10 Messages (Shop, Messages; Messages, Wording)

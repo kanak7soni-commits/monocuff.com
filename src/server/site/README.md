@@ -689,11 +689,15 @@ it states the values the tab last showed, `lastKnownBrand()`, or the starting on
 `settings.words` (src/lib/site/wording.ts: `WORDING_PARTS` names each part and where it shows) holds the
 heading and text of Page not found with its links, the empty bag and wishlist, a search without
 results (its text: the heading names what was searched for), the error page and signing in, with the
-benefits of an account. A text may hold links, bold, italic and facts, and may be left empty. Server
-Components read it from `getSettings().words` (Page not found, the search and sign-in pages), Client
-Components from `useWording()` (the bag drawer, the wishlist, the search panel, the sign-in drawer, the
-error page). `wordingLeading` (catalogue.ts) leaves out links to what is not in the shop. With no links of
-the owner's, Page not found lists the usual ones (`notFoundLinks`), which the screen starts from.
+benefits of an account; the headings of the order confirmation, with a sentence of the owner's own; and
+the introduction and the two notes of Track an order. `fields` of a part names its texts for the screen,
+the checks and the history, and `view` a page that shows them. A wording saved before a part was added
+reads it as `WORDS_ADDED_LATER` (wording.ts). A text may hold links, bold, italic and facts, and may be
+left empty. Server Components read it from `getSettings().words` (Page not found, the search and sign-in
+pages, the order confirmation, Track an order), Client Components from `useWording()` (the bag drawer, the
+wishlist, the search panel, the sign-in drawer, the error page). `wordingLeading` (catalogue.ts) leaves
+out links to what is not in the shop. With no links of the owner's, Page not found lists the usual ones
+(`notFoundLinks`), which the screen starts from.
 Saved at once, without a draft. What each page does, its buttons among them, stays in code.
 
 ## Home page and collections (Site, Home page and Site, Collections)

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import sharp from 'sharp'
-import { db, linkTo, openOffice, putBack, toast } from './office'
+import { addToBag, db, fillCheckout, linkTo, openCheckout, openOffice, placeInCash, putBack, toast } from './office'
 
 /*
  * An owner's work on the site, one journey each, at 1440 px (desktop) and 390 px (phone): a
@@ -545,6 +545,45 @@ test('standard wording: the empty bag’s words and Page not found’s heading c
   await shop.goto('/bag')
   await expect(shop.getByText('Your next shirt will wait for you here.')).toHaveCount(0)
   await expect(shop.getByText('Your bag is empty').first()).toBeVisible()
+  await shop.close()
+})
+
+test('standard wording: the headings of the order confirmation and the notes of Track an order changed, seen in the shop, and put back', async ({ page, browser }) => {
+  test.slow()
+  const shop = await shopper(browser, page)
+  await addToBag(shop, 'the-poplin-shirt', 'L')
+  await openCheckout(shop)
+  await fillCheckout(shop, '400050', /Mumbai/)
+  const number = await placeInCash(shop)
+  await expect(shop.getByRole('heading', { name: 'What happens next' })).toBeVisible()
+  await expect(shop.getByRole('heading', { name: 'Save your details for next time' })).toBeVisible()
+
+  await openOffice(page, '/admin/site/wording', 'manager')
+  const order = page.getByRole('region', { name: 'Order confirmation' })
+  await order.getByRole('textbox', { name: 'Order confirmation: Heading', exact: true }).fill('Thank you for your order')
+  await order.getByRole('textbox', { name: /^Order confirmation: Text/ }).fill('Every shirt is checked by hand before it is packed.')
+  await order.getByRole('textbox', { name: /Heading above the steps/ }).fill('Your order from here')
+  const track = page.getByRole('region', { name: 'Track an order' })
+  await track.getByRole('textbox', { name: /Introduction/ }).fill('')
+  await track.getByRole('textbox', { name: /Heading of the note about help/ }).fill('Need help with your order?')
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(toast(page, 'Standard wording saved.')).toBeVisible()
+
+  await shop.goto(`/order/${number}`)
+  await expect(shop.getByRole('heading', { level: 1, name: 'Thank you for your order, Meera' })).toBeVisible()
+  await expect(shop.getByText('Every shirt is checked by hand before it is packed.')).toBeVisible()
+  await expect(shop.getByRole('heading', { name: 'Your order from here' })).toBeVisible()
+  await shop.goto('/track')
+  await expect(shop.getByRole('heading', { name: 'Need help with your order?' })).toBeVisible()
+  await expect(shop.getByText(/^Enter the order number from your confirmation email and/)).toHaveCount(0)
+  await expectNoOverflow(shop)
+
+  await restoreStarting(page)
+  await shop.goto('/track')
+  await expect(shop.getByRole('heading', { name: 'Cannot find your order number?' })).toBeVisible()
+  await expect(shop.getByText(/^Enter the order number from your confirmation email and/)).toBeVisible()
+  await shop.goto(`/order/${number}`)
+  await expect(shop.getByRole('heading', { level: 1, name: 'Thank you, Meera' })).toBeVisible()
   await shop.close()
 })
 

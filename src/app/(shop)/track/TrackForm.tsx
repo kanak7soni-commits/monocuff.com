@@ -8,6 +8,7 @@ import { DELIVERY_DELAYED, NOT_DELIVERED, notDeliveredNote } from '@/lib/order-s
 import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
 import { CancelOnline } from '@/ui/CancelOnline'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { exceptClause, limitedOrderSentence, pickupClause, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
@@ -38,12 +39,14 @@ export function TrackForm(props: TrackFormProps) {
 }
 
 interface TrackFormProps {
+  /** The line above the form: the owner's (Site, Standard wording), or nothing. */
+  intro: string
   phone: string
   phoneHref: string
   whatsappHref: string | null
 }
 
-function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { onFound: () => void }) {
+function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { onFound: () => void }) {
   const [number, setNumber] = useState('')
   const [mobile, setMobile] = useState('')
   const [errors, setErrors] = useState<{ number?: string; mobile?: string }>({})
@@ -207,10 +210,12 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
   }
 
   return (
-    <form className={styles.form} onSubmit={submit} noValidate data-track-form aria-describedby="track-intro">
-      <p id="track-intro" className={styles.intro}>
-        Enter the order number from your confirmation email and the mobile number used at checkout.
-      </p>
+    <form className={styles.form} onSubmit={submit} noValidate data-track-form aria-describedby={intro ? 'track-intro' : undefined}>
+      {intro ? (
+        <p id="track-intro" className={styles.intro}>
+          <InlineText text={intro} />
+        </p>
+      ) : null}
       <Field id="track-number" label="Order number" error={errors.number} hint={`It begins with ${ORDER_PREFIX}, for example ${EXAMPLE_ORDER_NUMBER}`}>
         {(p) => (
           <TextInput

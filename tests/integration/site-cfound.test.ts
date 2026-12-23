@@ -21,6 +21,7 @@ import { createPage, listOfficePages, publishPage, removePage, savePage, unpubli
 import { createStory, publishStory, removeStory, restoreStory, saveStory, storyHistory, unpublishStory } from '@/server/admin/site/stories'
 import { subjectsOf } from '@/server/admin/audit-subjects'
 import { whereLinked } from '@/server/admin/site/usage'
+import { changesOfVersion } from '@/server/admin/site/viewed'
 import { draftsWaiting } from '@/server/admin/site/waiting'
 import { overviewWork } from '@/server/admin/overview'
 import { getStaffMember } from '@/server/admin/staff'
@@ -28,6 +29,7 @@ import { lastChange } from '@/server/admin/site/overview'
 import { db } from '@/server/db/client'
 import { categories, contentPages, contentRevisions, journalStories, media, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths } from '@/server/editorial-paths'
+import { followStartingContent } from '@/server/site/follow'
 import { loadStartingContent } from '@/server/site/load'
 import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from '@/server/site/stored'
 import { startingDocument, startingPages, startingStories } from '@/server/site/starting-content'
@@ -161,6 +163,56 @@ describe('the announcement (the worked example)', () => {
     expect((await getSettings()).words.notFound.links).toEqual([next.notFound.links[1]])
     await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 'linen-shirts'))
     expect(await lastChange('site-wording')).toMatchObject({ by: 'Arjun Shah' })
+  })
+
+  it('reads a standard wording saved before the order confirmation and Track an order were in it as the shop did, and restores it', async () => {
+    const key = 'settings.words'
+    const { order, track } = startingSettings.words
+    const manager = await actor('manager')
+    const own = { ...startingSettings.words, bag: { heading: 'Nothing here yet', text: '' } }
+    const old = await saveDocument(manager, key, own, await versionOf(key), { publish: true })
+    expect(old).toMatchObject({ ok: true })
+    const since = sql`- 'order' - 'track'`
+    const oldVersion = await versionOf(key)
+    const [kept] = await db
+      .update(contentRevisions)
+      .set({ snapshot: sql`${contentRevisions.snapshot} ${since}` })
+      .where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, key), eq(contentRevisions.version, oldVersion)))
+      .returning()
+    await db.update(siteDocuments).set({ published: sql`${siteDocuments.published} ${since}` }).where(eq(siteDocuments.key, key))
+    expect(Object.keys(kept!.snapshot as object)).not.toContain('order')
+
+    const shown = (await getSettings()).words
+    expect(shown.bag).toEqual(own.bag)
+    expect(shown.order).toEqual(order)
+    expect(shown.track).toMatchObject({ intro: track.intro, helpText: `Our customer care team can find it for you, ${startingSettings.contact.clientServices.hours}.` })
+    expect((await documentHistory(key))[0]).toMatchObject({ version: oldVersion, holds: 'shop', current: true })
+
+    // The office opens it with every text, and a change to one of them keeps the rest.
+    const opened = (await readDocument(key)).value
+    expect(opened).toEqual(own)
+    const next = { ...opened, order: { ...order, heading: 'Thank you for your order', text: 'Questions? See [Delivery](/help/delivery).' }, track: { ...track, helpText: '' } }
+    expect(await as('manager', () => saveDocumentAction(null, form({ key, version: String(oldVersion), value: JSON.stringify(next) })))).toMatchObject({ ok: true })
+    const changed = (await getSettings()).words
+    expect(changed).toMatchObject({ bag: own.bag, order: next.order, track: { intro: track.intro, helpText: '' } })
+
+    expect((await changesOfVersion(key, kept!.id))?.map((change) => change.what)).toEqual(['Order confirmation: heading', 'Order confirmation: text', 'Track an order: text of the note about help'])
+    const now = await versionOf(key)
+    expect(await as('manager', () => restoreDocumentAction(null, form({ key, version: String(now), revision: String(kept!.id) })))).toMatchObject({ ok: true })
+    expect((await readStoredSettings()).words).toEqual(own)
+  })
+
+  it('brings the parts added to a standard wording nobody has changed with the next deployment', async () => {
+    const key = 'settings.words'
+    const [before] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, key))
+    const [first] = await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, key), eq(contentRevisions.version, 1)))
+    const earlier = Object.fromEntries(Object.entries(startingSettings.words).filter(([part]) => part !== 'order' && part !== 'track'))
+    await db.update(siteDocuments).set({ published: earlier, version: 1, updatedBy: null, publishedBy: null, draft: null }).where(eq(siteDocuments.key, key))
+    await followStartingContent(db)
+    const [followed] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, key))
+    expect(followed).toMatchObject({ version: 1, published: startingSettings.words })
+    await db.update(siteDocuments).set(before!).where(eq(siteDocuments.key, key))
+    await db.update(contentRevisions).set({ snapshot: first!.snapshot }).where(eq(contentRevisions.id, first!.id))
   })
 
   it('is refused to an assistant, by the action and by the engine, and nothing changes', async () => {

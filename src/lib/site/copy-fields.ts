@@ -8,7 +8,7 @@ import type { Block, OneSideWording } from '@/content/types'
 import type { CollectionsDocument, FabricsIndexDocument, HomeDocument, HomeMakingBand, HomeSection, HomeServicesBand, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyField } from './copy-checks'
 import type { AnnouncementSettings, AnnouncementWords, MenusSettings, StoreSettings } from './settings'
-import type { WordingSettings } from './wording'
+import { WORDING_PARTS, wordingText, type WordingSettings } from './wording'
 
 type Photo = { src: string; width?: number; height?: number; alt: string }
 type Figure = Photo & { title?: string; caption?: string; titleOneSide?: OneSideWording; captionOneSide?: OneSideWording }
@@ -304,24 +304,16 @@ export function announcementFields(announcement: AnnouncementSettings): CopyFiel
   return [...(on ? words(announcement, '') : []), ...(days.on ? words(days, 'days.') : [])]
 }
 
-/** The standard wording's words and links. The sentence of the error page may hold a link (customer care's telephone). */
+/** The standard wording's words and links. A text of a sentence or more may hold a link (customer care's telephone on the error page). */
 export function wordingFields(words: WordingSettings): CopyField[] {
-  const { notFound, bag, wishlist, search, error, signIn } = words
-  const part = (key: string, value: { heading: string; text: string }): CopyField[] => [
-    { path: `${key}.heading`, text: value.heading, kind: 'text' },
-    ...sentence(`${key}.text`, value.text),
-  ]
-  const sentence = (path: string, text: string): CopyField[] => (text ? [{ path, text, kind: 'text', links: true }] : [])
-  return [
-    ...part('notFound', notFound),
-    ...notFound.links.flatMap((link, i) => linkFields(link, `notFound.links.${i}`)),
-    ...part('bag', bag),
-    ...part('wishlist', wishlist),
-    ...sentence('search.text', search.text),
-    ...part('error', error),
-    ...part('signIn', signIn),
-    ...signIn.benefits.map((benefit, i): CopyField => ({ path: `signIn.benefits.${i}`, text: benefit, kind: 'text' })),
-  ]
+  return WORDING_PARTS.flatMap(({ key, fields }): CopyField[] => [
+    ...fields.flatMap(({ name, long }): CopyField[] => {
+      const field = { path: `${key}.${name}`, text: wordingText(words, key, name), kind: 'text' as const }
+      return long ? (field.text ? [{ ...field, links: true }] : []) : [field]
+    }),
+    ...(key === 'notFound' ? words.notFound.links.flatMap((link, i) => linkFields(link, `notFound.links.${i}`)) : []),
+    ...(key === 'signIn' ? words.signIn.benefits.map((benefit, i): CopyField => ({ path: `signIn.benefits.${i}`, text: benefit, kind: 'text' })) : []),
+  ])
 }
 
 export function menusFields(menus: MenusSettings): CopyField[] {

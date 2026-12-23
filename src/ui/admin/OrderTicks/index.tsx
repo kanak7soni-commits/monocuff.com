@@ -56,15 +56,14 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
       const form = new FormData()
       form.set('orders', toPack.join(','))
       const result = await markManyPackedAction(form).catch(() => ({ ok: false as const, message: 'Your changes could not be saved. Please check your connection and try again.' }))
-      start(() => {
-        if (result.ok) {
-          setChosen(new Set())
-          setNotDone(result.notDone.map((n) => n.why))
-          if (result.message) toast({ message: result.message })
-        } else {
-          setNotDone([result.message])
-        }
-      })
+      // The ticks go with the message, not with the list once it is read again: an order ticked in between would lose its tick.
+      if (result.ok) {
+        setChosen(new Set())
+        setNotDone(result.notDone.map((n) => n.why))
+        if (result.message) toast({ message: result.message })
+      } else {
+        setNotDone([result.message])
+      }
     })
   }
 

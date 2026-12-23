@@ -70,11 +70,12 @@ export function SiteScreenHeader({ section: key, title, trail, shopHref, status,
   )
 }
 
-/** "View in shop": the shop page in a new tab, so the editor stays open. */
-export function ViewOnShop({ href, label = 'View in shop' }: { href: string; label?: string }) {
+/** "View in shop": the shop page in a new tab, so the editor stays open. `of` names what it shows, for those who hear several on one screen. */
+export function ViewOnShop({ href, label = 'View in shop', of }: { href: string; label?: string; of?: string }) {
   return (
     <a href={href} target="_blank" rel="noopener" className={styles.shopLink}>
       {label}
+      {of ? <span className="visually-hidden">: {of}</span> : null}
       <Icon name="arrow-right" size={16} />
       <span className="visually-hidden"> (opens in a new tab)</span>
     </a>
