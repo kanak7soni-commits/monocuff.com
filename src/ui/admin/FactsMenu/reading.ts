@@ -12,7 +12,8 @@ export function readsDifferently(text: string): boolean {
   return text.includes('{{') || text.includes('](')
 }
 
-const tidy = (text: string) => plainText(text).replace(/\s+/g, ' ').trim()
+/** The plain words, their line breaks kept and any other run of spaces made one. */
+const tidy = (text: string) => plainText(text).replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').trim()
 
 /**
  * The words as the shop shows them, facts filled in and links as their words; null when they read

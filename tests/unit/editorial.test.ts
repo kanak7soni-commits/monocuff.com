@@ -219,5 +219,22 @@ describe('content blocks', () => {
       '<p>You can tell how well a shirt is made by looking inside it.<br/>That is why we check every seam.</p>',
     )
     expect(quote('One sentence, with a comma.')).toContain('<p>One sentence, with a comma.</p>')
+    // A line break between two sentences is that same break; one inside a sentence is kept.
+    expect(quote('We check every seam.\nThat is how\nit lasts.')).toContain('<p>We check every seam.<br/>That is how<br/>it lasts.</p>')
+  })
+
+  it('keeps the lines of every text of several lines: an address, opening hours', () => {
+    const text = '**Our shop**\n14, Marine Drive, [Mumbai](/about)\nCall [us](tel:+912269000418)\n\nOpen 10 am to 7 pm'
+    const lines = /<strong>Our shop<\/strong><br\/>14, Marine Drive, <a [^>]*>Mumbai<\/a><br\/>Call <a [^>]*>us<\/a><br\/><br\/>Open 10\u00a0am to 7\u00a0pm</
+    const figure = { src: '/images/editorial/folded-shirts-on-shelves.jpg', alt: 'Folded shirts stacked on wooden shelves' }
+    const blocks: Block[] = [
+      { type: 'p', text },
+      { type: 'note', text },
+      { type: 'list', items: [text] },
+      { type: 'dl', items: [{ term: 'Shop', text }] },
+      { type: 'faq', items: [{ question: 'Where is the shop?', answer: text }] },
+    ]
+    for (const block of blocks) expect(render(h(ContentBlocks, { blocks: [block] })), block.type).toMatch(lines)
+    expect(render(h(ContentBlocks, { blocks: [{ type: 'image', ...figure, caption: 'Our shop.\nMarine Drive' }] }))).toContain('Our shop.<br/>Marine Drive')
   })
 })

@@ -15,6 +15,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
+import { CharacterCount } from '@/ui/CharacterCount'
 import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import styles from '../pages/pages.module.css'
@@ -80,7 +81,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
               <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the page." value={value.title} onChange={(title) => set({ title })} error={form.errors.title} max={60} />
             </div>
             <div className={styles.group}>
-              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} />
+              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title, shown while a fabric is in the shop." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} />
             </div>
             <div className={styles.group}>
               <WordsField
@@ -110,8 +111,8 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
                 multiline
                 rows={3}
               />
-              <p className={length > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{length}</span> of <span className="num">{META_MAX}</span> characters, including details inserted from Settings{length > META_MAX ? `: ${length - META_MAX} too many.` : '.'}
+              <p aria-live="polite">
+                <CharacterCount length={length} max={META_MAX} including="including details inserted from Settings" />
               </p>
             </div>
           </fieldset>

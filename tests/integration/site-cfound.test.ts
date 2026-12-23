@@ -321,6 +321,28 @@ describe('settings and permissions', () => {
       error.mockRestore()
     }
   })
+
+  it('keeps every other part when one fails, and the editor opens with the words as the owner wrote them', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const [stored] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'collections'))
+    const [page] = await db.select().from(contentPages).where(eq(contentPages.href, '/help/delivery'))
+    const starting = startingDocument('collections')
+    const long = 'Our own words for linen shirts. '.repeat(15).trim()
+    const introductions = { ...starting.introductions, 'men/sale': 'Our own words for the sale.', 'men/linen-shirts': long, 'men/oxford-shirts': '' }
+    const blocks = [{ type: 'p', text: 'Our own words about delivery.' }, { type: 'p', text: '' }]
+    await db.update(siteDocuments).set({ published: { ...starting, introductions } }).where(eq(siteDocuments.key, 'collections'))
+    await db.update(contentPages).set({ published: { ...(page!.published as object), blocks } }).where(eq(contentPages.id, page!.id))
+    try {
+      expect((await readStoredDocument('collections')).introductions).toEqual({ ...introductions, 'men/oxford-shirts': starting.introductions['men/oxford-shirts'] })
+      expect((await readDocument('collections')).value.introductions).toEqual(introductions)
+      expect((await readPublishedPages()).find((one) => one.id === page!.id)?.document.blocks).toEqual([blocks[0]])
+      expect(error).toHaveBeenCalledWith(expect.stringMatching(/The stored collections does not pass its checks/))
+    } finally {
+      await db.update(siteDocuments).set({ published: stored!.published }).where(eq(siteDocuments.key, 'collections'))
+      await db.update(contentPages).set({ published: page!.published }).where(eq(contentPages.id, page!.id))
+      error.mockRestore()
+    }
+  })
 })
 
 describe('documents with drafts', () => {

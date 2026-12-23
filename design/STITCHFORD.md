@@ -734,7 +734,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   choose us, Services, From the journal) can be hidden and moved, never removed. Up to eight more can
   be added, of two kinds: Photograph and text, and Row of products (3 to 6 chosen products, or the newest
   of a category). A link to a page that is not shown is left out, and a row with no items is not drawn.
-  What is hidden is checked once it is shown again, so it never stops the rest from being saved.
+  What is hidden is checked once it is shown again, so it never stops the rest from being saved. That
+  holds for everything with a switch: a section, New in, size assistance, Shop the look, a link of the
+  menus, the newsletter, an announcement, and the words of the Journal and Fabrics pages.
 - Every heading and link is the owner's; left blank, the standard words are used.
 - Shop by category shows a product's photograph, a library photograph with a caption and link, or
   nothing beside its list; item counts can be on or off, and a category can be left out of this
@@ -1103,10 +1105,13 @@ rules below are the ones a builder must keep; the screens' own words say the res
   knitted fabric is "made in" a place, a woven one "woven in" it. One kept off the shop by the hidden
   section, or by the hidden categories of its products, reads Hidden in the office, and showing it says
   when customers will see it. After its name, origin or weight changes, the office asks to check its
-  products, which state their own fabric line and fabric details.
+  products, which state their own fabric line and fabric details. While no fabric is shown, the Fabrics
+  page says so and leads to the new arrivals, as an empty collection leads to the others, and the
+  sitemap leaves it out.
 - **Names and links.** Renaming a category or a collection renames the links that read its old name; "In
-  a sentence" holds how a proper name reads after other words. A link to anything not in the shop is
-  left out everywhere, and its words stay.
+  a sentence" holds how a proper name reads after other words. Where the new name would take a text past
+  its length, that text keeps the old one and the answer names the page. A link to anything not in the
+  shop is left out everywhere, and its words stay.
 - **A collection's page** has an introduction (two lines on phones, with Read more), a picture, which is
   also the one for shared links, and Shop the look after its first, second or third row, or hidden.
 - **Prices and stock** can be downloaded, changed in a spreadsheet and uploaded; every change is shown
@@ -1127,14 +1132,18 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Links** are chosen by name, or typed as another address. A link to something not in the shop reads as
   plain words, and a button, tile or menu link to it is left out until it returns. A new link to an
   address without a page is refused; one already published is noted and never stops a save, so the owner
-  of a shop that starts empty can change every screen before its first product.
+  of a shop that starts empty can change every screen before its first product. Words written like a link
+  that the shop cannot open are refused with how to add one, so no page shows a link's brackets.
+- **Lines.** A line break typed in a text of several lines (a paragraph, a caption, an introduction, the
+  description of a product or a fabric) is a line break in the shop, as in a message, so an address or
+  opening hours keep their lines.
 - **Taking something off the shop** says first what links to it. A page still linked to can be
   unpublished, not removed. About and Credits can be unpublished once nothing links to them; the other
   fixed pages can be neither unpublished, removed nor moved.
 - **Web addresses** of pages, stories, products, categories, hand-picked collections and fabrics can be
   changed: links follow, and the old address sends visitors to the new one (Old addresses, where the owner
-  adds others). Browsers ask again each time (308, `Cache-Control: no-cache`), so an address can be changed
-  back.
+  adds others). A link in a text without room for the new address keeps the old one, which leads on.
+  Browsers ask again each time (308, `Cache-Control: no-cache`), so an address can be changed back.
 - **Earlier versions** can be viewed and restored; a removed page or story comes back as a draft.
 - **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
   to start with), and "Read next" is optional.

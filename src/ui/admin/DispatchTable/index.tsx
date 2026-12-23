@@ -183,7 +183,7 @@ export function DispatchTable({ orders, carriers, askCode, today, told }: Dispat
               {askCode ? (
                 <Field id={`code-${o.number}`} label={<RowLabel number={o.number}>Delivery code</RowLabel>} error={wrong.code}>
                   {(p) => (
-                    <TextInput {...p} name={`${o.number}-code`} value={now.code} disabled={pending} autoComplete="off" maxLength={10} onChange={(event) => change(o.number, 'code', event.currentTarget.value)} />
+                    <TextInput {...p} name={`${o.number}-code`} value={now.code} disabled={pending} autoComplete="off" spellCheck={false} maxLength={10} onChange={(event) => change(o.number, 'code', event.currentTarget.value)} />
                   )}
                 </Field>
               ) : null}

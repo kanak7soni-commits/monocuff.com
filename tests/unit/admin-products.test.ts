@@ -63,7 +63,7 @@ describe('words', () => {
   })
 
   it('splits paragraphs at blank lines and features at line ends', () => {
-    expect(paragraphs('One\nline wraps.\r\n\r\nTwo.\n\n\n')).toEqual(['One line wraps.', 'Two.'])
+    expect(paragraphs('One, \r\non two lines.\r\n\r\nTwo.\n\n\n')).toEqual(['One,\non two lines.', 'Two.'])
     expect(lines('- Relaxed fit\n• Shell buttons\n\n  Made in India ')).toEqual(['Relaxed fit', 'Shell buttons', 'Made in India'])
     expect(sizeList('S, M,L\nXL')).toEqual(['S', 'M', 'L', 'XL'])
   })

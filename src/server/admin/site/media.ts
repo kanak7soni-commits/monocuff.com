@@ -235,7 +235,7 @@ export async function replacePhotograph(actor: Actor, from: string, to: Replacem
   if (!places.length) return refused('This photograph is no longer used on the site. Please reload the page.')
   await db.transaction(async (tx) => {
     // The picture for shared links is a file made from its photograph, so Store details makes it again.
-    await rewriteContent(tx, actor, (value, item) => (item.ref === 'settings.store' ? value : withPhotographReplaced(value, from, to)), { action: 'photograph_replaced', note: 'Photograph replaced', detail: { from, to: to.src } })
+    await rewriteContent(tx, actor, (value, _, item) => (item.ref === 'settings.store' ? value : withPhotographReplaced(value, from, to)), { action: 'photograph_replaced', note: 'Photograph replaced', detail: { from, to: to.src } })
     const swatches = await tx.select().from(fabrics).where(eq(fabrics.swatchImage, from)).for('update')
     for (const fabric of swatches) {
       const { width, height } = editorialImage(to)

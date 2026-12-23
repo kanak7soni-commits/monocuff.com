@@ -17,6 +17,7 @@ import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
+import { CharacterCount } from '@/ui/CharacterCount'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
@@ -112,8 +113,8 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, sc
                 multiline
                 rows={3}
               />
-              <p className={length > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{length}</span> of <span className="num">{META_MAX}</span> characters, including details inserted from Settings{length > META_MAX ? `: ${length - META_MAX} too many.` : '.'}
+              <p aria-live="polite">
+                <CharacterCount length={length} max={META_MAX} including="including details inserted from Settings" />
               </p>
             </div>
             <div className={styles.group}>

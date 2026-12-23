@@ -15,6 +15,7 @@
  * starting content and sentences like those an owner writes.
  */
 
+import { ADDRESS_PIECE } from '@/content/text'
 import { eachSentence, leaveOut } from './left-out'
 
 /** An address that opens WhatsApp: a chat (wa.me, api.whatsapp.com), a group or a channel. */
@@ -23,7 +24,7 @@ const CHAT = new RegExp(ADDRESS, 'i')
 const MENTIONS = /whatsapp|wa\.me\//i
 
 /** WhatsApp as one item of a list: "on WhatsApp", "[Chat with us on WhatsApp](https://wa.me/…)", "message us on [WhatsApp](…)". */
-const LINK = String.raw`\[[^\]]*\]\(${ADDRESS}[^)]*\)`
+const LINK = String.raw`\[[^\]]*\]\(${ADDRESS}${ADDRESS_PIECE}*\)`
 const ITEM = String.raw`(?:(?:chat with|message|contact|write to|text|reach) us )?(?:(?:on|by|via|over|through) )?(?:${LINK}|WhatsApp)(?: us)?`
 /** Not the subject of what follows ("… and WhatsApp is optional"). */
 const ENDS = String.raw`(?![\w-])(?! (?:is|are|has|have|can|will|may|was|chats?|opens?)\b)`
@@ -38,7 +39,7 @@ const MIDDLE = new RegExp(String.raw`, ${ITEM}${ENDS}, `, 'gi')
 const NOUN = String.raw`( (?:messages|updates|chats)\b)?`
 const nounAfter = (item: string, noun = '') => (/[a-z]s$/.test(item) ? '' : noun)
 /** "emails, SMS and WhatsApp" → "emails and SMS": the item before takes the place of the last. */
-const LAST_OF_MANY = new RegExp(String.raw`, (${NOT_CLAUSE}(?:\[[^\]]*\]\([^)]*\)|[^,;:])+?),? (or|and) ${ITEM}${ENDS}${NOUN}`, 'i')
+const LAST_OF_MANY = new RegExp(String.raw`, (${NOT_CLAUSE}(?:\[[^\]]*\]\(${ADDRESS_PIECE}+\)|[^,;:])+?),? (or|and) ${ITEM}${ENDS}${NOUN}`, 'i')
 /** "by SMS or on WhatsApp" → "by SMS". */
 const LAST_OF_TWO = new RegExp(String.raw`(\S+?),? (?:or|and) ${ITEM}${ENDS}${NOUN}`, 'gi')
 /** Another way to reach the shop, as a sentence asks for it: "call us", "[email us](…)". */
@@ -58,7 +59,7 @@ const STEP = /, (?:by |via |through )?\w+ing\b[^,.;:]*whatsapp[^,.;:]*(?=, )/gi
 const CONDITION = /^(?:if|when|while|once|as|because|since|for|to|in|at|with|after|before|during)\b/i
 /** Where the condition ends and what to do begins: "If your parcel is late or damaged, |message us on WhatsApp or call us." */
 const THEN = new RegExp(String.raw`^(.*?, )(${WAY}.*)$`, 'is')
-const CHAT_LINK = new RegExp(String.raw`\[([^\]]*\b(?:chat|message|contact|talk|speak|write|ask|reach|text)\b[^\]]*)\]\(${ADDRESS}[^)]*\)`, 'gi')
+const CHAT_LINK = new RegExp(String.raw`\[([^\]]*\b(?:chat|message|contact|talk|speak|write|ask|reach|text)\b[^\]]*)\]\(${ADDRESS}${ADDRESS_PIECE}*\)`, 'gi')
 
 const capital = (text: string) => text.replace(/^(\[?)(\p{Ll})/u, (_, bracket: string, letter: string) => bracket + letter.toUpperCase())
 

@@ -20,7 +20,7 @@ import {
   sizeCharts,
   storiesForSide,
 } from '@/content'
-import { linksIn, pageStrings, parseInline, plainText, readingMinutes, rowCells, storyStrings, wordCount } from '@/content/text'
+import { linksIn, linkWritten, pageStrings, parseInline, plainText, readingMinutes, rowCells, storyStrings, unreadLink, withLinkWords, withOpenLinks, wordCount } from '@/content/text'
 import type { Block, ContentPage, JournalStory } from '@/content/types'
 
 /* ------------------------------------------------------------------------------------------ */
@@ -122,6 +122,47 @@ describe('inline links', () => {
 
   it('reads link text in place of the syntax', () => {
     expect(plainText('See [Delivery](/help/delivery) and [Returns](/help/returns#refunds).')).toBe('See Delivery and Returns.')
+  })
+
+  it('reads an address with round brackets in pairs, wherever links are read', () => {
+    const linen = 'https://en.wikipedia.org/wiki/Linen_(disambiguation)'
+    const text = `Read about [linen](${linen}), or our own ([our fabrics](/fabrics)).`
+    expect(parseInline(text)).toEqual([
+      { kind: 'text', text: 'Read about ' },
+      { kind: 'link', text: 'linen', href: linen },
+      { kind: 'text', text: ', or our own (' },
+      { kind: 'link', text: 'our fabrics', href: '/fabrics' },
+      { kind: 'text', text: ').' },
+    ])
+    expect(plainText(text)).toBe('Read about linen, or our own (our fabrics).')
+    expect(linksIn(`**[Madras](https://en.wikipedia.org/wiki/Madras_(cloth)#Origin_(1600s)_and_uses)**`)).toEqual([{ text: 'Madras', href: 'https://en.wikipedia.org/wiki/Madras_(cloth)#Origin_(1600s)_and_uses' }])
+    expect(withLinkWords(text, (link) => (link.href === linen ? 'the word linen' : null))).toBe(`Read about [the word linen](${linen}), or our own ([our fabrics](/fabrics)).`)
+    expect(withOpenLinks('See [the offer](/offers/linen?from=(home)) today.', { linkIsOpen: () => false })).toBe('See the offer today.')
+  })
+
+  it('finds what is written like a link and is not read as one', () => {
+    for (const [text, found] of [
+      ['See [our size guide](our size guide) first.', '[our size guide](our size guide)'],
+      ['See [our size guide]() first.', '[our size guide]()'],
+      ['See [](/help/size-guide) first.', '[](/help/size-guide)'],
+      ['See [our size guide [2025]](/help/size-guide) first.', '[our size guide [2025]](/help/size-guide)'],
+      ['See our size guide](/help/size-guide) first.', '](/help/size-guide)'],
+      ['[SALE] is on. See [our size guide](/help/size-guide\nand the rest.', '[our size guide](/help/size-guide'],
+      ['Our [shirts](/men) and [Madras](https://example.com/a_(b_(c)).', '[Madras](https://example.com/a_(b_(c)'],
+    ] as const)
+      expect(unreadLink(text), text).toBe(found)
+    for (const text of ['Our [shirts](/men), and [Madras](https://example.com/a_(b)).', 'Sizes [38] (S) to [44] (XL)', '[SALE] (until Sunday)', 'No links here.']) expect(unreadLink(text), text).toBeNull()
+  })
+
+  it('writes a link that is read back whole, whatever round brackets its address holds', () => {
+    for (const [href, read] of [
+      ['/help/size-guide', '/help/size-guide'],
+      ['https://en.wikipedia.org/wiki/Madras_(cloth)', 'https://en.wikipedia.org/wiki/Madras_(cloth)'],
+      ['https://example.com/a_(b_(c))', 'https://example.com/a_%28b_%28c%29%29'],
+      ['https://example.com/a)', 'https://example.com/a%29'],
+      ['https://example.com/(a', 'https://example.com/%28a'],
+    ] as const)
+      expect(parseInline(linkWritten('the words', href)), href).toEqual([{ kind: 'link', text: 'the words', href: read }])
   })
 })
 

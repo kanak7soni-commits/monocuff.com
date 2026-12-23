@@ -283,7 +283,6 @@ const parcelSchema = z
     awb: z
       .string()
       .trim()
-      .max(60)
       .optional()
       .transform((v) => normaliseAwb(v ?? '')),
     reason: reasonField,

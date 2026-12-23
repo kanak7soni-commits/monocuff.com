@@ -66,6 +66,7 @@ const OFF_HINTS: Record<NonNullable<LinkChoice['off']>, string> = {
   hidden: 'Hidden from the shop. The link does not open until it is shown again.',
   unpublished: 'Not published yet. The link does not open until it is.',
   missing: 'There is no page at this address. The link does not open until there is one.',
+  old: 'This is an old address. The link still opens the page.',
 }
 
 /** How many of a group the list draws; a search finds the others. */
@@ -101,7 +102,7 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
     setChecked(null)
     setOpen(false)
     // A link without words yet takes the name of what it opens.
-    onChange(choice ? { label: value.label.trim() || addressOnly ? value.label : choice.name.slice(0, labelMax), href: choice.href } : { label: '', href: '' })
+    onChange(choice ? { label: value.label.trim() || addressOnly ? value.label : choice.name, href: choice.href } : { label: '', href: '' })
     // The form drops a problem once its field changes; a button does not say so by itself.
     buttonRef.current?.dispatchEvent(new Event('change', { bubbles: true }))
   }

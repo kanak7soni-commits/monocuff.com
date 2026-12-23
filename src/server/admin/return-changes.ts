@@ -97,7 +97,6 @@ async function refundWaiting(tx: Tx, returnId: string): Promise<boolean> {
 const awbField = z
   .string()
   .trim()
-  .max(60)
   .optional()
   .transform((v) => normaliseAwb(v ?? ''))
 

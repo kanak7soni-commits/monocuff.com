@@ -160,7 +160,7 @@
   display: flex;
   gap: var(--s-1);
   align-items: flex-start;
-  color: var(--thread-text);
+  color: var(--negative);
   font-size: var(--fs-small);
 }
 
@@ -214,12 +214,6 @@
   gap: var(--s-3);
   padding-left: var(--s-4);
   border-left: 2px solid var(--hairline);
-}
-
-.countOver {
-  color: var(--thread-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
 }
 
 .shows {

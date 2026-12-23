@@ -21,13 +21,17 @@ export interface LinkChoice {
   /**
    * Not on the shop now: hidden with its category, not published yet, or `missing`: no page has this
    * address, which what is being edited already linked to. The shop shows a link to it as plain words, or
-   * leaves the button out, until it opens something.
+   * leaves the button out, until it opens something. `old`: an old address that sends visitors on to the
+   * page named, so a link to it opens (a text with no room for the page's new address keeps it).
    */
-  off?: 'hidden' | 'unpublished' | 'missing'
+  off?: 'hidden' | 'unpublished' | 'missing' | 'old'
 }
 
+/** Whether the list offers a choice: the addresses that only a link already there may hold, it does not. */
+export const isOffered = (choice: LinkChoice): boolean => choice.off !== 'missing' && choice.off !== 'old'
+
 export interface SitePathIndex {
-  /** Every address that answers, without a trailing slash ("/help/returns", "/men/oxford-shirts"), those of hidden categories included. */
+  /** Every address that answers, without a trailing slash ("/help/returns", "/men/oxford-shirts"), those of hidden categories and the old ones that lead on included. */
   paths: readonly string[]
   /** The addresses of what is not published yet, with its name: a link to one is noted, never refused. */
   waiting?: ReadonlyMap<string, string>
@@ -72,7 +76,7 @@ export const SHOP_SCREENS: readonly LinkChoice[] = [
 export function siteIndexOf(choices: readonly LinkChoice[]): SitePathIndex {
   const those = (off: LinkChoice['off']) => choices.filter((choice) => choice.off === off)
   return {
-    paths: choices.filter((choice) => !choice.off || choice.off === 'hidden').map((choice) => choice.href),
+    paths: choices.filter((choice) => !choice.off || choice.off === 'hidden' || choice.off === 'old').map((choice) => choice.href),
     waiting: new Map(those('unpublished').map((choice) => [choice.href, choice.name])),
     missing: new Set(those('missing').map((choice) => choice.href)),
   }
@@ -140,9 +144,9 @@ export const PAGES_ONLY = 'Choose a page of the shop from the list.'
 
 export const noPageProblem = (href: string) => `There is no page at ${pagePath(href)}. Check the address, or choose a page from the list.`
 
-const OFF_NAMES: Record<NonNullable<LinkChoice['off']>, string> = { hidden: 'hidden', unpublished: 'not published', missing: 'no page' }
+const OFF_NAMES: Record<NonNullable<LinkChoice['off']>, string> = { hidden: 'hidden', unpublished: 'not published', missing: 'no page', old: 'old address' }
 
-/** "The Oxford Shirt (hidden)", "Diwali (not published)", "/men/linen-shirts (no page)": a choice as the list and its links read. */
+/** "The Oxford Shirt (hidden)", "Diwali (not published)", "/men/linen-shirts (no page)", "Formal shirts (old address)": a choice as the list and its links read. */
 export function choiceName(choice: LinkChoice): string {
   return choice.off ? `${choice.name} (${OFF_NAMES[choice.off]})` : choice.name
 }
@@ -150,6 +154,6 @@ export function choiceName(choice: LinkChoice): string {
 /** The choices whose name or address holds every word of a search, by group, in the list's order. */
 export function choicesMatching(choices: readonly LinkChoice[], query: string): { group: LinkGroup; choices: LinkChoice[] }[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const found = choices.filter((choice) => choice.off !== 'missing' && words.every((word) => `${choice.name} ${choice.href}`.toLowerCase().includes(word)))
+  const found = choices.filter((choice) => isOffered(choice) && words.every((word) => `${choice.name} ${choice.href}`.toLowerCase().includes(word)))
   return LINK_GROUPS.map((group) => ({ group, choices: found.filter((choice) => choice.group === group) })).filter((g) => g.choices.length)
 }

@@ -73,7 +73,7 @@ export function ComplaintForm({ complaint, now, texts }: { complaint?: Complaint
             {(p) => <TextInput {...p} name="email" type="email" maxLength={254} autoComplete="off" defaultValue={complaint?.email} disabled={pending} />}
           </Field>
           <Field id={`${id}-order`} label="Order number" optional error={errors.order}>
-            {(p) => <TextInput {...p} name="order" maxLength={20} autoComplete="off" defaultValue={complaint?.order} disabled={pending} />}
+            {(p) => <TextInput {...p} name="order" maxLength={20} autoComplete="off" spellCheck={false} defaultValue={complaint?.order} disabled={pending} />}
           </Field>
           {complaint ? null : (
             <Checkbox

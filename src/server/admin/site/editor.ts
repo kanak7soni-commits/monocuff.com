@@ -8,7 +8,7 @@ import { offersWhatsapp } from '@/lib/site/settings'
 import { readStoredSettings } from '../../site/stored'
 import { documentHistory, readDocument, type EditableDocument } from './documents'
 import type { Revision } from './engine'
-import { linkChoices } from './paths'
+import { linkableAddresses } from './paths'
 
 /*
  * What every site editor reads before it renders (request-time, inside Suspense): the facts with
@@ -20,13 +20,13 @@ import { linkChoices } from './paths'
 export interface EditorContext {
   /** Every fact with its value from the settings on the shop now. */
   facts: FactOption[]
-  /** Everything a link can open, by name and group (LinkField), and the addresses with no page that what is published links to already. */
+  /** Everything a link can open, by name and group (LinkField), the old addresses that lead on, and the addresses with no page that what is published links to already. */
   linkChoices: LinkChoice[]
 }
 
 /** `published`: the words of what is in the shop now, whose links the editor may keep though one leads nowhere (`missingIn`). */
 export async function editorContext(published: readonly CopyField[] = []): Promise<EditorContext> {
-  const [settings, choices] = await Promise.all([readStoredSettings(), linkChoices()])
+  const [settings, choices] = await Promise.all([readStoredSettings(), linkableAddresses()])
   // The express facts are offered while express delivery is on (STITCHFORD.md §5), WhatsApp's and doorstep pickup's while the shop offers them.
   const offered = { expressOn: settings.policies.expressOn, whatsappOn: offersWhatsapp(settings), pickupOn: settings.policies.returnsBy === 'pickup' }
   return { facts: factOptions(factValues(settings), offered), linkChoices: [...choices, ...missingIn(published, siteIndexOf(choices)).map(missingChoice)] }

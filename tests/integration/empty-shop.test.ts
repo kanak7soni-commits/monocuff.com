@@ -8,11 +8,14 @@ import { emptyDatabase } from './empty-database'
 import ProductsPage from '@/app/(admin)/admin/(office)/products/page'
 import NewProductPage from '@/app/(admin)/admin/(office)/products/new/page'
 import StockPage from '@/app/(admin)/admin/(office)/stock/page'
+import FabricsPage, { generateMetadata as fabricsMetadata } from '@/app/(shop)/fabrics/page'
 import SearchPage from '@/app/(shop)/search/page'
 import { createProductAction } from '@/app/actions/admin/products'
 import { addCategoryAction } from '@/app/actions/admin/site/categories'
+import sitemap from '@/app/sitemap'
 import { collectionIntroduction } from '@/content/collections'
 import { STARTING_AUTHOR } from '@/content/journal'
+import { plainText } from '@/content/text'
 import { signInStaff } from '@/server/admin/auth'
 import { openingList } from '@/server/admin/before-opening'
 import { duplicateProduct } from '@/server/admin/products'
@@ -21,6 +24,8 @@ import { loadDocumentEditor } from '@/server/admin/site/editor'
 import { listOfficeStories, publishStory, readStory, saveStory } from '@/server/admin/site/stories'
 import { db } from '@/server/db/client'
 import { categories, products, staff } from '@/server/db/schema'
+import { getDocument } from '@/server/site'
+import { shopLink } from '@/server/standing-collections'
 import { publishEverything } from './site-everything'
 
 /*
@@ -30,6 +35,8 @@ import { publishEverything } from './site-everything'
  */
 
 // The pages are drawn without a browser, so nothing is mounted for a link or a button to move.
+// Next's own wait for the request, which there is none of here (the sitemap).
+vi.mock('next/server', async (original) => ({ ...(await original<object>()), connection: async () => {} }))
 vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {} }) }))
 
 const OWNER = { ADMIN_EMAIL: 'owner@example.in', ADMIN_PASSWORD: 'a-long-first-password-2026', ADMIN_NAME: 'Asha Rao' }
@@ -97,6 +104,18 @@ describe('before the first product', () => {
       expect(page).toContain('Need help finding an item?')
       expect(page).not.toContain('Shop by category')
     }
+  })
+
+  it('the Fabrics page says there are none, introduces nothing and leads on; no search engine is sent to it', async () => {
+    const { intro, closing } = await getDocument('fabrics.index')
+    const page = await words(FabricsPage as Page)
+    expect(page).toContain('No fabrics available There are currently no fabrics available. Please check back soon, or explore our collections.')
+    expect(page).toContain((await shopLink('men')).label)
+    for (const said of [intro, plainText(closing!)]) expect(page).not.toContain(said)
+    expect(await fabricsMetadata()).toMatchObject({ robots: { index: false } })
+    const urls = (await sitemap()).map((entry) => new URL(entry.url).pathname)
+    expect(urls).toEqual(expect.arrayContaining(['/', '/journal', '/help/delivery']))
+    expect(urls.filter((path) => /^\/(fabrics|men)/.test(path))).toEqual([])
   })
 })
 

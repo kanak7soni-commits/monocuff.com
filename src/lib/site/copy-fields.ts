@@ -8,6 +8,7 @@ import type { Block, OneSideWording } from '@/content/types'
 import type { CollectionsDocument, FabricsIndexDocument, HomeDocument, HomeMakingBand, HomeSection, HomeServicesBand, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyField } from './copy-checks'
 import type { AnnouncementSettings, AnnouncementWords, MenusSettings, StoreSettings } from './settings'
+import { hiddenIn } from './while-shown'
 import { WORDING_PARTS, wordingText, type WordingSettings } from './wording'
 
 type Photo = { src: string; width?: number; height?: number; alt: string }
@@ -65,7 +66,7 @@ export function blockFields(blocks: readonly Block[], prefix: string): CopyField
           ...block.head.map((cell, i): CopyField => ({ path: `${at}.head.${i}`, text: cell, kind: 'text' })),
           // A plain row's cells are at rows.<r>.<c>; a row with a condition's at rows.<r>.cells.<c>.
           ...block.rows.flatMap((row, r) =>
-            (Array.isArray(row) ? row : row.cells).map((cell, c): CopyField => ({ path: Array.isArray(row) ? `${at}.rows.${r}.${c}` : `${at}.rows.${r}.cells.${c}`, text: cell, kind: 'text', links: true })),
+            (Array.isArray(row) ? row : row.cells).map((cell, c): CopyField => ({ path: Array.isArray(row) ? `${at}.rows.${r}.${c}` : `${at}.rows.${r}.cells.${c}`, text: cell, kind: 'text', links: 'typed' })),
           ),
         ]
       case 'dl':
@@ -136,27 +137,33 @@ export function storyFields(story: StoryDocument): CopyField[] {
 }
 
 export function journalIndexFields(index: JournalIndexDocument): CopyField[] {
-  return [
+  return fieldsShown(index, [
     { path: 'title', text: index.title, kind: 'text' },
     { path: 'description', text: index.description, kind: 'meta' },
     { path: 'intro', text: index.intro, kind: 'text' },
     ...(index.kinds ?? []).map((kind, i): CopyField => ({ path: `kinds.${i}`, text: kind, kind: 'text' })),
-  ]
+  ])
 }
 
 export function fabricsIndexFields(index: FabricsIndexDocument): CopyField[] {
-  return [
+  return fieldsShown(index, [
     { path: 'title', text: index.title, kind: 'text' },
     { path: 'description', text: index.description, kind: 'meta' },
     { path: 'intro', text: index.intro, kind: 'text' },
     ...(index.closing ? [{ path: 'closing', text: index.closing, kind: 'text', links: true } as const] : []),
-  ]
+  ])
 }
 
 const linkFields = (link: { label: string; href: string }, path: string): CopyField[] => [
   { path: `${path}.label`, text: link.label, kind: 'text' },
   { path: `${path}.href`, text: link.href, kind: 'href' },
 ]
+
+/** The fields of what a document shows: what it hides is checked once it is shown again. */
+function fieldsShown(document: object, fields: readonly CopyField[]): CopyField[] {
+  const hidden = hiddenIn(document)
+  return fields.filter((field) => !hidden(field.path))
+}
 
 /** A line that may be left empty, checked when it is written. */
 const written = (path: string, text: string | undefined): CopyField[] => (text ? [{ path, text, kind: 'text' }] : [])
@@ -173,10 +180,8 @@ function categoryPictureFields(feature: HomeDocument['categoryFeature']): CopyFi
 }
 
 export function homeFields(home: HomeDocument): CopyField[] {
-  // What is hidden is not on the page: its words, links and picks are checked once it is shown again.
-  const shown = (type: HomeSection['type']) => !home.sections?.some((section) => section.type === type && !section.shown)
   const oneSideLinks = (['women', 'men'] as const).flatMap((side) => (home.secondaryOneSide?.[side] ? linkFields(home.secondaryOneSide[side]!, `secondaryOneSide.${side}`) : []))
-  return [
+  return fieldsShown(home, [
     ...photoFields(home.hero, 'hero'),
     // One description, the first photograph's, serves both.
     { path: 'phoneHero.src', text: home.phoneHero.src, kind: 'photo', photo: { width: home.phoneHero.width, height: home.phoneHero.height } },
@@ -190,14 +195,14 @@ export function homeFields(home: HomeDocument): CopyField[] {
     ...oneSideLinks,
     ...home.look.map((slug, i): CopyField => ({ path: `look.${i}`, text: slug, kind: 'product' })),
     ...Object.entries(home.words ?? {}).flatMap(([key, text]) => written(`words.${key}`, text)),
-    ...(home.newIn?.shown === false ? [] : (home.newIn?.picks ?? [])).map((slug, i): CopyField => ({ path: `newIn.picks.${i}`, text: slug, kind: 'product' })),
-    ...(shown('categories') ? categoryPictureFields(home.categoryFeature) : []),
-    ...(home.making && shown('making') ? makingFields(home.making) : []),
-    ...(home.services && shown('services') ? servicesFields(home.services) : []),
+    ...(home.newIn?.picks ?? []).map((slug, i): CopyField => ({ path: `newIn.picks.${i}`, text: slug, kind: 'product' })),
+    ...categoryPictureFields(home.categoryFeature),
+    ...(home.making ? makingFields(home.making) : []),
+    ...(home.services ? servicesFields(home.services) : []),
     // The journal section's stories must be on the journal.
-    ...(shown('journal') ? home.journal : []).map((slug, i): CopyField => ({ path: `journal.${i}`, text: slug, kind: 'story' })),
-    ...(home.sections ?? []).flatMap((section, i) => (section.shown ? sectionFields(section, `sections.${i}`) : [])),
-  ]
+    ...home.journal.map((slug, i): CopyField => ({ path: `journal.${i}`, text: slug, kind: 'story' })),
+    ...(home.sections ?? []).flatMap((section, i) => sectionFields(section, `sections.${i}`)),
+  ])
 }
 
 /** The words, links, photograph and picks of a section staff added; the shop's own sections hold none in the list. */
@@ -242,8 +247,8 @@ function servicesFields(band: HomeServicesBand): CopyField[] {
       { path: `services.rows.${i}.text`, text: row.text, kind: 'text' },
       ...(row.href ? [{ path: `services.rows.${i}.href`, text: row.href, kind: 'href' as const }] : []),
     ]),
-    // Hidden, its fields are not on the screen to be put right: checked once it is shown again.
-    ...(band.assistance.shown ? [...written('services.assistance.text', band.assistance.text), ...written('services.assistance.whatsappLink', band.assistance.whatsappLink)] : []),
+    ...written('services.assistance.text', band.assistance.text),
+    ...written('services.assistance.whatsappLink', band.assistance.whatsappLink),
   ]
 }
 
@@ -253,15 +258,14 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
     { path: `${path}.before`, text: value.before, kind: 'text' },
     { path: `${path}.after`, text: value.after, kind: 'text' },
   ]
-  return [
+  return fieldsShown(collections, [
     ...Object.entries(collections.introductions).map(([key, text]): CopyField => ({ path: `introductions.${key}`, text, kind: 'text', links: true })),
     ...Object.entries(collections.search ?? {}).flatMap(([key, search]): CopyField[] => [
       { path: `search.${key}.title`, text: search.title ?? '', kind: 'text' },
       { path: `search.${key}.description`, text: search.description ?? '', kind: 'meta' },
     ]),
     ...Object.entries(collections.pictures ?? {}).flatMap(([key, picture]) => photoFields(picture, `pictures.${key}`)),
-    // Hidden, a row is not checked until it is shown again.
-    ...collections.lookRows.flatMap((row, i): CopyField[] => row.shown === false ? [] : [
+    ...collections.lookRows.flatMap((row, i): CopyField[] => [
       { path: `lookRows.${i}.eyebrow`, text: row.eyebrow, kind: 'text' },
       { path: `lookRows.${i}.title`, text: row.title, kind: 'text' },
       { path: `lookRows.${i}.caption`, text: row.caption, kind: 'text' },
@@ -280,7 +284,7 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
           { path: 'empty.sale', text: empty.sale, kind: 'text' as const },
         ]
       : []),
-  ]
+  ])
 }
 
 /** The store's words for search engines: the home page's title and description. */
@@ -293,15 +297,14 @@ export function storeFields(store: StoreSettings): CopyField[] {
   ]
 }
 
-/** The words of the usual announcement and of the one for certain days; none of one that is off, when nothing about it is checked. */
+/** The words of the usual announcement and of the one for certain days; none of one that is off. */
 export function announcementFields(announcement: AnnouncementSettings): CopyField[] {
   const words = ({ text, shortText, link }: AnnouncementWords, at: string): CopyField[] => [
     { path: `${at}text`, text, kind: 'text' },
     { path: `${at}shortText`, text: shortText, kind: 'text' },
     ...linkFields(link, `${at}link`),
   ]
-  const { on, days } = announcement
-  return [...(on ? words(announcement, '') : []), ...(days.on ? words(days, 'days.') : [])]
+  return fieldsShown(announcement, [...words(announcement, ''), ...words(announcement.days, 'days.')])
 }
 
 /** The standard wording's words and links. A text of a sentence or more may hold a link (customer care's telephone on the error page). */
@@ -318,7 +321,7 @@ export function wordingFields(words: WordingSettings): CopyField[] {
 
 export function menusFields(menus: MenusSettings): CopyField[] {
   const list = (items: readonly { label: string; href: string }[], path: string) => items.flatMap((item, i) => linkFields(item, `${path}.${i}`))
-  return [
+  return fieldsShown(menus, [
     ...list(menus.nav.women, 'nav.women'),
     ...list(menus.nav.men, 'nav.men'),
     ...menus.nav.men.flatMap(({ panel }, i): CopyField[] => {
@@ -337,5 +340,5 @@ export function menusFields(menus: MenusSettings): CopyField[] {
     ]),
     { path: 'footer.acceptedPaymentsSentence', text: menus.footer.acceptedPaymentsSentence, kind: 'text' },
     { path: 'footer.regionLine', text: menus.footer.regionLine, kind: 'text' },
-  ]
+  ])
 }

@@ -143,6 +143,10 @@ describe('pageMetadata', () => {
     expect(m.twitter).toMatchObject({ card: 'summary_large_image' })
     expect(m.robots).toBeUndefined()
   })
+  it('gives a description on one line, whatever lines it was typed in', () => {
+    const m = pageMetadata({ title: 'Oxford', description: 'Woven in Ahmedabad.\r\nSoft from the first wash.', path: '/fabrics/oxford', store: STORE })
+    for (const part of [m, m.openGraph, m.twitter]) expect(part?.description).toBe('Woven in Ahmedabad. Soft from the first wash.')
+  })
   it('uses the page photograph when given', () => {
     const m = pageMetadata({
       title: 'The Oxford Shirt in Oxford cotton',

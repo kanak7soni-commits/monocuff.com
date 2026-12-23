@@ -11,8 +11,9 @@ import type { Side } from '@/theme/store'
 
 /**
  * /sitemap.xml: the pages worth indexing. Answered at request time, so its addresses are
- * those of the running shop and not of the build; the catalogue reads are cached ('use cache'). Empty categories are left out until they have something in them. Dates are given
- * only where the content records them (journal stories, legal pages).
+ * those of the running shop and not of the build; the catalogue reads are cached ('use cache'). An
+ * empty category and the Fabrics page without a fabric are left out until they have something in them.
+ * Dates are given only where the content records them (journal stories, legal pages).
  *
  * If the category read fails, the error is logged and that side's navigation links stand in for
  * its categories: a sitemap with every page linked from the menu is better than none.
@@ -24,10 +25,10 @@ import type { Side } from '@/theme/store'
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection()
   const [scope, changes] = await Promise.all([getShopScope(), getSidesChanges()])
-  const [categoriesBySide, productSlugs, fabrics, stories, pages, settings, standing, fabricsIndex, journal] = await Promise.all([
+  const [categoriesBySide, productSlugs, fabrics, stories, pages, settings, standing, journal] = await Promise.all([
     Promise.all(scope.open.map(async (side) => ({ side, categories: await categoriesOf(side, scope) }))),
     getProductSlugs(scope),
-    // Each fabric's own page, as /fabrics lists them (a fabric hidden with a side is left out).
+    // Each fabric's own page, as /fabrics lists them (none while the Fabrics section is hidden).
     getFabrics(scope),
     // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
     listStories(),
@@ -35,7 +36,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // The menus, which stand in for the categories when they cannot be read.
     getSettings(),
     getStandingCollections(),
-    getDocument('fabrics.index'),
     getDocument('journal.index'),
   ])
   const nav = settings.menus.nav
@@ -65,10 +65,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   for (const slug of [...productSlugs].sort()) add(`/products/${slug}`)
 
-  if (fabricsIndex.shown) {
-    add('/fabrics')
-    for (const fabric of fabrics) add(`/fabrics/${fabric.slug}`)
-  }
+  if (fabrics.length) add('/fabrics')
+  for (const fabric of fabrics) add(`/fabrics/${fabric.slug}`)
   if (journal.shown) add('/journal')
   for (const story of stories) add(story.href, { lastModified: story.date })
 

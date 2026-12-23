@@ -76,7 +76,7 @@
   display: flex;
   gap: 4px;
   align-items: center;
-  color: var(--thread-text);
+  color: var(--negative);
   font-size: var(--fs-small);
 }
 

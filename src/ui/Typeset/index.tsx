@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { keepUnits } from '@/lib/typeset'
 
 /** "T-shirt", "T-shirts", "T-Shirt" (a browser may otherwise end a line after the hyphen), and amounts: "₹999", "₹1,48,000". */
@@ -8,11 +8,22 @@ const SET_APART = /\bT-shirts?\b|₹ ?\d+(?:,\d+)*(?:\.\d+)?/gi
  * The owner's words as the shop sets them: "The Heavyweight T-Shirt" breaks before "T-Shirt" and
  * never inside it, a number stays with its unit ("30 °C", "10 am"), and an amount is always in the
  * shop face, on one line, whatever face the words around it are in (DESIGN.md §5.2), so a title or
- * a heading can say "Shirts from ₹699". The words themselves do not change, so search, copying and
- * screen readers get them as written.
+ * a heading can say "Shirts from ₹699". A line break in a text of several lines (an address, opening
+ * hours) is one here too. The words themselves do not change, so search, copying and screen readers
+ * get them as written.
  */
 export function Typeset({ text }: { text: string }) {
-  const words = keepUnits(text)
+  const lines = keepUnits(text).split(/\r\n?|\n/)
+  if (lines.length === 1) return setLine(lines[0]!)
+  return lines.map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? <br /> : null}
+      {setLine(line)}
+    </Fragment>
+  ))
+}
+
+function setLine(words: string): ReactNode {
   const parts: ReactNode[] = []
   let from = 0
   for (const match of words.matchAll(SET_APART)) {

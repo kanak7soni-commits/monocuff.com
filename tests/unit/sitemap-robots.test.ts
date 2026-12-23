@@ -12,7 +12,7 @@ const categories = {
 const catalog = vi.hoisted(() => ({
   getCategories: vi.fn(),
   getProductSlugs: vi.fn(async () => ['the-oxford-shirt', 'the-linen-shirt']),
-  // The fabrics shown (getFabrics leaves out one hidden with a side).
+  // The fabrics shown (getFabrics leaves out a hidden one, and every one while their section is hidden).
   getFabrics: vi.fn(async () => [{ slug: 'oxford-cotton' }, { slug: 'cotton-linen' }]),
 }))
 // Next's own wait for the request, which there is none of here.
@@ -61,9 +61,9 @@ afterEach(() => vi.unstubAllEnvs())
 const BASE = 'https://www.stitchford.com'
 
 describe('sitemap', () => {
-  it('leaves out Sale while nothing is on sale, the fabrics while their section is hidden, and any filtered view', async () => {
+  it('leaves out Sale while nothing is on sale, the Fabrics page while no fabric is shown, and any filtered view', async () => {
     listing.getListingItems.mockImplementation(async (_side, _kind, slug) => (slug === 'sale' ? [] : [{ id: 1 }]))
-    site.getDocument.mockResolvedValueOnce({ shown: false })
+    catalog.getFabrics.mockResolvedValueOnce([])
     const urls = (await sitemap()).map((e) => e.url)
     expect(urls).toContain(`${BASE}/men/new-in`)
     expect(urls).not.toContain(`${BASE}/men/sale`)

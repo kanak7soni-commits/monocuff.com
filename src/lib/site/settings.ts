@@ -23,6 +23,7 @@ import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBL
 import { linkKind } from './link-kind'
 import { SHOP_MODES, STANDARD_HEADING } from './shop-status'
 import { SOCIAL_SERVICES, type SocialService } from './social'
+import { whileShown, withHidden } from './while-shown'
 import { wordingSettingsSchema } from './wording'
 import { phoneNumber, telHref, tollFree, whatsappHref } from './telephone'
 
@@ -795,11 +796,11 @@ export const statusSettingsSchema = z.object({
 /** The words of an announcement: for computers, for phones, and the link that goes with them. */
 const announcementWords = {
   /** From 768 px, with the link after it. */
-  text: optionalLine('the full text', 140),
+  text: whileShown(optionalLine('the full text', 140)),
   /** Phones: one line, which is itself the link. Empty: the full text. */
-  shortText: optionalLine('the short text for phones', 60),
+  shortText: whileShown(optionalLine('the short text for phones', 60)),
   /** Both parts, or neither: then the line has no link. */
-  link: z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300).transform(tidyHref) }).default({ label: '', href: '' }),
+  link: whileShown(z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300).transform(tidyHref) })).default({ label: '', href: '' }),
 }
 export type AnnouncementWords = z.output<z.ZodObject<typeof announcementWords>>
 
@@ -819,7 +820,10 @@ function announcementNow(value: unknown): unknown {
 }
 
 export const announcementSettingsSchema = z.preprocess(
-  announcementNow,
+  (value) => {
+    const now = announcementNow(value)
+    return withHidden(now, (now as { on?: unknown } | null)?.on === false ? Object.keys(announcementWords) : [])
+  },
   z
     .object({
       /** The usual announcement, shown above the header on every page; off hides it, and its words are not checked. */
@@ -828,16 +832,16 @@ export const announcementSettingsSchema = z.preprocess(
       /** Shown above the header of checkout too, without its link: whichever of the two is on the shop. */
       checkout: z.boolean().default(false),
       /** The announcement for certain days: it takes the place of the usual one from its first day to the end of its last (Indian time). */
-      days: z
-        .object({
+      days: whileShown(
+        z.object({
           on: z.boolean({ error: 'Choose whether there is an announcement for certain days.' }),
           ...announcementWords,
           /** Null: from now. */
           from: z.union([z.literal('').transform(() => null), isoDateSchema], DAY_PROBLEM).nullish().transform((value) => value ?? null),
           /** Needed to save one. One stored before it was has only its first day (null here), and is shown from then on. */
           until: z.union([z.literal(''), isoDateSchema], DAY_PROBLEM).nullish(),
-        })
-        .default({ on: false, ...NO_WORDS, from: null, until: null }),
+        }),
+      ).default({ on: false, ...NO_WORDS, from: null, until: null }),
     })
     .superRefine((value, ctx) => {
       const problem = (path: string[], message: string) => ctx.addIssue({ code: 'custom', path, message })
@@ -894,15 +898,21 @@ export const menuPanelSchema = z.discriminatedUnion(
 )
 export type MenuPanel = z.output<typeof menuPanelSchema>
 
-export const navItemSchema = menuLink(32)
-  .extend({
-    /** The Sale item, in the sale colour. */
-    emphasis: z.literal('sale').optional(),
-    /** Left out: a link to a category opens the automatic panel, any other link none. */
-    panel: menuPanelSchema.optional(),
-  })
-  // The phone menu always left the journal out of its first list before links could say where they show.
-  .transform((item) => (item.show === undefined && item.href === '/journal' ? { ...item, show: 'computers' as const } : item))
+export const navItemSchema = whileShown(
+  z.preprocess(
+    // The panel opens on computers only.
+    (item) => withHidden(item, (item as { show?: unknown } | null)?.show === 'phones' ? ['panel'] : []),
+    menuLink(32)
+      .extend({
+        /** The Sale item, in the sale colour. */
+        emphasis: z.literal('sale').optional(),
+        /** Left out: a link to a category opens the automatic panel, any other link none. */
+        panel: whileShown(menuPanelSchema).optional(),
+      })
+      // The phone menu always left the journal out of its first list before links could say where they show.
+      .transform((item) => (item.show === undefined && item.href === '/journal' ? { ...item, show: 'computers' as const } : item)),
+  ),
+)
 export type SiteNavItem = z.output<typeof navItemSchema>
 
 const navList = <Link extends z.ZodType>(what: string, link: Link, max: number) =>
@@ -943,7 +953,7 @@ export const menusSettingsSchema = z.object({
     men: navList('the menu', navItemSchema, 12),
   }),
   /** The phone menu's links under the categories. */
-  menuLinks: z.array(menuLink(48)).max(10, 'Keep the phone menu to 10 links.'),
+  menuLinks: z.array(whileShown(menuLink(48))).max(10, 'Keep the phone menu to 10 links.'),
   /** The number of items beside each category in the menu's panels, the phone menu and search. */
   itemCounts: z.boolean({ error: 'Choose whether the number of items is shown.' }).default(true),
   /** Offered in the search dialog and when a search finds nothing. */
@@ -953,20 +963,22 @@ export const menusSettingsSchema = z.object({
   /** The store's pages on social media, in order: named icons in the footer and the phone menu, and `sameAs` for search engines. */
   social: z.array(socialSchema).max(6, 'Add up to 6 social media pages.').default([]),
   footer: z.object({
-    newsletter: z
-      .object({
-        /** Offered in the footer, at checkout and in accounts. Off keeps the words and the list of subscribers. */
-        on: z.boolean({ error: 'Choose whether the newsletter is offered.' }).default(true),
-        title: optionalLine('the newsletter heading', 48),
-        text: optionalLine('the newsletter text', 120),
-      })
-      .superRefine((value, ctx) => {
-        if (!value.on) return
-        if (!value.title) ctx.addIssue({ code: 'custom', path: ['title'], message: 'Enter the newsletter heading.' })
-        if (!value.text) ctx.addIssue({ code: 'custom', path: ['text'], message: 'Enter the newsletter text.' })
-      }),
+    newsletter: whileShown(
+      z
+        .object({
+          /** Offered in the footer, at checkout and in accounts. Off keeps the words and the list of subscribers. */
+          on: z.boolean({ error: 'Choose whether the newsletter is offered.' }).default(true),
+          title: optionalLine('the newsletter heading', 48),
+          text: optionalLine('the newsletter text', 120),
+        })
+        .superRefine((value, ctx) => {
+          if (!value.on) return
+          if (!value.title) ctx.addIssue({ code: 'custom', path: ['title'], message: 'Enter the newsletter heading.' })
+          if (!value.text) ctx.addIssue({ code: 'custom', path: ['text'], message: 'Enter the newsletter text.' })
+        }),
+    ),
     columns: z
-      .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', menuLink(48), 10) }))
+      .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', whileShown(menuLink(48)), 10) }))
       .min(1, 'Add at least one footer column.')
       .max(FOOTER_COLUMNS_MAX, `Add up to ${FOOTER_COLUMNS_MAX} footer columns.`),
     /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking. */

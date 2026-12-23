@@ -85,6 +85,10 @@ describe('a hand-picked collection', () => {
     expect(errorsOf(await act(addCollectionAction, EDIT)).slug).toContain('already a page')
     expect(errorsOf(await act(addCategoryAction, { name: 'Office', slug: 'office-edit' })).slug).toContain('already a page')
     expect(errorsOf(await act(addCollectionAction, { ...EDIT, name: '', slug: 'other' })).name).toBeTruthy()
+    // The form has no Add link: a link in the introduction is typed.
+    expect(errorsOf(await act(addCollectionAction, { ...EDIT, slug: 'other', introduction: 'See [our size guide](size guide).' })).introduction).toBe(
+      '“[our size guide](size guide)” is not recognised as a link. Write a link as [words](address), with no spaces in the address.',
+    )
     expect(await act(addCollectionAction, { ...EDIT, slug: 'other' }, 'assistant')).toMatchObject({ ok: false })
   })
 

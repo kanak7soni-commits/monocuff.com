@@ -14,6 +14,7 @@ import { normaliseShownWhen, SHOP_STATES } from '@/lib/sides'
 import { ADDRESS_PART, addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose, SEARCH_TITLE_MAX } from './fields'
 import { ADDED_SECTIONS_MAX, BUILT_IN_SECTIONS, chalkProblem, HOME_WORDS, isAddedSection, JOURNAL_BAND_SIZE, type HomeWord } from './home'
 import { servicesAsRows } from './home-defaults'
+import { hiddenHomeParts, whileShown, withHidden } from './while-shown'
 
 /* ───────────────────────── What the shop sells (spec/SIDES.md §12) ───────────────────────── */
 
@@ -324,32 +325,38 @@ export function storyDocumentOf(story: JournalStory): StoryDocument {
   return document as StoryDocument
 }
 
-export const journalIndexSchema = z.object({
-  title: line('the title', 60),
-  description: line('the description for search engines', 300, { min: 50 }),
-  intro: line('the introduction', 200),
-  /** Off, the journal and its stories leave the shop with every link to them. */
-  shown: z.boolean().default(true),
-  /** The kinds a story may be, in the order the editor offers them. */
-  kinds: z
-    .array(storyCategorySchema)
-    .min(1, 'Add at least one category.')
-    .max(8, 'Add up to 8 categories.')
-    .superRefine(onlyOnce('This category is already in the list.'))
-    .default([...JOURNAL_CATEGORIES]),
-})
+/** The Journal page (/journal): its words, checked while the journal is shown, and the kinds of story. */
+export const journalIndexSchema = z.preprocess(
+  (index) => withHidden(index, (index as { shown?: unknown } | null)?.shown === false ? ['title', 'description', 'intro'] : []),
+  z.object({
+    title: whileShown(line('the title', 60)),
+    description: whileShown(line('the description for search engines', 300, { min: 50 })),
+    intro: whileShown(line('the introduction', 200)),
+    /** Off, the journal and its stories leave the shop with every link to them. */
+    shown: z.boolean().default(true),
+    /** The kinds a story may be, in the order the editor offers them. */
+    kinds: z
+      .array(storyCategorySchema)
+      .min(1, 'Add at least one category.')
+      .max(8, 'Add up to 8 categories.')
+      .superRefine(onlyOnce('This category is already in the list.'))
+      .default([...JOURNAL_CATEGORIES]),
+  }),
+)
 export type JournalIndexDocument = z.output<typeof journalIndexSchema>
 
 /** The Fabrics page (/fabrics): its words, and whether the shop has a Fabrics section at all. */
-export const fabricsIndexSchema = z.object({
-  /** False takes the section off the shop: its page, every fabric's, their links and the home page's fabric band. */
-  shown: z.boolean(),
-  title: line('the title', 60),
-  description: line('the description for search engines', 300, { min: 50 }),
-  intro: line('the introduction', 200),
-  /** Under the fabrics; a line that links to a page not on the shop waits until it is. */
-  closing: optionalProse('the closing line', 300),
-})
+export const fabricsIndexSchema = whileShown(
+  z.object({
+    /** False takes the section off the shop: its page, every fabric's, their links and the home page's fabric band. */
+    shown: z.boolean(),
+    title: line('the title', 60),
+    description: line('the description for search engines', 300, { min: 50 }),
+    intro: line('the introduction', 200),
+    /** Under the fabrics; a line that links to a page not on the shop waits until it is. */
+    closing: optionalProse('the closing line', 300),
+  }),
+)
 export type FabricsIndexDocument = z.output<typeof fabricsIndexSchema>
 
 /* ───────────────────────── The home page ───────────────────────── */
@@ -420,11 +427,13 @@ const servicesSchema = z.preprocess(
     .object({
       title: line('the title', 40),
       rows: z.array(serviceRowSchema).max(SERVICE_ROWS_MAX, 'Add up to four services.'),
-      assistance: z.object({
-        shown: z.boolean(),
-        text: prose('the text', 240, { min: 0 }),
-        whatsappLink: line('the WhatsApp link text', 48, { min: 0 }),
-      }),
+      assistance: whileShown(
+        z.object({
+          shown: z.boolean(),
+          text: prose('the text', 240, { min: 0 }),
+          whatsappLink: line('the WhatsApp link text', 48, { min: 0 }),
+        }),
+      ),
     })
     .superRefine((services, ctx) => {
       if (!services.rows.length && !services.assistance.shown) ctx.addIssue({ code: 'custom', path: ['rows'], message: 'Add a service, or show size assistance. To hide the section, turn off Show.' })
@@ -453,9 +462,7 @@ const homeWordsSchema = z.object(
   Object.fromEntries(
     Object.keys(HOME_WORDS).map((key) => [
       key,
-      line('the text', 40, { min: 0 })
-        .optional()
-        .transform((value) => value || undefined),
+      whileShown(line('the text', 40, { min: 0 }).transform((value) => value || undefined)).optional(),
     ]),
   ) as unknown as Record<HomeWord, z.ZodOptional<z.ZodString>>,
 )
@@ -514,7 +521,7 @@ const itemsSectionSchema = z
   })
 export type HomeItemsSection = z.output<typeof itemsSectionSchema>
 
-const homeSectionSchema = z.discriminatedUnion('type', [builtInSectionSchema, wordsSectionSchema, itemsSectionSchema])
+const homeSectionSchema = whileShown(z.discriminatedUnion('type', [builtInSectionSchema, wordsSectionSchema, itemsSectionSchema]))
 export type HomeSection = z.output<typeof homeSectionSchema>
 
 /**
@@ -531,7 +538,7 @@ export type HomeSection = z.output<typeof homeSectionSchema>
  * for search engines are the store's (Settings, Store details): a value stored with them still parses
  * (the keys are dropped) and is saved again without them.
  */
-export const homeDocumentSchema = z
+const homePageSchema = z
   .object({
     /** The photograph beside the headline from 768 px. */
     hero: framedPhotoSchema,
@@ -562,13 +569,13 @@ export const homeDocumentSchema = z
     /** The page's own headings and links, in the owner's words. */
     words: homeWordsSchema.optional(),
     /** New in, the rest of the first screen: whether it shows, the products chosen (none: the newest) and how many (three). */
-    newIn: z
-      .object({
+    newIn: whileShown(
+      z.object({
         shown: z.boolean(),
         picks: shirts(6).optional(),
         count: z.union([z.literal(3), z.literal(6)], { error: 'Choose how many products to show.' }).optional(),
-      })
-      .optional(),
+      }),
+    ).optional(),
     /** The sections below the first screen, in order: the shop's own and up to 8 added ones. */
     sections: z
       .array(homeSectionSchema)
@@ -582,31 +589,35 @@ export const homeDocumentSchema = z
       })
       .optional(),
     /** The picture beside Shop by category. */
-    categoryFeature: categoryFeatureSchema,
+    categoryFeature: whileShown(categoryFeatureSchema),
     /** Shop by category: whether each category's number of items shows, and the categories left out here (still in the shop). */
-    categoryList: z.object({ counts: z.boolean(), leftOut: z.array(addressPart('the category')).max(100) }).optional(),
+    categoryList: whileShown(z.object({ counts: z.boolean(), leftOut: z.array(addressPart('the category')).max(100) })).optional(),
     /**
      * The featured fabric (its address, a fabric of Catalogue, Fabrics): its swatch, words and facts are
      * the catalogue's. Left out, or with no product on sale in it, the section shows the first fabric
      * that has one.
      */
-    fabric: addressPart('the fabric').optional(),
+    fabric: whileShown(addressPart('the fabric')).optional(),
     /** Why choose us. */
-    making: makingSchema.optional(),
+    making: whileShown(makingSchema).optional(),
     /** Services. */
-    services: servicesSchema.optional(),
+    services: whileShown(servicesSchema).optional(),
     /** How many journal stories show, the main one included. */
-    journalCount: z.number({ error: 'Choose how many stories to show.' }).int().min(1).max(JOURNAL_BAND_SIZE).optional(),
+    journalCount: whileShown(z.number({ error: 'Choose how many stories to show.' }).int().min(1).max(JOURNAL_BAND_SIZE)).optional(),
     /** The journal stories shown (their addresses), in order; none: the newest. */
-    journal: z
-      .array(addressPart('the story'))
-      .max(4, 'Choose up to 4 stories.')
-      .superRefine(onlyOnce('This story is already in the list.')),
+    journal: whileShown(
+      z
+        .array(addressPart('the story'))
+        .max(4, 'Choose up to 4 stories.')
+        .superRefine(onlyOnce('This story is already in the list.')),
+    ),
   })
   .superRefine((home, ctx) => {
     const problem = chalkProblem(home.headline.text, home.headline.chalk)
     if (problem) ctx.addIssue({ code: 'custom', path: ['headline', 'chalk'], message: problem })
   })
+/** The home page's schema, with what it hides left unfinished (every part of `hiddenHomeParts` is a `whileShown` above). */
+export const homeDocumentSchema = z.preprocess((home) => withHidden(home, hiddenHomeParts(home)), homePageSchema)
 export type HomeDocument = z.output<typeof homeDocumentSchema>
 
 /* ───────────────────────── Collections ───────────────────────── */
@@ -617,21 +628,23 @@ export const collectionKeySchema = z
   .trim()
   .regex(/^(women|men)\/[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Choose a collection.')
 
-export const lookRowSchema = z.object({
-  side: z.enum(['women', 'men']),
-  /** The collection that shows it (a category's address, new-in or sale). */
-  slug: addressPart('the collection'),
-  eyebrow: line('the label above the title', 40),
-  title: line('the title', 60),
-  caption: line('the caption', 160),
-  productSlugs: shirts(4).refine((list) => list.length > 0, 'Choose at least one product.'),
-  /** Its crop: the row's frame is 3:2. */
-  image: framedPhotoSchema,
-  /** False keeps the row's words and leaves it out of the shop. */
-  shown: z.boolean().optional(),
-  /** The row of products it follows; left out, the first. */
-  after: z.union([z.literal(1), z.literal(2), z.literal(3)], { error: 'Choose where the section is shown.' }).optional(),
-})
+export const lookRowSchema = whileShown(
+  z.object({
+    side: z.enum(['women', 'men']),
+    /** The collection that shows it (a category's address, new-in or sale). */
+    slug: addressPart('the collection'),
+    eyebrow: line('the label above the title', 40),
+    title: line('the title', 60),
+    caption: line('the caption', 160),
+    productSlugs: shirts(4).refine((list) => list.length > 0, 'Choose at least one product.'),
+    /** Its crop: the row's frame is 3:2. */
+    image: framedPhotoSchema,
+    /** False keeps the row's words and leaves it out of the shop. */
+    shown: z.boolean().optional(),
+    /** The row of products it follows; left out, the first. */
+    after: z.union([z.literal(1), z.literal(2), z.literal(3)], { error: 'Choose where the section is shown.' }).optional(),
+  }),
+)
 
 const emptySentenceSchema = z.object({
   before: line('the text before the category name', 60),

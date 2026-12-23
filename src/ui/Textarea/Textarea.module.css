@@ -36,16 +36,6 @@
   cursor: not-allowed;
 }
 
-.counter {
-  display: block;
-  justify-self: end;
-  font-size: var(--fs-small);
-  line-height: 1.45;
-  color: var(--ink-muted);
-  white-space: nowrap;
-  text-align: right;
-}
-
 @media (min-width: 768px) {
   .textarea {
     font-size: var(--fs-body);

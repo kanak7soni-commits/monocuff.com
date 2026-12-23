@@ -108,9 +108,10 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /**
  * A stored document, page or story with every link and choice of a moved address following it: a
  * link's address, the links inside words, and a product, collection, story or fabric chosen by its
- * address. What follows the address (a heading link, a search) stays. The value itself when it holds none.
+ * address. What follows the address (a heading link, a search) stays, and so does the old address in a
+ * text that `stays` (./within-checks.ts), by its path. The value itself when it holds none.
  */
-export function withAddressesMoved<T>(value: T, moves: readonly AddressMove[]): T {
+export function withAddressesMoved<T>(value: T, moves: readonly AddressMove[], stays: (path: string) => boolean = () => false): T {
   const changes = moves
     .filter((move) => move.from !== move.to)
     .map(({ from, to }) => {
@@ -129,7 +130,7 @@ export function withAddressesMoved<T>(value: T, moves: readonly AddressMove[]): 
       if (change.named && now === change.named.from && change.named.fields.test(at)) now = change.named.to
       now = now.replace(change.whole, () => change.to).replace(change.inline, (_, open: string) => `${open}${change.to}`)
     }
-    return now
+    return now !== stored && stays(at) ? stored : now
   }
   const walk = (item: unknown, at: string): unknown => {
     if (typeof item === 'string') return text(at, item)

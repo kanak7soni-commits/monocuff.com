@@ -82,7 +82,7 @@
 }
 
 .noteWarning {
-  color: var(--thread-text);
+  color: var(--negative);
 }
 
 /* "Pages that use this value": a quiet disclosure under the field, its links opening the editors. */
@@ -243,7 +243,7 @@
   gap: var(--s-1);
   align-items: flex-start;
   margin-top: var(--s-1);
-  color: var(--thread-text);
+  color: var(--negative);
   font-size: var(--fs-small);
 }
 

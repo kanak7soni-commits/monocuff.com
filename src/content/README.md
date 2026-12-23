@@ -3,7 +3,7 @@
 All customer-facing copy for the help, legal and house pages and the journal, and the store's own words on the home and collection pages, as typed data. There are no components or routes here. Pages render it using the shared UI. Another store replaces this folder's words; facts such as the name, contacts, policies and navigation come from `src/theme/store.ts`.
 
 **These files are the store's starting content.** The office now manages the site's words
-(src/server/site/README.md): a fresh database is loaded with what is here, and any value missing
+(src/server/site/README.md): a fresh database is loaded with what is here, and any part missing
 or failing its checks falls back to it. Edit these files to reskin a store before its first
 deployment; afterwards, use the office. A correction made here reaches a live shop with its next
 deployment wherever nobody has saved that part in the office (src/server/site/follow.ts). Each file builds its words from a facts object `f`
@@ -96,7 +96,7 @@ Every page has `title` (the H1, and the document title before " | Stitchford"), 
 | `product` | The product card for that catalogue slug, with "Shop the Oxford Shirt" (full-scope link). |
 | `sizeChart` | `{ chart: 'shirts'; unit?: 'cm' \| 'in' }`: the shirt chart as a table, drawn by `ContentPage` from the live size charts (Catalogue, Size guide; `getSizeCharts()`). |
 
-**Inline links.** Every text field can contain `[label](href)`, and nothing else is markup. Use `parseInline(text)` to get text and link runs. Render site paths (`isSitePath(href)`) with `<Link>`, and `https:`, `tel:` and `mailto:` links with `<a>` (`https:` links open in the same tab). Use `plainText(text)` wherever markup cannot go: meta tags, structured data, `aria-label`.
+**Inline links.** Every text field can contain `[label](href)`, `**bold**` and `_italic_`, and nothing else is markup. An address has no spaces, and round brackets only in pairs: `linkWritten(label, href)` writes any address so. Use `parseInline(text)` to get text and link runs. Render site paths (`isSitePath(href)`) with `<Link>`, and `https:`, `tel:` and `mailto:` links with `<a>` (`https:` links open in the same tab). Use `plainText(text)` wherever markup cannot go: meta tags, structured data, `aria-label`. A line break in a text is one on the page (`<Typeset>`), so the starting texts hold none.
 
 **Amounts.** Titles, headings, quotes and all journal text are set in the house face (Albert Sans), where amounts never go (DESIGN.md §5.2; the test enforces this). Amounts appear only in paragraphs, lists, tables, notes and `dl`s on help, legal and house pages, which are set in the interface face. They are already formatted with `formatINR`.
 

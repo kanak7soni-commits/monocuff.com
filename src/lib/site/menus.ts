@@ -26,9 +26,11 @@ export function menusKeeping(menus: MenusSettings, keep: (link: { href: string }
   }
 }
 
-/** The menus as the shop reads them: without the links kept hidden. */
+/** The menus as the shop reads them: without the links kept hidden, or the words of a newsletter that is not offered. */
 export function menusOnShop(menus: MenusSettings): MenusSettings {
-  return menusKeeping(menus, (link) => link.show !== 'hidden')
+  const shown = menusKeeping(menus, (link) => link.show !== 'hidden')
+  const { newsletter } = shown.footer
+  return newsletter.on ? shown : { ...shown, footer: { ...shown.footer, newsletter: { on: false, title: '', text: '' } } }
 }
 
 /**

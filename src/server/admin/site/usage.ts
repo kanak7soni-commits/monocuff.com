@@ -63,9 +63,10 @@ async function scanSite(): Promise<Scanned[]> {
   ]
 }
 
-/** What staff call the documents, pages and stories that a change across the site altered (./rewrite.ts), and where each is opened. */
-export async function placesOf(changed: readonly { kind: string; ref: string }[]): Promise<Place[]> {
-  return (await scanSite()).filter(({ owner }) => changed.some((one) => one.kind === owner.kind && one.ref === owner.ref)).map((item) => item.place)
+/** What staff call the documents, pages and stories that a change across the site altered or left as they were (./rewrite.ts), and where each is opened. */
+export async function placesOf(items: readonly { kind: string; ref: string }[]): Promise<Place[]> {
+  if (!items.length) return []
+  return (await scanSite()).filter(({ owner }) => items.some((one) => one.kind === owner.kind && one.ref === owner.ref)).map((item) => item.place)
 }
 
 /** The site addresses a string links to: itself when it is an address, else its [label](address) links. */

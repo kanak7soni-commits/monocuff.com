@@ -244,7 +244,7 @@ export function BookReturnForm({ number, lines, reasons, terms, refundable, pick
                     {(p) => <TextInput {...p} name="carrier" maxLength={60} autoComplete="off" />}
                   </Field>
                   <Field id={`${id}-awb`} label="AWB" optional error={e.awb}>
-                    {(p) => <TextInput {...p} name="awb" maxLength={40} autoComplete="off" />}
+                    {(p) => <TextInput {...p} name="awb" maxLength={40} autoComplete="off" spellCheck={false} />}
                   </Field>
                 </div>
               ) : null}

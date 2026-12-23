@@ -19,6 +19,9 @@ describe('the account a refund is paid to', () => {
     expect(problems(refundAccountFields, { method: 'upi', upiId: 'meera' })).toEqual({ upiId: 'Enter the customer’s UPI ID, for example name@okicici.' })
     expect(Object.keys(problems(ownRefundAccountFields, { method: 'bank', accountName: 'M', accountNumber: '1234', ifsc: 'HDFC123' }))).toEqual(['accountName', 'accountNumber', 'ifsc'])
     expect(problems(ownRefundAccountFields, { method: 'cash' })).toHaveProperty('method')
+    // However long what was pasted is.
+    expect(problems(ownRefundAccountFields, { method: 'upi', upiId: `${'m'.repeat(400)}@okicici` })).toEqual({ upiId: 'Enter your UPI ID, for example name@okicici.' })
+    expect(problems(ownRefundAccountFields, { method: 'bank', accountName: 'm'.repeat(121), accountNumber: '123456789012', ifsc: 'HDFC0000123' })).toEqual({ accountName: 'Use 120 characters or fewer.' })
     expect(accountProblems('upi', { upiId: '9820041873@ybl' }, 'your')).toEqual({})
   })
 

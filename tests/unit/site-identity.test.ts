@@ -225,10 +225,18 @@ describe('the words while WhatsApp is not offered', () => {
 
   it('turns a chat inside a sentence into a call, and leaves out any other sentence about WhatsApp', () => {
     expect(textWithoutWhatsapp('If you are unsure, [chat with us on WhatsApp](https://wa.me/91) and our team will help you.', CALL)).toBe(`If you are unsure, [call us](${CALL}) and our team will help you.`)
+    // An address is read to its end, round brackets in it included.
+    expect(textWithoutWhatsapp('If you are unsure, [chat with us on WhatsApp](https://wa.me/91?text=Size%20(collar)) and our team will help you.', CALL)).toBe(`If you are unsure, [call us](${CALL}) and our team will help you.`)
+    expect(textWithoutWhatsapp('Ask at our shop, [on the map](https://example.com/map_(Mumbai)) or on [WhatsApp](https://wa.me/91?text=Size%20(collar)).', CALL)).toBe('Ask at our shop or [on the map](https://example.com/map_(Mumbai)).')
     expect(textWithoutWhatsapp('We cut every shirt in Mumbai. Our WhatsApp is open on Sundays. Delivery is free.', CALL)).toBe('We cut every shirt in Mumbai. Delivery is free.')
     expect(textWithoutWhatsapp('WhatsApp chats open in WhatsApp.', CALL)).toBe('')
     expect(textWithoutWhatsapp('Messages: what you tell us by phone, and the messages you send us on WhatsApp or by email.', CALL)).toBe('Messages: what you tell us by phone, and the messages you send us by email.')
     expect(textWithoutWhatsapp('Every collar is sewn by hand.', CALL)).toBe('Every collar is sewn by hand.')
+  })
+
+  it('leaves out one line of several without the others', () => {
+    expect(textWithoutWhatsapp('Monday to Saturday, 10 am to 7 pm\nWhatsApp: +91 98200 00418\nEmail: care@stitchford.com', CALL)).toBe('Monday to Saturday, 10 am to 7 pm\nEmail: care@stitchford.com')
+    expect(textWithoutWhatsapp('We reply within a day.\r\n\r\nMessage us on WhatsApp.\r\nSunday: closed', CALL)).toBe('We reply within a day.\r\nSunday: closed')
   })
 
   it('takes out menu links, contact rows, questions and table rows about it, and empties a button', () => {

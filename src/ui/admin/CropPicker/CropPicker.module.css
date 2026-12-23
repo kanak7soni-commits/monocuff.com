@@ -128,7 +128,7 @@ fieldset[disabled] .area {
 }
 
 .error {
-  color: var(--thread-text);
+  color: var(--negative);
   font-size: var(--fs-small);
 }
 

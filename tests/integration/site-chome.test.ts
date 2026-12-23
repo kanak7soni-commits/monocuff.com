@@ -393,6 +393,38 @@ describe('Site, Home page: its sections', () => {
     expect((await picks()).sections.map((s) => s.type)).toEqual(['journal', 'categories', 'making'])
   })
 
+  it('may be unfinished while they are hidden: the rest is published, the shop draws none of them, and they are asked for once they are shown', async () => {
+    const start = startingDocument('home.men')
+    const added = [
+      { ...words, shown: false, heading: '', text: 'Our festive hours are {{hoours}}.', primary: { label: 'Shop now', href: '' }, photo: { src: '', alt: '' } },
+      { ...row, shown: false, heading: '', products: [] },
+    ]
+    const own = ['categories', 'making', 'journal'].map((type) => ({ type, shown: false }))
+    const page = {
+      ...start,
+      headline: { text: 'Shirts for the festive season', chalk: 'festive' },
+      sections: [...added, ...own],
+      categoryFeature: { slug: '', show: 'photo', photo: { src: '', alt: '' } },
+      making: { title: '', facts: [{ title: '', text: '' }], beside: 'photo' },
+      journal: ['no-such-story'],
+    }
+    const v = await versionOf('home.men')
+    expect(await save('manager', 'home.men', page, v, 'publish')).toMatchObject({ ok: true })
+    expect((await getDocument('home.men')).headline.text).toBe('Shirts for the festive season')
+    expect((await picks()).sections.map((s) => s.type)).toEqual(['fabric', 'services'])
+    // The editor opens with them as they were written, and the lists of what is used where still read the page.
+    const { value } = (await loadHomeEditor('men')).document
+    expect(value.sections?.slice(0, page.sections.length)).toEqual(page.sections)
+    expect(value.making).toEqual(page.making)
+    expect((await photographUsage()).get(start.hero.src)?.map((place) => place.label)).toContain('Home page')
+    const shown = await save('manager', 'home.men', { ...page, sections: page.sections.map((section) => ({ ...section, shown: true })) }, v + 1, 'publish')
+    expect(shown).toMatchObject({
+      ok: false,
+      fieldErrors: { 'sections.0.heading': 'Enter the heading.', 'sections.1.products': 'Choose 3 to 6 products.', 'categoryFeature.photo.src': 'Choose a photograph.', 'making.title': 'Enter the title.' },
+    })
+    expect(await versionOf('home.men')).toBe(v + 1)
+  })
+
   it('leave out a link to somewhere not shown, and draw the rest of the words', async () => {
     await publishSections([{ ...words, primary: { label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, secondary: { label: 'Size guide', href: '/help/size-guide' } }])
     await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-linen-shirt'))

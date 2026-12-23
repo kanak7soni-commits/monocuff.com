@@ -463,7 +463,7 @@ export async function restorePage(actor: Actor, id: number, revisionId: number, 
   if (!current) return refused(GONE_MESSAGE)
   const newer = await conflictFor(db, current, version)
   if (newer) return newer
-  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false }, current.published)
+  const verdict = await check(await withAddressesNow(pageDocumentSchema, revision.snapshot), { publish: false }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)

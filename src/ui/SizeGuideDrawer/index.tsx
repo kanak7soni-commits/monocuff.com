@@ -251,7 +251,11 @@ export function SizeGuideDrawer({
 
           {fitNote || model_ ? (
             <div className={styles.notes}>
-              {fitNote ? <p>{noteInUnit(fitNote, table?.measured === false ? 'cm' : unit)}</p> : null}
+              {fitNote ? (
+                <p>
+                  <Typeset text={noteInUnit(fitNote, table?.measured === false ? 'cm' : unit)} />
+                </p>
+              ) : null}
               {model_ ? <p className={styles.muted}>{model_}</p> : null}
             </div>
           ) : null}

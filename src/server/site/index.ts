@@ -33,7 +33,7 @@ import { readPageDates, readPublishedPages, readPublishedStories, readStoredDocu
  * The site's content as the shop reads it (CONTENT.md, Principle 3): cached with 'use cache' and
  * tagged, so pages that use it stay in the static shell, and every change made in the office
  * expires the right tags at once (src/server/admin/site). Values are what is published, checked
- * against their schemas (a bad value falls back to the starting content, ./stored.ts), with their
+ * against their schemas (what fails in one falls back to the starting content, ./stored.ts), with their
  * facts ({{returnDays}}) filled in from the live settings, and WhatsApp and doorstep pickup left out
  * while they are not offered (src/lib/site/facts.ts wordsOnShop).
  *

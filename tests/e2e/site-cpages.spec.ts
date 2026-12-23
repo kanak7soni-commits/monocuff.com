@@ -3,12 +3,14 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
-import { linkTo } from './office'
+import { anotherAddress, linkTo } from './office'
 import sharp from 'sharp'
 
 /*
  * Site, Pages and Site, Journal in the browser, at 1440 px (desktop) and 390 px (phone), on a
- * production build: a help page added and published opens on the shop at once (200), is linked from
+ * production build: a text longer than its field is taken whole, and refused when the page is
+ * published; Add link writes any address so that it is read back whole, and words that only look like
+ * a link are pointed out; a help page added and published opens on the shop at once (200), is linked from
  * the footer through Menus and footer, cannot be taken off the shop while linked, and once unlinked
  * is taken off (404 at once) and removed; a journal story written with an uploaded photograph and a
  * product, previewed as a draft, published onto the journal and its own page, then removed; the
@@ -116,6 +118,47 @@ function section(page: Page, place: number | 'last'): Locator {
   return place === 'last' ? rows.last() : rows.nth(place - 1)
 }
 
+test('a text longer than its field is taken whole and counted, and the page is not published with it', async ({ page }) => {
+  await signIn(page, 'manager', '/admin/site/pages/new')
+  await page.getByLabel('Title', { exact: true }).fill('Shirt care')
+  await page.getByLabel('Description for search engines', { exact: true }).fill('How to wash, dry and iron a cotton or linen shirt so that it keeps its size and colour, and what the symbols on its label mean.')
+  const text = section(page, 1).getByLabel('Text', { exact: true })
+  const pasted = 'We make shirts in linen and cotton, cut and finished with care. '.repeat(40).trim()
+  await text.fill(pasted)
+  await expect(text).toHaveValue(pasted)
+  await expect(section(page, 1).getByText('2,559 of 1,500 characters: 1,059 too many.')).toBeVisible()
+  await expectNoOverflow(page)
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(section(page, 1).getByRole('alert')).toHaveText('Keep the paragraph to 1,500 characters.')
+  await expect(text).toBeFocused()
+  await expect(page).toHaveURL(/\/admin\/site\/pages\/new$/)
+})
+
+test('a link is added to an address with round brackets, and words that only look like a link are pointed out', async ({ page }) => {
+  await signIn(page, 'manager', '/admin/site/pages/new')
+  const text = section(page, 1).getByLabel('Text', { exact: true })
+  const add = async (words: string, address: string) => {
+    await section(page, 1).getByRole('button', { name: 'Add link' }).click()
+    const panel = section(page, 1).getByRole('group', { name: 'Add link' })
+    await panel.getByLabel('Link text').fill(words)
+    await (await anotherAddress(page, panel)).fill(address)
+    await panel.getByRole('button', { name: 'Insert link' }).click()
+    await expect(panel).toHaveCount(0)
+  }
+  await text.fill('Read about')
+  await add('Madras cotton', 'https://en.wikipedia.org/wiki/Madras_(cloth)')
+  await expect(text).toHaveValue('Read about [Madras cotton](https://en.wikipedia.org/wiki/Madras_(cloth))')
+  // Brackets that are not in pairs would end the address early.
+  await add('and linen', 'https://example.com/linen_(1')
+  await expect(text).toHaveValue('Read about [Madras cotton](https://en.wikipedia.org/wiki/Madras_(cloth)) [and linen](https://example.com/linen_%281)')
+  await expect(section(page, 1).getByText('Shown as: Read about Madras cotton and linen', { exact: true })).toBeVisible()
+  await expect(section(page, 1).getByText('Correct before publishing:')).toHaveCount(0)
+
+  await text.fill('Read about [our fabrics](our fabrics).')
+  await expect(section(page, 1).getByText('Text: “[our fabrics](our fabrics)” is not recognised as a link. Please remove it and use Add link.')).toBeVisible()
+  await expectNoOverflow(page)
+})
+
 test('a help page: added and published, opened on the shop, linked from the footer, taken off the shop, and removed once unlinked', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
   const slug = `shirt-care-${testInfo.project.name}`
@@ -141,7 +184,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
 
   // The blank page's first section: an empty paragraph, open and ready for its words.
   await expect(section(page, 1).getByRole('button', { name: /^Paragraph Empty/ })).toHaveAttribute('aria-expanded', 'true')
-  await section(page, 1).getByLabel('Text', { exact: true }).fill('At 30 °C with similar colours. [Read the size guide](/help/size-guide) to see how each shirt is measured.')
+  await section(page, 1).getByLabel('Text', { exact: true }).fill('At 30 °C with similar colours.\n[Read the size guide](/help/size-guide) to see how each shirt is measured.')
   await expectNoOverflow(page)
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(toast(page, `Page ${href} added and published.`)).toBeVisible()
@@ -156,6 +199,8 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await expect(shop.getByRole('heading', { level: 1, name: 'Shirt care' })).toBeVisible()
   await expect(shop.getByText(`Return any shirt unworn within ${days} days of delivery.`)).toBeVisible()
   await expect(shop.locator('#main').getByRole('link', { name: 'Read the size guide' })).toHaveAttribute('href', '/help/size-guide')
+  // In the lines it was typed in.
+  await expect(shop.locator('#main p').filter({ hasText: 'Read the size guide' })).toHaveText(/similar colours\.\nRead the size guide/, { useInnerText: true })
 
   // Linked from the footer's first column, chosen by its name in Menus and footer.
   await page.goto('/admin/site/menus')

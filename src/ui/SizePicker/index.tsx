@@ -8,6 +8,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import { Icon } from '@/ui/Icon'
 import { NotifyMe } from '@/ui/NotifyMe'
 import { useShopChoices } from '@/ui/ShopChoices'
+import { Typeset } from '@/ui/Typeset'
 import styles from './SizePicker.module.css'
 
 export interface SizeOption {
@@ -168,7 +169,11 @@ export function SizePicker({
 
       <div className={styles.lines}>
         {line ? <span className={styles.line}>{line}</span> : null}
-        {fitNote ? <span>{fitNote}</span> : null}
+        {fitNote ? (
+          <span>
+            <Typeset text={fitNote} />
+          </span>
+        ) : null}
       </div>
 
       {notify && chosen && chosen.stock <= 0 ? (
