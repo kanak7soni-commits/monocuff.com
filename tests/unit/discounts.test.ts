@@ -290,7 +290,7 @@ describe('the one discount an order gets', () => {
   it('is the code when it saves more', () => {
     const decision = decide([line(1, 999)], [ANY_TWO], { code: 'WELCOME10', standing: standing(WELCOME) }, NOW)
     expect(decision.applied).toMatchObject({ kind: 'code', code: 'WELCOME10', amount: rupees(100) })
-    expect(decision.code).toEqual({ code: 'WELCOME10', applied: true, refused: false, message: null })
+    expect(decision.code).toEqual({ code: 'WELCOME10', applied: true, refused: false, message: '10% off your first order, up to ₹200.' })
   })
   it('keeps the code for another order when both save the same', () => {
     const flat = terms({ id: 9, kind: 'code', code: 'FLAT399', goods: 'items', categoryIds: [], rule: { type: 'amount', amount: rupees(399) }, minimumGoods: rupees(999) })
@@ -385,17 +385,18 @@ describe('a discount for paying online', () => {
     expect(decide(PAIR, [ANY_TWO, twenty], null, NOW).applied?.id).toBe(3)
     expect(decide(PAIR, [ANY_TWO, twenty], null, NOW, { inCash: true }).applied?.id).toBe(1)
   })
-  it('says a code’s condition while it applies, and why it does not with cash on delivery', () => {
+  it('says that a code is for paying online while it applies, and why it does not with cash on delivery', () => {
     const entered = { code: 'ONLINE5', standing: standing({ ...ONLINE, kind: 'code', code: 'ONLINE5' }) }
-    expect(decide(PAIR, [], entered, NOW).code).toEqual({ code: 'ONLINE5', applied: true, refused: false, message: 'This code applies only when you pay online.' })
+    expect(decide(PAIR, [], entered, NOW).code).toEqual({ code: 'ONLINE5', applied: true, refused: false, message: '5% off your order when you pay online.' })
     expect(decide(PAIR, [], entered, NOW, { inCash: true }).code).toEqual({ code: 'ONLINE5', applied: false, refused: false, message: 'ONLINE5 applies only when you pay online, so it is not included with cash on delivery.' })
   })
-  it('says until when a code is valid and how often it can be used, once it is entered and applies', () => {
+  it('says what a code gives and to whom, until when it is valid and how often it can be used, once it is entered and applies', () => {
     const message = (discount: Partial<Discount>, limits: Partial<CodeStanding>) => decide([line(1, 999)], [], { code: 'WELCOME10', standing: standing({ ...WELCOME, ...discount }, limits) }, NOW).code?.message
-    expect(message({}, {})).toBeNull()
-    expect(message({}, { customerLimit: 1 })).toBe('One use per customer.')
-    expect(message({ endsAt: AFTER_THE_26TH }, { customerLimit: 1 })).toBe('Valid until Saturday 26 December. One use per customer.')
-    expect(message({ endsAt: AFTER_THE_26TH, onlineOnly: true }, {})).toBe('This code applies only when you pay online. Valid until Saturday 26 December.')
+    const welcome = '10% off your first order, up to ₹200'
+    expect(message({}, {})).toBe(`${welcome}.`)
+    expect(message({}, { customerLimit: 1 })).toBe(`${welcome}. One use per customer.`)
+    expect(message({ endsAt: AFTER_THE_26TH }, { customerLimit: 1 })).toBe(`${welcome}. Valid until Saturday 26 December. One use per customer.`)
+    expect(message({ endsAt: AFTER_THE_26TH, onlineOnly: true }, {})).toBe(`${welcome}, when you pay online. Valid until Saturday 26 December.`)
   })
   it('is told at checkout as cash on delivery leaves it out', () => {
     const told = (over: Partial<Discount>) => leftOutInCash(decide(PAIR, [{ ...ONLINE, ...over }], null, NOW).applied)

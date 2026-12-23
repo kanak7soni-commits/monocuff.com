@@ -157,7 +157,7 @@ describe('the bag', () => {
   it('takes a code however it is typed, keeps it, and gives it up when asked', async () => {
     await addToBag((await item('the-oxford-shirt')).id)
     const entered = await enterCodeAction(' welcome 10 ')
-    expect(entered.ok && entered.cart.code).toEqual({ code: 'WELCOME10', applied: true, refused: false, message: 'One use per customer.' })
+    expect(entered.ok && entered.cart.code).toEqual({ code: 'WELCOME10', applied: true, refused: false, message: '10% off your first order, up to ₹200. One use per customer.' })
     const cart = await getCart()
     expect(cart.discount).toMatchObject({ code: 'WELCOME10', amount: Math.ceil((await item('the-oxford-shirt')).price / 1000) * 100 })
     // Two shirts: the offer saves more, and the bag says so; the code stays for the next order.
@@ -254,6 +254,31 @@ describe('an order', () => {
     expect((await getCart()).code).toMatchObject({ code: 'WELCOME10', applied: true })
     await applyPaymentOutcome(placed.paymentId!, { kind: 'captured' })
     expect(await getCart()).toMatchObject({ lines: [], code: null })
+  })
+
+  it('leaves the bag with the items it was ordered with; one entered meanwhile stays with the items added', async () => {
+    await newCode({ code: 'FORLATER', percent: '20' })
+    const [oxford, linen] = [await item('the-oxford-shirt'), await item('the-linen-shirt')]
+    /** Ordered by net banking with WELCOME10; then `meanwhile`, and the payment arrives. */
+    const afterPayment = (meanwhile: () => Promise<unknown>) =>
+      asBrowser(newBrowser(), async () => {
+        await addToBag(oxford.id)
+        await enterCodeAction('WELCOME10')
+        const placed = await placeOrder(checkout(newMobile(), { payment: { method: 'netbanking', bank: 'HDFC Bank' } }))
+        if (!placed.ok) throw new Error(placed.message)
+        await meanwhile()
+        await applyPaymentOutcome(placed.paymentId!, { kind: 'captured' })
+        const { lines, code } = await getCart()
+        return { items: lines.map((l) => l.productSlug), code: code && { code: code.code, applied: code.applied } }
+      })
+    expect(
+      await afterPayment(async () => {
+        await addToBag(linen.id)
+        expect(await enterCodeAction('FORLATER')).toMatchObject({ ok: true })
+      }),
+    ).toEqual({ items: ['the-linen-shirt'], code: { code: 'FORLATER', applied: true } })
+    expect(await afterPayment(() => addToBag(linen.id))).toEqual({ items: ['the-linen-shirt'], code: null })
+    expect(await afterPayment(() => enterCodeAction('FORLATER'))).toEqual({ items: [], code: null })
   })
 
   it('is not for a customer who has ordered before, known by their mobile number at checkout', async () => {

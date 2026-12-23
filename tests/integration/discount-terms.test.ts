@@ -127,7 +127,7 @@ describe('a code shown in the shop', () => {
     const asks = 'This code applies to orders of ₹1,999 or more. Add items worth ₹1,000 to use it.'
     expect(await enterCodeAction('FESTIVE15')).toMatchObject({ ok: true, cart: { code: { code: 'FESTIVE15', applied: false, refused: true, message: asks }, codes: [] } })
     await addToBag(oxford.id, 2)
-    expect(await getCart()).toMatchObject({ code: { code: 'FESTIVE15', applied: true, message: null }, codes: [] })
+    expect(await getCart()).toMatchObject({ code: { code: 'FESTIVE15', applied: true, message: '15% off orders of ₹1,999 or more.' }, codes: [] })
     await removeCodeAction()
     expect(await inBag()).toEqual(['FESTIVE15'])
 
@@ -160,10 +160,10 @@ describe('a code shown in the shop', () => {
     // The page keeps the room of both lines until the code is read.
     expect(await getProductOffers(oxford.productId)).toEqual({ offers: [], codeLines: 2 })
     expect((await getCart()).codes).toEqual([told])
-    expect(await enterCodeAction('DIWALI15')).toMatchObject({ ok: true, cart: { code: { applied: true, message: told.conditions } } })
+    expect(await enterCodeAction('DIWALI15')).toMatchObject({ ok: true, cart: { code: { applied: true, message: `15% off your order. ${told.conditions}` } } })
 
     expect(await change(id, { endTime: '18:00', customerLimit: '3' })).toMatchObject({ ok: true })
-    expect((await getCart()).code).toMatchObject({ applied: true, message: `Valid until ${formatDate(lastDay)} at 6 pm. Up to 3 uses per customer.` })
+    expect((await getCart()).code).toMatchObject({ applied: true, message: `15% off your order. Valid until ${formatDate(lastDay)} at 6 pm. Up to 3 uses per customer.` })
   })
 
   it('is told only to customers who can use it: not once it is used up, nor a first-order code to one who has ordered', async () => {
@@ -401,7 +401,7 @@ describe('online payment only', () => {
     await add({ code: 'PAYNOW10', onlineOnly: true })
     const linen = await item('the-linen-shirt')
     await addToBag(linen.id)
-    expect(await enterCodeAction('PAYNOW10')).toMatchObject({ ok: true, cart: { code: { applied: true, message: 'This code applies only when you pay online.' } } })
+    expect(await enterCodeAction('PAYNOW10')).toMatchObject({ ok: true, cart: { code: { applied: true, message: '10% off your order when you pay online.' } } })
     const who = contact()
     const placed = await placeOrder(checkout(who, UPI))
     if (!placed.ok) throw new Error(placed.message)

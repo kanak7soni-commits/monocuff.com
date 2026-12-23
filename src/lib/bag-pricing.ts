@@ -101,25 +101,46 @@ const wholeRupees = (amount: Paise): Paise => Math.ceil(amount / rupees(1)) * ru
  * How much more really brings free delivery, from the `short` that the goods lack now. A discount is
  * worked out again with what is added: at 10% off, a bag ₹99 short needs ₹110 more. So the bag is priced
  * with one more item of that price, both one the discounts cover as they do the dearest item there and
- * one they do not, and the least whole rupees are found that deliver either of them free. 0, and the bag
- * says nothing, when nothing near it would.
+ * one they do not, and the least whole rupees are found from which on either of them is delivered free.
+ * 0, and the bag says nothing, when nothing near it would be.
  */
 function enoughForFree(short: Paise, lines: readonly BagPricingLine[], choices: DiscountChoices, rules: Rules, options: Options): Paise {
+  const least = wholeRupees(short)
+  const discounts = choices.entered?.standing ? [...choices.offers, choices.entered.standing.discount] : choices.offers
+  if (!discounts.length) return least
   const dearest = lines.reduce((top, line) => (line.unitPrice > top.unitPrice ? line : top))
   const either = [dearest, { ...dearest, productId: -1, categoryId: -1, onSale: true }]
   const isFree = (price: Paise) => either.every((item) => priceBag([...lines, { ...item, key: -1, unitPrice: price, quantity: 1 }], choices, rules, options).totals.deliveryFee === 0)
-  let enough = wholeRupees(short)
-  if (isFree(enough)) return enough
-  let less = enough
-  for (let doubled = 0; !isFree(enough); doubled++) {
-    if (doubled === 3) return 0
-    less = enough
-    enough *= 2
+
+  /** The least that is delivered free, not less than `from`; null when nothing up to eight times as much is. */
+  function leastFrom(from: Paise): Paise | null {
+    if (isFree(from)) return from
+    let less = from
+    let enough = from * 2
+    while (!isFree(enough)) {
+      if (enough >= from * 8) return null
+      less = enough
+      enough *= 2
+    }
+    while (enough - less > rupees(1)) {
+      const middle = wholeRupees((less + enough) / 2)
+      if (isFree(middle)) enough = middle
+      else less = middle
+    }
+    return enough
   }
-  while (enough - less > rupees(1)) {
-    const middle = wholeRupees((less + enough) / 2)
-    if (isFree(middle)) enough = middle
-    else less = middle
+
+  let enough = leastFrom(least)
+  if (enough === null) return 0
+  // With more in the bag another discount may take over, and the goods come to less than free delivery asks for
+  // again: ₹500 off from the order value just reached, or a percentage once it saves more than the delivery costs.
+  const goods = lines.reduce((total, line) => total + line.unitPrice * line.quantity, 0)
+  const later = discounts.map((discount) => wholeRupees(discount.minimumGoods - goods))
+  for (let price = Math.max(enough, rupees(25)); price < Math.max(enough * 8, rupees(3_000)); price *= 1.08) later.push(wholeRupees(price))
+  for (const price of later.sort((a, b) => a - b)) {
+    if (price <= enough || isFree(price)) continue
+    enough = leastFrom(price)
+    if (enough === null) return 0
   }
   return enough
 }

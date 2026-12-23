@@ -84,6 +84,45 @@ describe('a bag priced', () => {
   })
 })
 
+describe('the amount that brings free delivery', () => {
+  it('does so with any item of that price or more, whatever discounts are running', () => {
+    let seed = 11
+    const random = (below: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648
+      return Math.floor((seed / 2_147_483_648) * below)
+    }
+    const rule = (): Discount['rule'] =>
+      (
+        [
+          { type: 'percent', percent: 5 + random(30), cap: null },
+          { type: 'percent', percent: 5 + random(30), cap: rupees(100 + random(300)) },
+          { type: 'amount', amount: rupees(50 * (1 + random(12))) },
+          { type: 'bundle', quantity: 2, price: rupees(900 + random(1_000)) },
+          { type: 'multibuy', quantity: 2 + random(2), percent: 10 + random(10) },
+          { type: 'getfree', buy: 1 + random(2), free: 1 },
+          { type: 'delivery' },
+        ] as const
+      )[random(7)]!
+    const any = (id: number) => offer(id, rule(), { minimumGoods: random(2) ? rupees(100 * (3 + random(20))) : 0, includesSale: random(2) === 0, categoryIds: random(3) ? [] : [1] })
+    let told = 0
+    for (let round = 0; round < 400; round++) {
+      const lines = Array.from({ length: 1 + random(3) }, (_, i) => ({ ...shirt(i + 1, 199 + 50 * random(18), 1 + random(2)), categoryId: 1 + random(2), onSale: random(5) === 0 }))
+      const given = choices(Array.from({ length: random(3) }, (_, i) => any(i + 1)), random(2) ? code('CODE', any(9)) : null)
+      const more = bagFigures(lines, { ...given, shown: [] }, STARTING_RULES, { now: NOW }).totals.freeDeliveryShortfall
+      if (!more) continue
+      told++
+      const dearest = lines.reduce((top, line) => (line.unitPrice > top.unitPrice ? line : top))
+      for (let price = more; price < more + rupees(2_500); price += rupees(61)) {
+        for (const item of [dearest, { ...dearest, productId: -1, categoryId: -1, onSale: true }]) {
+          const { deliveryFee } = priceBag([...lines, { ...item, key: 99, unitPrice: price, quantity: 1 }], given, STARTING_RULES, { now: NOW }).totals
+          expect(deliveryFee, JSON.stringify({ lines, given, more, price })).toBe(0)
+        }
+      }
+    }
+    expect(told).toBeGreaterThan(80)
+  })
+})
+
 describe('what the bag says', () => {
   const figures = (lines: BagPricingLine[], given: Partial<DiscountChoices & { shown: CodeStanding[] }>, rules: ShopRules = STARTING_RULES, options = {}) =>
     bagFigures(lines, { offers: [], entered: null, shown: [], ...given }, rules, { now: NOW, ...options })
@@ -100,7 +139,7 @@ describe('what the bag says', () => {
   it('says until when the offer it holds is valid; a code says so itself', () => {
     const until = { endsAt: new Date('2026-12-27T00:00:00+05:30') }
     expect(figures([shirt(1, 1_199)], { offers: [percent(1, 10, until)] })).toMatchObject({ discount: { label: '10% off your order', ends: 'Offer valid until Saturday 26 December.' }, code: null })
-    expect(figures([shirt(1, 1_199)], { entered: { code: 'TEN', standing: code('TEN', percent(1, 10, until)) } })).toMatchObject({ discount: { label: 'Code TEN', ends: null }, code: { applied: true, message: 'Valid until Saturday 26 December.' } })
+    expect(figures([shirt(1, 1_199)], { entered: { code: 'TEN', standing: code('TEN', percent(1, 10, until)) } })).toMatchObject({ discount: { label: 'Code TEN', ends: null }, code: { applied: true, message: '10% off your order. Valid until Saturday 26 December.' } })
   })
 
   it('tells the nearer way to free delivery: the offer’s, or the shop’s own', () => {
@@ -128,8 +167,15 @@ describe('what the bag says', () => {
     // The third shirt of three is free while it is the lowest priced: ₹199 more would bring nothing.
     const third = { offers: [offer(4, { type: 'getfree', buy: 2, free: 1 })] }
     expect(more([shirt(1, 400), shirt(2, 400)], third)).toBe(rupees(599))
-    // An item of ₹5 is not given free, for that would bring the delivery fee back.
-    expect(more([shirt(1, 500), shirt(2, 494)], third)).toBe(rupees(5))
+    // ₹5 would bring it, but no item of ₹80 to ₹498 does: that one is the free one. From ₹499 every one does.
+    expect(deliveredWith([shirt(1, 500), shirt(2, 494)], 5, third)).toBe(true)
+    expect(deliveredWith([shirt(1, 500), shirt(2, 494)], 498, third)).toBe(false)
+    expect(more([shirt(1, 500), shirt(2, 494)], third)).toBe(rupees(499))
+    // ₹300 more brings it, and the next shirt brings ₹500 off with it, which takes it away again: ₹800 always brings it.
+    const fiveHundred = { entered: { code: 'FIVE', standing: code('FIVE', offer(6, { type: 'amount', amount: rupees(500) }, { minimumGoods: rupees(1_000) })) } }
+    expect(deliveredWith([shirt(1, 699)], 300, fiveHundred)).toBe(true)
+    expect(deliveredWith([shirt(1, 699)], 699, fiveHundred)).toBe(false)
+    expect(more([shirt(1, 699)], fiveHundred)).toBe(rupees(800))
     // With a small fee it is, and nothing near ₹25 brings free delivery: the bag does not speak of it.
     expect(figures([shirt(1, 487), shirt(2, 487)], third, { ...STARTING_RULES, standardFee: rupees(20) }).totals).toMatchObject({ deliveryFee: rupees(20), freeDeliveryShortfall: 0 })
     // Never part of a rupee.

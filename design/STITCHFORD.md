@@ -513,7 +513,8 @@ category's page off and keep its products on sale, move them to another category
   sentence, and an unpaid order moved to cash on delivery is priced again without it.
 - **Its end and its limit for each customer are told**, as the terms promise, wherever a discount is told
   before it is used: under it on the product page and among the codes in the bag, and once a code is
-  entered and applies ("Valid until Saturday 26 December. One use per customer."). An end within a day
+  entered and applies, after what it gives ("10% off your first order, up to ₹200. Valid until Saturday
+  26 December. One use per customer."). An end within a day
   says its time. While an offer applies, its end is under the total. Messages, the order and the invoice
   keep the short label.
 

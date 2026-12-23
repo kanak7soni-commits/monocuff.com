@@ -490,7 +490,7 @@ export interface CodeOutcome {
   applied: boolean
   /** It cannot be used for what is in the bag, or by this customer (`message` says why); false when it applies, when another discount saves more, and when only the delivery or payment chosen leaves it out. */
   refused: boolean
-  /** Why it takes nothing off, why something else applies, or its conditions; null when there is nothing to say. */
+  /** What it gives, with its conditions, or why it takes nothing off; null for an empty bag. */
   message: string | null
 }
 
@@ -560,8 +560,9 @@ export function decide(
   if (problem || !standing) return { applied: offer, code: { code, applied: false, refused: true, message: problem ?? UNKNOWN_CODE } }
   const own = applied(standing.discount, lines, terms)
   if (own && own.saves > (offer?.saves ?? 0)) {
-    const conditions = together(own.onlineOnly ? 'This code applies only when you pay online.' : null, discountConditions({ ...standing.discount, customerLimit: standing.customerLimit }, now))
-    return { applied: own, code: { code, applied: true, refused: false, message: conditions } }
+    // Said in full, for a code the customer was given somewhere else: "10% off your first order, up to ₹200. One use per customer."
+    const message = together(`${own.label}.`, discountConditions({ ...standing.discount, customerLimit: standing.customerLimit }, now))
+    return { applied: own, code: { code, applied: true, refused: false, message } }
   }
   // An empty bag: the code is kept and says nothing until there is something to take it off.
   const message = lines.length ? notUsed(code, own, standing.discount, offer, goodsValue(lines), terms) : null

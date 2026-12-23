@@ -636,7 +636,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       if (viewer.userId) await tx.update(users).set({ marketingEmailConsentAt: joined }).where(and(eq(users.id, viewer.userId), eq(users.email, input.email)))
     }
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
-    if (isCod) await takeOrdered(cart.id!, cart.lines, tx)
+    if (isCod) await takeOrdered(cart.id!, { lines: cart.lines, discountCode: order.discountCode }, tx)
     return { ok: true as const, order, payment: payment! }
   }).catch((error: unknown) => {
     if (error instanceof StockShortage) return { ok: false as const, message: error.message }
@@ -828,7 +828,7 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
   const ordered = await via.select().from(orderLines).where(eq(orderLines.orderId, confirmed.id)).orderBy(asc(orderLines.id))
   if (cartRow[0]) {
     // Only what was ordered leaves the bag; a line no longer available stays until it is removed (§13.4).
-    await takeOrdered(cartRow[0].id, ordered, via)
+    await takeOrdered(cartRow[0].id, { lines: ordered, discountCode: confirmed.discountCode }, via)
   }
   await sendOrderConfirmation({
     email: confirmed.email,

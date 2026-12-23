@@ -103,7 +103,7 @@ export function BagView({ initialCart, wishlist, placed }: { initialCart: CartVi
   )
 }
 
-type OnMoved = (cart: CartView, title: string) => void
+type OnMoved = (cart: CartView, title: string, moved: boolean) => void
 
 function WishlistSection({ items, onMoved }: { items: BagWishlistItem[]; onMoved: OnMoved }) {
   if (!items.length) return null
@@ -140,8 +140,8 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMove
       try {
         // It then sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
         const result = await moveToBagAction(variantId, item.productId, item.colourId)
-        if (result.ok) onMoved(result.cart, item.title)
-        else setError(result.message)
+        if (result.cart) onMoved(result.cart, item.title, result.ok)
+        else if (!result.ok) setError(result.message)
       } catch {
         setError('Something went wrong. Please try again.')
       }

@@ -30,7 +30,8 @@ export async function addToBagAction(variantId: number, quantity = 1): Promise<B
 export async function moveToBagAction(variantId: number, productId: number, colourId: number): Promise<BagResult> {
   if (!isRowId(variantId) || !isRowId(productId) || !isRowId(colourId)) return { ok: false, message: NO_LONGER_AVAILABLE }
   const result = await moveSavedToBag(variantId, productId, colourId)
-  if (result.ok) refresh()
+  // Refused with the bag, it had left the wishlist: the page is drawn again without it.
+  if (result.cart) refresh()
   return result
 }
 

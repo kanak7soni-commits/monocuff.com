@@ -288,11 +288,13 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     )
   } else if (!orderPayable && refundDue) {
     const replaced = failureReason === REPLACED_BY_NEW_ORDER
+    const number = <span className="unbroken">{view.order.number}</span>
     panel = (
       <Panel headingRef={headingRef} title={view.refunded ? 'Your payment has been refunded' : 'Your payment will be refunded'}>
         <p className={styles.p}>
           We received your payment of {amount} after{' '}
-          {replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{view.order.number}</span> has been cancelled.{' '}
+          {/* One the bank declined first says nothing of why the order was given up: its time ran out, or a new order took its place. */}
+          {status === 'failed' ? <>order {number} had been cancelled.</> : <>{replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order {number} has been cancelled.</>}{' '}
           {view.refunded ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method ${view.refundTime}.`}
         </p>
         {replaced || replacedBy ? null : <p className={styles.p}>Your items are still in your bag. Please return to checkout to place your order again.</p>}

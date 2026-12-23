@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, lte, notExists, or, sql } from 'drizzle-orm'
 import { bagFigures, type BagFigures, type BagPricingLine, type DiscountWords } from '@/lib/bag-pricing'
 import { codeProblem, normaliseCode } from '@/lib/discounts'
 import { totals, type Totals } from '@/lib/pricing'
@@ -33,6 +33,8 @@ export { NO_LONGER_AVAILABLE }
 
 /** Refused when the line pressed is no longer in the bag. */
 export const LINE_GONE = 'This item is no longer in your bag.'
+/** Refused when an item to move to the bag is no longer in the wishlist. */
+export const NOT_SAVED = 'This item is no longer in your wishlist.'
 
 export interface CartLineView {
   id: number
@@ -291,11 +293,15 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
 }
 
 /**
- * Moves an item saved in the wishlist to the bag. One that has left the wishlist since the page was drawn has been
- * moved already (in another tab, or by a press whose answer never arrived), so it is not added a second time.
+ * Moves an item saved in the wishlist to the bag. One that has left the wishlist since the page was drawn is not added:
+ * when the bag holds it, it has been moved already (in another tab, or by a press whose answer never arrived), and
+ * otherwise the customer has removed it.
  */
 export async function moveSavedToBag(variantId: number, productId: number, colourId: number): Promise<BagResult> {
-  if (!(await isSaved(productId, colourId))) return { ok: true, cart: await getCart() }
+  if (!(await isSaved(productId, colourId))) {
+    const cart = await getCart()
+    return cart.lines.some((line) => line.variantId === variantId) ? { ok: true, cart } : { ok: false, message: NOT_SAVED, cart }
+  }
   const result = await addToBag(variantId)
   if (result.ok) await removeFromWishlist(productId, colourId)
   return result
@@ -416,16 +422,21 @@ export async function dropCode(cartId: string | null, tx: Tx | typeof db = db): 
 }
 
 /**
- * Takes what was ordered out of the bag, with its discount code. Pieces added while the order waited
- * for its payment stay, one more of the same size among them, as do lines no longer available, which
- * were not ordered, until the customer removes them (spec/SIDES.md §13.4).
+ * Takes what was ordered out of the bag, with the discount code it was ordered with. Pieces added while
+ * the order waited for its payment stay, one more of the same size among them, with a code entered for
+ * them; so do lines no longer available, which were not ordered, until the customer removes them
+ * (spec/SIDES.md §13.4).
  */
-export async function takeOrdered(cartId: string, ordered: readonly { variantId: number | null; quantity: number }[], tx: Tx | typeof db = db): Promise<void> {
-  await dropCode(cartId, tx)
-  for (const { variantId, quantity } of ordered) {
+export async function takeOrdered(cartId: string, order: { lines: readonly { variantId: number | null; quantity: number }[]; discountCode: string | null }, tx: Tx | typeof db = db): Promise<void> {
+  for (const { variantId, quantity } of order.lines) {
     if (variantId === null) continue
     const line = and(eq(cartLines.cartId, cartId), eq(cartLines.variantId, variantId))
     await tx.delete(cartLines).where(and(line, lte(cartLines.quantity, quantity)))
     await tx.update(cartLines).set({ quantity: sql`${cartLines.quantity} - ${quantity}` }).where(line)
   }
+  const nothingLeft = notExists(tx.select({ id: cartLines.id }).from(cartLines).where(eq(cartLines.cartId, carts.id)))
+  await tx
+    .update(carts)
+    .set({ discountCode: null })
+    .where(and(eq(carts.id, cartId), or(order.discountCode === null ? undefined : eq(carts.discountCode, order.discountCode), nothingLeft)))
 }

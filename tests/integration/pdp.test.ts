@@ -9,7 +9,7 @@ import { db } from '@/server/db/client'
 import { productColours, products, users, variants, wishlistItems } from '@/server/db/schema'
 import { readProductSlugs } from '@/server/product-paths'
 import { getCompleteTheLook, getYouMayAlsoLike, sideOf } from '@/server/related'
-import { addToBag, getCart, moveLineToWishlist, moveSavedToBag } from '@/server/cart'
+import { addToBag, getCart, moveLineToWishlist, moveSavedToBag, removeLine } from '@/server/cart'
 import { getViewer, signInAs } from '@/server/session'
 import { getSavedPin, getWishlistView } from '@/server/shopper'
 import BagPage from '@/app/(shop)/bag/page'
@@ -319,6 +319,9 @@ describe('getWishlistView', () => {
         expect(await moveSavedToBag(variant!.id, oxford, pink)).toMatchObject({ ok: true, cart: { lines: [{ variantId: variant!.id, quantity: 1 }] } })
         expect(await shown()).toEqual([])
       }
+      // Removed from the wishlist in another tab: it is in neither list, and the answer says so.
+      await removeLine((await getCart()).lines[0]!.id)
+      expect(await moveSavedToBag(variant!.id, oxford, pink)).toMatchObject({ ok: false, message: 'This item is no longer in your wishlist.', cart: { lines: [] } })
     } finally {
       await stock(variant!.stock)
     }

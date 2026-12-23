@@ -22,6 +22,7 @@ import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Typeset } from '@/ui/Typeset'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './BagDrawer.module.css'
 
@@ -64,8 +65,8 @@ export interface BagEditor {
   noticeRef: RefObject<HTMLDivElement | null>
   /** Hand to BagLine's onChange. */
   onLineChange: (cart: CartView, change?: BagLineChange) => void
-  /** An item of the wishlist shown under the bag has been moved to it. */
-  onMovedIn: (cart: CartView, title: string) => void
+  /** An item of the wishlist shown under the bag has been moved to it, or had left the wishlist before it was pressed. */
+  onMovedIn: (cart: CartView, title: string, moved: boolean) => void
   undo: () => void
   undoPending: boolean
   /** Removes a line of the "No longer available" group: the notice says so, without Undo (it cannot go back in). */
@@ -78,40 +79,38 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
   const [error, setError] = useState<string | null>(null)
   const [undoPending, startUndo] = useTransition()
   const noticeRef = useRef<HTMLDivElement>(null)
+  const focus = useFocusOnceDrawn()
   // Said once, on this visit to the bag.
   useWhenHidden(() => {
     setNotice(null)
     setError(null)
   })
 
-  function focusNotice() {
-    // The row that held focus has gone; keep keyboard and screen reader users in place.
-    requestAnimationFrame(() => noticeRef.current?.focus({ preventScroll: false }))
+  /** Says what was done, and takes the focus there: what held it (the row, Undo) has gone, and a screen reader reads it out. */
+  function say(done: BagNoticeState) {
+    setError(null)
+    setNotice(done)
+    focus(() => noticeRef.current)
   }
+
+  /** A line that had left the bag, or the shop, before it was pressed. */
+  const gone = (line: CartLineView, next: CartView) =>
+    say({ text: next.unavailable.some((l) => l.id === line.id) ? justUnavailable(line.title) : `${line.title} is no longer in your bag.` })
 
   function onLineChange(next: CartView, change?: BagLineChange) {
     setCart(next)
-    setError(null)
-    if (change?.kind === 'removed') {
-      setNotice({ text: `${change.line.title} has been removed from your bag.`, undo: change.line })
-      focusNotice()
-    } else if (change?.kind === 'moved') {
-      setNotice({ text: `${change.line.title} has been moved to your wishlist.`, wishlist: true })
-      focusNotice()
-    } else if (change?.kind === 'gone') {
-      const offShop = next.unavailable.some((line) => line.id === change.line.id)
-      setNotice({ text: offShop ? justUnavailable(change.line.title) : `${change.line.title} is no longer in your bag.` })
-      focusNotice()
-    } else {
+    if (change?.kind === 'removed') say({ text: `${change.line.title} has been removed from your bag.`, undo: change.line })
+    else if (change?.kind === 'moved') say({ text: `${change.line.title} has been moved to your wishlist.`, wishlist: true })
+    else if (change?.kind === 'gone') gone(change.line, next)
+    else {
+      setError(null)
       setNotice(null)
     }
   }
 
-  function onMovedIn(next: CartView, title: string) {
+  function onMovedIn(next: CartView, title: string, moved: boolean) {
     setCart(next)
-    setError(null)
-    setNotice({ text: `${title} has been moved to your bag.` })
-    focusNotice()
+    say({ text: moved ? `${title} has been moved to your bag.` : `${title} is no longer in your wishlist.` })
   }
 
   function undo() {
@@ -122,7 +121,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
         const result = await addToBagAction(line.variantId, line.quantity)
         if (result.ok) {
           setCart(result.cart)
-          setNotice({ text: `${line.title} has been added back to your bag.` })
+          say({ text: `${line.title} has been added back to your bag.` })
         } else {
           setError(result.message)
         }
@@ -134,11 +133,15 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
 
   async function removeUnavailable(line: CartLineView): Promise<string | null> {
     const result = await removeLineAction(line.id)
-    if (!result.ok) return result.message
+    if (result.ok) {
+      setCart(result.cart)
+      say({ text: `${line.title} has been removed from your bag.` })
+      return null
+    }
+    // Removed in another tab meanwhile: the bag as it is comes with the answer.
+    if (!result.cart || result.cart.unavailable.some((l) => l.id === line.id)) return result.message
     setCart(result.cart)
-    setError(null)
-    setNotice({ text: `${line.title} has been removed from your bag.` })
-    focusNotice()
+    gone(line, result.cart)
     return null
   }
 
