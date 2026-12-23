@@ -321,6 +321,7 @@ test.describe('bag', () => {
       await expect(page.getByRole('heading', { name: 'Your wishlist (1)' })).toBeVisible()
       await expect(items.getByRole('listitem')).toHaveCount(1)
       await wishlist.getByRole('button', { name: 'Move to bag: the Oxford Shirt in Sky' }).click()
+      await expect(page.getByText('The Oxford Shirt in Sky has been moved to your bag.')).toBeVisible()
       await expect(wishlist).toHaveCount(0)
       await expect(items.getByRole('listitem')).toHaveCount(2)
     }
@@ -361,10 +362,21 @@ test.describe('bag', () => {
       where p.slug = 'the-oxford-shirt' and c.name = 'Sky' and v.size = 'S'`
     await db`update variants set stock = 0 where id = ${sky!.id}`
     try {
-      const more = page.getByRole('button', { name: 'Increase quantity of the Oxford Shirt' })
+      const more = page.getByRole('button', { name: 'Increase quantity of the Oxford Shirt in Sky' })
+      const checkout = page.getByRole('main').getByRole('link', { name: 'Go to checkout' })
+      await expect(checkout).toBeVisible()
       await more.click()
       await expect(page.getByRole('main').getByRole('alert')).toHaveText('Size S is sold out. Please remove this item to continue.')
       await expect(more).toHaveAttribute('aria-disabled', 'true')
+      // The way to checkout gives way to what must change first, there as here.
+      const sentence = 'The Oxford Shirt in size S (38) is now sold out. Please remove it from your bag.'
+      await expect(page.getByRole('main').getByText(sentence)).toBeVisible()
+      await expect(checkout).toHaveCount(0)
+      await page.goto('/checkout')
+      await expect(page.getByText(sentence)).toBeVisible()
+      await page.getByRole('link', { name: 'Back to bag' }).click()
+      await page.getByRole('button', { name: 'Remove the Oxford Shirt in Sky' }).click()
+      await expect(checkout).toBeVisible()
     } finally {
       await db`update variants set stock = ${sky!.stock} where id = ${sky!.id}`
     }

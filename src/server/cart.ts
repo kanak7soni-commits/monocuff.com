@@ -9,7 +9,7 @@ import { itemReturns } from '@/lib/return-terms'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { productHref } from '@/lib/product-address'
-import { bagStockNote, nameInColour, onlyLeft, sizeSoldOut } from '@/lib/product-display'
+import { bagStockNote, nameInColour, onlyLeft, sizeSoldOut, stockRefusal } from '@/lib/product-display'
 import { leadPhotographs } from '@/lib/product-page'
 import type { ShopScope } from '@/lib/sides'
 import { isProductShown } from '@/lib/site/shown'
@@ -26,10 +26,13 @@ import { savedPinOf } from './shopper'
 import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 import { heldByUnpaidOrders, releaseOverdueQuietly } from './unpaid-orders'
-import { addToWishlist } from './wishlist'
+import { addToWishlist, isSaved, removeFromWishlist } from './wishlist'
 import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
 
 export { NO_LONGER_AVAILABLE }
+
+/** Refused when the line pressed is no longer in the bag. */
+export const LINE_GONE = 'This item is no longer in your bag.'
 
 export interface CartLineView {
   id: number
@@ -77,7 +80,7 @@ export interface CartView extends CartFigures {
   unavailable: CartLineView[]
   /** The same at a remote PIN code, when delivery there has a fee of its own; null when it has none. */
   remote: CartFigures | null
-  /** What must change before this bag can be ordered (src/lib/order-limits.ts), or null. */
+  /** What must change before this bag can be ordered (an item sold out meanwhile, or a limit, src/lib/order-limits.ts), or null. */
   refusal: string | null
   /** The PIN code of the signed-in customer's saved address, which dates the delivery until one is checked in the browser. */
   savedPin: string | null
@@ -221,14 +224,14 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
     ...asShown(figures),
     remote: rules.remoteFee === null ? null : asShown(priced(true)),
     // The smallest order counts the items at their prices: a discount never takes a bag below it.
-    refusal: lines.length ? overLimits({ lines, goods: figures.totals.subtotal }, rules) : null,
+    refusal: stockRefusal(lines) ?? (lines.length ? overLimits({ lines, goods: figures.totals.subtotal }, rules) : null),
     savedPin,
   }
 }
 
 const asShown = ({ totals, discount, code, codes, nextOffer }: BagFigures): CartFigures => ({ totals, discount, code, codes, nextOffer })
 
-/** A refusal brings the bag as well when what is left of a size is no longer what the page shows. */
+/** A refusal brings the bag as well when it is no longer what the page shows. */
 export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string; cart?: CartView }
 
 export async function addToBag(variantId: number, quantity = 1): Promise<BagResult> {
@@ -244,7 +247,10 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .where(and(eq(variants.id, variantId), variantOffered, sellableWhere(scope)))
     .limit(1)
   if (!variant) return { ok: false, message: NO_LONGER_AVAILABLE }
-  if (variant.stock < 1) return { ok: false, message: sizeSoldOut(variant.size) }
+  // Items held by the customer's own order still waiting for its payment are theirs to order again.
+  const known = variant.stock < rules.maxPerItem ? await getViewer() : null
+  const stock = variant.stock + (known ? ((await heldByUnpaidOrders(known)).get(variantId) ?? 0) : 0)
+  if (stock < 1) return { ok: false, message: sizeSoldOut(variant.size) }
 
   const viewer = await requireViewer()
   const cart = await findOrCreateCart(viewer)
@@ -253,13 +259,13 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .from(cartLines)
     .where(and(eq(cartLines.cartId, cart.id), eq(cartLines.variantId, variantId)))
     .limit(1)
-  const allowed = Math.min(rules.maxPerItem, variant.stock)
+  const allowed = Math.min(rules.maxPerItem, stock)
   const refusal = (held: number): BagResult => ({
     ok: false,
     message:
       allowed === rules.maxPerItem
         ? perItemLimit(rules)
-        : `${onlyLeft(variant.stock, variant.size)}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
+        : `${onlyLeft(stock, variant.size)}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
   })
   if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)
   if (rules.maxItems !== null && (await itemsIn(cart.id, scope)) + quantity > rules.maxItems) return { ok: false, message: itemsLimit(rules.maxItems) }
@@ -284,6 +290,17 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
   return { ok: true, cart: await loadCart(cart, viewer, rules) }
 }
 
+/**
+ * Moves an item saved in the wishlist to the bag. One that has left the wishlist since the page was drawn has been
+ * moved already (in another tab, or by a press whose answer never arrived), so it is not added a second time.
+ */
+export async function moveSavedToBag(variantId: number, productId: number, colourId: number): Promise<BagResult> {
+  if (!(await isSaved(productId, colourId))) return { ok: true, cart: await getCart() }
+  const result = await addToBag(variantId)
+  if (result.ok) await removeFromWishlist(productId, colourId)
+  return result
+}
+
 /** How many items on sale the bag holds, for the limit of items in an order. */
 async function itemsIn(cartId: string, scope: ShopScope): Promise<number> {
   const [row] = await db
@@ -294,6 +311,9 @@ async function itemsIn(cartId: string, scope: ShopScope): Promise<number> {
     .where(and(eq(cartLines.cartId, cartId), variantOffered, sellableWhere(scope)))
   return row?.count ?? 0
 }
+
+/** The line has gone from the bag, in another tab: the page is given the bag as it is. */
+const lineGone = async (): Promise<BagResult> => ({ ok: false, message: LINE_GONE, cart: await getCart() })
 
 async function ownedLine(lineId: number) {
   const viewer = await getViewer()
@@ -316,14 +336,14 @@ async function ownedLine(lineId: number) {
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {
   const owned = await ownedLine(lineId)
-  if (!owned) return { ok: false, message: 'This item is no longer in your bag.' }
+  if (!owned) return lineGone()
   if (!Number.isInteger(quantity) || quantity < 0) return { ok: false, message: 'Please choose a valid quantity.' }
   const rules = await getShopRules()
   if (quantity === 0) {
     await db.delete(cartLines).where(eq(cartLines.id, lineId))
   } else if (!owned.sellable) {
-    // Only Remove is offered for a piece no longer available (SIDES.md §13.1).
-    return { ok: false, message: NO_LONGER_AVAILABLE }
+    // Only Remove is offered for a piece no longer available (SIDES.md §13.1), where the bag brought along lists it.
+    return { ok: false, message: NO_LONGER_AVAILABLE, cart: await loadCart(owned.cart, owned.viewer, rules) }
   } else {
     const more = quantity - owned.line.quantity
     // Fewer is always taken: a bag filled before a limit was lowered, or before the last ones sold,
@@ -351,15 +371,15 @@ export async function removeLine(lineId: number): Promise<BagResult> {
 
 export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
   const owned = await ownedLine(lineId)
-  if (!owned) return { ok: false, message: 'This item is no longer in your bag.' }
-  if (!owned.sellable) return { ok: false, message: NO_LONGER_AVAILABLE }
+  if (!owned) return lineGone()
+  const rules = await getShopRules()
+  const unavailable = async (): Promise<BagResult> => ({ ok: false, message: NO_LONGER_AVAILABLE, cart: await loadCart(owned.cart, owned.viewer, rules) })
+  if (!owned.sellable) return unavailable()
   const [variant] = await db.select().from(variants).where(eq(variants.id, owned.line.variantId)).limit(1)
   // A piece that cannot be saved (no longer on sale) stays in the bag rather than being lost.
-  if (variant && !(await addToWishlist(variant.productId, { colourId: variant.colourId, size: variant.size }))) {
-    return { ok: false, message: NO_LONGER_AVAILABLE }
-  }
+  if (variant && !(await addToWishlist(variant.productId, { colourId: variant.colourId, size: variant.size }))) return unavailable()
   await db.delete(cartLines).where(eq(cartLines.id, lineId))
-  return { ok: true, cart: await loadCart(owned.cart, owned.viewer, await getShopRules()) }
+  return { ok: true, cart: await loadCart(owned.cart, owned.viewer, rules) }
 }
 
 /* ───────────────────────── The discount code ───────────────────────── */

@@ -64,6 +64,8 @@ export interface BagEditor {
   noticeRef: RefObject<HTMLDivElement | null>
   /** Hand to BagLine's onChange. */
   onLineChange: (cart: CartView, change?: BagLineChange) => void
+  /** An item of the wishlist shown under the bag has been moved to it. */
+  onMovedIn: (cart: CartView, title: string) => void
   undo: () => void
   undoPending: boolean
   /** Removes a line of the "No longer available" group: the notice says so, without Undo (it cannot go back in). */
@@ -96,9 +98,20 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     } else if (change?.kind === 'moved') {
       setNotice({ text: `${change.line.title} has been moved to your wishlist.`, wishlist: true })
       focusNotice()
+    } else if (change?.kind === 'gone') {
+      const offShop = next.unavailable.some((line) => line.id === change.line.id)
+      setNotice({ text: offShop ? justUnavailable(change.line.title) : `${change.line.title} is no longer in your bag.` })
+      focusNotice()
     } else {
       setNotice(null)
     }
+  }
+
+  function onMovedIn(next: CartView, title: string) {
+    setCart(next)
+    setError(null)
+    setNotice({ text: `${title} has been moved to your bag.` })
+    focusNotice()
   }
 
   function undo() {
@@ -119,7 +132,6 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     })
   }
 
-
   async function removeUnavailable(line: CartLineView): Promise<string | null> {
     const result = await removeLineAction(line.id)
     if (!result.ok) return result.message
@@ -130,7 +142,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     return null
   }
 
-  return { notice, error, noticeRef, onLineChange, undo, undoPending, removeUnavailable }
+  return { notice, error, noticeRef, onLineChange, onMovedIn, undo, undoPending, removeUnavailable }
 }
 
 /**
@@ -158,7 +170,8 @@ export function UnavailableLines({ cart, editor, id, headingLevel = 2, className
       rows={rows}
       sentence={bagGroupSentence(lines.length)}
       headingLevel={headingLevel}
-      announcement={announcement}
+      // Not twice: the notice says it when the item pressed is the one that has gone.
+      announcement={editor.notice?.text === announcement ? null : announcement}
       className={className}
       onRemove={(row) => {
         const line = lines.find((l) => l.id === row.key)

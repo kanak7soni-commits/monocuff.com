@@ -58,7 +58,7 @@ function sendRules({ to }: CodeAddress, session: string, network: string | null)
 
 /** Normalises an Indian mobile number to E.164 (+91 and ten digits starting 6–9). */
 export function normaliseMobile(raw: string): string | null {
-  const digits = raw.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
+  const digits = raw.replace(/\D/g, '').replace(/^(0091|91|0)(?=\d{10}$)/, '')
   return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : null
 }
 

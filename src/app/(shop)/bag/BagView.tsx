@@ -4,8 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { cropStyle } from '@/lib/images'
-import { addToBagAction } from '@/app/actions/bag'
-import { setWishlistAction } from '@/app/actions/wishlist'
+import { moveToBagAction } from '@/app/actions/bag'
 import type { Paise } from '@/lib/money'
 import { wishlistKey } from '@/lib/wishlist'
 import type { CartView } from '@/server/cart'
@@ -99,12 +98,14 @@ export function BagView({ initialCart, wishlist, placed }: { initialCart: CartVi
         </div>
       ) : null}
 
-      <WishlistSection items={wishlist} onCart={setCart} />
+      <WishlistSection items={wishlist} onMoved={editor.onMovedIn} />
     </div>
   )
 }
 
-function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: (cart: CartView) => void }) {
+type OnMoved = (cart: CartView, title: string) => void
+
+function WishlistSection({ items, onMoved }: { items: BagWishlistItem[]; onMoved: OnMoved }) {
   if (!items.length) return null
 
   return (
@@ -115,7 +116,7 @@ function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: 
       <ul aria-label="Items in your wishlist" className={styles.wishlistItems}>
         {items.map((item) => (
           <li key={wishlistKey(item)}>
-            <WishlistRow item={item} onCart={onCart} />
+            <WishlistRow item={item} onMoved={onMoved} />
           </li>
         ))}
       </ul>
@@ -126,7 +127,7 @@ function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: 
   )
 }
 
-function WishlistRow({ item, onCart }: { item: BagWishlistItem; onCart: (cart: CartView) => void }) {
+function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMoved }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const name = inSentence(item.title)
@@ -137,14 +138,10 @@ function WishlistRow({ item, onCart }: { item: BagWishlistItem; onCart: (cart: C
     setError(null)
     startTransition(async () => {
       try {
-        const result = await addToBagAction(variantId)
-        if (!result.ok) {
-          setError(result.message)
-          return
-        }
-        // It now sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
-        await setWishlistAction(item.productId, { colourId: item.colourId }, false)
-        onCart(result.cart)
+        // It then sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
+        const result = await moveToBagAction(variantId, item.productId, item.colourId)
+        if (result.ok) onMoved(result.cart, item.title)
+        else setError(result.message)
       } catch {
         setError('Something went wrong. Please try again.')
       }

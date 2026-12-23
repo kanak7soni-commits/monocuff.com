@@ -16,7 +16,8 @@ import { Typeset } from '@/ui/Typeset'
 import styles from './BagLine.module.css'
 
 export interface BagLineChange {
-  kind: 'quantity' | 'removed' | 'moved'
+  /** `gone`: refused, and no longer among the items that can be ordered (removed in another tab, or taken off the shop). */
+  kind: 'quantity' | 'removed' | 'moved' | 'gone'
   /** The line as it was before the change (for "The Oxford Shirt has been removed" and Undo). */
   line: CartLineView
 }
@@ -43,7 +44,8 @@ export function inSentence(name: string): string {
 export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
-  const name = inSentence(line.name)
+  // With its colour when it comes in more than one: two of them can be in the bag.
+  const name = inSentence(line.title)
 
   function run(kind: BagLineChange['kind'], action: () => Promise<BagResult>) {
     if (pending) return
@@ -52,7 +54,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
       try {
         const result = await action()
         if (result.ok) return onChange(result.cart, { kind, line })
-        if (result.cart) onChange(result.cart)
+        if (result.cart) onChange(result.cart, result.cart.lines.some((l) => l.id === line.id) ? undefined : { kind: 'gone', line })
         setError(result.message)
       } catch {
         setError('Something went wrong. Please try again.')

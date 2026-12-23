@@ -9,7 +9,7 @@ import { db } from '@/server/db/client'
 import { productColours, products, users, variants, wishlistItems } from '@/server/db/schema'
 import { readProductSlugs } from '@/server/product-paths'
 import { getCompleteTheLook, getYouMayAlsoLike, sideOf } from '@/server/related'
-import { addToBag, getCart, moveLineToWishlist } from '@/server/cart'
+import { addToBag, getCart, moveLineToWishlist, moveSavedToBag } from '@/server/cart'
 import { getViewer, signInAs } from '@/server/session'
 import { getSavedPin, getWishlistView } from '@/server/shopper'
 import BagPage from '@/app/(shop)/bag/page'
@@ -301,6 +301,27 @@ describe('getWishlistView', () => {
     await setWishlistSizeAction(oxford, white, 'S')
     expect(await setWishlistAction(oxford, { colourId: pink }, false)).toEqual({ ok: true, saved: false, size: 'L' })
     expect(await shown()).toEqual([['The Oxford Shirt in White', 'S']])
+  })
+
+  it('moves to the bag once, however often it is pressed, and stays saved when it cannot', async () => {
+    const oxford = await productId('the-oxford-shirt')
+    const pink = await colourId('the-oxford-shirt', 'Pink')
+    const [variant] = await db.select().from(variants).where(and(eq(variants.productId, oxford), eq(variants.colourId, pink), eq(variants.size, 'M')))
+    const stock = (left: number) => db.update(variants).set({ stock: left }).where(eq(variants.id, variant!.id))
+    await addToWishlist(oxford, { colourId: pink, size: 'M' })
+    try {
+      await stock(0)
+      expect(await moveSavedToBag(variant!.id, oxford, pink)).toEqual({ ok: false, message: 'Size M is sold out.' })
+      expect(await shown()).toEqual([['The Oxford Shirt in Pink', 'M']])
+      await stock(5)
+      // The answer to the first press never arrived, say, or another tab was quicker.
+      for (let press = 1; press <= 2; press++) {
+        expect(await moveSavedToBag(variant!.id, oxford, pink)).toMatchObject({ ok: true, cart: { lines: [{ variantId: variant!.id, quantity: 1 }] } })
+        expect(await shown()).toEqual([])
+      }
+    } finally {
+      await stock(variant!.stock)
+    }
   })
 
   it('shows what was saved in a colour deleted or taken off the shop since in the first colour, once, and takes it out whole', async () => {

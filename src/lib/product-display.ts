@@ -4,6 +4,7 @@
  * components, so the wording is tested once and every page says the same thing.
  */
 
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { store } from '@/theme/store'
 import { formatINR } from './money'
 import { offeredMethods, type PayPolicies } from './pay-methods'
@@ -104,6 +105,21 @@ export function bagStockNote(line: { size: string; stock: number; quantity: numb
   if (line.stock <= 0) return `${sizeSoldOut(line.size)} Please remove this item to continue.`
   if (line.stock < line.quantity) return `${onlyLeft(line.stock, line.size)}. Please reduce the quantity.`
   return null
+}
+
+/**
+ * What an order is refused with when an item in it has sold out, or fewer are left than are wanted, or null: said in
+ * place of the checkout buttons while the bag holds such an item, and by the order itself when the last ones are bought
+ * by others meanwhile.
+ */
+export function stockRefusal(lines: readonly { name: string; size: string; sizeLabel: string; stock: number; quantity: number }[]): string | null {
+  const line = lines.find((l) => l.stock < l.quantity)
+  if (!line) return null
+  // "Size M (40)" reads in lower case inside the sentence; an item in one size needs none.
+  const size = line.size === ONE_SIZE ? '' : ` in ${line.sizeLabel.replace(/^Size /, 'size ')}`
+  return line.stock <= 0
+    ? `${line.name}${size} is now sold out. Please remove it from your bag.`
+    : `Only ${line.stock} left of ${inSentence(line.name)}${size}. Please reduce the quantity in your bag.`
 }
 
 /** "S", "S and M", "XS, S and M" */

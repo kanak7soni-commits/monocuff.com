@@ -11,6 +11,7 @@ import { orderNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { orderTotals } from '@/lib/order-summary'
+import { stockRefusal } from '@/lib/product-display'
 import { priceBag } from '@/lib/bag-pricing'
 import type { AppliedDiscount } from '@/lib/discounts'
 import { awaitsConfirming, CONFIRM_FIRST } from '@/lib/office-orders'
@@ -24,9 +25,7 @@ import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
 import { RETURN_WAYS } from '@/lib/site/settings'
-import { ONE_SIZE } from '@/lib/sizes'
 import { istDay } from '@/lib/working-days'
-import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
 import { dropCode, getCart, takeOrdered, type CartView } from './cart'
 import { db, type Tx } from './db/client'
@@ -388,6 +387,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   // not lost (and the shopper not told it sold out) while the job is late or not yet set up.
   if (cart.lines.some((l) => l.quantity > l.stock) && (await expireStaleOrders()) > 0) cart = await getCart()
 
+  // Sold out since the page was drawn: the page keeps what was typed, for when the bag has been put right.
+  const short = stockRefusal(cart.lines)
+  if (short) return { ok: false, message: short }
+
   // The limits of an order (Settings, Policies), as the bag and checkout showed them.
   if (cart.refusal) return { ok: false, message: cart.refusal, overLimit: true }
 
@@ -413,7 +416,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   if (input.expected) {
     const sellable = new Set(cart.lines.map((l) => l.variantId))
     const gone = cart.unavailable.filter((l) => input.expected!.lines.some((e) => e.variantId === l.variantId) && !sellable.has(l.variantId))
-    if (gone.length) return unavailableResult(gone.map((l) => l.name), t.total)
+    if (gone.length) return unavailableResult(gone.map((l) => l.title), t.total)
     // The bag changed in another tab (a size swapped at the same price, a quantity), or a piece is
     // back on sale: the page is drawn again with the bag as it is.
     if (!sameLineSet(input.expected.lines, cart.lines)) {
@@ -499,7 +502,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       .innerJoin(products, eq(products.id, variants.productId))
       .where(and(inArray(variants.id, reserveOrder.map((l) => l.variantId)), or(ne(products.status, 'active'), sql`${products.side}::text not in (${sql.join(sides.map((side) => sql`${side}`), sql`, `)})`, not(categoryShown), not(variantOffered))))
     const withdrawn = reserveOrder.find((l) => offSale.some((o) => o.variantId === l.variantId && o.status !== 'active'))
-    if (withdrawn) throw new StockShortage(`${withdrawn.name} is no longer available. Please remove it from your bag.`)
+    if (withdrawn) throw new StockShortage(`${withdrawn.title} is no longer available. Please remove it from your bag.`)
     if (offSale.length) throw new BecameUnavailable(offSale.map((o) => o.variantId))
 
     // What each size's stock became, for the stock ledger once the order exists.
@@ -513,14 +516,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       if (ok) taken.push({ variantId: line.variantId, quantity: line.quantity, stockAfter: ok.stock })
       if (!ok) {
         const [left] = await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, line.variantId))
-        const stock = left?.stock ?? 0
-        // "Size M (40)" reads in lower case inside the sentence; an item in one size needs none.
-        const size = line.size === ONE_SIZE ? '' : ` in ${line.sizeLabel.replace(/^Size /, 'size ')}`
-        throw new StockShortage(
-          stock === 0
-            ? `${line.name}${size} is now sold out. Please remove it from your bag.`
-            : `Only ${stock} left of ${inSentence(line.name)}${size}. Please reduce the quantity in your bag.`,
-        )
+        throw new StockShortage(stockRefusal([{ ...line, stock: left?.stock ?? 0 }]) ?? BAG_CHANGED)
       }
     }
     const number = await nextOrderNumber(tx)
@@ -663,7 +659,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       // The rare race between the check above and the transaction: the bag as it is now.
       const gone = result.becameUnavailable
       const now = await getCart()
-      const names = cart.lines.filter((l) => gone.includes(l.variantId)).map((l) => l.name)
+      const names = cart.lines.filter((l) => gone.includes(l.variantId)).map((l) => l.title)
       if (!now.lines.length) return unavailableResult([], null)
       return unavailableResult(names, await totalNow(now))
     }

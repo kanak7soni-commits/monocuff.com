@@ -18,10 +18,10 @@ import { addTrackingEvent, markPacked, shipOrder } from '@/server/admin/orders'
 import { overviewWork } from '@/server/admin/overview'
 import { stockCounts } from '@/server/admin/stock'
 import { readDocument } from '@/server/admin/site/documents'
-import { addToBag, enterCode, getCart, setLineQuantity } from '@/server/cart'
+import { addToBag, enterCode, getCart, moveLineToWishlist, setLineQuantity } from '@/server/cart'
 import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
-import { discounts, newsletterSubscribers, orders, outbox, products, rateLimitHits, shipments, staff, users, variants } from '@/server/db/schema'
+import { cartLines, discounts, newsletterSubscribers, orders, outbox, products, rateLimitHits, shipments, staff, users, variants } from '@/server/db/schema'
 import { applyPaymentOutcome, getOrderForViewer, placeOrder, retryPayment } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
 import { signInAs } from '@/server/session'
@@ -347,6 +347,10 @@ describe('the limits of an order', () => {
     expect(await setLineQuantity(mine.lines[0]!.id, 1)).toMatchObject({ ok: true })
     expect(await setLineQuantity(mine.lines[0]!.id, 2)).toMatchObject({ ok: true })
     expect(await setLineQuantity(mine.lines[0]!.id, 3)).toMatchObject({ ok: false, message: 'Only 2 left in M.' })
+    // Taken out and added again (Undo, say), they are still the customer's own.
+    expect(await setLineQuantity(mine.lines[0]!.id, 0)).toMatchObject({ ok: true, cart: { lines: [] } })
+    expect(await addToBag(variant, 2)).toMatchObject({ ok: true, cart: { lines: [{ stock: 2, quantity: 2 }], refusal: null } })
+    expect(await addToBag(variant)).toMatchObject({ ok: false, message: 'Only 2 left in M. You already have 2 in your bag.' })
     expect(await asBrowser(newBrowser(), () => addToBag(variant))).toMatchObject({ ok: false, message: 'Size M is sold out.' })
     // Placed again, the first order gives its items to the second.
     expect(await placeOrder(checkout())).toMatchObject({ ok: true })
@@ -363,8 +367,11 @@ describe('the limits of an order', () => {
       expect(await setLineQuantity(id, 2)).toMatchObject({
         ok: false,
         message: 'Size M is sold out. Please remove this item to continue.',
-        cart: { lines: [{ id, quantity: 1, stock: 0 }] },
+        cart: { lines: [{ id, quantity: 1, stock: 0 }], refusal: 'The Oxford Shirt in size M (40) is now sold out. Please remove it from your bag.' },
       })
+      // The bag does not lead on to checkout with it, and an order from a page drawn before is refused in the same words.
+      const refused = await placeOrder(checkout())
+      expect(refused).toEqual({ ok: false, message: (await getCart()).refusal })
       await left(1)
       expect(await setLineQuantity(id, 2)).toMatchObject({ ok: false, message: 'Only 1 left in M.', cart: { lines: [{ quantity: 1, stock: 1, maxQuantity: 1 }] } })
       // An item in one size names none.
@@ -374,6 +381,24 @@ describe('the limits of an order', () => {
       expect(await setLineQuantity(id, 2)).toMatchObject({ ok: false, message: 'Only 1 left.' })
     } finally {
       await left(40)
+    }
+  })
+
+  it('bring the bag as it is when the item pressed has left it, in another tab or because the office took it off the shop', async () => {
+    const variant = await bagOf('M', 1)
+    await bagOf('L', 1)
+    const [medium, large] = (await getCart()).lines
+    await db.update(variants).set({ hidden: true }).where(eq(variants.id, variant))
+    try {
+      for (const answer of [await setLineQuantity(medium!.id, 2), await moveLineToWishlist(medium!.id)]) {
+        expect(answer).toMatchObject({ ok: false, message: 'This item is no longer available.', cart: { lines: [{ id: large!.id }], unavailable: [{ id: medium!.id }] } })
+      }
+    } finally {
+      await db.update(variants).set({ hidden: false }).where(eq(variants.id, variant))
+    }
+    await db.delete(cartLines).where(eq(cartLines.id, medium!.id))
+    for (const answer of [await setLineQuantity(medium!.id, 2), await setLineQuantity(medium!.id, 0), await moveLineToWishlist(medium!.id)]) {
+      expect(answer).toMatchObject({ ok: false, message: 'This item is no longer in your bag.', cart: { lines: [{ id: large!.id }], unavailable: [] } })
     }
   })
 

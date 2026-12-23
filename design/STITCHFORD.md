@@ -828,8 +828,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   with a tracking number before it is saved.
 - **Limits of an order.** The most of one item (5 to start with), the most items in all and a minimum
   order value. The minimum counts the items at their prices, before any discount, so a code never takes
-  a bag below it. It cannot be saved above the most a payment method on offer takes. A bag past a limit
-  says what to change in place of the checkout buttons.
+  a bag below it. It cannot be saved above the most a payment method on offer takes. A bag past a limit,
+  or with an item sold out meanwhile, says what to change in place of the checkout buttons.
 - **Stock messages.** Whether customers read that stock is low, and from how many; the number staff see
   as low is separate, and Sold out always shows. Notify me can be turned off; requests already made
   are still answered.

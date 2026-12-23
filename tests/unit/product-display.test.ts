@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { startingSettings } from '@/lib/site/starting-settings'
 import {
   bagStockNote,
+  stockRefusal,
   cardImageSizes,
   cardLabel,
   cashOnDeliveryPhrase,
@@ -90,6 +91,14 @@ describe('stock in words', () => {
     expect(bagStockNote({ size: 'M', stock: 3, quantity: 3 })).toBeNull()
     expect(bagStockNote({ size: 'One size', stock: 0, quantity: 1 })).toBe('This item is sold out. Please remove this item to continue.')
     expect(bagStockNote({ size: 'One size', stock: 2, quantity: 3 })).toBe('Only 2 left. Please reduce the quantity.')
+    // In place of the checkout buttons, and what the order is refused with: the first item in the way, by its name.
+    const linen = { name: 'The Linen Shirt', size: 'M', sizeLabel: 'Size M (40)', stock: 5, quantity: 1 }
+    const oxford = { name: 'The Oxford Shirt', size: 'S', sizeLabel: 'Size S (38)', stock: 0, quantity: 1 }
+    expect(stockRefusal([linen, oxford])).toBe('The Oxford Shirt in size S (38) is now sold out. Please remove it from your bag.')
+    expect(stockRefusal([linen, { ...oxford, stock: 2, quantity: 3 }])).toBe('Only 2 left of the Oxford Shirt in size S (38). Please reduce the quantity in your bag.')
+    expect(stockRefusal([{ ...oxford, size: 'One size', sizeLabel: 'One size' }])).toBe('The Oxford Shirt is now sold out. Please remove it from your bag.')
+    expect(stockRefusal([linen])).toBeNull()
+    expect(stockRefusal([])).toBeNull()
   })
 
   it('adds up each size across colours', () => {

@@ -121,6 +121,7 @@ describe('mobile numbers', () => {
     expect(mobileDigits('+91 98200-41873')).toBe('9820041873')
     expect(mobileDigits('919820041873')).toBe('9820041873')
     expect(mobileDigits('09820041873')).toBe('9820041873')
+    expect(mobileDigits('0091 98200 41873')).toBe('9820041873')
   })
 
   it('refuses numbers that are not mobile numbers', () => {

@@ -47,12 +47,12 @@ export function signInHref(next?: string | null): string {
 }
 
 /**
- * The ten digits of an Indian mobile number as typed, without +91, 91 or a leading 0, or null
+ * The ten digits of an Indian mobile number as typed, without +91, 0091, 91 or a leading 0, or null
  * when it is not a mobile number (ten digits beginning 6–9). Mirrors the server's own check, so
  * the form can show "+91 98200 41873" back to the customer.
  */
 export function mobileDigits(raw: string): string | null {
-  const digits = raw.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
+  const digits = raw.replace(/\D/g, '').replace(/^(0091|91|0)(?=\d{10}$)/, '')
   return /^[6-9]\d{9}$/.test(digits) ? digits : null
 }
 

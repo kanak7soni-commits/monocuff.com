@@ -2,7 +2,8 @@
 
 import { refresh } from 'next/cache'
 import { isRowId } from '@/lib/ids'
-import { addToBag, enterCode, getCart, moveLineToWishlist, removeCode, removeLine, setLineQuantity, type BagResult, type CartView } from '@/server/cart'
+import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
+import { addToBag, enterCode, getCart, LINE_GONE, moveLineToWishlist, moveSavedToBag, removeCode, removeLine, setLineQuantity, type BagResult, type CartView } from '@/server/cart'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
 import { getViewer } from '@/server/session'
 
@@ -11,7 +12,7 @@ import { getViewer } from '@/server/session'
  * arguments come from the browser, so each is checked before it reaches the database.
  */
 
-const GONE: BagResult = { ok: false, message: 'This item is no longer in your bag.' }
+const GONE: BagResult = { ok: false, message: LINE_GONE }
 
 /** The current bag, for opening the drawer from the header. */
 export async function getCartAction(): Promise<CartView> {
@@ -19,8 +20,16 @@ export async function getCartAction(): Promise<CartView> {
 }
 
 export async function addToBagAction(variantId: number, quantity = 1): Promise<BagResult> {
-  if (!isRowId(variantId)) return { ok: false, message: 'This item is no longer available.' }
+  if (!isRowId(variantId)) return { ok: false, message: NO_LONGER_AVAILABLE }
   const result = await addToBag(variantId, quantity)
+  if (result.ok) refresh()
+  return result
+}
+
+/** Moves an item saved in the wishlist to the bag, in one step: neither lost nor added twice when the connection fails halfway. */
+export async function moveToBagAction(variantId: number, productId: number, colourId: number): Promise<BagResult> {
+  if (!isRowId(variantId) || !isRowId(productId) || !isRowId(colourId)) return { ok: false, message: NO_LONGER_AVAILABLE }
+  const result = await moveSavedToBag(variantId, productId, colourId)
   if (result.ok) refresh()
   return result
 }

@@ -242,9 +242,10 @@ describe('OrderSummary', () => {
 describe('BagLine', () => {
   it('names each action after the item and shows the price for each when there are several', () => {
     const html = renderToStaticMarkup(h(BagLine, { line: inkCoatLine, onChange: () => {} }))
-    expect(html).toContain('aria-label="Move to wishlist: the Oxford Shirt"')
-    expect(html).toContain('aria-label="Remove the Oxford Shirt"')
-    expect(html).toContain('aria-label="Quantity of the Oxford Shirt"')
+    // With its colour: two colours of an item can be in the bag.
+    expect(html).toContain('aria-label="Move to wishlist: the Oxford Shirt in Ink"')
+    expect(html).toContain('aria-label="Remove the Oxford Shirt in Ink"')
+    expect(html).toContain('aria-label="Quantity of the Oxford Shirt in Ink"')
     expect(html).toContain('₹1,37,000')
     expect(html).toContain('each')
   })

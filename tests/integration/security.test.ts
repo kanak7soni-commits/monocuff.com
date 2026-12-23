@@ -113,12 +113,14 @@ describe('the bag belongs to its browser', () => {
     const stranger = newBrowser()
     await asBrowser(stranger, async () => {
       await addToBag(await variantId('the-poplin-shirt', 'L'))
-      const gone = { ok: false, message: 'This item is no longer in your bag.' }
+      // The bag brought with the refusal is the stranger's own, which holds only what they added.
+      const own = await getCart()
+      expect(own.lines.map((l) => l.name)).toEqual(['The Poplin Shirt'])
+      const gone = { ok: false, message: 'This item is no longer in your bag.', cart: own }
       expect(await setLineQuantity(line.id, 3)).toEqual(gone)
       expect(await removeLine(line.id)).toEqual(gone)
       expect(await moveLineToWishlist(line.id)).toEqual(gone)
-      // The stranger's own bag holds only what they added.
-      expect((await getCart()).lines.map((l) => l.name)).toEqual(['The Poplin Shirt'])
+      expect(await getCart()).toEqual(own)
     })
 
     const [kept] = await db.select().from(cartLines).where(eq(cartLines.id, line.id))
@@ -180,7 +182,7 @@ describe('a piece not yet on the shop (a draft)', () => {
       if (!added.ok) throw new Error(added.message)
       const line = added.cart.lines[0]!
       await asDraft('the-striped-oxford', async () => {
-        expect(await moveLineToWishlist(line.id)).toEqual({ ok: false, message: 'This item is no longer available.' })
+        expect(await moveLineToWishlist(line.id)).toMatchObject({ ok: false, message: 'This item is no longer available.', cart: { lines: [], unavailable: [{ id: line.id }] } })
       })
       expect((await getCart()).lines.map((l) => l.id)).toEqual([line.id])
     })

@@ -399,7 +399,7 @@ export function CheckoutForm({
 
   // Pieces in the bag whose side is turned off are left out of the order and the summary; a quiet note
   // says so, always in view (SIDES.md §13.2). Nothing has failed, so it is not an alert.
-  const notIncluded = cart.unavailable.length ? notIncludedNote(cart.unavailable.map((line) => line.name)) : null
+  const notIncluded = cart.unavailable.length ? notIncludedNote(cart.unavailable.map((line) => line.title)) : null
   const note = (className: string | undefined) =>
     notIncluded ? (
       <p className={className}>

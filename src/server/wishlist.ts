@@ -107,6 +107,14 @@ export async function addToWishlist(productId: number, options: WishlistChoice =
   return true
 }
 
+/** Whether a product is in the viewer's wishlist in a colour, as its page would show it. */
+export async function isSaved(productId: number, colourId: number | null): Promise<boolean> {
+  const viewer = await getViewer()
+  if (!viewer) return false
+  const [entry] = await db.select({ id: wishlistItems.id }).from(wishlistItems).where(entriesIn(viewer, productId, colourId)).limit(1)
+  return entry !== undefined
+}
+
 /** Takes a product out in a colour, and answers the size kept with it, for Undo to put back. */
 export async function removeFromWishlist(productId: number, colourId: number | null): Promise<string | null> {
   const viewer = await getViewer()
