@@ -269,10 +269,12 @@ describe('New order', () => {
     expect(row).toMatchObject({ source: 'stall', status: 'delivered', paymentStatus: 'paid', paymentMethod: 'cash', deliveryFee: 0, total: m.price, igst: 0, shippingAddress: { line1: '', pin: '' } })
     await addsUp(row.number)
     expect((await said(who.mobile, 'stall-receipt'))[0]).toContain('in cash')
-    expect((await said(who.email, 'stall-receipt'))[0]).toContain('GST tax invoice')
+    const [receipt] = await said(who.email, 'stall-receipt')
+    expect(receipt).toContain('GST tax invoice')
+    expect(receipt).toContain('Billed to Rohan Kapoor, Maharashtra. Place of supply: Maharashtra')
     // It is not waiting to be packed, and Track an order says it was handed over.
     expect((await listOrders({ status: 'confirmed', q: row.number })).total).toBe(0)
-    expect(await asBrowser(newBrowser(), () => trackOrder(row.number, row.mobile))).toMatchObject({ ok: true })
+    expect(await asBrowser(newBrowser(), () => trackOrder(row.number, row.mobile))).toMatchObject({ ok: true, order: { status: 'delivered', deliverTo: null } })
   })
 
   it('sends a replacement free of charge: ₹0, from stock, linked to the first order, with no payment or invoice', async () => {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
+import { nameAndCity } from '@/lib/address'
 import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateValue, sentenceOf } from '@/lib/admin-orders'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
@@ -42,6 +43,9 @@ import { Notice } from '@/ui/Notice'
 
 /** A figure that adds up many orders, to the rupee. */
 const rupees = (amount: number) => formatINR(nearestRupee(amount))
+
+/** Whose order, return or review a line is about, as its first sentence: "Ananya Rao, Mumbai.", "Rohan M." (a sale at a stall has no city). */
+const whose = (name: string, city: string) => `${nameAndCity(name, city).replace(/\.$/, '')}.`
 
 export const metadata: Metadata = { title: 'Overview' }
 
@@ -312,7 +316,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
             href={`/admin/orders/${o.number}`}
             title={<span className="num">{o.number}</span>}
             chips={<OrderChips order={o} />}
-            meta={`${[o.customer, o.city].filter(Boolean).join(', ')}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
+            meta={`${whose(o.customer, o.city)} ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
             end={<span className="price">{formatINR(o.total)}</span>}
           />
         ))}
@@ -353,7 +357,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
             href={`/admin/orders/${o.number}`}
             title={<span className="num">{o.number}</span>}
             chips={<OrderChips order={o} />}
-            meta={`${[o.customer, o.city].filter(Boolean).join(', ')}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
+            meta={`${whose(o.customer, o.city)} ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
             end={<span className="price">{formatINR(o.total)}</span>}
           />
         ))}
@@ -379,7 +383,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                 <OrderChips order={o} />
               </>
             }
-            meta={`${[o.customer, o.city].filter(Boolean).join(', ')}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
+            meta={`${whose(o.customer, o.city)} ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
             end={<span className={styles.late}>Due {inSentence(formatDay(arrivalDate(o.estimatedDelivery), now))}</span>}
           />
         ))}
@@ -463,7 +467,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                 </>
               }
               chips={late ? <Chip tone="negative">Pickup overdue</Chip> : null}
-              meta={`${r.customer}, ${r.city}. ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
+              meta={`${whose(r.customer, r.city)} ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
               end={r.pickupDate ? <span className={late ? styles.late : undefined}>{r.pickupDate === today ? 'Today' : dayLabel(r.pickupDate)}</span> : null}
             />
           )
@@ -494,7 +498,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                 {r.resolution === 'exchange' ? <Chip tone="neutral">Exchange</Chip> : null}
               </>
             }
-            meta={`${r.customer}, ${r.city}. ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
+            meta={`${whose(r.customer, r.city)} ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
             end={r.resolution === 'refund' ? <span className="price">{formatINR(r.refundAmount)}</span> : null}
           />
         ))}
@@ -533,7 +537,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                   )}
                 </>
               }
-              meta={`${r.customer}, ${r.city}. ${countLabel(r.items, 'item')} from order ${r.orderNumber}${r.receivedAt ? `, received ${stamp(r.receivedAt)}` : ''}.`}
+              meta={`${whose(r.customer, r.city)} ${countLabel(r.items, 'item')} from order ${r.orderNumber}${r.receivedAt ? `, received ${stamp(r.receivedAt)}` : ''}.`}
               end={r.refundAmount && !refunded ? <span className="price">{formatINR(r.refundAmount)}</span> : null}
             />
           )
@@ -603,7 +607,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
               key={o.number}
               href={`/admin/orders/${o.number}`}
               title={<span className="num">{o.number}</span>}
-              meta={`${o.customer}, ${o.city}. Checkout started ${stamp(o.startedAt)}. ${
+              meta={`${whose(o.customer, o.city)} Checkout started ${stamp(o.startedAt)}. ${
                 due ? (open ? `Items reserved until ${due.replace(/^at /, '')}.` : `Payment deadline passed ${due}.`) : 'No payment deadline.'
               }`}
               end={<span className="price">{formatINR(o.total)}</span>}
@@ -629,7 +633,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
             key={r.id}
             href={`/admin/reviews/${r.id}`}
             title={r.productName}
-            meta={`${r.name}, ${r.city}. Written ${stamp(r.writtenAt)}.`}
+            meta={`${whose(r.name, r.city)} Written ${stamp(r.writtenAt)}.`}
             end={
               <>
                 <span className="num">{r.rating}</span> out of 5

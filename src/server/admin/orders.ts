@@ -3,6 +3,7 @@ import 'server-only'
 import { randomInt } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, ilike, inArray, like, lt, ne, not, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
+import { townAndState } from '@/lib/address'
 import {
   canCancelOrder,
   CANCEL_REASONS,
@@ -570,7 +571,7 @@ export function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$
   return {
     number: order.invoiceNumber!,
     date: formatFullDate(order.invoicedAt!),
-    billedTo: `${billing.fullName}, ${billing.city}, ${billing.stateName}`,
+    billedTo: `${billing.fullName}, ${townAndState(billing)}`,
     gstin: order.gstin,
     placeOfSupply: `${stateByCode(order.placeOfSupply)?.name ?? order.shippingAddress.stateName}, code ${order.placeOfSupply}`,
     interState,

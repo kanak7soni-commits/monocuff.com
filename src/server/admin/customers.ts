@@ -77,13 +77,13 @@ const people = sql`(
   from users u
   left join lateral (
     select count(*) filter (where source <> 'replacement') as orders, sum(total) filter (where status <> 'cancelled') as spent, max(placed_at) as last_order,
-      (array_agg(shipping_address->>'city' order by placed_at desc))[1] as city
+      (array_agg(shipping_address->>'city' order by placed_at desc) filter (where shipping_address->>'city' <> ''))[1] as city
     from orders where user_id = u.id and placed_at is not null
   ) o on true
   union all
   select substr(o.mobile, 2), 'guest', (array_agg(o.shipping_address->>'fullName' order by o.placed_at desc))[1], (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1], o.mobile, min(o.placed_at),
     (count(*) filter (where o.source <> 'replacement'))::int, coalesce(sum(o.total) filter (where o.status <> 'cancelled'), 0)::bigint, max(o.placed_at),
-    (array_agg(o.shipping_address->>'city' order by o.placed_at desc))[1], null
+    (array_agg(o.shipping_address->>'city' order by o.placed_at desc) filter (where o.shipping_address->>'city' <> ''))[1], null
   from orders o
   where o.user_id is null and o.placed_at is not null and o.customer_erased_at is null
     and o.id not in (select a.order_id from ${guestOrdersOfAccounts()} a)

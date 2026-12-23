@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { nameAndCity } from '@/lib/address'
 import { formatWeekdayDate } from '@/lib/dates'
 import { returnAddress } from '@/lib/site/parcels'
 import { customerTold } from '@/lib/updates'
@@ -47,7 +48,7 @@ async function BookReturn({ params }: { params: Params }) {
       <PageHeader
         title="Book a return"
         breadcrumbs={[{ label: 'Orders', href: '/admin/orders' }, { label: found.order.number, href: `/admin/orders/${found.order.number}` }, { label: 'Book a return' }]}
-        description={`Order ${found.order.number} for ${[found.order.customer, found.order.city].filter(Boolean).join(', ')}, delivered on ${formatWeekdayDate(found.deliveredOn)}`}
+        description={`Order ${found.order.number} for ${nameAndCity(found.order.customer, found.order.city)}, delivered on ${formatWeekdayDate(found.deliveredOn)}`}
       />
       {found.order.replaces && left.length ? (
         <Notice tone="info" title="This order is a replacement.">

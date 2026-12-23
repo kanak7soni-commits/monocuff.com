@@ -90,6 +90,18 @@ describe('the list', () => {
     expect((await listCustomers({ sort: { key: 'last', dir: 'asc' } })).total).toBeGreaterThan(2)
   })
 
+  it('gives the city of the last order that has one: a sale at a stall has none', async () => {
+    const guest = await place([{ id: oxford }], { method: 'cod' })
+    const at = await orderOf(guest.number)
+    const sale = { ...at, id: undefined, number: 'SF-9801', source: 'stall' as const, placedAt: new Date(), shippingAddress: { ...at.shippingAddress, line1: '', line2: '', city: '', pin: '' } }
+    await db.insert(orders).values(sale)
+    const city = async () => (await exportCustomers({ q: guest.mobile })).map((r) => [r.kind, r.orders, r.city])
+    expect(await city()).toEqual([['guest', 2, 'Bengaluru']])
+    const [user] = await db.insert(users).values({ mobile: guest.mobile, email: guest.email }).returning()
+    await db.update(orders).set({ userId: user!.id }).where(eq(orders.mobile, guest.mobile))
+    expect(await city()).toEqual([['account', 2, 'Bengaluru']])
+  })
+
   it('counts every customer found, whichever page is read', async () => {
     const all = await listCustomers({ pageSize: 2 })
     expect(all.rows).toHaveLength(2)

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { publishReviewAction } from '@/app/actions/admin/reviews'
+import { nameAndCity } from '@/lib/address'
 import { FIT_LABELS, rejectionReason, RATING_WORDS, type Rating } from '@/lib/reviews'
 import { can } from '@/server/admin/permissions'
 import { getReviewDetail, type ReviewDetail } from '@/server/admin/reviews'
@@ -96,7 +97,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         </div>
         <KeyValue
           items={[
-            { label: 'Signed', value: `${review.name}, ${review.city}` },
+            { label: 'Signed', value: nameAndCity(review.name, review.city) },
             { label: 'Customer', value: <Link href={`/admin/customers/${review.customer.id}`}>{review.customer.name ?? 'No name given'}</Link> },
             {
               label: 'Order',

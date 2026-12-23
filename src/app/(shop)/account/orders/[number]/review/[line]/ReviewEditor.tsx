@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { removeReviewAction, submitReviewAction } from '@/app/actions/reviews'
+import { nameAndCity } from '@/lib/address'
 import { BODY_MAX, FIT_LABELS, FITS, RATING_WORDS, RATINGS, TITLE_MAX, type Fit, type Rating, type ReviewInput } from '@/lib/reviews'
 import { sizeAfterColour } from '@/lib/sizes'
 import type { ReviewForm } from '@/server/reviews'
@@ -175,7 +176,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
         ) : null}
 
         <p className={styles.small}>
-          Your review will be published under the name “{form.signed}, {form.city}”, with the colour and size you bought. Please read our{' '}
+          Your review will be published under the name “{nameAndCity(form.signed, form.city)}”, with the colour and size you bought. Please read our{' '}
           <Link href="/legal/terms#reviews">review guidelines</Link>.
         </p>
         {message ? (

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react'
 import { dispatchManyAction } from '@/app/actions/admin/orders'
+import { nameAndCity } from '@/lib/address'
 import { countLabel } from '@/lib/admin-format'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatINR } from '@/lib/money'
@@ -141,7 +142,7 @@ export function DispatchTable({ orders, carriers, askCode, today, told }: Dispat
                   <span className="num">{o.number}</span>
                 </Link>
                 <p className={styles.meta}>
-                  {[o.customer, o.city].filter(Boolean).join(', ')}. {countLabel(o.items, 'item')}
+                  {nameAndCity(o.customer, o.city)}. {countLabel(o.items, 'item')}
                   {o.express ? ', express' : ''}.
                   {o.collect ? (
                     <>

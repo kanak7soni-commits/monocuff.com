@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressInline } from '@/lib/address'
+import { addressInline, nameAndCity } from '@/lib/address'
 import type { Discount } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import { newOrderFigures, pastLimits, type NewOrderChoices, type NewOrderLine } from '@/lib/new-order'
@@ -227,8 +227,10 @@ describe('words for how an order was paid and handed over', () => {
     expect(handedOverAtStall({ source: 'stall', status: 'delivered', shipment: null })).toBe(true)
   })
 
-  it('writes an address without its blank lines', () => {
+  it('writes an address without its blank lines, and a name alone without a city', () => {
     expect(addressInline({ line1: '', line2: '', city: '', stateName: 'Maharashtra', pin: '' })).toBe('Maharashtra')
     expect(addressInline({ line1: '22 Lavelle Road', line2: 'Ashok Nagar', city: 'Bengaluru', stateName: 'Karnataka', pin: '560001' })).toBe('22 Lavelle Road, Ashok Nagar, Bengaluru, Karnataka 560001')
+    expect(nameAndCity('Ananya Rao', 'Mumbai')).toBe('Ananya Rao, Mumbai')
+    expect(nameAndCity('Rohan Mehta', '')).toBe('Rohan Mehta')
   })
 })

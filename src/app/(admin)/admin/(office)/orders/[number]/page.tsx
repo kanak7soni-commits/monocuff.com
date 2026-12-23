@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { nameAndCity } from '@/lib/address'
 import { formatStamp } from '@/lib/admin-format'
 import { inSentence, sentenceOf } from '@/lib/admin-orders'
 import { isOrderNumber } from '@/lib/ids'
@@ -64,7 +65,7 @@ async function OrderOffice({ params }: { params: Params }) {
   const now = new Date()
   const placed = order.placedAt ?? order.createdAt
   const came = orderSourcePhrase(order.source)
-  const placedLine = `Placed ${inSentence(formatStamp(placed, now))}${came ? ` ${came}, for` : ' by'} ${[order.shippingAddress.fullName, order.shippingAddress.city].filter(Boolean).join(', ')}`
+  const placedLine = `Placed ${inSentence(formatStamp(placed, now))}${came ? ` ${came}, for` : ' by'} ${nameAndCity(order.shippingAddress.fullName, order.shippingAddress.city)}`
   const owed = money.due > 0 || detail.refunds.some((r) => r.status === 'pending')
 
   return (
