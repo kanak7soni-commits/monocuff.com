@@ -135,7 +135,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - Retention periods: an account is deleted after 3 years without a sign-in or order, with 48 hours' notice; invoices and payment records are kept 8 years; returns and exchanges 3 years, and complaints 3 years after the answer; messages 2 years; security logs 1 year (the Digital Personal Data Protection Rules 2025 ask for at least one).
 - Name the payment aggregator, email, SMS and WhatsApp providers and hosting provider if the lawyer wants them named. The policy says data may be stored outside India.
 - Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `stitchford_session`) 90 days (`src/server/session.ts`). The PIN code last checked, or entered for delivery at checkout, is kept in the browser's own storage (`store.storageKeys.pin`, `stitchford_pin`, src/ui/PinCheck and checkout's form). The side cookie is never set while the shop sells men only. Update `legal.ts` if any changes or analytics are added; analytics also need a consent control on the cookie page.
-- WhatsApp updates and the newsletter are consent-based (opt-in, never pre-ticked).
+- WhatsApp updates and the newsletter are consent-based (opt-in, never pre-ticked). An address that has unsubscribed from the newsletter joins again only when its owner asks (STITCHFORD.md §13.7).
 
 **House, home and journal**
 - About names no city of making, no workshop and no founders: none is known (DESIGN.md §16). It quotes no prices: they are on the products.

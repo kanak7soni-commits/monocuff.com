@@ -571,8 +571,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
             email: user.email ?? input.email,
             // The tick at checkout starts as the account's choice and settles it, given or withdrawn; without the tick it stands.
             marketingWhatsappConsentAt: !sendsOnWhatsapp(settings) ? user.marketingWhatsappConsentAt : whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
-            // Joined with the account's own address, so Account details shows it and can end it.
-            ...(joins && (user.email ?? input.email) === input.email ? { marketingEmailConsentAt: user.marketingEmailConsentAt ?? now } : {}),
           })
           .where(eq(users.id, user.id))
         const existing = await tx.select().from(addresses).where(eq(addresses.userId, user.id))
@@ -582,7 +580,11 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         }
       }
     }
-    if (joins) await subscribe(tx, input.email, 'checkout')
+    if (joins) {
+      const joined = await subscribe(tx, input.email, 'checkout', { theirs: true, now })
+      // Joined with the account's own address, so Account details shows it and can end it.
+      if (viewer.userId) await tx.update(users).set({ marketingEmailConsentAt: joined }).where(and(eq(users.id, viewer.userId), eq(users.email, input.email)))
+    }
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
     if (isCod) await emptyCart(cart.id!, tx, cart.lines.map((l) => l.variantId))
     return { ok: true as const, order, payment: payment! }

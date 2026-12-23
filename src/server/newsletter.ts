@@ -1,27 +1,44 @@
 import 'server-only'
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { absoluteUrl } from '@/lib/metadata'
 import { db, type Tx } from './db/client'
 import { newsletterSubscribers, users } from './db/schema'
 import { env } from './env'
 
 /**
- * Joining and leaving the newsletter, wherever it happens: the footer, checkout, the office, and the
- * unsubscribe page (/unsubscribe/<link>), which a signed link opens without signing in.
+ * Joining and leaving the newsletter, wherever it happens: the footer, checkout, the account, the office,
+ * and the unsubscribe page (/unsubscribe/<link>), which a signed link opens without signing in.
  */
 
-/** Adds an address, or takes back one that had left: signing up again renews the consent from that moment. */
-export async function subscribe(tx: Tx | typeof db, email: string, source: string): Promise<void> {
-  await tx
-    .insert(newsletterSubscribers)
-    .values({ email: email.toLowerCase(), source })
-    .onConflictDoUpdate({
-      target: newsletterSubscribers.email,
-      set: { unsubscribedAt: null, consentAt: sql`now()`, source },
-      setWhere: sql`${newsletterSubscribers.unsubscribedAt} is not null`,
-    })
+/**
+ * Adds an address to the list. One that has unsubscribed joins again, from now, only when it is known to
+ * be the person's (`theirs`): the address their account signs in with, the one their order goes to, or one
+ * whose owner has asked staff. Otherwise it stays unsubscribed, because anybody can type an address in the
+ * footer or in an account. Answers since when the address has agreed to the newsletter, or null when it
+ * does not receive it.
+ */
+export async function subscribe(
+  tx: Tx | typeof db,
+  email: string,
+  source: string,
+  { theirs = false, now = new Date() }: { theirs?: boolean; now?: Date } = {},
+): Promise<Date | null> {
+  const address = email.toLowerCase()
+  const joining = tx.insert(newsletterSubscribers).values({ email: address, source, consentAt: now })
+  await (theirs
+    ? joining.onConflictDoUpdate({
+        target: newsletterSubscribers.email,
+        set: { unsubscribedAt: null, consentAt: now, source },
+        setWhere: isNotNull(newsletterSubscribers.unsubscribedAt),
+      })
+    : joining.onConflictDoNothing())
+  const [receives] = await tx
+    .select({ since: newsletterSubscribers.consentAt })
+    .from(newsletterSubscribers)
+    .where(and(eq(newsletterSubscribers.email, address), isNull(newsletterSubscribers.unsubscribedAt)))
+  return receives?.since ?? null
 }
 
 /** Marks an address as left, keeping the date, and withdraws the choice in the account that has it. False when it was not on the list. */

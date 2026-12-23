@@ -89,7 +89,7 @@ async function resetMC0371(deliveredDaysAgo?: number) {
 async function resetAnanya() {
   const [user] = await db<{ id: string }[]>`select id from users where mobile = ${ANANYA.e164}`
   await db`update users set name = 'Ananya Rao', email = 'ananya.rao@gmail.com', marketing_whatsapp_consent_at = null, marketing_email_consent_at = null where id = ${user!.id}`
-  await db`update newsletter_subscribers set unsubscribed_at = now() where email in ('ananya.rao@gmail.com') and unsubscribed_at is null`
+  await db`delete from newsletter_subscribers where email = 'ananya.rao@gmail.com'`
   await db`delete from addresses where user_id = ${user!.id} and pin <> '400050'`
   await db`update addresses set is_default = true where user_id = ${user!.id}`
 }
@@ -392,7 +392,15 @@ test.describe('details and addresses', () => {
     await page.reload()
     await expect(form.getByRole('textbox', { name: 'Full name' })).toHaveValue('Ananya S. Rao')
     await expect(form.getByRole('switch', { name: 'Order updates on WhatsApp' })).toHaveAttribute('aria-checked', 'true')
-    await expect(form.getByRole('switch', { name: 'Join our newsletter' })).toHaveAttribute('aria-checked', 'true')
+    await expect(letters).toHaveAttribute('aria-checked', 'true')
+
+    // Once it has unsubscribed, an address that was only typed here joins again when it signs in.
+    await letters.click()
+    await expect(form.getByRole('status').filter({ hasText: 'You have unsubscribed from our newsletter.' })).toBeAttached()
+    await letters.click()
+    await expect(form.getByRole('alert').filter({ hasText: 'To subscribe again, please sign in with this email address.' })).toBeVisible()
+    await expect(letters).toHaveAttribute('aria-checked', 'false')
+    await check(page)
     await page.goto('/account')
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, Ananya' })).toBeVisible()
     await resetAnanya()

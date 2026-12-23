@@ -397,7 +397,8 @@ another category.
   number or address signs in to, or creates one, and brings along the orders placed as a guest in
   the same browser with it. What was only typed signs no one in: an email address in the account's
   details is where confirmations go, and a mobile number given at checkout stays with the order. Nor
-  does it show whether that address receives the newsletter, unless it joined from this account.
+  does it subscribe an address that has unsubscribed (§13.7), or show whether that address receives the
+  newsletter, unless it joined from this account.
 - An account without a name, an email address or a saved address takes them from the latest order that joins
   it on signing in. That email address only receives messages until a code confirms it, and is left out when
   another account has it. What the account has already is never changed.
@@ -971,6 +972,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
   grievance policy gives.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is
   closed.
+- **An address that has unsubscribed** stays so until its owner asks again: with the tick at checkout, beside
+  an order that goes to it; in an account that signs in with it; or through staff (Newsletter, Add a
+  subscriber). The form in the footer leaves it as it is and answers every address alike, so it never shows
+  who is or was on the list. An account where the address was only typed says to sign in with it.
 - **Staff.** An owner can hold ten recovery codes, each of which sets a new password once. Owners see
   every change in History, and can sign a device out.
 - **Office notices** email the addresses the owner lists about new orders, returns, refunds and sizes that

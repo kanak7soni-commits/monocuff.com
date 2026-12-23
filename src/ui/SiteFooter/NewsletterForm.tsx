@@ -12,7 +12,8 @@ const subscribeNothing = () => () => {}
 /**
  * The newsletter ("Join our newsletter"): a labelled email field and Subscribe. The consent line sits
  * under the field (opt-in, nothing pre-ticked). The result is announced: the thank-you politely, an
- * error at once with the field marked invalid.
+ * error at once with the field marked invalid. The thank-you is the same for every address and true for
+ * each: one that has unsubscribed joins again only from an account that signs in with it.
  *
  * Subscribe stays disabled until the page is interactive. Sent natively, the form would put the
  * address in the URL (a GET to the page), and a POST to a prerendered page is not answered with
@@ -27,7 +28,7 @@ export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Sit
     () => false,
   )
   const [pending, startTransition] = useTransition()
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
+  const [result, setResult] = useState<Awaited<ReturnType<typeof subscribeAction>> | null>(null)
 
   const fieldId = `${id}-email`
   const errorId = `${id}-error`
@@ -93,7 +94,10 @@ export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Sit
         {result?.ok ? (
           <p className={styles.success}>
             <Icon name="check-circle" size={16} strokeWidth={1.4} />
-            {result.message}
+            <span>
+              Thank you for subscribing. We will email you about new arrivals, collections and offers. If you have
+              unsubscribed before, please subscribe again in <Link href="/account/details">your account</Link>.
+            </span>
           </p>
         ) : null}
       </div>

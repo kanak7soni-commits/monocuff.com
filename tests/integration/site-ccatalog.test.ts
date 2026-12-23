@@ -12,7 +12,7 @@ import { addCategoryAction, moveCategoryAction, removeCategoryAction, setCategor
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { addFabricAction, moveFabricAction, removeFabricAction, updateFabricAction } from '@/app/actions/admin/site/fabrics'
 import { removePhotographAction } from '@/app/actions/admin/site/photographs'
-import { unsubscribeAction } from '@/app/actions/subscriptions'
+import { subscribeAction, unsubscribeAction } from '@/app/actions/subscriptions'
 import { subscribe, unsubscribeEmail, unsubscribeUrl } from '@/server/newsletter'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
 import { swatchFor } from '@/lib/colours'
@@ -659,9 +659,21 @@ describe('the newsletter subscribers', () => {
     expect(await leave('NITA@example.in\nnobody@example.in')).toMatchObject({ ok: true, message: '1 address marked as unsubscribed. 1 was not subscribed.' })
     expect((await read()).unsubscribedAt).toBeInstanceOf(Date)
     expect(await leave('nita@example.in')).toMatchObject({ ok: false })
-    // Signing up again in the shop clears the date.
-    await subscribe(db, 'nita@example.in', 'footer')
-    expect(await read()).toMatchObject({ source: 'footer', unsubscribedAt: null })
+    // Added again at their own request, they receive it from now.
+    expect(await add({ email: 'nita@example.in', agreed: 'email' })).toMatchObject({ ok: true })
+    expect(await read()).toMatchObject({ source: 'email', unsubscribedAt: null })
+  })
+
+  it('are answered alike by the form in the footer, which leaves an address that has unsubscribed as it is', async () => {
+    const type = (email: string) => asBrowser(newBrowser(), () => subscribeAction(email))
+    const read = async (email: string) => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)))[0]
+    const [left, subscribed] = [await read('left.early@example.in'), await read('meera.iyer@example.in')]
+    const answers = [await type('usha.nair@example.in'), await type('Meera.Iyer@example.in'), await type('left.early@example.in')]
+    expect(answers).toEqual([{ ok: true }, { ok: true }, { ok: true }])
+    expect(await read('usha.nair@example.in')).toMatchObject({ source: 'footer', unsubscribedAt: null })
+    expect(await read('meera.iyer@example.in')).toEqual(subscribed)
+    expect(await read('left.early@example.in')).toEqual(left)
+    await db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'usha.nair@example.in'))
   })
 
   it('leave by the signed link in an email, for their own address only', async () => {

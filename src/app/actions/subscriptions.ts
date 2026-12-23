@@ -26,7 +26,8 @@ async function requester() {
   return { session: viewer?.sessionId ?? null, address }
 }
 
-export async function subscribeAction(email: unknown): Promise<{ ok: boolean; message: string }> {
+/** The newsletter's form in the footer: the same answer for every address, so nobody learns from it who is or was on the list. */
+export async function subscribeAction(email: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
   const parsed = z.string().trim().toLowerCase().max(254).email().safeParse(email)
   if (!parsed.success) return { ok: false, message: 'Enter an email address, for example name@example.in.' }
   if (!(await getSettings()).menus.footer.newsletter.on) return { ok: false, message: NEWSLETTER_OFF }
@@ -37,7 +38,7 @@ export async function subscribeAction(email: unknown): Promise<{ ok: boolean; me
   ])
   if (!allowed.ok) return { ok: false, message: `We could not complete your subscription. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
   await subscribe(db, parsed.data, 'footer')
-  return { ok: true, message: 'Thank you for subscribing. We will email you about new arrivals, collections and offers.' }
+  return { ok: true }
 }
 
 /** The button on /unsubscribe/<link>: the signed link says whose address leaves, so no sign-in is needed. Pressing it twice is no error. */
