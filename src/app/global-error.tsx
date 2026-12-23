@@ -2,9 +2,7 @@
 
 import { useEffect } from 'react'
 import { pageTitle } from '@/lib/metadata'
-import { settingsWithFacts } from '@/lib/site/facts'
-import { brandOf } from '@/lib/site/settings'
-import { startingSettings } from '@/lib/site/starting-settings'
+import { STARTING_BRAND, STARTING_ERROR } from '@/lib/site/starting-error'
 import { lastKnownBrand } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import { InlineText } from '@/ui/ContentPage/InlineText'
@@ -24,7 +22,7 @@ import './globals.css'
  */
 function known() {
   const last = lastKnownBrand()
-  return last ? { brand: last.brand, words: last.words.error } : { brand: brandOf(startingSettings), words: settingsWithFacts(startingSettings).words.error }
+  return last ? { brand: last.brand, words: last.words.error } : { brand: STARTING_BRAND, words: STARTING_ERROR }
 }
 
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {

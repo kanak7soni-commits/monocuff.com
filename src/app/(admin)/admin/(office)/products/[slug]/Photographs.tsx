@@ -7,7 +7,7 @@ import { moveImageAction, removeImageAction, updateImageAction } from '@/app/act
 import { asSeen, IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
 import { cropStyle } from '@/lib/images'
 import { PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
-import { galleryForColour } from '@/lib/product-page'
+import { galleryForColour } from '@/lib/product-photos'
 import { useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { CropPicker } from '@/ui/admin/CropPicker'

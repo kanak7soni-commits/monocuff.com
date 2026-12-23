@@ -7,7 +7,8 @@
  */
 
 import { addressFactsProblem } from './facts'
-import { HREF_PROBLEM, linkKind } from './fields'
+import { HREF_PROBLEM } from './fields'
+import { linkKind } from './link-kind'
 
 export const LINK_GROUPS = ['Pages', 'Collections', 'Products', 'Fabrics', 'Journal'] as const
 export type LinkGroup = (typeof LINK_GROUPS)[number]

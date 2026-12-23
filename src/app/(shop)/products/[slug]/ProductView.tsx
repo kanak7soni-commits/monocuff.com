@@ -19,8 +19,8 @@ import {
   netQuantity,
   productCrumbs,
   sizesDeclaration,
-  withIllustrationNotes,
 } from '@/lib/product-page'
+import { withIllustrationNotes } from '@/lib/product-photos'
 import { modelNote, type BodyCharts } from '@/lib/size-chart'
 import { ONE_SIZE } from '@/lib/sizes'
 import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'

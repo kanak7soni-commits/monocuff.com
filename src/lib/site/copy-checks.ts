@@ -20,7 +20,8 @@
 
 import { linksIn, parseInline } from '@/content/text'
 import { isBuiltInImage } from '@/lib/images'
-import { altProblem, HREF_PROBLEM, linkKind } from './fields'
+import { altProblem, HREF_PROBLEM } from './fields'
+import { linkKind } from './link-kind'
 import { addressFactsProblem, factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
 import { isKnownSitePath, noPageProblem, pagePath, slugInWords, waitingAt, type SitePathIndex } from './links'
 

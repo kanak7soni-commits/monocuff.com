@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { moreReviewsAction } from '@/app/actions/reviews'
 import { formatFullDate } from '@/lib/dates'
-import { FIT_LABELS } from '@/lib/reviews'
+import { FIT_LABELS } from '@/lib/review-words'
 import { sizeAfterColour } from '@/lib/sizes'
 import type { ReviewPage, ReviewView } from '@/server/reviews'
 import { Button } from '@/ui/Button'

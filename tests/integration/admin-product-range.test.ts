@@ -26,7 +26,7 @@ import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
 import { asSeen } from '@/lib/admin-products'
-import { galleryForColour } from '@/lib/product-page'
+import { galleryForColour } from '@/lib/product-photos'
 import type { CollectionsDocument } from '@/lib/site/content'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'

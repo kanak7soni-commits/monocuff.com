@@ -10,9 +10,7 @@ import {
   careLabelLines,
   careSummary,
   deliveryParagraphs,
-  galleryForColour,
   garmentWord,
-  leadPhotographs,
   madeInLabel,
   genericName,
   isShirt,
@@ -22,9 +20,8 @@ import {
   netQuantity,
   sizesDeclaration,
   productCrumbs,
-  withIllustrationNotes,
-  withModelNote,
 } from '@/lib/product-page'
+import { galleryForColour, leadPhotographs, withIllustrationNotes, withModelNote } from '@/lib/product-photos'
 import { frameNames, photoPosition } from '@/ui/ProductGallery/layout'
 import { startingSettings } from '@/lib/site/starting-settings'
 import type { PayMethod } from '@/lib/pay-methods'

@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod'
+import { linkKind } from './link-kind'
 
 /** One line, trimmed: a title, a label, a name. `what` names it in messages ("the title"). */
 export function line(what: string, max: number, { min = 1 }: { min?: number } = {}) {
@@ -59,28 +60,8 @@ export function paise(what: string, maxRupees: number) {
     .max(maxRupees * 100, `Enter no more than ₹${maxRupees.toLocaleString('en-IN')} for ${what}.`)
 }
 
-/** Addresses the shop links to: a page of this site, a full web address, a telephone number or an email address. */
-export const LINK_KINDS = ['site', 'https', 'tel', 'mailto'] as const
-export type LinkKind = (typeof LINK_KINDS)[number]
-
 /** Facts written {{name}} inside an address are allowed (a telephone link that follows the store's number). */
 const FACT = /\{\{\s*[a-zA-Z][a-zA-Z0-9]*\s*\}\}/
-
-/**
- * A site path: one slash, then no whitespace and no backslash. Browsers read "/\\other.example" as
- * "//other.example", another site, so a backslash never makes a site address.
- */
-const SITE_PATH = /^\/(?![/\\])[^\s\\]*$/
-
-/** What kind of address this is, or null when it is none the shop can link to. */
-export function linkKind(href: string): LinkKind | null {
-  const value = href.trim()
-  if (SITE_PATH.test(value)) return 'site'
-  if (/^https:\/\/[^\s/]+\.[^\s]+$/i.test(value)) return 'https'
-  if (/^tel:\+?[\d-]{3,20}$/.test(value)) return 'tel'
-  if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'mailto'
-  return null
-}
 
 export const HREF_PROBLEM = 'Enter an address in the shop, such as /help/returns, or one that starts with https://, tel: or mailto:.'
 

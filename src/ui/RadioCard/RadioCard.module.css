@@ -96,6 +96,13 @@
   display: block;
 }
 
+/* Firefox before version 121 cannot tell which card is chosen here: every panel shows, so none is out of reach (the UPI ID of checkout). */
+@supports not selector(:has(*)) {
+  .panel {
+    display: block;
+  }
+}
+
 .card:has(.input:disabled) .row {
   color: var(--ink-muted);
   cursor: not-allowed;

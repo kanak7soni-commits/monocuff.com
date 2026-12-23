@@ -1,4 +1,5 @@
-import { socialName, type SocialLink, type SocialService } from '@/lib/site/settings'
+import type { SocialLink } from '@/lib/site/settings'
+import { socialName, type SocialService } from '@/lib/site/social'
 import { Icon, type IconName } from '@/ui/Icon'
 import styles from './SocialLinks.module.css'
 

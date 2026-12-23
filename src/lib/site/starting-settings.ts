@@ -18,6 +18,7 @@ import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { startingCouriers, type SiteSettings } from './settings'
 import { STANDARD_HEADING, STANDARD_MESSAGES } from './shop-status'
+import { startingErrorWords } from './starting-error'
 import { WORDS_ADDED_LATER } from './wording'
 
 const p = store.policies
@@ -159,7 +160,7 @@ export const startingSettings: SiteSettings = {
     bag: { heading: 'Your bag is empty', text: 'Explore our range, with {{freeDelivery}}.' },
     wishlist: { heading: 'Your wishlist is empty', text: 'Explore our range, and add the items you like to your wishlist.' },
     search: { text: 'Please check the spelling or try a more general term, such as a colour or a fabric.' },
-    error: { heading: 'Something went wrong', text: 'Please try again. If the problem continues, contact customer care on {{phoneLink}}.' },
+    error: startingErrorWords('{{phoneLink}}'),
     signIn: {
       heading: 'Sign in or create an account',
       text: 'We will create your account when you enter your code. With an account you can:',

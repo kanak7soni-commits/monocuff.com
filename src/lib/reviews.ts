@@ -5,24 +5,10 @@
  */
 
 import { z } from 'zod'
-
-/** From best to worst, as the form offers them. */
-export const RATINGS = [5, 4, 3, 2, 1] as const
-export type Rating = (typeof RATINGS)[number]
-
-export const RATING_WORDS: Record<Rating, string> = { 5: 'Excellent', 4: 'Good', 3: 'Average', 2: 'Poor', 1: 'Very poor' }
-
-export const FITS = ['small', 'true', 'large'] as const
-export type Fit = (typeof FITS)[number]
-
-export const FIT_LABELS: Record<Fit, string> = { small: 'Runs small', true: 'True to size', large: 'Runs large' }
+import { BODY_MAX, BODY_MIN, FITS, TITLE_MAX, type Fit } from './review-words'
 
 export const REVIEW_STATUSES = ['pending', 'published', 'rejected'] as const
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number]
-
-export const TITLE_MAX = 80
-export const BODY_MIN = 20
-export const BODY_MAX = 1_500
 
 /** How many reviews a product page opens with, and how many more it shows at a time. */
 export const REVIEWS_FIRST = 5

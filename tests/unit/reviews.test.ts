@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  averageTenths,
-  BODY_MAX,
-  fitSummary,
-  ratingSentence,
-  ratingText,
-  REJECTION_REASONS,
-  rejectionReason,
-  reviewerName,
-  reviewSchema,
-  TITLE_MAX,
-  type ReviewInput,
-} from '@/lib/reviews'
+import { BODY_MAX, TITLE_MAX } from '@/lib/review-words'
+import { averageTenths, fitSummary, ratingSentence, ratingText, REJECTION_REASONS, rejectionReason, reviewerName, reviewSchema, type ReviewInput } from '@/lib/reviews'
 import { voiceProblems } from '../voice'
 
 const review = (fields: Partial<Record<keyof ReviewInput, unknown>> = {}) =>

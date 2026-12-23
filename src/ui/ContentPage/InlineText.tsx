@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { isSitePath, parseInline, type TextRun } from '@/content/text'
-import { linkKind } from '@/lib/site/fields'
+import { linkKind } from '@/lib/site/link-kind'
 import { Typeset } from '@/ui/Typeset'
 
 export interface InlineTextProps {

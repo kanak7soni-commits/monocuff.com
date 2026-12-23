@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { isSitePath } from '@/content/text'
-import { linkKind } from '@/lib/site/fields'
+import { linkKind } from '@/lib/site/link-kind'
 import type { AnnouncementWords } from '@/lib/site/settings'
 import { Typeset } from '@/ui/Typeset'
 import styles from './AnnouncementBar.module.css'

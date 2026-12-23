@@ -19,8 +19,10 @@ import { ALL_PAY_METHODS, methodLimits, offeredMethods, PAY_METHOD_LABELS, PAY_M
 import { windowDays } from '@/lib/refunds'
 import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
-import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
+import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
+import { linkKind } from './link-kind'
 import { SHOP_MODES, STANDARD_HEADING } from './shop-status'
+import { SOCIAL_SERVICES, type SocialService } from './social'
 import { wordingSettingsSchema } from './wording'
 import { phoneNumber, telHref, tollFree, whatsappHref } from './telephone'
 
@@ -878,9 +880,6 @@ export type SiteNavItem = z.output<typeof navItemSchema>
 const navList = <Link extends z.ZodType>(what: string, link: Link, max: number) =>
   z.array(link).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
 
-/** The services a social media address may be for, as the office lists them and as customers hear each link named. */
-export const SOCIAL_SERVICES = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', linkedin: 'LinkedIn', other: 'Other' } as const
-export type SocialService = keyof typeof SOCIAL_SERVICES
 const SOCIAL_KEYS = Object.keys(SOCIAL_SERVICES) as [SocialService, ...SocialService[]]
 
 const socialSchema = z
@@ -902,11 +901,6 @@ const socialSchema = z
   })
   .transform((value) => ({ ...value, name: value.service === 'other' ? value.name : '' }))
 export type SocialLink = z.output<typeof socialSchema>
-
-/** What a social media link is called: "Instagram", or the name given for another service. */
-export function socialName(link: Pick<SocialLink, 'service' | 'name'>): string {
-  return link.service === 'other' ? link.name : SOCIAL_SERVICES[link.service]
-}
 
 /*
  * The desktop menu's panels had a services column (alterations, fittings, repairs), which Stitchford

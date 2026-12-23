@@ -123,7 +123,10 @@ Tag names are `SETTINGS_TAG`, `documentTag(key)`, `PAGES_TAG`, `pageTag(href)`, 
 `storyTag(slug)`, `MEDIA_TAG` in src/lib/site/documents.ts. Every read that fills in facts also
 carries `site:settings`, so a policy changed in the office reaches every page that states it.
 They are part of the static shell (no request data): call them in Server Components and pass what a
-Client Component needs as props. Client Components never import src/server.
+Client Component needs as props. Client Components never import src/server, and those of the shop bring
+none of the office's checks (Zod and the schemas) to a customer's phone: a small function they share with a
+schema lives in a module of its own (`link-kind`, `social`, `product-photos`, `review-words`;
+tests/unit/shop-scripts.test.ts follows the imports).
 
 ## Facts (src/lib/site/facts.ts)
 
@@ -723,7 +726,8 @@ Besides store.ts, these are fixed in code on purpose:
 
 Two places keep the starting content as a fallback rather than a live read: the global error page
 (`src/app/global-error.tsx` replaces the root layout when it fails, perhaps reading the settings, so
-it states the values the tab last showed, `lastKnownBrand()`, or the starting ones) and
+it states the values the tab last showed, `lastKnownBrand()`, or the starting ones, which it takes from
+`src/lib/site/starting-error.ts` because every page loads it) and
 `themeColor` in the root layout's viewport (a live read of Settings, Appearance's page ground in
 `generateViewport`, with the starting value as its fallback).
 

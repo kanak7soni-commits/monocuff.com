@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { galleryForColour, withModelNote } from '@/lib/product-page'
+import { galleryForColour, withModelNote } from '@/lib/product-photos'
 import type { GarmentMeasurement } from '@/lib/size-chart'
 import { SizeGuideLink, useProductChoice } from '@/ui/BuyBox'
 import { MeasurementsPanel, ProductGallery, type GalleryImage } from '@/ui/ProductGallery'

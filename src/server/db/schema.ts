@@ -32,7 +32,8 @@ import type { GstRule } from '@/lib/gst'
 import type { CollectedAs, OrderSource } from '@/lib/office-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
 import type { ParcelState } from '@/lib/parcels'
-import type { Fit, RejectionReason } from '@/lib/reviews'
+import type { Fit } from '@/lib/review-words'
+import type { RejectionReason } from '@/lib/reviews'
 import type { SizeSystem } from '@/lib/sizes'
 
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })

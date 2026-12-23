@@ -142,6 +142,15 @@
   color: var(--positive);
 }
 
+/* Chrome before version 117 has no subgrid: the place goes under the field rather than over it. */
+@supports not (grid-template-columns: subgrid) {
+  .pinPlace {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 0;
+  }
+}
+
 .pinIcon {
   flex: none;
 }
