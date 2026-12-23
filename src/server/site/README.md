@@ -133,7 +133,8 @@ times sentence, the express cities, and the free-delivery rule: `{{freeDeliveryP
 delivery on orders of ₹999 or more", and `{{deliveryCharges}}`, "free on orders of ₹999 or more, and
 ₹79 below that", each "across India" or "on every order" once the fee or the threshold is ₹0; and
 the cash on delivery terms, `{{cashOnDelivery}}`, "Cash on delivery is available on orders up to ₹3,000,
-for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a limit of ₹0), so
+for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a limit of ₹0, with
+`{{cashOnDeliveryListed}}` for a list of payment methods), so
 words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
 finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
 `FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the

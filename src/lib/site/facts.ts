@@ -16,7 +16,7 @@ import { clothingRatesPhrase, type ClothingGst } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
 import { listed, payByPhrase } from '@/lib/pay-methods'
 import { couriersOn, usualCourier } from '@/lib/courier'
-import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
+import { cashOnDeliveryListed, cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { refundTimes } from '@/lib/refunds'
 import { courierChargePolicy, packingFor, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
@@ -233,6 +233,13 @@ export const FACTS = [
     description: 'A phrase to start a sentence, for example “Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49”, or “Cash on delivery is available on orders up to ₹3,000, free of charge” when there is no fee.',
     group: 'Policies',
     compute: (s) => cashOnDeliveryPhrase(s.policies),
+  },
+  {
+    name: 'cashOnDeliveryListed',
+    label: 'Cash on delivery, in a list',
+    description: 'For a list of payment methods, for example “Cash on delivery, on orders up to ₹3,000, for a fee of ₹49”.',
+    group: 'Policies',
+    compute: (s) => cashOnDeliveryListed(s.policies),
   },
   { name: 'maxPerItem', label: 'Maximum quantity of one item', description: 'The maximum quantity of one item in an order, for example 5.', group: 'Policies', compute: (s) => String(s.policies.maxPerItem) },
   {

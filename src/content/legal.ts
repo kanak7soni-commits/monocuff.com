@@ -112,7 +112,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           { text: `UPI, on orders up to ${f.upiMax}`, offered: 'upi' },
           { text: 'Credit and debit cards: RuPay, Visa, Mastercard and American Express', offered: 'card' },
           { text: 'Net banking with all major Indian banks', offered: 'netbanking' },
-          { text: f.cashOnDelivery, offered: 'cod' },
+          { text: f.cashOnDeliveryListed, offered: 'cod' },
         ],
       },
       {

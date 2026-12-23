@@ -222,17 +222,28 @@ export function remoteDeliveryLine(rules: DeliveryRule & { remoteFee: number }):
   return `Delivery to this PIN code is ${formatINR(rules.remoteFee)}, or free on orders of ${formatINR(rules.freeDeliveryFrom)} or more.`
 }
 
+type CodPolicies = PayPolicies & Pick<PoliciesSettings, 'codMinOrder' | 'codFee' | 'codExcludedPins'>
+
 /**
- * Cash on delivery as the help pages and the terms state it, reading right whatever its settings
+ * Cash on delivery as the help pages state it, reading right whatever its settings
  * (the {{cashOnDelivery}} fact, to start a sentence): "Cash on delivery is available on orders up to
  * ₹3,000, for a fee of ₹49"; "…, free of charge" while its fee is ₹0,
  * never "a fee of ₹0"; "on orders from ₹500 to ₹3,000" once it has a smallest order; "in most PIN
  * codes" while some are without it; and "Cash on delivery is currently unavailable" while it is off.
  */
-export function cashOnDeliveryPhrase(policies: PayPolicies & Pick<PoliciesSettings, 'codMinOrder' | 'codFee' | 'codExcludedPins'>): string {
-  if (!offeredMethods(policies).includes('cod')) return 'Cash on delivery is currently unavailable'
+export function cashOnDeliveryPhrase(policies: CodPolicies): string {
+  return offeredMethods(policies).includes('cod') ? `Cash on delivery is available ${codTerms(policies)}` : 'Cash on delivery is currently unavailable'
+}
+
+/** The same as one of a list of payment methods, as in the terms of sale: "Cash on delivery, on orders up to ₹3,000, for a fee of ₹49". */
+export function cashOnDeliveryListed(policies: CodPolicies): string {
+  return `Cash on delivery, ${offeredMethods(policies).includes('cod') ? codTerms(policies) : 'currently unavailable'}`
+}
+
+/** "in most PIN codes on orders up to ₹3,000, for a fee of ₹49". */
+function codTerms(policies: CodPolicies): string {
   const orders = `${policies.codExcludedPins.length ? 'in most PIN codes ' : ''}on orders ${policies.codMinOrder > 0 ? `from ${formatINR(policies.codMinOrder)} to` : 'up to'} ${formatINR(policies.codMaxOrder)}`
-  return policies.codFee > 0 ? `Cash on delivery is available ${orders}, for a fee of ${formatINR(policies.codFee)}` : `Cash on delivery is available ${orders}, free of charge`
+  return policies.codFee > 0 ? `${orders}, for a fee of ${formatINR(policies.codFee)}` : `${orders}, free of charge`
 }
 
 /**
