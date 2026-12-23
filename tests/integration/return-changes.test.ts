@@ -32,6 +32,7 @@ import {
   saveRefundAccount,
   sendBackRefused,
   sendNewSize,
+  sizesInStock,
 } from '@/server/admin/return-changes'
 import { accountMark, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, refundReturn, returnQueueCounts } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
@@ -746,6 +747,30 @@ describe('the rules the owner sets', () => {
     }
     const number = await returned(order, 'Arrived damaged', 'M')
     expect((await linesOf(number))[0]).toMatchObject({ exchangeSize: 'M', ourFault: true })
+  })
+
+  it('know the size bought by what it is, whatever it has been named since', async () => {
+    const [l, xl] = [await linen('L'), await linen('XL')]
+    const rename = async (from: string, to: string) => expect(await renameSize(await actor('manager'), 'the-linen-shirt', from, to)).toMatchObject({ ok: true })
+    const order = await delivered([{ id: l.id }])
+    for (const size of [l, xl]) await setStock(size.id, 3)
+    await rename('L', 'Large')
+    await rename('XL', 'L')
+    try {
+      // The order reads "L", which is now the name of the next size up.
+      const [bought] = await orderLinesOf(order)
+      expect(bought!.size).toBe('L')
+      expect((await getBookable(order.number))!.lines[0]!.size).toBe('Large')
+      expect(await sizesInStock(bought!, false)).toContain('L')
+      expect(await sizesInStock(bought!, false)).not.toContain('Large')
+      expect(await asked(order, 'Too small', 'Large')).toEqual({ ok: false, message: 'Size Large is no longer in stock. Please choose another size or a refund.' })
+      const number = await returned(order, 'Too small', 'L')
+      await markPickedUp(await actor('assistant'), { number })
+      expect([await stockOf(l.id), await stockOf(xl.id)]).toEqual([3, 2])
+    } finally {
+      await rename('L', 'XL')
+      await rename('Large', 'L')
+    }
   })
 
   it('keep on an order how its items were sold: for exchange only, or not returnable, unless the fault is ours', async () => {

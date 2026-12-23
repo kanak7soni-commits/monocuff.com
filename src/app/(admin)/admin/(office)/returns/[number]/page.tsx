@@ -116,7 +116,7 @@ async function ReturnOffice({ params }: { params: Params }) {
     for (const l of detail.lines.filter((line) => canChangeItem(ret, line))) {
       const offered = itemChoices(l, l.ourFault, settings.policies.exchangesOn)
       const any = can(staff.role, 'returns.cancel')
-      const sizes = (await sizesInStock(l)).filter((size) => size !== l.exchangeSize && (size !== l.size || l.ourFault))
+      const sizes = (await sizesInStock(l, l.ourFault)).filter((size) => size !== l.exchangeSize)
       const options = [
         ...(l.exchangeSize && (offered.refund || any) ? [{ value: 'refund', label: 'Refund' }] : []),
         ...(offered.exchange || any ? sizes.map((size) => ({ value: size, label: `Exchange for size ${size}` })) : []),
