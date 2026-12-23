@@ -177,6 +177,62 @@ test.describe('product page', () => {
     await expect(page.getByText('Shown in White.')).toHaveCount(0)
   })
 
+  test('choosing a colour asks nothing of the server, and the page then stays where it is when the bag or the wishlist changes', async ({ page }) => {
+    const place = () => page.evaluate(() => Math.round(window.scrollY))
+    /** Notes where each frame painted shows the page, from now on. */
+    const watch = () =>
+      page.evaluate(() => {
+        const seen: number[] = ((window as unknown as { seen: number[] }).seen = [])
+        const note = () => {
+          seen.push(Math.round(window.scrollY))
+          if (seen.length < 90) requestAnimationFrame(note)
+        }
+        note()
+      })
+    const placesSeen = async () => {
+      await page.waitForFunction(() => (window as unknown as { seen: number[] }).seen.length >= 90)
+      return page.evaluate(() => [...new Set((window as unknown as { seen: number[] }).seen)])
+    }
+    await openOxford(page)
+    await sizes(page).getByRole('button', { name: 'S', exact: true }).click()
+
+    // Without a connection, a colour is chosen all the same.
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'Pink', exact: true }).click()
+    await expect(page.getByText('Colour: Pink')).toBeVisible()
+    await expect(page).toHaveURL(/\?colour=pink$/)
+    await page.context().setOffline(false)
+
+    // In the middle of the page, not at its top.
+    await page.evaluate(() => window.scrollTo(0, 400))
+    await mainAdd(page).scrollIntoViewIfNeeded()
+    const reading = await place()
+    expect(reading).toBeGreaterThan(200)
+    await watch()
+    await mainAdd(page).click()
+    const drawer = page.getByRole('dialog', { name: 'Added to your bag' })
+    await expect(drawer.getByText('Pink, size S (38)')).toBeVisible()
+    expect(await placesSeen()).toEqual([reading])
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+
+    // The heart, after another colour.
+    await page.getByRole('button', { name: 'Sky', exact: true }).click()
+    await expect(page).toHaveURL(/\?colour=sky$/)
+    await page.getByRole('main').getByRole('button', { name: 'Add to wishlist' }).scrollIntoViewIfNeeded()
+    const again = await place()
+    await watch()
+    await saveToWishlist(page, 'The Oxford Shirt in Sky')
+    expect(await placesSeen()).toEqual([again])
+
+    // A link to another of its colours is a move, and opens at the top.
+    await mainAdd(page).click()
+    await drawer.getByRole('link', { name: 'The Oxford Shirt' }).first().click()
+    await expect(page).toHaveURL(/\?colour=pink$/)
+    await expect(page.getByText('Colour: Pink')).toBeVisible()
+    await expect.poll(place).toBe(0)
+  })
+
   test('a sold-out size offers Notify me instead of adding to the bag', async ({ page }) => {
     expect(await stockOf('the-oxford-shirt', '3XL')).toBe(0)
     await openOxford(page)

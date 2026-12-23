@@ -47,8 +47,15 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
   const [guideOpen, setGuideOpen] = useState(false)
   // The colours as they are now, for a choice made or an address read later: a refresh brings them afresh.
   const latest = useRef(colours)
+  // The address the page was last shown at, and whether it was changed here since the router showed it (keepPlace, below).
+  const shownAt = useRef<{ address: string; named: boolean } | null>(null)
   useLayoutEffect(() => {
+    const before = shownAt.current
+    const refreshed = latest.current !== colours
     latest.current = colours
+    if (!inAddress) return
+    shownAt.current = { address: window.location.href, named: isNamedHere() }
+    if (refreshed && before?.named && before.address === shownAt.current.address) keepPlace()
   })
   // Until the router has caught up with a colour named in the address.
   const [naming, startNaming] = useTransition()
@@ -92,13 +99,29 @@ function AddressColour({ naming, onChange }: { naming: boolean; onChange: () => 
   return null
 }
 
-/** Names the colour chosen in the page's address, without a new entry in the browser's history; the first colour is the plain address. */
+/** Marks an entry of the browser's history whose address was changed here, until the router next brings the page from the server and writes the entry afresh. */
+const NAMED_HERE = 'colourNamedHere'
+
+const isNamedHere = () => Boolean((window.history.state as Record<string, unknown> | null)?.[NAMED_HERE])
+
+/**
+ * Leaves the page where it is, whatever scrolls it before it is painted. An address changed here is news to the router: when
+ * a change to the bag or the wishlist next brings the page afresh, it takes that for a move to another page, and scrolls to
+ * its top. (`router.replace` would keep the two in step, but asks the server for the page at every colour, and without a
+ * connection leaves the customer with the browser's own error page.)
+ */
+function keepPlace() {
+  const { scrollX: left, scrollY: top } = window
+  queueMicrotask(() => window.scrollTo({ left, top, behavior: 'instant' }))
+}
+
+/** Names the colour chosen in the page's address, without a new entry in the browser's history and without asking the server; the first colour is the plain address. */
 function nameInAddress(colours: readonly Colour[], id: number) {
   const url = new URL(window.location.href)
   const chosen = colours.find((colour) => colour.id === id)
   if (!chosen || chosen === colours[0]) url.searchParams.delete(COLOUR_PARAM)
   else url.searchParams.set(COLOUR_PARAM, colourWord(chosen))
-  window.history.replaceState(null, '', url)
+  window.history.replaceState({ [NAMED_HERE]: true }, '', url)
 }
 
 /** The shared choice, or null outside a ProductChoiceProvider. */
