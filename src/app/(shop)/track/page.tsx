@@ -2,7 +2,9 @@ import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
+import { Typeset } from '@/ui/Typeset'
 import { TrackForm } from './TrackForm'
 import styles from './track.module.css'
 
@@ -18,13 +20,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Track an order (from the SignIn board's "Ordered as a guest?"): the order number and the mobile
- * number given at checkout show where an order is, without an account. Static: the look-up
+ * number given at checkout show where an order is, without an account. Its introduction and the notes
+ * beside the form are the owner's (Site, Standard wording). Static: the look-up
  * happens in a Server Action, limited to ten an hour for each browser session (src/server/track.ts).
  */
 export default async function TrackPage() {
   const settings = await getSettings()
   const cs = settings.contact.clientServices
-  const { phoneHref, whatsappHref, hours } = derivedSettings(settings)
+  const words = settings.words.track
+  const { phoneHref, whatsappHref } = derivedSettings(settings)
   return (
     <div className={styles.page}>
       <noscript>
@@ -39,23 +43,29 @@ export default async function TrackPage() {
               {cs.phone}.
             </p>
           </noscript>
-          <TrackForm phone={cs.phone} phoneHref={phoneHref} whatsappHref={whatsappHref} />
+          <TrackForm intro={words.intro} phone={cs.phone} phoneHref={phoneHref} whatsappHref={whatsappHref} />
         </div>
         <aside className={styles.aside} aria-label="More ways to track an order">
           <section aria-labelledby="h-account" className={styles.note}>
             <h2 id="h-account" className={styles.noteTitle}>
-              Have an account?
+              <Typeset text={words.accountHeading} />
             </h2>
-            <p className={styles.noteText}>Sign in to view all your orders, track returns and refunds, and download GST invoices.</p>
+            {words.accountText ? (
+              <p className={styles.noteText}>
+                <InlineText text={words.accountText} />
+              </p>
+            ) : null}
             <SignInLink next="/account" className={styles.noteLink} />
           </section>
           <section aria-labelledby="h-help" className={styles.note}>
             <h2 id="h-help" className={styles.noteTitle}>
-              Cannot find your order number?
+              <Typeset text={words.helpHeading} />
             </h2>
-            <p className={styles.noteText}>
-              Our customer care team can find it for you, {hours}.
-            </p>
+            {words.helpText ? (
+              <p className={styles.noteText}>
+                <InlineText text={words.helpText} />
+              </p>
+            ) : null}
             <p className={styles.noteText}>
               {whatsappHref ? (
                 <>

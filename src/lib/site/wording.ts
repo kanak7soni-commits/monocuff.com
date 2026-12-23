@@ -1,6 +1,6 @@
 /**
  * The shop's standing lines: Page not found, the empty bag and wishlist, a search without results, the
- * error page, the introduction to signing in and the order confirmation
+ * error page, the introduction to signing in, the order confirmation and Track an order
  * (Site, Standard wording; `settings.words`). Words only: what each page does (its buttons, the
  * search, the telephone field, the steps of an order) stays with the page. Pure: the schema, and what
  * each part and each of its texts is called and where it shows. The starting words are in ./starting-settings.ts.
@@ -17,6 +17,13 @@ const part = z.object({ heading: line('the heading', WORDING_LIMITS.heading), te
 /** The starting words of the parts added after the first stored wording, which a wording saved before them reads as well. */
 export const WORDS_ADDED_LATER = {
   order: { heading: 'Thank you', text: '', stepsHeading: 'What happens next', accountHeading: 'Save your details for next time' },
+  track: {
+    intro: 'Enter the order number from your confirmation email and the mobile number used at checkout.',
+    accountHeading: 'Have an account?',
+    accountText: 'Sign in to view all your orders, track returns and refunds, and download GST invoices.',
+    helpHeading: 'Cannot find your order number?',
+    helpText: 'Our customer care team can find it for you, {{hours}}.',
+  },
 }
 
 export const wordingSettingsSchema = z.object({
@@ -42,6 +49,16 @@ export const wordingSettingsSchema = z.object({
       accountHeading: line('the heading above Create an account', WORDING_LIMITS.heading),
     })
     .default(WORDS_ADDED_LATER.order),
+  /** Track an order (/track): above its form, and the two notes beside it. */
+  track: z
+    .object({
+      intro: text,
+      accountHeading: line('the heading of the note about accounts', WORDING_LIMITS.heading),
+      accountText: text,
+      helpHeading: line('the heading of the note about help', WORDING_LIMITS.heading),
+      helpText: text,
+    })
+    .default(WORDS_ADDED_LATER.track),
 })
 export type WordingSettings = z.output<typeof wordingSettingsSchema>
 export type WordingPart = keyof WordingSettings
@@ -82,6 +99,18 @@ export const WORDING_PARTS: readonly WordingPartInfo[] = [
       { ...TEXT, hint: 'Shown below the line with the order number.' },
       { name: 'stepsHeading', label: 'Heading above the steps' },
       { name: 'accountHeading', label: 'Heading above Create an account', hint: 'Shown to customers who order without an account.' },
+    ],
+  },
+  {
+    key: 'track',
+    title: 'Track an order',
+    where: 'Shown on the Track an order page. The name of the page, its form and the progress of an order cannot be changed.',
+    fields: [
+      { name: 'intro', label: 'Introduction', hint: 'Shown above the form.', long: true },
+      { name: 'accountHeading', label: 'Heading of the note about accounts' },
+      { name: 'accountText', label: 'Text of the note about accounts', hint: 'The link “Sign in” follows it.', long: true },
+      { name: 'helpHeading', label: 'Heading of the note about help' },
+      { name: 'helpText', label: 'Text of the note about help', hint: 'The ways to contact customer care follow it.', long: true },
     ],
   },
 ]
