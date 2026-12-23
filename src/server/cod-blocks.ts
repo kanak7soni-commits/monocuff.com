@@ -1,16 +1,19 @@
 import 'server-only'
 
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, or } from 'drizzle-orm'
 import type { CustomerPerson } from './customer-data'
 import { db, type Tx } from './db/client'
 import { codBlocks, users } from './db/schema'
+
+/** Numbers and addresses as the table has them: each once, in small letters. */
+const asKept = (contacts: readonly (string | null | undefined)[]) => [...new Set(contacts.filter((c): c is string => Boolean(c)).map((c) => c.toLowerCase()))]
 
 /**
  * Customers who are not offered cash on delivery (the customer's page in the office). The choice is
  * kept by mobile number and email address, so it holds signed in, as a guest, and at the payment page.
  */
 export async function codBlocked(contacts: readonly (string | null | undefined)[], tx: Tx | typeof db = db): Promise<boolean> {
-  const known = [...new Set(contacts.filter((c): c is string => Boolean(c)).map((c) => c.toLowerCase()))]
+  const known = asKept(contacts)
   if (!known.length) return false
   const [row] = await tx.select({ contact: codBlocks.contact }).from(codBlocks).where(inArray(codBlocks.contact, known)).limit(1)
   return Boolean(row)
@@ -22,16 +25,21 @@ export async function codBlockedFor(order: { userId: string | null; mobile: stri
   return codBlocked([order.mobile, order.email, account?.mobile, account?.email])
 }
 
+/** Stops cash on delivery for a customer's number and address. What is stopped in one step has one time (`created_at`), so that it can be lifted together. */
+export async function stopCod(tx: Tx, contacts: readonly (string | null | undefined)[]): Promise<void> {
+  const known = asKept(contacts)
+  if (known.length) await tx.insert(codBlocks).values(known.map((contact) => ({ contact }))).onConflictDoNothing()
+}
+
 /**
- * Stops cash on delivery for these numbers and addresses, or offers it again. What is stopped in one
- * step is one customer's and has one time (`created_at`), so it is lifted together: the address they
- * had then goes with the number, though they use another by now.
+ * Offers it to a customer again: for what `codContacts` gives, and for whatever was stopped in one step
+ * with a number or address that is theirs alone, such as the address they had then, though they use
+ * another by now. One they share says nothing of a step: it may have been stopped with somebody else,
+ * whose own number stays stopped.
  */
-export async function setCodBlocked(tx: Tx, contacts: readonly (string | null | undefined)[], blocked: boolean): Promise<void> {
-  const known = [...new Set(contacts.filter((c): c is string => Boolean(c)).map((c) => c.toLowerCase()))]
-  if (!known.length) return
-  if (blocked) await tx.insert(codBlocks).values(known.map((contact) => ({ contact }))).onConflictDoNothing()
-  else await tx.delete(codBlocks).where(inArray(codBlocks.createdAt, tx.select({ createdAt: codBlocks.createdAt }).from(codBlocks).where(inArray(codBlocks.contact, known))))
+export async function offerCod(tx: Tx, person: Pick<CustomerPerson, 'mobile' | 'email' | 'contacts'>): Promise<void> {
+  const steps = tx.select({ createdAt: codBlocks.createdAt }).from(codBlocks).where(inArray(codBlocks.contact, asKept(person.contacts)))
+  await tx.delete(codBlocks).where(or(inArray(codBlocks.contact, asKept(codContacts(person))), inArray(codBlocks.createdAt, steps)))
 }
 
 /** The numbers and addresses that say whether a customer is stopped, and that a stop is lifted from: what they use now, and any other that is theirs alone, as an earlier order may carry. */

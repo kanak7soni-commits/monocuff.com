@@ -9,7 +9,7 @@ import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/adm
 import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { normaliseMobile } from '../auth'
-import { codBlocked, codContacts, setCodBlocked } from '../cod-blocks'
+import { codBlocked, offerCod, stopCod } from '../cod-blocks'
 import { customerPerson, eraseCustomer, guestOrdersOf, guestOrdersOfAccounts, stillNeeded, whoseNumber, type CustomerPerson } from '../customer-data'
 import type { Tx } from '../db/client'
 import { customerNotes, newsletterSubscribers, orders, otpChallenges, sessions, users } from '../db/schema'
@@ -128,8 +128,8 @@ export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminRes
     if (changed.mobile && user!.mobile) await tx.update(customerNotes).set({ userId: user!.id, mobile: null }).where(eq(customerNotes.mobile, user!.mobile))
     // The choice about cash on delivery stays with the customer.
     if (noCash) {
-      await setCodBlocked(tx, [user!.mobile, user!.email], false)
-      await setCodBlocked(tx, [mobile, email], true)
+      await offerCod(tx, person)
+      await stopCod(tx, [mobile, email])
     }
     const signedOut = changed.mobile || (changed.email && emailSignsIn)
     if (signedOut) await tx.delete(sessions).where(eq(sessions.userId, user!.id))
@@ -172,7 +172,7 @@ export async function setCustomerCod(actor: Actor, raw: unknown): Promise<AdminR
   const blocked = parsed.data.offered === 'no'
   return transact(async (tx): Promise<AdminResult> => {
     const person = await find(tx, parsed.data.customer)
-    await setCodBlocked(tx, blocked ? [person.mobile, person.email] : codContacts(person), blocked)
+    await (blocked ? stopCod(tx, [person.mobile, person.email]) : offerCod(tx, person))
     await recordAction(tx, actor, blocked ? 'customer.cod_stopped' : 'customer.cod_allowed', 'customer', entityOf(person))
     return { ok: true, message: blocked ? 'Cash on delivery is no longer offered to this customer.' : 'Cash on delivery is offered to this customer again.' }
   })

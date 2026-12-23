@@ -6,7 +6,7 @@ import { retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction } from '@/app/actions/payments'
 import { MAX_ADDRESSES } from '@/lib/order-limits'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
-import { codBlocked, setCodBlocked } from '@/server/cod-blocks'
+import { codBlocked, stopCod } from '@/server/cod-blocks'
 import { db } from '@/server/db/client'
 import { addresses, codBlocks, orderLines, orders, payments, products, rateLimitHits, users, variants } from '@/server/db/schema'
 import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, orderJustPlaced, ORDERS_AN_HOUR, placeOrder, retryPayment, REFUND_DUE } from '@/server/orders'
@@ -335,7 +335,7 @@ describe('cash on delivery at the payment page', () => {
     await signInAs(ananya!.id)
     const { number, paymentId } = await order(UPI, { overrides: { mobile: '99000 55555', email: 'office@example.in' } })
     expect((await getPaymentPage(paymentId))!.rules.payMethods).toContain('cod')
-    await db.transaction((tx) => setCodBlocked(tx, [ananya!.mobile], true))
+    await db.transaction((tx) => stopCod(tx, [ananya!.mobile]))
     expect(await codBlocked(['+919900055555', 'office@example.in'])).toBe(false)
     // The page and the answer agree.
     expect((await getPaymentPage(paymentId))!.rules.payMethods).not.toContain('cod')

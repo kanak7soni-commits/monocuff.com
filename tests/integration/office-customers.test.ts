@@ -341,6 +341,26 @@ describe('no cash on delivery for a customer', () => {
     expect(await stopped(ravi.email)).toEqual([])
   })
 
+  it('stays for one of two customers stopped at different times who share an address, when it is lifted for the other', async () => {
+    const arjun = await actor('manager')
+    const [sister, ravi] = [contact(), contact()]
+    const family = contact().email
+    for (const who of [sister, ravi]) expect(await order({ ...who, email: family, browser: newBrowser() }, 'cod')).toMatchObject({ ok: true })
+    const offer = (who: { mobile: string }, offered: 'yes' | 'no') => setCustomerCod(arjun, { customer: guestRef(who.mobile), offered })
+    for (const [first, second] of [[sister, ravi], [ravi, sister]] as const) {
+      // The family's address is stopped in the first one's step; the second one's lifts it, and not the first one's number.
+      for (const who of [first, second]) expect(await offer(who, 'no')).toMatchObject({ ok: true })
+      expect(await offer(second, 'yes')).toMatchObject({ ok: true })
+      expect(await stopped(first.mobile, second.mobile, family)).toEqual([first.mobile])
+      expect(await getCustomer(guestRef(second.mobile))).toMatchObject({ codBlocked: false })
+      expect(await getCustomer(guestRef(first.mobile))).toMatchObject({ codBlocked: true })
+      expect(await order({ ...first, email: family, browser: newBrowser() }, 'cod')).toMatchObject({ ok: false })
+      expect(await order({ ...second, email: family, browser: newBrowser() }, 'cod')).toMatchObject({ ok: true })
+      expect(await offer(first, 'yes')).toMatchObject({ ok: true })
+      expect(await stopped(first.mobile, second.mobile, family)).toEqual([])
+    }
+  })
+
   it('stays for a friend whose number is on an order, when it is lifted for the customer who placed it', async () => {
     const arjun = await actor('manager')
     const customer = await account()
