@@ -106,7 +106,7 @@ test.describe('Orders & returns', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
 
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, Ananya' })).toBeVisible()
-    await expect(main(page).getByText('Signed in as ananya.rao@gmail.com')).toBeVisible()
+    await expect(main(page).getByText('Signed in as +91 98200 41873')).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Your account' })
     await expect(nav.getByRole('link', { name: 'Orders & returns' })).toHaveAttribute('aria-current', 'page')
     await expect(nav.getByRole('link', { name: 'Addresses' })).toHaveAttribute('href', '/account/addresses')

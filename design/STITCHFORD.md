@@ -413,7 +413,8 @@ another category.
 - Codes sent to one number or address: from one browser one every 30 seconds and five an hour, from one
   network address six an hour and twelve a day, from everywhere twelve an hour and forty a day. To any
   number or address: ten an hour from one browser, thirty from one network address.
-- The number or address that signs in is shown in the account's details and changed by customer care.
+- The number or address that signs in is named at the top of the account ("Signed in as +91 98200 41873"),
+  where the Account board shows an email address, and in the account's details. Customer care changes it.
 
 ## 5. Money rules (defaults; all editable in the office)
 

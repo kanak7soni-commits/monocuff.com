@@ -10,6 +10,7 @@ import {
   mobileDigits,
   safeReturnPath,
   signInHref,
+  signsInWith,
 } from '@/lib/sign-in'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { NewCustomerNote, SIGN_IN_TERMS_LINKS } from '@/ui/SignInForm/notes'
@@ -134,6 +135,16 @@ describe('mobile numbers', () => {
     expect(formatMobileInput('98200')).toBe('98200')
     expect(displayMobile('9820041873')).toBe('+91 98200 41873')
     expect(displayMobile('123')).toBeNull()
+  })
+})
+
+describe('signsInWith', () => {
+  it('names the mobile number, or the email address once a code has confirmed it', () => {
+    const customer = { mobile: '+919820041873', email: 'meera@example.in', emailVerifiedAt: null }
+    expect(signsInWith(customer)).toBe('+91 98200 41873')
+    expect(signsInWith({ ...customer, emailVerifiedAt: new Date() })).toBe('+91 98200 41873')
+    expect(signsInWith({ ...customer, mobile: null, emailVerifiedAt: new Date() })).toBe('meera@example.in')
+    expect(signsInWith({ ...customer, mobile: null })).toBeNull()
   })
 })
 

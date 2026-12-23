@@ -68,6 +68,14 @@ export function displayMobile(raw: string): string | null {
   return digits ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` : null
 }
 
+/**
+ * What a customer signs in with, for "Signed in as …": their mobile number, else their email address
+ * once a code has confirmed it. An address that was only typed in the account signs no one in.
+ */
+export function signsInWith({ mobile, email, emailVerifiedAt }: { mobile: string | null; email: string | null; emailVerifiedAt: Date | null }): string | null {
+  return mobile ? displayMobile(mobile) : emailVerifiedAt ? email : null
+}
+
 /** Seconds as "0:24" or "1:05", for "Resend code in 0:24". */
 export function formatCountdown(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds))
