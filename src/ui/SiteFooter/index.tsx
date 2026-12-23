@@ -5,6 +5,7 @@ import { isSitePath } from '@/content/text'
 import { linkKind } from '@/lib/site/link-kind'
 import { linksOn } from '@/lib/site/menus'
 import { brandOf, derivedSettings, type MenusSettings } from '@/lib/site/settings'
+import { istParts } from '@/lib/dates'
 import { keepUnits } from '@/lib/typeset'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
@@ -17,7 +18,7 @@ import styles from './SiteFooter.module.css'
 async function copyrightYear(): Promise<number> {
   'use cache'
   cacheLife('days')
-  return new Date().getFullYear()
+  return istParts(new Date()).year
 }
 
 /**

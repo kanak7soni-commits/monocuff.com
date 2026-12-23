@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { cacheLife } from 'next/cache'
+import { istParts } from '@/lib/dates'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import styles from './CheckoutFooter.module.css'
@@ -7,7 +8,7 @@ import styles from './CheckoutFooter.module.css'
 async function copyrightYear(): Promise<number> {
   'use cache'
   cacheLife('days')
-  return new Date().getFullYear()
+  return istParts(new Date()).year
 }
 
 /**
