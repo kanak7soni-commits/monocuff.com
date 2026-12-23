@@ -8,7 +8,7 @@ import { enoughLeft, heldExchangeSize, misfitOf, suggestedExchangeSize } from '@
 import { formatINR } from '@/lib/money'
 import { onlyLeft } from '@/lib/product-display'
 import { feesBeside, refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
-import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
+import { eachNewSize, forNewSize, newSizeInWords, newSizeOf, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import { courierChargePhrase, courierChargeSentence, itemChoices, itemReturnsNote, REFUND_LIMIT, refundsInTurn, returnRefund, returnsLine, sentenceCase, type CourierCharge, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { updatesPhrase, type ByMobile } from '@/lib/updates'
 import { Button } from '@/ui/Button'
@@ -137,6 +137,9 @@ function noSuchSize(line: ReturnLineOption, reason: ReturnReason | undefined, qu
   return `No ${wanted} size is available${fewer ? ' in this quantity' : ''}. You can choose another size${refund ? ' or a refund' : ''}.`
 }
 
+/** "a", "a and b", "a, b and c" */
+const inList = (words: readonly string[]) => (words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
+
 /** "L (42)" */
 const shortLabel = (size: ReturnLineOption['exchangeSizes'][number]) => size.label.replace(/^Size /, '')
 
@@ -146,10 +149,7 @@ function sizeName(line: ReturnLineOption, size: string | null): string {
 }
 
 /** "XS (UK 6), M (UK 12) and XL (UK 16)" */
-function sizeList(sizes: ReturnLineOption['exchangeSizes']): string {
-  const labels = sizes.map(shortLabel)
-  return labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`
-}
+const sizeList = (sizes: ReturnLineOption['exchangeSizes']) => inList(sizes.map(shortLabel))
 
 /** The sizes in stock with fewer left than are returned: "Only 1 left in L (42)."; "Only 1 left in each of L (42) and XL (44)." */
 function fewLeft(sizes: ReturnLineOption['exchangeSizes'], quantity: number): string {
@@ -178,10 +178,7 @@ function refundOf(line: Pick<ReturnLineOption, 'refunds'>, count: number): numbe
 }
 
 /** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt" */
-function names(list: string[]): string {
-  const lowered = list.map((n) => `the ${n}`)
-  return lowered.length <= 1 ? (lowered[0] ?? '') : `${lowered.slice(0, -1).join(', ')} and ${lowered.at(-1)}`
-}
+const names = (list: readonly string[]) => inList(list.map((n) => `the ${n}`))
 
 function itemCount(n: number): string {
   return n === 0 ? 'No items' : n === 1 ? '1 item' : `${n} items`
@@ -210,7 +207,11 @@ function Outcome({ line, choice, reason, amount, refundTo, after, sent, error, u
   const few = fewLeft(inStock, choice.quantity)
   const suggested = suggestedExchangeSize(...offerOf(line, reason, choice.quantity))
   const sameSize = sizes.some((s) => s.size === line.size)
-  const arrives = after ? `We will dispatch ${sizes.length === 1 ? 'it' : 'the new size'} once ${sent ? 'we have received' : 'the courier has collected'}` : `The courier will deliver ${sizes.length === 1 ? 'it' : 'the new size'} when collecting`
+  // With one size to send it is named, however many are exchanged; an item in one size has a replacement, or replacements.
+  const only = sizes.length === 1 ? { size: sizeList(sizes), quantity: choice.quantity } : null
+  const several = only ? newSizesNoun([only]) === 'replacements' : true
+  const it = !only ? 'the new size' : several ? 'them' : 'it'
+  const arrives = after ? `We will dispatch ${it} once ${sent ? 'we have received' : 'the courier has collected'}` : `The courier will deliver ${it} when collecting`
   // Before a reason is chosen, an item for exchange only waits for one that puts the fault with us.
   const refundOffered = refundable(line, reason)
   return (
@@ -239,7 +240,7 @@ function Outcome({ line, choice, reason, amount, refundTo, after, sent, error, u
         checked={choice.resolution === 'exchange'}
         onChange={() => onChange({ resolution: 'exchange', exchangeSize: sizes.some((s) => s.size === choice.exchangeSize) ? choice.exchangeSize : suggested })}
         title={sameSize ? 'Exchange' : 'Exchange for another size'}
-        description={`${sizes.length === 1 ? `${sentenceCase(newSizeInWords(sizeList(sizes)))} is` : `Sizes ${sizeList(sizes)} are`} available. ${arrives} the ${line.shortName}.${few ? ` ${few}` : ''}`}
+        description={`${only ? sentenceCase(newSizeInWords(only)) : `Sizes ${sizeList(sizes)}`} ${several ? 'are' : 'is'} available. ${arrives} the ${line.shortName}.${few ? ` ${few}` : ''}`}
         disabled={sizes.length === 0}
         disabledReason={sizes.length ? undefined : (tooFew(line, reason, choice.quantity) ?? `${line.exchangeNote}${refundOffered ? ' You can return it for a refund.' : ' Please contact customer care.'}`)}
       >
@@ -402,8 +403,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   // reason puts the fault with us (damaged, not as described, the wrong item): then they are refunded too.
   const feesNote = returnFeesNote(feesBeside(props.fees, due.amount, refundable), items.filter((i) => i.refund && i.fault).length)
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
-  // "size M of the Oxford Shirt and size L of the Poplin Shirt"; "the new size" until every size is chosen.
-  const newSizes = exchanges.every((r) => r.choice.exchangeSize) ? exchanges.map((r) => ({ size: sizeName(r.line, r.choice.exchangeSize), of: r.line.shortName })) : null
+  // Until its new size is chosen, the size an item was bought in says whether it comes in several.
+  const newSizes = exchanges.map((r) => ({ size: r.choice.exchangeSize ? sizeName(r.line, r.choice.exchangeSize) : r.line.size, quantity: r.choice.quantity, of: r.line.shortName }))
+  const sizesChosen = exchanges.every((r) => r.choice.exchangeSize)
   // The customer sends the parcel: what is repaid of the courier's charge, by the reasons chosen.
   const charge: CourierCharge = { cap: terms.courierCap, fault: rows.some((r) => reasonOf(r.choice.reason)?.fault) }
   const chargeSentence = courierChargeSentence(charge, props.careEmail)
@@ -411,8 +413,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const unfit = exchanges.some((r) => r.choice.exchangeSize !== ONE_SIZE)
     ? ` If the new size does not fit, please call or message customer care within ${terms.days} days of the original delivery, and we will arrange its return.`
     : ''
-  const anySize = exchanges.length > 1 ? 'new sizes' : exchanges[0]?.choice.exchangeSize === ONE_SIZE ? 'replacement' : 'new size'
-  const exchangeItems = newSizes ? newSizes.map((n) => `${newSizeInWords(n.size)}${newSizes.length > 1 ? ` ${n.size === ONE_SIZE ? 'for' : 'of'} the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
+  const anySize = newSizesNoun(newSizes)
+  // "size M"; "the Oxford Shirt in size M and a replacement for the Denim Shirt"; "the new size" until every size is chosen.
+  const exchangeItems = !sizesChosen ? `the ${anySize}` : newSizes.length === 1 ? newSizeInWords(newSizes[0]!) : inList(newSizes.map((n) => newSizeOf(`the ${n.of}`, n)))
   const exchanged = names(exchanges.map((r) => r.line.shortName))
   const exchangeSentence = after
     ? `We will dispatch ${exchangeItems} once ${sent ? 'we have received' : 'the courier has collected'} ${exchanged}, free of charge.`
@@ -575,7 +578,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
 
   // Under the total: how the new sizes arrive, or where the refund goes, how soon and what limits it.
   const totalNote = allExchange
-    ? `${newSizes ? sentenceCase(newSizes.map((n) => newSizeInWords(n.size)).join(' and ')) : `The ${anySize}`}, ${after ? `dispatched once ${sent ? 'we have received' : 'the courier has collected'} ${pieces}` : `delivered when the courier collects ${pieces}`}.`
+    ? `${sentenceCase(sizesChosen ? inList(eachNewSize(newSizes)) : `the ${anySize}`)}, ${after ? `dispatched once ${sent ? 'we have received' : 'the courier has collected'} ${pieces}` : `delivered when the courier collects ${pieces}`}.`
     : [due.amount ? `To ${refund.destination}, ${refund.timing}.` : '', due.limited ? REFUND_LIMIT : '', exchanges.length && !sent ? 'Exchanges are free.' : ''].filter(Boolean).join(' ')
   const summary = (
     <section aria-labelledby={`${uid}-h-summary`} className={styles.summary}>

@@ -88,6 +88,36 @@ Stitchford customer care
 
 Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver a replacement at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
+════ exchange booked, two of an item in one size at the pickup
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 is booked
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver replacements at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver replacements at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
+════ exchange booked, a new size and an item in one size at the pickup
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 is booked
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new items at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new items at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
 ════ return and exchange booked, the new sizes afterwards
 
 ── return-scheduled, email to ananya.rao@gmail.com

@@ -225,7 +225,7 @@ describe('a message switched off', () => {
     expect(await written()).toEqual([])
 
     // The exchange with nothing left to come, and the return that did not arrive as booked, are messages of their own.
-    expect(await messages.sendReturnPickedUp({ ...RECEIVED, newSizes: ['L'], exchangeOnly: true, refund: null })).toBe(true)
+    expect(await messages.sendReturnPickedUp({ ...RECEIVED, newSizes: [{ size: 'L' }], exchangeOnly: true, refund: null })).toBe(true)
     await messages.sendReturnReceived({ ...RECEIVED, refused: [{ name: 'The Oxford Shirt', colourName: 'Sky', size: 'M', reason: 'worn' }] })
     expect((await written()).map((m) => [m.template, m.channel])).toEqual([['return-picked-up', 'email'], ['return-picked-up', 'sms'], ['return-received', 'email'], ['return-received', 'sms']])
   })

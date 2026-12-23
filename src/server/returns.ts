@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, eq, inArray, isNull, ne, notExists, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
 import { z } from 'zod'
-import { inReturn, RETURN_ENDS, returnEnded } from '@/lib/admin-orders'
+import { exchangedOf, inReturn, RETURN_ENDS, returnEnded } from '@/lib/admin-orders'
 import { addDays, endOfDay, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
 import { returnNumberFor } from '@/lib/ids'
@@ -333,7 +333,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
     returnFee: ret.fee,
     pickup,
     courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },
-    newSizes: chosen.flatMap((l) => l.exchangeSize ?? []),
+    newSizes: exchangedOf(chosen),
     exchangeOnly: chosen.every((l) => l.exchangeSize),
     exchangeAt: info.exchangeAt,
   })

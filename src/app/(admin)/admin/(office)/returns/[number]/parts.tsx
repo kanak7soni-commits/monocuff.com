@@ -16,6 +16,7 @@ import {
   canCancelReturn,
   carriers,
   courierToReimburse,
+  exchangedOf,
   inReturn,
   inSentence,
   istDateValue,
@@ -30,11 +31,11 @@ import {
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
+import { itemNames } from '@/lib/order-summary'
 import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
-import { sentenceCase } from '@/lib/return-terms'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
-import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
+import { eachNewSize, forNewSize, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { pickupSeen } from '@/server/admin/return-changes'
@@ -78,6 +79,8 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   // A refund the payment provider did not answer is paid as it stands, never recorded a second time.
   const waiting = detail.refunds.find((r) => r.status === 'pending') ?? null
   const exchanges = lines.filter((l) => l.exchangeSize)
+  const exchanged = exchangedOf(lines)
+  const newSizes = newSizesNoun(exchanged)
   // The pickup is the end of an exchange whose new sizes the courier hands over.
   const completes = exchanges.length === lines.length && ret.exchangeAt === 'pickup'
   // A second payment owed back is not the return's to refund.
@@ -111,7 +114,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           <p>
             Confirm only after the courier has collected the return.
             {exchanges.length && ret.exchangeAt === 'pickup'
-              ? ` ${sentenceCase(exchanges.map((l) => newSizeInWords(l.exchangeSize!)).join(' and '))}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
+              ? ` Stock is deducted for ${itemNames(eachNewSize(exchanged))}, delivered at pickup.`
               : ''}
             {isMessageOn(messages, completes ? 'exchange-completed' : 'return-picked-up') ? ` ${customerTold(reach)}` : ''}
           </p>
@@ -134,9 +137,9 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
       ) : null}
       {newSizesToSend(facts) ? (
         <ConfirmDialog
-          trigger={{ label: 'Send the new size', variant: step === 'send_new_size' ? 'primary' : 'secondary' }}
-          title="Send the new size"
-          confirmLabel="Mark the new size as sent"
+          trigger={{ label: `Send the ${newSizes}`, variant: step === 'send_new_size' ? 'primary' : 'secondary' }}
+          title={`Send the ${newSizes}`}
+          confirmLabel={`Mark the ${newSizes} as sent`}
           pendingLabel="Saving"
           hidden={{ number: n }}
           action={sendNewSizeAction}
@@ -295,6 +298,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
 export function PickupActions({ detail, settings, now }: { detail: ReturnDetail; settings: SiteSettings; now: Date }) {
   const { ret } = detail
   const customer = ret.sentBy === 'customer'
+  const exchanged = exchangedOf(detail.lines)
   const reach = returnReach(detail.order, settings)
   const address = ret.pickupAddress
   const offered = staffPickupDates(settings, now)
@@ -339,7 +343,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
       >
         <p>
           {customer ? customerTold(reach) : `There is no pickup. ${isReached(reach) ? 'A message is queued for the customer, with the address for the parcel, or to confirm the courier if it has been sent.' : customerTold(reach, [], ['the address for the parcel'])}`}
-          {detail.lines.some((l) => l.exchangeSize) && !customer ? ' The new size is sent once the parcel has been received.' : ''}
+          {exchanged.length && !customer ? ` Send the ${newSizesNoun(exchanged)} once the parcel has been received.` : ''}
         </p>
       </ConfirmDialog>
     </div>

@@ -27,9 +27,53 @@ export const LONGEST_SIZE = 12
 /** The size of a product that comes in one. */
 export const ONE_SIZE = 'One size'
 
-/** What an exchange sends, for the middle of a sentence: "size M"; of an item that comes in one size, "a replacement". */
-export function newSizeInWords(size: string): string {
-  return size === ONE_SIZE ? 'a replacement' : `size ${size}`
+/**
+ * An item that is exchanged: the size sent for it, and how many (one when it is left out). Every page, message and
+ * office sentence names what is sent with the words below, so an item that comes in one size, which is exchanged for
+ * the same again, is never said to have a new size: it has a replacement.
+ */
+export interface Exchanged {
+  size: string
+  quantity?: number
+}
+
+const pieces = (items: readonly Exchanged[]) => items.reduce((sum, item) => sum + (item.quantity ?? 1), 0)
+const inOneSize = (items: readonly Exchanged[]) => items.filter((item) => item.size === ONE_SIZE)
+
+/** What an exchange sends, for the middle of a sentence: "size M", however many; "a replacement", "replacements". */
+export function newSizeInWords(item: Exchanged): string {
+  if (item.size !== ONE_SIZE) return `size ${item.size}`
+  return pieces([item]) > 1 ? 'replacements' : 'a replacement'
+}
+
+/** The same with the item's own name: "the Oxford Shirt in size M", "a replacement for the Denim Shirt". */
+export const newSizeOf = (named: string, item: Exchanged) => (item.size === ONE_SIZE ? `${newSizeInWords(item)} for ${named}` : `${named} in ${newSizeInWords(item)}`)
+
+/** What is sent for all of them, without an article: "new size", or "new sizes" when every item has one; "replacement", "replacements"; "new items" of both. */
+export function newSizesNoun(items: readonly Exchanged[]): string {
+  const replaced = inOneSize(items)
+  if (!replaced.length) return items.length > 1 ? 'new sizes' : 'new size'
+  if (replaced.length < items.length) return 'new items'
+  return pieces(replaced) > 1 ? 'replacements' : 'replacement'
+}
+
+/** For the middle of a sentence to the customer: of one item "size M", "a replacement"; of several "your new sizes", "replacements", "your new items". */
+export function newSizesInWords(items: readonly Exchanged[]): string {
+  if (items.length === 1) return newSizeInWords(items[0]!)
+  return inOneSize(items).length === items.length ? 'replacements' : `your ${newSizesNoun(items)}`
+}
+
+/** "new size has", "replacements have", for a sentence that begins with "The" or "Your". */
+export function newSizesHave(items: readonly Exchanged[]): string {
+  const noun = newSizesNoun(items)
+  return `${noun} ${noun.endsWith('s') ? 'have' : 'has'}`
+}
+
+/** For a list staff read: each size once, then the items in one size together: "size M", "size L", "replacements". */
+export function eachNewSize(items: readonly Exchanged[]): string[] {
+  const replaced = pieces(inOneSize(items))
+  const sizes = items.filter((item) => item.size !== ONE_SIZE).map(newSizeInWords)
+  return [...new Set(sizes), ...(replaced ? [newSizeInWords({ size: ONE_SIZE, quantity: replaced })] : [])]
 }
 
 /** Written straight after "Exchange" or "Exchanged": " for size M"; an item that comes in one size has none to name. */

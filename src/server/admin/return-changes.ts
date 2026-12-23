@@ -6,6 +6,7 @@ import {
   canCancelReturn,
   carriers,
   daysBetween,
+  exchangedOf,
   inReturn,
   isAwb,
   istDateValue,
@@ -32,8 +33,8 @@ import { piecesInSentence } from '@/lib/order-summary'
 import { onlyLeft } from '@/lib/product-display'
 import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
-import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
-import { forNewSize, ONE_SIZE } from '@/lib/sizes'
+import { courierChargeOf, isOurFault, itemChoices, sentenceCase, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { forNewSize, newSizesHave, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
@@ -345,7 +346,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
         pickup: input.sentBy === 'pickup' ? dayWords(input.pickupDate!) : null,
         parcel: input.sentBy === 'customer' && input.carrier ? { carrier: input.carrier, awb: input.awb } : null,
         courierCharge: { cap: terms.courierCap, fault: items.some((l) => l.reason.fault) },
-        newSizes: items.flatMap((l) => l.exchangeSize ?? []),
+        newSizes: exchangedOf(items),
         exchangeOnly: items.every((l) => l.exchangeSize),
         exchangeAt,
         refundAmount: ret.refundAmount,
@@ -611,9 +612,11 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     const { ret, order } = found
     const lines = await linesOf(tx, ret.id)
     const facts = { ...ret, lines: lines.map(({ line }) => line) }
-    if (ret.exchangeSentOn) return refused(`The new size for return ${ret.number} has already been sent.`)
+    const exchanged = exchangedOf(facts.lines)
+    const newSizes = newSizesNoun(exchanged)
+    if (ret.exchangeSentOn) return refused(`The ${newSizesHave(exchanged)} already been sent for return ${ret.number}.`)
     if (!newSizesToSend(facts)) {
-      return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its new size cannot be sent.` : `Return ${ret.number} has no new size to send.`)
+      return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its ${newSizes} cannot be sent.` : `Return ${ret.number} has no ${newSizes} to send.`)
     }
     if (daysBetween(istDateValue(ret.createdAt), input.sentOn) < 0) return check({ sentOn: 'Enter a date after the return was booked.' })
     const sizes = await takeNewSizes(tx, actor, ret, lines)
@@ -621,10 +624,8 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     const done = nextReturnStep({ ...facts, ...sent }) === 'exchange'
     await tx.update(returns).set({ ...sent, ...(done ? { status: 'exchanged' as const } : {}) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.new_size_sent', 'return', ret.number, { order: order.number, sizes, carrier: input.carrier, awb })
-    // One for each item, however many of it there are, as when it was booked.
-    const told = lines.flatMap(({ line }) => (line.exchangeSize && inReturn(line) ? line.exchangeSize : []))
-    await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes: told, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
-    return { ok: true, message: `New size dispatched with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
+    await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes: exchanged, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
+    return { ok: true, message: `${sentenceCase(newSizes)} dispatched with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })
 }
 
@@ -702,7 +703,10 @@ export async function closeReturn(actor: Actor, raw: unknown, now = new Date()):
     }
     if (ret.status !== 'received') return refused(`${returnIs(ret)}, so it cannot be closed without a refund.`)
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it instead.')
-    if (newSizesToSend(facts)) return refused(`The new size for return ${ret.number} has not been sent yet. First send it, or change the item to a refund.`)
+    if (newSizesToSend(facts)) {
+      const exchanged = exchangedOf(facts.lines)
+      return refused(`First send the ${newSizesNoun(exchanged)} for return ${ret.number}, or change the ${exchanged.length > 1 ? 'items' : 'item'} to a refund.`)
+    }
     if (itemsToSendBack(facts)) return refused(`The items not accepted in return ${ret.number} have not been sent back yet. First send them back, or record that the customer does not want them.`)
     // Refunded once for its other items, it stays refunded for those.
     const before = (await refundsPaid(tx, ret.id)).reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)

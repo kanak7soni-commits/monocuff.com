@@ -22,7 +22,7 @@ import { itemNames, paidBy, type PaymentMethod } from './order-summary'
 import { ATTEMPT_REASONS, type ParcelState } from './parcels'
 import { whyRefundDue } from './refunds'
 import { sentenceCase } from './return-terms'
-import { forNewSize, newSizeInWords, ONE_SIZE } from './sizes'
+import { eachNewSize, forNewSize, ONE_SIZE, type Exchanged } from './sizes'
 import { OWN_DELIVERY, type Courier } from './courier'
 
 /** What staff choose from when an order is dispatched: the couriers that are on (Settings, Delivery), the usual one first, then the shop's own delivery. */
@@ -182,11 +182,18 @@ type ReturnedItem = ReturnFacts['lines'][number]
 /** An item with the refund that paid for it, once another of its return is refunded after it. */
 type RefundedItem = ReturnedItem & { refundId: string | null }
 
+/** What is known of an item once its parcel has been checked; nothing while the return is being booked. */
+type Checked = Partial<Pick<ReturnedItem, 'accepted' | 'receivedQuantity'>>
+
 /** How many of an item came back, or are booked until its parcel has been checked. */
-const came = (line: Pick<ReturnedItem, 'quantity' | 'receivedQuantity'>) => line.receivedQuantity ?? line.quantity
+const came = (line: Pick<ReturnedItem, 'quantity'> & Checked) => line.receivedQuantity ?? line.quantity
 
 /** An item the return refunds or exchanges: booked, or come back and accepted. Not one refused, nor one that was not in the parcel. */
-export const inReturn = (line: Omit<ReturnedItem, 'exchangeSize'>) => line.accepted !== false && came(line) > 0
+export const inReturn = (line: Pick<ReturnedItem, 'quantity'> & Checked) => line.accepted !== false && came(line) > 0
+
+/** What the return sends for the items it exchanges, for the words that name it (./sizes.ts). */
+export const exchangedOf = (lines: readonly (Pick<ReturnedItem, 'exchangeSize' | 'quantity'> & Checked)[]): Exchanged[] =>
+  lines.flatMap((l) => (l.exchangeSize && inReturn(l) ? { size: l.exchangeSize, quantity: came(l) } : []))
 
 /** The new size of every item accepted has left stock: at the pickup, or in a parcel of its own. */
 export function newSizeGone(ret: Pick<ReturnFacts, 'status' | 'exchangeAt' | 'exchangeSentOn'>): boolean {
@@ -501,8 +508,9 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       break
     case 'return.picked_up': {
       if (text(detail.collectedOn)) parts.push(`Collected on ${day(detail.collectedOn)}.`)
-      const sizes = Array.isArray(detail.handedOver) ? (detail.handedOver as string[]) : []
-      if (sizes.length) parts.push(`${sizes.includes(ONE_SIZE) ? sentenceCase(itemNames([...new Set(sizes)].map(newSizeInWords))) : sizes.length === 1 ? `Size ${sizes[0]}` : `Sizes ${sizes.join(', ')}`} delivered at pickup.`)
+      // A size for each piece handed over.
+      const handed = Array.isArray(detail.handedOver) ? (detail.handedOver as string[]).map((size) => ({ size })) : []
+      if (handed.length) parts.push(`${sentenceCase(itemNames(eachNewSize(handed)))} delivered at pickup.`)
       break
     }
     case 'return.received': {

@@ -203,7 +203,7 @@ describe('customer messages', () => {
       email: 'ananya.rao@gmail.com',
       returnNumber: 'RT-0121',
       pickup: 'Friday 30 October',
-      newSizes: ['M'],
+      newSizes: [{ size: 'M' }],
       exchangeOnly: true,
       refundAmount: 0,
     })
@@ -220,7 +220,7 @@ describe('customer messages', () => {
       email: 'ananya.rao@gmail.com',
       returnNumber: 'RT-0122',
       pickup: 'Saturday 31 October',
-      newSizes: ['M', '40'],
+      newSizes: [{ size: 'M' }, { size: '40' }],
       exchangeOnly: false,
       refundAmount: 799_00,
     })

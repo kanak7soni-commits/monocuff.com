@@ -10,6 +10,7 @@ import {
   canMarkDelivered,
   courierToReimburse,
   daysBetween,
+  exchangedOf,
   inSentence,
   itemsOfRefund,
   itemsRefunded,
@@ -131,6 +132,17 @@ describe('the order of an order’s steps', () => {
     }
     expect(canCancelReturn('pickup_scheduled')).toBe(true)
     expect(canCancelReturn('picked_up')).toBe(false)
+  })
+
+  it('exchanges what is booked, and once the parcel is opened what came of it and was accepted', () => {
+    const [two, tie] = [{ exchangeSize: 'L', quantity: 2 }, { exchangeSize: 'One size', quantity: 2 }]
+    expect(exchangedOf([two, { exchangeSize: null, quantity: 1 }, { ...tie, accepted: null, receivedQuantity: null }])).toEqual([{ size: 'L', quantity: 2 }, { size: 'One size', quantity: 2 }])
+    const checked = [
+      { ...tie, accepted: true, receivedQuantity: 1 },
+      { ...two, accepted: false, receivedQuantity: 2 },
+      { ...two, accepted: true, receivedQuantity: 0 },
+    ]
+    expect(exchangedOf(checked)).toEqual([{ size: 'One size', quantity: 1 }])
   })
 
   it('says what a return gave the customer: nothing when it was closed or cancelled', () => {
@@ -423,6 +435,11 @@ describe('a return and the order’s fees', () => {
     expect(exchange).toContain('<option value="M" disabled="">Size M (40), only 1 left</option><option value="XL">Size XL (44)</option>')
     expect(page({ lines: [{ ...two, exchangeSizes: [m] }] })).toContain('Only 1 left in M (40). Please reduce the quantity.')
     expect(page({ lines: [{ ...two, exchangeSizes: [m, { ...xl, stock: 1 }] }] })).toContain('Only 1 left in each of M (40) and XL (44). Please reduce the quantity.')
+    // One that comes in one size has a replacement, and no new size, also before its reason is chosen.
+    const oneSize = { ...two, size: 'One size', sizeLabel: 'One size', sizeOrder: ['One size'], exchangeSizes: [{ size: 'One size', label: 'One size', stock: 5 }] }
+    expect(page({ lines: [oneSize] })).toContain('The replacements, delivered when the courier collects the Cuban Collar Shirt.')
+    expect(page({ lines: [{ ...oneSize, available: 1 }] })).toContain('The replacement, delivered when the courier collects the Cuban Collar Shirt.')
+    expect(page({ lines: [{ ...two, exchangeSizes: [xl] }] })).toContain('The new size, delivered when the courier collects the Cuban Collar Shirt.')
   })
 })
 
@@ -435,10 +452,10 @@ describe('the office’s words', () => {
     )
     expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: false, note: 'Pulled thread' }] })).toBe('The Denim Shirt: not returned to stock. Pulled thread.')
     expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M delivered at pickup.')
-    expect(auditDetail('return.picked_up', { collectedOn: '2026-10-29', handedOver: ['M', 'L'] })).toBe('Collected on Thursday 29 October. Sizes M, L delivered at pickup.')
+    expect(auditDetail('return.picked_up', { collectedOn: '2026-10-29', handedOver: ['M', 'L'] })).toBe('Collected on Thursday 29 October. Size M and size L delivered at pickup.')
     // An item that comes in one size has none to name.
     expect(auditDetail('return.picked_up', { handedOver: ['One size'] })).toBe('A replacement delivered at pickup.')
-    expect(auditDetail('return.picked_up', { handedOver: ['M', 'One size', 'One size'] })).toBe('Size M and a replacement delivered at pickup.')
+    expect(auditDetail('return.picked_up', { handedOver: ['M', 'M', 'One size', 'One size'] })).toBe('Size M and replacements delivered at pickup.')
     expect(auditDetail('return.item_changed', { name: 'The Tie', size: 'One size' })).toBe('The Tie: exchange.')
     expect(auditDetail('return.item_changed', { name: 'The Oxford Shirt', size: 'L' })).toBe('The Oxford Shirt: exchange for size L.')
     expect(auditDetail('order.packed', {})).toBeNull()

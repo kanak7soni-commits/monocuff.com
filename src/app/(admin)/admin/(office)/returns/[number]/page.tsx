@@ -7,17 +7,17 @@ import { addReturnNoteAction, changeReturnItemAction, saveRefundAccountAction } 
 import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { auditDetail, canCancelReturn, capitalise, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
+import { auditDetail, canCancelReturn, capitalise, exchangedOf, inReturn, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
-import { piecesInSentence } from '@/lib/order-summary'
+import { itemNames, piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { maskedAccount, refundRouteForStaff, refundWithin } from '@/lib/refunds'
 import { keptFor } from '@/lib/retention'
 import { courierChargePhrase, sentenceCase } from '@/lib/return-terms'
-import { forNewSize, newSizeInWords } from '@/lib/sizes'
+import { eachNewSize, forNewSize, newSizesNoun } from '@/lib/sizes'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { customerTold } from '@/lib/updates'
@@ -104,6 +104,8 @@ async function ReturnOffice({ params }: { params: Params }) {
   const { ret, order } = detail
   const now = new Date()
   const exchanges = detail.lines.filter((l) => l.exchangeSize)
+  const exchanged = exchangedOf(detail.lines)
+  const newSizes = newSizesNoun(exchanged)
   const kind = exchanges.length === detail.lines.length ? 'exchange' : 'return'
   const waiting = canCancelReturn(ret.status)
   const ended = returnEnded(ret.status)
@@ -150,14 +152,13 @@ async function ReturnOffice({ params }: { params: Params }) {
               </Notice>
             ) : null}
             {exchanges.length && ret.exchangeAt === 'after' && waiting ? (
-              <Notice tone="info" className={styles.notice} title="New size sent separately.">
-                When {ret.sentBy === 'customer' ? 'the parcel has been received' : 'the courier has collected the return'}, choose “Send the new size”. Stock is deducted then.
+              <Notice tone="info" className={styles.notice} title={`${sentenceCase(newSizes)} sent separately.`}>
+                When {ret.sentBy === 'customer' ? 'the parcel has been received' : 'the courier has collected the return'}, choose “Send the {newSizes}”. Stock is deducted then.
               </Notice>
             ) : null}
             {exchanges.length && waiting && ret.exchangeAt === 'pickup' ? (
               <Notice tone="info" className={styles.notice} title="Exchange at pickup.">
-                The courier delivers {exchanges.map((l) => newSizeInWords(l.exchangeSize!)).join(' and ')} when collecting the return. Stock is deducted when you mark the
-                return as picked up.
+                The courier delivers {itemNames(eachNewSize(exchanged))} when collecting the return. Stock is deducted when you mark the return as picked up.
               </Notice>
             ) : null}
             <DataTable<ReturnLineView>
@@ -418,7 +419,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             {waiting && canProcess ? <PickupActions detail={detail} settings={settings} now={now} /> : null}
           </AdminSection>
           {ret.exchangeSentOn ? (
-            <AdminSection title="New size">
+            <AdminSection title={sentenceCase(newSizes)}>
               <KeyValue
                 layout="stacked"
                 items={[

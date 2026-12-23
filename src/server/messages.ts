@@ -207,8 +207,8 @@ export async function sendRefundIssued(input: ByEmailAndSms & say.Refunded, via:
 }
 
 /**
- * A return or an exchange just booked. `newSizes` are the sizes it exchanges (one per item): handed
- * over by the courier at the pickup, or dispatched on their own once the parcel has left the
+ * A return or an exchange just booked. `newSizes` is what is sent for each item exchanged: handed
+ * over by the courier at the pickup, or dispatched on its own once the parcel has left the
  * customer (`exchangeAt`). Without a `pickup` the customer sends the parcel: the message says where,
  * or names the courier when it is on its way already. `exchangeOnly` when nothing in it is refunded,
  * so the customer reads "exchange", as on their account page.

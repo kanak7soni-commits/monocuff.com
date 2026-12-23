@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { deliveryOptions, dispatchDate, expressOffered, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
 import { modelNote, packedSizeLabel, sizeLabel, STARTING_BODY_CHARTS } from '@/lib/size-chart'
-import { asSizeSystem, forNewSize, heightLabel, newSizeInWords, sizeAfterColour, startingSize } from '@/lib/sizes'
+import { asSizeSystem, eachNewSize, forNewSize, heightLabel, newSizeInWords, newSizeOf, newSizesHave, newSizesInWords, newSizesNoun, sizeAfterColour, startingSize } from '@/lib/sizes'
 import { STARTING_RULES as R } from '@/lib/shop-rules'
 
 describe('delivery', () => {
@@ -99,9 +99,23 @@ describe('one size, and packs', () => {
   })
 
   it('names what an exchange sends: a size, or a replacement of an item that comes in one', () => {
-    expect(newSizeInWords('M')).toBe('size M')
-    expect(newSizeInWords('One size')).toBe('a replacement')
+    // However many of it are sent, a size is named once.
+    const [m, xl, one, two] = [{ size: 'M' }, { size: 'XL', quantity: 2 }, { size: 'One size' }, { size: 'One size', quantity: 2 }]
+    expect([m, xl, one, two].map(newSizeInWords)).toEqual(['size M', 'size XL', 'a replacement', 'replacements'])
+    expect([m, one, two].map((exchanged) => newSizeOf('the Tie', exchanged))).toEqual(['the Tie in size M', 'a replacement for the Tie', 'replacements for the Tie'])
     expect(`Exchanged${forNewSize('L (42)')}.`).toBe('Exchanged for size L (42).')
     expect(`Exchanged${forNewSize('One size')}.`).toBe('Exchanged.')
+  })
+
+  it('names what is sent for several items: new sizes only when every item has one', () => {
+    const [m, xl, one, two] = [{ size: 'M' }, { size: 'XL', quantity: 2 }, { size: 'One size' }, { size: 'One size', quantity: 2 }]
+    const words = (...exchanged: { size: string; quantity?: number }[]) => [newSizesInWords(exchanged), newSizesNoun(exchanged), newSizesHave(exchanged), eachNewSize(exchanged)]
+    expect(words(m)).toEqual(['size M', 'new size', 'new size has', ['size M']])
+    expect(words(xl)).toEqual(['size XL', 'new size', 'new size has', ['size XL']])
+    expect(words(m, xl)).toEqual(['your new sizes', 'new sizes', 'new sizes have', ['size M', 'size XL']])
+    expect(words(one)).toEqual(['a replacement', 'replacement', 'replacement has', ['a replacement']])
+    for (const several of [[two], [one, one]]) expect(words(...several)).toEqual(['replacements', 'replacements', 'replacements have', ['replacements']])
+    expect(words(one, m)).toEqual(['your new items', 'new items', 'new items have', ['size M', 'a replacement']])
+    expect(words(m, xl, two)).toEqual(['your new items', 'new items', 'new items have', ['size M', 'size XL', 'replacements']])
   })
 })

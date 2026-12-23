@@ -492,7 +492,7 @@ describe('changing a return', () => {
       // Nothing was handed over at the pickup.
       expect(await stockOf(l.id)).toBe(3)
       await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
-      expect(await markExchanged(neha, { number })).toMatchObject({ ok: false, message: expect.stringContaining('has not been sent yet') })
+      expect(await markExchanged(neha, { number })).toMatchObject({ ok: false, message: `First send the new size for return ${number}, then mark it as exchanged.` })
       expect(await closeReturn(await actor('owner'), { number, reason: 'refunded' })).toMatchObject({ ok: false })
       expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: true })
       expect(await stockOf(l.id)).toBe(2)

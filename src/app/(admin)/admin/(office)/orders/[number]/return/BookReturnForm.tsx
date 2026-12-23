@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 import { bookReturnAction } from '@/app/actions/admin/returns'
 import { formatINR } from '@/lib/money'
 import { courierChargePhrase, itemChoices, itemReturnsNote, refundsInTurn, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
-import { forNewSize } from '@/lib/sizes'
+import { forNewSize, newSizesNoun } from '@/lib/sizes'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
@@ -99,7 +99,11 @@ export function BookReturnForm({ number, lines, reasons, terms, refundable, pick
     const c = chosen[l.id]!
     return Boolean(c.reason) && !itemChoices(l, faultOf(c.reason), terms.exchanges)[c.outcome === 'refund' ? 'refund' : 'exchange']
   })
-  const needsAddress = !hasAddress && (sentBy === 'pickup' || rows.some((l) => chosen[l.id]!.outcome !== 'refund'))
+  const exchanged = rows.flatMap((l) => {
+    const { outcome, quantity } = chosen[l.id]!
+    return outcome === 'refund' ? [] : { size: outcome, quantity }
+  })
+  const needsAddress = !hasAddress && (sentBy === 'pickup' || exchanged.length > 0)
   const change = (line: number, next: Partial<Chosen>) => setChosen((all) => ({ ...all, [line]: { ...all[line]!, ...next } }))
 
   return (
@@ -249,7 +253,7 @@ export function BookReturnForm({ number, lines, reasons, terms, refundable, pick
           {needsAddress ? (
             <fieldset className={styles.address}>
               <legend>Customer’s address</legend>
-              <p className={styles.note}>This order was handed over at a stall, so it has no address. {sentBy === 'pickup' ? 'The courier collects from here' : 'The new size is sent here'}.</p>
+              <p className={styles.note}>This order was handed over at a stall, so it has no address. {sentBy === 'pickup' ? 'The courier collects from here.' : `We send the ${newSizesNoun(exchanged)} here.`}</p>
               <OfficeAddress idPrefix={id} value={address} onChange={(patch) => setAddress((a) => ({ ...a, ...patch }))} errors={e} />
             </fieldset>
           ) : null}

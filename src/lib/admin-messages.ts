@@ -74,7 +74,7 @@ export const MESSAGE_TEMPLATES = [
   { value: 'return-sent-by-customer', label: 'Return sent by the customer' },
   { value: 'return-picked-up', label: 'Return picked up' },
   { value: 'return-received', label: 'Return received' },
-  { value: 'return-new-size-sent', label: 'New size dispatched' },
+  { value: 'return-new-size-sent', label: 'Exchange dispatched' },
   { value: 'return-sent-back', label: 'Items sent back' },
   { value: 'return-refunded', label: 'Return refunded' },
   { value: 'return-cancelled', label: 'Return cancelled' },

@@ -950,7 +950,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   order keeps it. While exchanges are off, "exchange only" means not returnable for new orders, and an
   item of an earlier order can be refunded instead.
 - **Exchanges** can be switched off. The new size is handed over at the pickup or sent afterwards;
-  always afterwards when the customer sends the parcel.
+  always afterwards when the customer sends the parcel. An item that comes in one size is exchanged for the
+  same again when the fault is the shop's. It has a replacement, never a new size, in the shop, the messages
+  and the office, which all take the words from one place (src/lib/sizes.ts).
 - **How items are returned:** doorstep pickup, or the customer sends the parcel by tracked courier. While
   customers send it, nothing in the shop mentions a pickup or calls a return free, and the courier charge
   is reimbursed up to the amount in Policies, and in full when the reason is the shop's fault. Staff may
