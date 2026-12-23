@@ -12,6 +12,7 @@ import {
   istDateValue,
   istDayStart,
   itemsOfRefund,
+  itemsRefunded,
   likePattern,
   lineTitle,
   orderNumberFromSearch,
@@ -265,6 +266,8 @@ export interface ReturnLineView {
   /** As the columns hold them (nextReturnStep): null until it is received. */
   receivedQuantity: number | null
   accepted: boolean | null
+  /** A refund paid for the return is for this item. */
+  refunded: boolean
   /** Once received: how many came and went back into stock, why it was refused, and the condition noted. */
   received: { quantity: number; restocked: number; refusal: string | null; note: string | null } | null
 }
@@ -356,6 +359,10 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
   const [first] = order.replacesOrderId ? await db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : []
   const exchangeStock = await exchangeStockFor(lineRows.map(({ line, ordered }) => ({ id: line.id, ordered, exchangeSize: line.exchangeSize })))
   const received = (history.find((h) => h.action === 'return.received')?.detail.lines ?? []) as ReceivedLine[]
+  const returned = lineRows.map(({ line }) => line)
+  const ofReturn = allRefunds.filter((r) => r.returnId === ret.id)
+  const refundsMade = ofReturn.filter((r) => r.status === 'processed')
+  const refunded = new Set(itemsRefunded(returned, refundsMade))
   const captured = paymentRows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
   const delivery = { ...order, shipment: shipment ?? null }
   const delivered = deliveredOn(delivery)
@@ -380,7 +387,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       promised: order.estimatedDelivery,
       delivered,
     },
-    courierCharge: courierChargeOf(order.returnCourierCap, lineRows.map(({ line }) => line), policies),
+    courierCharge: courierChargeOf(order.returnCourierCap, returned, policies),
     lines: lineRows.map(({ line, ordered }) => {
       const got = received.find((r) => r.id === line.id)
       return {
@@ -406,6 +413,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
         ourFault: isOurFault(line),
         receivedQuantity: line.receivedQuantity,
         accepted: line.accepted,
+        refunded: refunded.has(line),
         received: got
           ? {
               quantity: line.receivedQuantity ?? line.quantity,
@@ -416,12 +424,12 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
           : null,
       }
     }),
-    refunds: allRefunds.filter((r) => r.returnId === ret.id),
+    refunds: ofReturn,
     money: refundSummary(
       paymentRows.map((p) => ({ id: p.id, amount: p.amount, method: p.method, taken: paymentTook(p), refundDue: paymentRefundDue(p) })),
       allRefunds.map((r) => ({ paymentId: r.paymentId, amount: r.amount, status: r.status })),
     ),
-    limited: isLimited(ret, lineRows.map(({ line }) => line), allRefunds.some((r) => r.returnId === ret.id && r.status === 'processed')),
+    limited: isLimited(ret, returned, refundsMade.length > 0),
     notes,
     bookedBy: booker?.name ?? null,
     history,

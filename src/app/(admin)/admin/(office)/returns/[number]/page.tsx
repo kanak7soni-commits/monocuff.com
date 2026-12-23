@@ -219,6 +219,8 @@ async function ReturnOffice({ params }: { params: Params }) {
                           <span className={styles.muted}>{l.exchangeStock > 0 ? `${l.exchangeStock} in stock` : 'Out of stock'}</span>
                         ) : null}
                       </span>
+                    ) : ended && !l.refunded && ret.status !== 'cancelled' ? (
+                      'No refund'
                     ) : (
                       <span className={styles.itemText}>
                         <span>Refund</span>

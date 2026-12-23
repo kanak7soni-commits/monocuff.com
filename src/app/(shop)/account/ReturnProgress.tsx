@@ -187,6 +187,12 @@ function NewSize({ ret }: { ret: AccountReturn }) {
   return <> We will dispatch {sizes} once {ret.sentBy === 'customer' ? 'we have received your parcel' : 'the courier has collected your parcel'}.</>
 }
 
+/** Once the other items have been refunded or exchanged, those that no refund was made for: nothing was left to refund, or the return was closed without it. */
+function NotRefunded({ ret }: { ret: AccountReturn }) {
+  const without = ret.lines.filter((l) => l.inReturn && !l.exchangeSize && !l.refunded)
+  return without.length ? ` No refund was due for ${items(without)}.` : null
+}
+
 /** The customer's own courier, paid back apart from the refund. */
 function CourierPaid({ ret }: { ret: AccountReturn }) {
   if (ret.courierPaid === null) return null
@@ -285,7 +291,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     <>
       {' '}
       We have already refunded <Typeset text={refundInWords({ amount: ret.refundedBefore, returnFee: ret.returnFee })} /> for{' '}
-      {items(accepted.filter((l) => !l.exchangeSize && !l.inRefund))}.
+      {items(ret.lines.filter((l) => l.refunded && !l.inRefund))}.
     </>
   ) : null
   switch (ret.status) {
@@ -294,6 +300,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         <>
           We have refunded {refundNow} for {what}
           {ret.refundedInCash ? ' in cash' : `. It will reach ${to} ${ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : withinOf(ret, p)}`}.{before}
+          <NotRefunded ret={ret} />
           <CourierPaid ret={ret} />
           <NotAccepted ret={ret} />
           <NewSize ret={ret} />
@@ -370,7 +377,6 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
 
 /** A return that has ended, in one line on its order's page: what became of each item. `free` for a replacement, of which nothing is ever refunded. */
 export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolean }) {
-  const returned = ret.lines.filter((l) => l.inReturn && !l.exchangeSize)
   const exchanged = ret.lines.filter((l) => l.inReturn && l.exchangeSize)
   const exchange = ret.status === 'exchanged' ? 'exchange completed for' : ' Exchange completed for'
   return (
@@ -380,13 +386,13 @@ export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolea
         free ? 'closed.' : 'closed, with no refund due.'
       ) : ret.status === 'refunded' ? (
         <>
-          <Amount value={ret.refundAmount} /> refunded{ret.refundedInCash && !ret.refundedBefore ? ' in cash' : ''} for {items(returned)}
+          <Amount value={ret.refundAmount} /> refunded{ret.refundedInCash && !ret.refundedBefore ? ' in cash' : ''} for {items(ret.lines.filter((l) => l.refunded))}
           {ret.refundedAt ? ` on ${formatShortDate(ret.refundedAt)}` : ''}
           {ret.returnFee ? <Typeset text={`, ${afterReturnFee(ret.returnFee)}`} /> : null}.
         </>
       ) : null}
       {exchanged.length ? `${exchange} ${items(exchanged)}.` : null}
-      {ret.status === 'exchanged' && returned.length && !free ? ` No refund was due for ${items(returned)}.` : null}
+      {ret.status === 'closed' || free ? null : <NotRefunded ret={ret} />}
       <NotAccepted ret={ret} />
       <CourierPaid ret={ret} />
     </>

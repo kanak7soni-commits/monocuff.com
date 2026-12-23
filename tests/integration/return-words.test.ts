@@ -7,6 +7,7 @@ import { prerender } from 'react-dom/static'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, stockOf, variant, type Placed } from './office-orders'
+import OfficeReturnPage from '@/app/(admin)/admin/(office)/returns/[number]/page'
 import InvoicePage from '@/app/(print)/invoice/[number]/page'
 import { accountOrder, isActiveReturn, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
 import OrderPage from '@/app/(shop)/account/orders/[number]/page'
@@ -14,10 +15,11 @@ import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { istDateTimeValue, istDateValue, nextReturnStep } from '@/lib/admin-orders'
 import { formatDayMonth } from '@/lib/dates'
-import type { Paise } from '@/lib/money'
+import { formatINR, type Paise } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
+import { signInStaff } from '@/server/admin/auth'
 import { createOrder } from '@/server/admin/new-order'
 import { cancelOrder, markDelivered } from '@/server/admin/orders'
 import { issueRefund, listRefunds, payRefund } from '@/server/admin/refunds'
@@ -88,6 +90,13 @@ async function page({ number, browser }: Pick<Placed, 'number' | 'browser'>, Pag
     if (failed) throw failed
     return words(html.replace(/<(script|style)[^>]*>.*?<\/\1>/gs, '').replace(/<!--.*?-->/gs, '').replace(/<[^>]+>/g, ' '))
   })
+}
+
+/** A return's page in the office, as a manager reads it. */
+async function officePage(number: string) {
+  const browser = newBrowser()
+  done(await asBrowser(browser, () => signInStaff('arjun@stitchford.com', 'stitchford-office-2026')))
+  return page({ number, browser }, OfficeReturnPage)
 }
 
 /** The return's card in the account: its heading and sentences, then its steps. */
@@ -398,6 +407,71 @@ describe('a return with a fee', () => {
     }
     expect((await told(refund.order))['return-refunded']).toContain('We have refunded ₹981.34 for your Stitchford return RT-0')
     expect((await told(fault.order))['return-scheduled']).not.toContain('fee')
+  })
+})
+
+describe('an item to be refunded after the others, for which no refund is made', () => {
+  it('is not said to be refunded once the return is closed without one', async () => {
+    const items: Items = [came('refund'), came('exchange')]
+    const { order, number } = await request(items, { returnFee: 100_00, exchangeHandover: 'after' })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    done(await markPickedUp(neha, { number }))
+    await check(number, items)
+    // Refunded before its new size was sent, which is then no longer wanted.
+    done(await refundReturn(arjun, { number, amount: '881.34', method: 'original' }))
+    done(await changeReturnItem(neha, { number, lineId: (await detailOf(number)).lines[1]!.id, outcome: 'refund' }))
+    done(await closeReturn(arjun, { number, reason: 'refunded' }))
+
+    expect((await onOrder(order)).line).toBe('Return RT-0: ₹881.34 refunded for the Linen Shirt on [today], after deducting the ₹100 return fee. No refund was due for the Oxford Shirt.')
+    expect((await card(order)).says).toBe(
+      'Your refund has been issued: We have refunded ₹881.34, after deducting the ₹100 return fee, for the Linen Shirt. It will reach your card ending 1111 by [day]. No refund was due for the Oxford Shirt.',
+    )
+    const again = await page(order, ReturnPage)
+    expect(again).toContain('White, size M (40) Returned. Refund issued on [today]. Track your refund ₹981.34')
+    expect(again).toContain('Sky, size M (40) Returned. No refund was due for this item. View your return ₹817.66')
+    const office = await officePage(number)
+    expect(office).toMatch(/The Linen Shirt White, .* Outcome Refund ₹981\.34 Received Accepted .* The Oxford Shirt Sky, .* Outcome No refund Received Accepted/)
+  })
+
+  it('is not said to be refunded when nothing is left to refund, whatever is changed after it', async () => {
+    await savePolicies({ returnFee: 0, exchangeHandover: 'after' })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await place([await variant('the-linen-shirt', 'White', 'M'), await variant('the-oxford-shirt', 'Sky', 'M'), await variant('the-poplin-shirt', 'White', 'M')])
+    for (const [slug, colour] of [['the-oxford-shirt', 'Sky'], ['the-poplin-shirt', 'White']] as const) await setStock((await variant(slug, colour, 'L')).id, 5)
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    const number = await ask(order, ['refund', 'exchange', 'exchange'])
+    done(await markPickedUp(neha, { number }))
+    await check(number, [came('refund'), came('exchange'), came('exchange')])
+    const { refundAmount } = (await detailOf(number)).ret
+    done(await refundReturn(arjun, { number, amount: String(refundAmount / 100), method: 'original' }))
+    done(await issueRefund(arjun, { number: order.number, amount: String((order.total - refundAmount) / 100), reason: 'goodwill', method: 'original' }))
+    const refunded = `Your refund has been issued: We have refunded ${formatINR(refundAmount)} for the Linen Shirt. It will reach your card ending 1111 by [day].`
+    const change = async (line: number) => done(await changeReturnItem(neha, { number, lineId: (await detailOf(number)).lines[line]!.id, outcome: 'refund' }))
+    await change(1)
+    expect((await card(order)).says).toBe(`${refunded} No refund was due for the Oxford Shirt. We will dispatch the Poplin Shirt in size L and send you the tracking details.`)
+    await change(2)
+    expect((await card(order)).says).toBe(`${refunded} No refund was due for the Oxford Shirt and the Poplin Shirt.`)
+    expect((await onOrder(order)).line).toBe(`Return RT-0: ${formatINR(refundAmount)} refunded for the Linen Shirt on [today]. No refund was due for the Oxford Shirt and the Poplin Shirt.`)
+    expect((await officePage(number)).match(/Outcome No refund/g)).toHaveLength(2)
+  })
+
+  it('is not said to be refunded in the office when the return is closed or exchanged with none due', async () => {
+    for (const [items, second] of [
+      [[came('refund'), refused('refund')], 'No refund Received Not accepted'],
+      [[came('refund'), came('exchange')], 'Exchange for size L Received Accepted'],
+    ] as const) {
+      const { order, number } = await request(items, { exchangeHandover: 'pickup' })
+      const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+      done(await markPickedUp(neha, { number }))
+      await check(number, items)
+      expect(await officePage(number)).toContain('Outcome Refund ₹981.34 Received Accepted')
+      done(await issueRefund(arjun, { number: order.number, amount: String(order.total / 100), reason: 'goodwill', method: 'original' }))
+      if (items[1].wants === 'refund') done(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: 'BACK123456' }))
+      else done(await markExchanged(neha, { number }))
+      expect(await officePage(number)).toMatch(new RegExp(`The Linen Shirt White, .* Outcome No refund Received Accepted .* The Oxford Shirt Sky, .* Outcome ${second}`))
+    }
   })
 })
 

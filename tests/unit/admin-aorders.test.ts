@@ -12,6 +12,7 @@ import {
   daysBetween,
   inSentence,
   itemsOfRefund,
+  itemsRefunded,
   isAwb,
   isReturnNumber,
   istDateTime,
@@ -157,6 +158,9 @@ describe('the order of an order’s steps', () => {
     // An item refunded after the others: they are marked with the first refund.
     const two = [item(1, { refundId: 'first' }), item(2), ...others]
     expect([ids(itemsOfRefund(two, 'first')), ids(itemsOfRefund(two, null)), ids(itemsOfRefund(two, 'second'))]).toEqual([[1], [2], [2]])
+    // Refunded: the items of the refunds paid, never one for which nothing was left, or that the return was closed without.
+    expect([ids(itemsRefunded(one, [])), ids(itemsRefunded(one, [{ id: 'first' }]))]).toEqual([[], [1, 2]])
+    expect([ids(itemsRefunded(two, [{ id: 'first' }])), ids(itemsRefunded(two, [{ id: 'first' }, { id: 'second' }]))]).toEqual([[1], [1, 2]])
   })
 
   it('offers the couriers that are on, the usual one first, and the shop’s own delivery', () => {

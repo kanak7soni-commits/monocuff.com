@@ -465,7 +465,8 @@ Track an order read the order at request time and show the new state on their ne
   navigation and `stillNeeded` count it. When its unsent item is refunded after all, the items refunded
   before keep that refund (`return_lines.refund_id`), the return is received again and
   `returns.refund_amount` is only what is still due, the return fee never taken twice; once paid it holds
-  both refunds.
+  both refunds. An item is said to be refunded only when a refund was paid for it (`itemsRefunded`): when
+  nothing was left to refund, or the return was closed without it, no refund was due.
 - **The words of the messages** are the owner's: Messages, Wording (`/admin/messages/wording`, a page for each
   message and one for the sender and closing words; `content.view` to read, `content.edit` to change). How
   they are kept and checked is in src/server/site/README.md, "The words of the messages".

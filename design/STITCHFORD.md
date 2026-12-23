@@ -978,7 +978,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   return the customer sends reads "Awaiting the parcel" until it is received.
 - **A return with a refund and an exchange:** the new size is sent before the other items are refunded. A
   return refunded first stays in progress until its parcel has gone, and an item not yet sent can still be
-  changed to another size, or refunded for its own amount only.
+  changed to another size, or refunded for its own amount only. An item is said to be refunded only when a
+  refund was paid for it. Of one that no refund was made for, the shop and the office say that none was due.
 - **The customer's courier charge**, reimbursed up to the limit in Policies, is an expense of the shop:
   never part of the refund, nor of a credit note.
 - **The Refund panel** says who makes the refund, by the way chosen: the payment provider at once, or staff

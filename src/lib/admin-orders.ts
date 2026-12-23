@@ -179,6 +179,8 @@ export interface ReturnFacts {
 }
 
 type ReturnedItem = ReturnFacts['lines'][number]
+/** An item with the refund that paid for it, once another of its return is refunded after it. */
+type RefundedItem = ReturnedItem & { refundId: string | null }
 
 /** How many of an item came back, or are booked until its parcel has been checked. */
 const came = (line: Pick<ReturnedItem, 'quantity' | 'receivedQuantity'>) => line.receivedQuantity ?? line.quantity
@@ -244,10 +246,16 @@ export function courierToReimburse(ret: Pick<ReturnFacts, 'status' | 'sentBy' | 
  * for the one still due (null), those not marked with any. Never an item exchanged, not accepted or
  * that did not come.
  */
-export function itemsOfRefund<L extends ReturnFacts['lines'][number] & { refundId: string | null }>(lines: readonly L[], refundId: string | null): L[] {
+export function itemsOfRefund<L extends RefundedItem>(lines: readonly L[], refundId: string | null): L[] {
   const refunded = lines.filter((l) => !l.exchangeSize && inReturn(l))
   const marked = refunded.filter((l) => l.refundId !== null && l.refundId === refundId)
   return marked.length ? marked : refunded.filter((l) => l.refundId === null)
+}
+
+/** The items a return has refunded, by the refunds paid for it. An item to be refunded is not among them when nothing was left to refund, or when the return was closed without its refund. */
+export function itemsRefunded<L extends RefundedItem>(lines: readonly L[], paid: readonly { id: string }[]): L[] {
+  const refunded = new Set(paid.flatMap(({ id }) => itemsOfRefund(lines, id)))
+  return lines.filter((l) => refunded.has(l))
 }
 
 /** Why a received return is closed without a refund. `not_wanted` alone closes one whose items not accepted were still to be sent back. */

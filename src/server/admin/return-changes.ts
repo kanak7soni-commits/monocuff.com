@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   canCancelReturn,
@@ -10,6 +10,7 @@ import {
   isAwb,
   istDateValue,
   istDayStart,
+  itemsOfRefund,
   itemsToSendBack,
   newSizeGone,
   newSizesToSend,
@@ -418,15 +419,13 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
 
 /**
  * One more item of a refunded return is to be refunded: the items refunded already are marked with the
- * refund that paid for them, and the return is received again with only this item's amount due. What it
- * was refunded stays when nothing is due for the item.
+ * refund that paid for them, and the return is received again, with only what was paid for the rest due.
+ * What it was refunded stays when nothing is.
  */
 async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect, lineId: number): Promise<ReturnRow> {
-  const paid = await refundsPaid(tx, ret.id)
-  await tx
-    .update(returnLines)
-    .set({ refundId: paid.at(-1)!.id })
-    .where(and(eq(returnLines.returnId, ret.id), ne(returnLines.id, lineId), isNull(returnLines.exchangeSize), isNull(returnLines.refundId), sql`${returnLines.accepted} is distinct from false`))
+  const { id: refundId } = (await refundsPaid(tx, ret.id)).at(-1)!
+  const others = (await linesOf(tx, ret.id)).map(({ line }) => line).filter((line) => line.id !== lineId)
+  await tx.update(returnLines).set({ refundId }).where(inArray(returnLines.id, itemsOfRefund(others, refundId).map((line) => line.id)))
   await tx.update(returns).set({ status: 'received' }).where(eq(returns.id, ret.id))
   const after = (await recountReturns(tx, order)).get(ret.id)!
   if (after.refundAmount > 0) return after
