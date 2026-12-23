@@ -532,6 +532,10 @@ describe('the newsletter list as a CSV file', () => {
     expect(csvCell('=HYPERLINK("http://x.example","Click")')).toBe(`"'=HYPERLINK(""http://x.example"",""Click"")"`)
     expect(csvCell('+91 98200 00000')).toBe("'+91 98200 00000")
     expect(csvCell('-2+3')).toBe("'-2+3")
+    // An amount below zero is a number, so that a spreadsheet adds it up.
+    expect(csvCell('-250.00')).toBe('-250.00')
+    expect(csvCell(-3)).toBe('-3')
+    expect(csvCell('-250.00=1')).toBe("'-250.00=1")
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)")
     expect(csvCell('\t=1')).toBe("'\t=1")
     expect(csvCell('meera@example.in')).toBe('meera@example.in')

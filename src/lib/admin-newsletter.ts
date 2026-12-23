@@ -31,11 +31,12 @@ export function subscriberSource(source: string): string {
 /**
  * One cell of a CSV file, safe to open in a spreadsheet. A cell that starts with =, +, - or @ (or a
  * tab or carriage return) would be read as a formula there, so it is kept as text with a leading
- * apostrophe; a cell with a comma, quote or line break is quoted, its quotes doubled.
+ * apostrophe, except an amount below zero ("-250.00"), which a column's sum must count; a cell with a
+ * comma, quote or line break is quoted, its quotes doubled.
  */
 export function csvCell(value: string | number | null | undefined): string {
   let text = value == null ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+  if (/^[=+\-@\t\r]/.test(text) && !/^-\d+(\.\d+)?$/.test(text)) text = `'${text}`
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
