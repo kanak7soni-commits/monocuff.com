@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import styles from './ReadMore.module.css'
 
 /**
- * A paragraph that shows its first two lines on phones, with Read more when there are more of them
- * (Read less puts them away again), and all of it from 768 px. Without JavaScript it shows in full.
+ * A paragraph that shows its first two lines on phones, with Read more at their end when there are more
+ * of them (Read less, below, puts them away again), and all of it from 768 px. Without JavaScript it
+ * shows in full. It goes on the page's own ground, which Read more is laid on.
  */
 export function ReadMore({ children, className }: { children: ReactNode; className?: string }) {
   const id = useId()

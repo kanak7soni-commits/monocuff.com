@@ -1,4 +1,5 @@
 .frame {
+  position: relative;
   width: 100%;
 }
 
@@ -28,10 +29,27 @@
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: var(--fs-small);
   text-decoration: underline;
   text-underline-offset: 4px;
   cursor: pointer;
+}
+
+/* Read more lies over the end of the second line: found only once the page is interactive, it must not move what is below. */
+.more[aria-expanded='false'] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-height: 0;
+  padding-left: 40px;
+  background: linear-gradient(to right, transparent, var(--ground) 32px);
+}
+
+/* A 44 px target, down over the space below the words. */
+.more[aria-expanded='false']::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 44px;
 }
 
 @media (min-width: 768px) {
