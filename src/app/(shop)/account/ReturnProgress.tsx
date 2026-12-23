@@ -1,6 +1,7 @@
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { piecesInSentence } from '@/lib/order-summary'
-import { refundCall, refundDestination as accountDestination, refundTiming, refundWithin } from '@/lib/refunds'
+import { returnRefundTiming } from '@/lib/refund-account'
+import { refundCall, refundDestination as accountDestination, refundWithin } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
 import { courierChargeSentence, sentenceCase } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
@@ -33,7 +34,7 @@ interface Promised {
 const LATEST = { requested: 0, pickup_scheduled: 0, picked_up: 0, received: 1, refunded: 2, exchanged: 2, closed: 2, cancelled: 0 } as const
 
 /** How soon this return's refund arrives, by where it goes. */
-const withinOf = (ret: AccountReturn, p: Promised) => refundWithin(refundTiming(ret.refundAccount?.kind ?? 'original', ret.paidWith?.method), p)
+const withinOf = (ret: AccountReturn, p: Promised) => refundWithin(returnRefundTiming(ret.refundAccount, ret.paidWith?.method), p)
 
 /** Checked, with no refund due: every item is exchanged or was not accepted. */
 const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || (ret.status === 'received' && ret.refundAmount === 0)

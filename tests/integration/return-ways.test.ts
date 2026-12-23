@@ -281,6 +281,7 @@ describe('the account for a refund, given online', () => {
     const { ret, words } = await progressOf(order)
     expect(ret.takesAccount).toBe(true)
     expect(words).toContain('to your bank account ending 9012')
+    expect(words).toContain('Refund creditedWithin 5 to 7 working days')
     expect(words).toContain('Change refund account')
     expect(words).not.toMatch(/We will call you|123456789012/)
     for (const message of await sent(order.email, 'return-scheduled')) expect(message.body).not.toContain('123456789012')
@@ -291,6 +292,7 @@ describe('the account for a refund, given online', () => {
     const number = await returned(order, { pickupDate: (await infoOf(order)).pickupDates[0] })
     expect((await retOf(number)).refundAccount).toBeNull()
     expect((await progressOf(order)).words).toMatch(/We will call you on \+91 [\d ]+ for your account details\. You can also enter them here\./)
+    expect((await progressOf(order)).words).toContain('Refund creditedWithin 3 working days for UPI and within 5 to 7 working days for bank accounts')
     const give = (raw: unknown, who = order) => asBrowser(who.browser, () => giveRefundAccount(raw))
     expect(await give({ returnNumber: number, ...bank, ifsc: 'HDFC' })).toMatchObject({ ok: false, fieldErrors: { ifsc: expect.any(String) } })
     // Only the order's own customer.
@@ -309,6 +311,7 @@ describe('the account for a refund, given online', () => {
     const [neha, arjun] = [await actor('assistant'), await actor('manager')]
     await customerSends(neha, { number, carrier: 'DTDC', awb: 'D7654321' })
     await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
+    expect((await sent(order.email, 'return-received'))[0]!.body).toContain('to UPI ID me••••@okaxis within 3 working days, and notify you')
     const pay = { number, amount: '1199', method: 'saved', reference: 'UTR990011' }
     for (const account of [seen, undefined]) expect(await refundReturn(arjun, { ...pay, account })).toMatchObject({ ok: false, message: expect.stringContaining('has changed the account') })
     expect(await refundReturn(arjun, { ...pay, account: accountMark((await retOf(number)).refundAccount!) })).toMatchObject({ ok: true })

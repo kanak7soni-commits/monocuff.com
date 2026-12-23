@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { streetLines, townAndState } from '@/lib/address'
 import { returnsThroughCare } from '@/lib/office-orders'
+import { returnRefundTiming } from '@/lib/refund-account'
 import { refundCall, refundWithin } from '@/lib/refunds'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
@@ -282,31 +283,21 @@ const AFTER = 'after we receive the item'
 
 /** Where a refund goes and how soon, from how the order was paid (Returns & exchanges page). */
 function refundRoute(paid: PaidWith | null | undefined, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {
-  const slow = `within ${promises.refundWindow} ${AFTER}`
-  const fast = `within ${promises.fastRefundWindow} ${AFTER}`
+  const timing = `${refundWithin(returnRefundTiming(null, paid?.method), promises)} ${AFTER}`
+  const detail = `Your refund will arrive ${timing}.`
   switch (paid?.method) {
     case 'upi':
-      return { destination: 'the UPI account you paid from', detail: `${paid.upiId ? `UPI ID ${paid.upiId}. ` : ''}Your refund will arrive ${fast}.`, timing: fast }
+      return { destination: 'the UPI account you paid from', detail: `${paid.upiId ? `UPI ID ${paid.upiId}. ` : ''}${detail}`, timing }
     case 'card':
-      return {
-        destination: paid.cardLast4 ? `your card ending ${paid.cardLast4}` : 'the card you paid with',
-        detail: `Your refund will arrive ${slow}.`,
-        timing: slow,
-      }
+      return { destination: paid.cardLast4 ? `your card ending ${paid.cardLast4}` : 'the card you paid with', detail, timing }
     case 'netbanking':
-      return { destination: 'the bank account you paid from', detail: `Your refund will arrive ${slow}.`, timing: slow }
+      return { destination: 'the bank account you paid from', detail, timing }
     case 'cod':
     case 'cash':
-      return {
-        destination: 'a UPI ID or bank account in your name',
-        // The return form asks for the account in place of this.
-        detail: fast === slow ? `Refunds reach a UPI ID or bank account ${slow}.` : `Refunds reach a UPI ID ${fast}, or a bank account ${slow}.`,
-        timing: slow,
-      }
-    default: {
-      const either = `${refundWithin('either', promises)} ${AFTER}`
-      return { destination: 'your original payment method', detail: `Your refund will arrive ${either}.`, timing: either }
-    }
+      // The return form asks for the account in place of the detail; the times are both, until it is given.
+      return { destination: 'a UPI ID or bank account in your name', detail, timing }
+    default:
+      return { destination: 'your original payment method', detail, timing }
   }
 }
 

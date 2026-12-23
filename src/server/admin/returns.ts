@@ -278,6 +278,8 @@ export interface ReturnDetail {
     erased: boolean
     customer: string
     paymentMethod: (typeof orders.$inferSelect)['paymentMethod']
+    /** How it was really paid; the way chosen while no payment has been taken. */
+    paidBy: (typeof orders.$inferSelect)['paymentMethod']
     /** "the card ending 4417": where a refund back the way the customer paid goes, for staff. */
     refundsTo: string
     /** The same for the dialogs that pay it: through the provider, or by staff's own hand. */
@@ -362,6 +364,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       erased: order.customerErasedAt !== null,
       customer: order.shippingAddress.fullName,
       paymentMethod: order.paymentMethod,
+      paidBy: captured?.method ?? order.paymentMethod,
       refundsTo: refundBackTo(captured ?? (order.paymentMethod ? { method: order.paymentMethod } : null)),
       refundsBack: refundsBack(captured),
       replaces: first?.number ?? null,
