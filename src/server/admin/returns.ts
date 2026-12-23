@@ -30,7 +30,7 @@ import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/adm
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
-import { refundRoute, refundSummary, type OrderFees, type RefundPayee, type RefundRoute, type RefundSummary } from '@/lib/refunds'
+import { feesLeft, refundRoute, refundSummary, type OrderFees, type RefundPayee, type RefundRoute, type RefundSummary } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, returnFeeFor, type CourierCharge } from '@/lib/return-terms'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
@@ -371,10 +371,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       refundsBack: refundsBack(captured),
       replaces: first?.number ?? null,
       returnUntil: returnsCloseOn(delivery),
-      fees: {
-        delivery: Math.max(0, order.deliveryFee - allRefunds.reduce((t, r) => t + r.fees.delivery, 0)),
-        cod: Math.max(0, order.codFee - allRefunds.reduce((t, r) => t + r.fees.cod, 0)),
-      },
+      fees: feesLeft({ delivery: order.deliveryFee, cod: order.codFee }, allRefunds.map((r) => r.fees)),
       promised: order.estimatedDelivery,
       delivered,
     },
@@ -869,12 +866,7 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
   const over = courier && overCourierCharge(courier.amount, await courierChargeFor(ref.id, order!))
   if (over) return over
   const before = await listRefunds(order!.id)
-  const fees: OrderFees = input.fees
-    ? {
-        delivery: Math.max(0, order!.deliveryFee - before.reduce((t, r) => t + r.fees.delivery, 0)),
-        cod: Math.max(0, order!.codFee - before.reduce((t, r) => t + r.fees.cod, 0)),
-      }
-    : { delivery: 0, cod: 0 }
+  const fees: OrderFees = input.fees ? feesLeft({ delivery: order!.deliveryFee, cod: order!.codFee }, before.map((r) => r.fees)) : { delivery: 0, cod: 0 }
 
   return recordAndPay(
     actor,

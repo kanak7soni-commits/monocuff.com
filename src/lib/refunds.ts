@@ -253,6 +253,12 @@ export interface OrderFees {
   cod: Paise
 }
 
+/** What can still be given back of the fees an order was charged, after its refunds so far. */
+export function feesLeft(charged: OrderFees, refunded: readonly OrderFees[]): OrderFees {
+  const left = (fee: keyof OrderFees) => Math.max(0, charged[fee] - refunded.reduce((t, r) => t + r[fee], 0))
+  return { delivery: left('delivery'), cod: left('cod') }
+}
+
 /** "the ₹79 delivery charge and the ₹49 cash on delivery fee", with how many fees it names; null for none. */
 function feeList(fees: OrderFees): { words: string; count: number } | null {
   const named = [
@@ -270,7 +276,7 @@ function feeList(fees: OrderFees): { words: string; count: number } | null {
  * are). With none: "The ₹79 delivery charge is not refunded on a return, unless an item is damaged,
  * faulty, not as described or not what you ordered, or the order arrived late for a reason within our
  * control." With one: "We will also refund the ₹79 delivery charge once we have checked the item." Null
- * when the order was charged no fees.
+ * when the order was charged no fees, or has had them back (`feesLeft`).
  */
 export function returnFeesNote(fees: OrderFees, faulty: number): string | null {
   const list = feeList(fees)

@@ -92,7 +92,7 @@ export interface ReturnRequestProps {
   /** Customer care about this order: a WhatsApp chat, or a call while WhatsApp is not offered, and what the link says. */
   helpHref: string
   helpLabel: string
-  /** The fees the order was charged (paise): a return refunds the items, not these, unless the fault is ours (STITCHFORD.md §5). */
+  /** The order's fees not refunded yet (paise): a return refunds the items, not these, unless the fault is ours (STITCHFORD.md §5). */
   fees: OrderFees
 }
 

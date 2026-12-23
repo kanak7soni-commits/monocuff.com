@@ -9,7 +9,7 @@ import { piecesInSentence } from '@/lib/order-summary'
 import { orderReturnDays, orderReturnTerms } from '@/lib/invoice'
 import { returnsThroughCare } from '@/lib/office-orders'
 import { needsRefundAccount, ownRefundAccountFields, payeeOf } from '@/lib/refund-account'
-import { maskedAccount, type RefundPayee } from '@/lib/refunds'
+import { feesLeft, maskedAccount, type RefundPayee } from '@/lib/refunds'
 import { EXCHANGE_ONLY_SENTENCE, itemChoices, itemReturnsSentence, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
@@ -157,6 +157,8 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
     terms,
     /** When the new size of an exchange arrives (Settings, Policies): without a pickup there is no visit at which to hand it over. */
     exchangeAt: terms.by === 'customer' ? ('after' as const) : policies.exchangeHandover,
+    /** The order's fees, refunded too when the fault is ours, unless an earlier return gave them back. */
+    fees: feesLeft({ delivery: order.deliveryFee, cod: order.codFee }, order.refunds.map((r) => ({ delivery: r.deliveryFee, cod: r.codFee }))),
     /** Paid in cash: the refund needs a UPI ID or a bank account to go to. */
     needsAccount: needsRefundAccount(order.payments.find((p) => p.status === 'captured')?.method ?? order.paymentMethod),
     /** The reasons offered now (Settings, Policies). */

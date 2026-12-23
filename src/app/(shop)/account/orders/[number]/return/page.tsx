@@ -194,7 +194,7 @@ async function ReturnContent({ params }: { params: Params }) {
         carrier={usualCourier(settings.delivery)}
         helpHref={help}
         helpLabel={helpLabel}
-        fees={{ delivery: order.deliveryFee, cod: order.codFee }}
+        fees={info.fees}
       />
     </div>
   )
