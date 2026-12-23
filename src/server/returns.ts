@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, eq, gte, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { addDays, formatWeekdayDate } from '@/lib/dates'
+import { addDays, endOfDay, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
 import { returnNumberFor } from '@/lib/ids'
 import { piecesInSentence } from '@/lib/order-summary'
@@ -33,13 +33,13 @@ export function deliveredOn(order: DeliveryFacts): Date | null {
   return delivered ? new Date(delivered.at) : new Date(`${order.estimatedDelivery}T12:00:00+05:30`)
 }
 
-/** The days an order can be returned in: the window promised when it was placed (orderReturnDays, src/lib/invoice.ts). */
-export const returnWindowOf = orderReturnDays
-
-/** The last day an order can be returned (its own window from delivery), or null before it is delivered. */
+/**
+ * When an order can no longer be returned: at the end of the last day of the window promised when it was placed
+ * (orderReturnDays, src/lib/invoice.ts), counted from the day it was delivered. Null before it is delivered.
+ */
 export function returnsCloseOn(order: DeliveryFacts & { returnDays?: number | null }): Date | null {
   const d = deliveredOn(order)
-  return d ? addDays(d, orderReturnDays(order)) : null
+  return d ? endOfDay(addDays(d, orderReturnDays(order))) : null
 }
 
 /* ───────────────────────── What is still to be done ───────────────────────── */

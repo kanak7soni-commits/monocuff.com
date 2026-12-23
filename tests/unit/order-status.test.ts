@@ -9,6 +9,7 @@ import {
   statusSentence,
   timelineFor,
 } from '@/lib/order-status'
+import { outForDeliveryOn } from '@/lib/parcels'
 
 const ist = (local: string) => new Date(`${local}+05:30`)
 const monday = ist('2026-10-26T10:00:00')
@@ -37,7 +38,18 @@ describe('order status wording', () => {
     expect(deliveryHeadline(shipped, monday)).toBe('Arrives Tuesday 27 October')
     expect(deliveryHeadline(shipped, ist('2026-10-27T21:00:00'))).toBe('Arrives today')
     expect(deliveryHeadline(shipped, ist('2026-10-28T09:00:00'))).toBe('Delivery delayed')
-    expect(deliveryHeadline({ status: 'out_for_delivery', estimatedDelivery: '2026-10-29' }, monday)).toBe('Arrives today')
+    // Out for delivery, it arrives today on the day it went out, early or late; without another update it reads as before on the next.
+    const out = (estimatedDelivery: string, outOn: string) => ({ status: 'out_for_delivery' as const, estimatedDelivery, outOn: ist(outOn) })
+    expect(deliveryHeadline(out('2026-10-29', '2026-10-26T08:10:00'), monday)).toBe('Arrives today')
+    expect(deliveryHeadline(out('2026-10-23', '2026-10-26T08:10:00'), monday)).toBe('Arrives today')
+    expect(deliveryHeadline(out('2026-10-29', '2026-10-25T22:00:00'), monday)).toBe('Arrives Thursday 29 October')
+    expect(deliveryHeadline(out('2026-10-24', '2026-10-24T08:10:00'), monday)).toBe('Delivery delayed')
+    expect(statusSentence(out('2026-10-24', '2026-10-24T08:10:00'), monday)).toBe('Out for delivery. Delivery was expected on Saturday 24 October and has been delayed.')
+    // The day it went out is the last of the parcel's now on its way.
+    const at = (day: number, label: string) => ({ at: ist(`2026-10-${day}T09:00:00`).toISOString(), label })
+    expect(outForDeliveryOn([at(20, 'Dispatched'), at(22, 'Out for delivery'), at(22, 'Delivery attempted'), at(23, 'Out for delivery')])).toEqual(ist('2026-10-23T09:00:00'))
+    expect(outForDeliveryOn([at(20, 'Dispatched'), at(22, 'Out for delivery'), at(24, 'Returned to us'), at(26, 'Dispatched')])).toBeNull()
+    expect(outForDeliveryOn(null)).toBeNull()
     expect(deliveryHeadline({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:22:00') })).toBe(
       'Delivered on Tuesday 6 October',
     )

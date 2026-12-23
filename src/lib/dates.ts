@@ -87,3 +87,8 @@ export function istNoon(year: number, month: number, day: number): Date {
 export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000)
 }
+
+/** The last moment of a date's day in India: what customers are told is open "until 23 December" is open all of that day. */
+export function endOfDay(date: Date): Date {
+  return new Date(`${istDay(date)}T23:59:59.999+05:30`)
+}

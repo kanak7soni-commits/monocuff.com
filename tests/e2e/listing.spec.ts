@@ -128,7 +128,7 @@ test.describe('a collection', () => {
   })
 
   test('a shirt found by its colour is shown in that colour, on its card and on its page', async ({ page }) => {
-    const card = page.locator('#collection-grid article').filter({ has: page.getByRole('heading', { name: 'The Oxford Shirt' }) })
+    const card = page.locator('#collection-grid article').filter({ hasText: 'The Oxford Shirt' })
     const inColour = (colour: string) => `The Oxford Shirt in ${colour}, laid flat, seen from the front`
     const onPage = async (colour: string, address: RegExp) => {
       await expect(page).toHaveURL(address)
@@ -149,7 +149,7 @@ test.describe('a collection', () => {
     await expect(page).toHaveURL(/\?colour=pink$/)
     await expect(card.getByRole('img').first()).toHaveAttribute('alt', inColour('pink'))
 
-    await card.getByRole('link', { name: /^The Oxford Shirt/ }).first().click()
+    await card.getByRole('link').click()
     await onPage('Pink', /\/products\/the-oxford-shirt\?colour=pink$/)
 
     // Another colour chosen is the one the address names, and a reload keeps it; the first has the plain address.

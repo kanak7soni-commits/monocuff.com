@@ -14,6 +14,7 @@ export interface LatestOrderInput {
   createdAt: Date
   estimatedDelivery: string
   deliveredAt: Date | null
+  outOn?: Date | null
   parcel?: ParcelState | null
   lines: readonly { name: string; colourName: string; sizeLabel: string; quantity: number }[]
 }
@@ -43,7 +44,7 @@ export function latestOrderNote(order: LatestOrderInput, now: Date = new Date())
 
   const placed = order.placedAt ?? order.createdAt
   const placedLabel = istParts(placed).year === istParts(now).year ? formatDayMonth(placed) : formatFullDate(placed)
-  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: order.deliveredAt, parcel: order.parcel }
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: order.deliveredAt, outOn: order.outOn, parcel: order.parcel }
   const headline = deliveryHeadline(state, now)
   // "Delivery delayed" and "Delivery not completed" alone say too little: the whole sentence, as the account gives it.
   const progress = headline === DELIVERY_DELAYED || headline === NOT_DELIVERED ? statusSentence(state, now) : `${headline}.`

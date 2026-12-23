@@ -30,6 +30,7 @@ import { derivedSettings } from '@/lib/site/settings'
 import { thanksByName } from '@/lib/site/wording'
 import { homeSide } from '@/lib/sides'
 import { deliveryHeadline, deliveryRow, isComingBack, isDispatched, NOT_DELIVERED, notDeliveredNote } from '@/lib/order-status'
+import { outForDeliveryOn } from '@/lib/parcels'
 import { railPlan } from '@/lib/rails'
 import { istDay } from '@/lib/working-days'
 import { getAllProductSlugs, getProduct, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
@@ -126,7 +127,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const parcel = isDispatched(order.status) ? order.shipment : null
   const delivered = order.status === 'delivered'
   // Where its parcel is, when it has one: one coming back to the shop, or back with it, brings no delivery.
-  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: deliveredOn(order), parcel: order.shipment?.state }
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: deliveredOn(order), outOn: outForDeliveryOn(order.shipment?.events), parcel: order.shipment?.state }
   const comingBack = isComingBack(state)
   const codeKind = parcelCodeKind(parcel, settings.delivery.deliveryCode)
   const firstName = order.shippingAddress.fullName.trim().split(/\s+/)[0] ?? ''

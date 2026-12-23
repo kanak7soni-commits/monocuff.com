@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { latestOrderNote, pickLatestOrder, type LatestOrderNote } from '@/lib/latest-order'
+import { outForDeliveryOn } from '@/lib/parcels'
 import { listOrdersForUser } from './orders'
 import { deliveredOn } from './returns'
 import { getSignedInUser } from './session'
@@ -19,6 +20,7 @@ export async function getLatestOrderNote(now = new Date()): Promise<LatestOrderN
       createdAt: order.createdAt,
       estimatedDelivery: order.estimatedDelivery,
       deliveredAt: deliveredOn(order),
+      outOn: outForDeliveryOn(order.shipment?.events),
       parcel: order.shipment?.state,
       lines: order.lines,
     },

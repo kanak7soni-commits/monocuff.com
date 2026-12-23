@@ -15,6 +15,7 @@ import { collectedPhrase, handedOverAtStall, isReplacement } from '@/lib/office-
 import { billingShown, detailsSeen } from '@/lib/order-changes'
 import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, isInTransit, packedOn, timelineFor } from '@/lib/order-status'
+import { outForDeliveryOn } from '@/lib/parcels'
 import { refundRouteForStaff } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { isReached } from '@/lib/updates'
@@ -200,7 +201,7 @@ export async function DeliverySection({ detail, role, now }: { detail: OrderDeta
   const delivered = shipment?.events.find((e) => e.label === 'Delivered')
   const parcel = shipment?.state ?? null
   const atStall = handedOverAtStall({ ...order, shipment })
-  const headline = deliveryHeadline({ status: order.status, parcel, estimatedDelivery: order.estimatedDelivery, deliveredAt: delivered ? new Date(delivered.at) : null }, now)
+  const headline = deliveryHeadline({ status: order.status, parcel, estimatedDelivery: order.estimatedDelivery, deliveredAt: delivered ? new Date(delivered.at) : null, outOn: outForDeliveryOn(shipment?.events) }, now)
   const where = parcel === 'back' && order.status === 'packed' ? 'The parcel has been returned to us. Send the order again, or cancel it.' : parcel === 'coming_back' ? 'The parcel is being returned to us.' : headline
   const timeline = timelineFor({
     status: order.status,

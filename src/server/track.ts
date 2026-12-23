@@ -11,6 +11,7 @@ import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, packedOn, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
+import { outForDeliveryOn } from '@/lib/parcels'
 import type { DeliveryCodeKind, SiteSettings } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import { trackingNumberNote, type Reach } from '@/lib/updates'
@@ -175,7 +176,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     const scan = shipment?.events.findLast((e) => e.label === 'Delivered')
     return scan ? new Date(scan.at) : new Date(`${order.estimatedDelivery}T12:00:00+05:30`)
   })()
-  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: shipment?.state }
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, outOn: outForDeliveryOn(shipment?.events), parcel: shipment?.state }
   const reach = customerReach({ email: order.email, whatsapp: order.whatsappUpdates }, settings)
   const cancel = onlineCancellation(order, settings.policies)
   const timeline = timelineFor({

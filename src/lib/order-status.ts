@@ -58,6 +58,8 @@ export interface DeliveryState {
   estimatedDelivery: string
   /** When it was delivered, if it has been. */
   deliveredAt?: Date | null
+  /** When it last went out for delivery (`outForDeliveryOn`), if it has: it arrives today on that day alone. */
+  outOn?: Date | null
   /** Where its parcel is (src/lib/parcels.ts), when it has one: one coming back, or back with the shop, no longer arrives on a day. */
   parcel?: ParcelState | null
 }
@@ -70,7 +72,11 @@ export function isComingBack(order: { status: OrderStatus; parcel?: ParcelState 
   return (order.parcel === 'coming_back' && isInTransit(order.status)) || (order.parcel === 'back' && order.status === 'packed')
 }
 
-/** Whether an order's delivery date has passed in India and it has not been delivered: its customer reads "Delivery delayed". One whose parcel is coming back is not late but undelivered. */
+/**
+ * Whether an order's delivery date has passed in India and it has not been delivered: its customer reads "Delivery
+ * delayed", and "Arrives today" on the day it is out for delivery at last. One whose parcel is coming back is
+ * not late but undelivered.
+ */
 export function isRunningLate(order: { status: OrderStatus; parcel?: ParcelState | null; estimatedDelivery: string }, now: Date = new Date()): boolean {
   const end = arrivalDate(order.estimatedDelivery)
   return isInProgress(order.status) && !isComingBack(order) && end.getTime() < now.getTime() && !sameIstDay(end, now)
@@ -82,7 +88,8 @@ export const DELIVERY_DELAYED = 'Delivery delayed'
 /**
  * The headline for an order's delivery: "Arrives Tuesday 27 October", "Arrives today",
  * "Delivered on Tuesday 6 October", "Cancelled". An order still on its way after its delivery date
- * reads "Delivery delayed" rather than showing a date that has passed.
+ * reads "Delivery delayed" rather than showing a date that has passed. One out for delivery arrives today, on the
+ * day it went out: without another update the next day, it reads as any other on its way.
  */
 export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): string {
   if (order.status === 'cancelled') return 'Cancelled'
@@ -90,10 +97,9 @@ export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): 
     return order.deliveredAt ? `Delivered on ${formatWeekdayDate(order.deliveredAt)}` : 'Delivered'
   }
   if (isComingBack(order)) return NOT_DELIVERED
-  if (order.status === 'out_for_delivery') return 'Arrives today'
   if (order.status === 'pending_payment') return 'Awaiting payment'
   const arrives = arrivalDate(order.estimatedDelivery)
-  if (sameIstDay(arrives, now)) return 'Arrives today'
+  if (sameIstDay(arrives, now) || (order.status === 'out_for_delivery' && order.outOn && sameIstDay(order.outOn, now))) return 'Arrives today'
   if (arrives.getTime() < now.getTime()) return DELIVERY_DELAYED
   return `Arrives ${formatWeekdayDate(arrives)}`
 }

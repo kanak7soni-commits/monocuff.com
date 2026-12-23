@@ -52,6 +52,12 @@ export function dispatchScan(events: readonly TrackingEvent[]): TrackingEvent | 
   return currentScans(events).findLast((e) => /^(Dispatched|Shipped)\b/.test(e.label)) ?? null
 }
 
+/** When the parcel now on its way last went out for delivery; null before it has. */
+export function outForDeliveryOn(events: readonly TrackingEvent[] | null | undefined): Date | null {
+  const scan = currentScans(events ?? []).findLast((e) => e.label === OUT_FOR_DELIVERY)
+  return scan ? new Date(scan.at) : null
+}
+
 /** The tracking updates staff add by hand: the latest one can be removed. The steps of the order itself have their own ways back. */
 const REMOVABLE = ['In transit', OUT_FOR_DELIVERY, ATTEMPTED, COMING_BACK_LABEL, BACK_LABEL]
 

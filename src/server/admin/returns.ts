@@ -36,7 +36,7 @@ import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
 import { sendReturnCancelled, sendReturnPickedUp, sendReturnReceived } from '../messages'
 import { noticeRefundDue } from '../office-notices'
-import { deliveredOn, paidForReturned, parcelToSend, returnWindowOf } from '../returns'
+import { deliveredOn, paidForReturned, parcelToSend, returnsCloseOn } from '../returns'
 import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
@@ -351,7 +351,8 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
   const exchangeStock = await exchangeStockFor(lineRows.map(({ line, ordered }) => ({ id: line.id, ordered, exchangeSize: line.exchangeSize })))
   const received = (history.find((h) => h.action === 'return.received')?.detail.lines ?? []) as ReceivedLine[]
   const captured = paymentRows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
-  const delivered = deliveredOn({ status: order.status, estimatedDelivery: order.estimatedDelivery, shipment: shipment ?? null })
+  const delivery = { ...order, shipment: shipment ?? null }
+  const delivered = deliveredOn(delivery)
   return {
     ret,
     order: {
@@ -368,7 +369,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       refundsTo: refundBackTo(captured ?? (order.paymentMethod ? { method: order.paymentMethod } : null)),
       refundsBack: refundsBack(captured),
       replaces: first?.number ?? null,
-      returnUntil: delivered ? addDays(delivered, returnWindowOf(order)) : null,
+      returnUntil: returnsCloseOn(delivery),
       fees: {
         delivery: Math.max(0, order.deliveryFee - allRefunds.reduce((t, r) => t + r.fees.delivery, 0)),
         cod: Math.max(0, order.codFee - allRefunds.reduce((t, r) => t + r.fees.cod, 0)),
@@ -1011,8 +1012,7 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
     })
     const lines = await linesOf(tx, ret.id)
     const [shipment] = await tx.select({ events: shipments.events }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
-    const delivered = deliveredOn({ status: order.status, estimatedDelivery: order.estimatedDelivery, shipment: shipment ?? null })
-    const until = delivered ? addDays(delivered, returnWindowOf(order)) : null
+    const until = returnsCloseOn({ ...order, shipment: shipment ?? null })
     await sendReturnCancelled(
       {
         email: order.email,

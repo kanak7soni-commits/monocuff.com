@@ -18,6 +18,8 @@ import {
 } from '@/server/account'
 import { listOrdersForUser } from '@/server/orders'
 import { privatePathVerdict } from '@/server/private-paths'
+import { formatWeekdayDate } from '@/lib/dates'
+import { getBookable } from '@/server/admin/return-changes'
 import { getReturnable, requestReturn, returnsCloseOn } from '@/server/returns'
 import { requireViewer, signInAs } from '@/server/session'
 import { NOT_FOUND_MESSAGE, normaliseOrderNumber, TRACK_LIMIT, trackOrder } from '@/server/track'
@@ -283,9 +285,9 @@ describe('returns and payments for the account pages', () => {
   it('works out the return window from an order in the account list', async () => {
     const list = await listOrdersForUser(await userId(ANANYA))
     const sf0371 = list.find((o) => o.number === 'SF-0371')!
-    // Delivered at 1.22 pm on 6 October, with the 15-day window it was sold with.
+    // Delivered at 1.22 pm on 6 October, with the 15-day window it was sold with: open to the end of 21 October in India.
     expect(sf0371.returnDays).toBe(15)
-    expect(returnsCloseOn(sf0371)?.toISOString()).toBe(new Date('2026-10-21T13:22:00+05:30').toISOString())
+    expect(returnsCloseOn(sf0371)?.toISOString()).toBe(new Date('2026-10-21T23:59:59.999+05:30').toISOString())
     expect(returnsCloseOn(list.find((o) => o.number === 'SF-0396')!)).toBeNull()
   })
 })
@@ -445,6 +447,23 @@ describe('return requests', () => {
     await signIn(KABIR)
     expect(await requestReturn(request, sf0371Open)).toEqual({ ok: false, message: 'We could not find this order. Please reload the page and try again.' })
     expect(await getReturnable('SF-0371', sf0371Open)).toBeNull()
+  })
+
+  it('accepts a return to the end of the last day told, whatever the hour of the delivery, and none after it', async () => {
+    await signIn(ANANYA)
+    // Delivered at 1.22 pm on 6 October, for 15 days: "until Wednesday 21 October".
+    const lastNight = new Date('2026-10-21T23:30:00+05:30')
+    const midnight = new Date('2026-10-22T00:00:00+05:30')
+    const info = (await getReturnable('SF-0371', lastNight))!
+    expect(info.open).toBe(true)
+    expect(formatWeekdayDate(info.closesOn!)).toBe('Wednesday 21 October')
+    expect((await getBookable('SF-0371', lastNight))!.open).toBe(true)
+
+    expect(await getReturnable('SF-0371', midnight)).toMatchObject({ open: false, closesOn: info.closesOn })
+    expect((await getBookable('SF-0371', midnight))!.open).toBe(false)
+    const kept = info.lines.find((l) => l.name === 'The Seersucker Shirt')!
+    const request = { orderNumber: 'SF-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info.pickupDates[0], refundTo: 'original' }
+    expect(await requestReturn(request, midnight)).toMatchObject({ ok: false, message: expect.stringContaining('return window for this order has closed') })
   })
 
   it('gives a cancelled return’s items back, to be returned again', async () => {

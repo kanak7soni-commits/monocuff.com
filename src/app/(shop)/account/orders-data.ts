@@ -4,6 +4,7 @@ import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from 
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { orderReturnTerms } from '@/lib/invoice'
+import { outForDeliveryOn } from '@/lib/parcels'
 import { productHref } from '@/lib/product-address'
 import type { ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
@@ -101,7 +102,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     .filter((l) => l.quantity > 0)
   const deliveredAt = deliveredOn(order)
   const closes = returnsCloseOn(order)
-  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: order.shipment?.state }
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, outOn: outForDeliveryOn(order.shipment?.events), parcel: order.shipment?.state }
   const reach = customerReach({ email: order.email, whatsapp: order.whatsappUpdates }, settings)
   return {
     id: order.id,
