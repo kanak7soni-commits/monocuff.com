@@ -14,5 +14,9 @@ export function customerReach(to: { email: string; whatsapp: boolean }, settings
   return { email: Boolean(to.email) && reaches('email'), mobile: byMobile(settings, to.whatsapp) }
 }
 
+/** Which of the messages about a complaint reach its customer: they go by email when there is an address, and by SMS when there is none. */
+export const complaintReach = (complaint: { email: string | null }, settings: Pick<SiteSettings, 'contact'>): Reach =>
+  complaint.email ? { email: reaches('email'), mobile: null } : { email: false, mobile: byMobile(settings, false) }
+
 /** Which messages about an order's return or refund reach its customer: they go by email and SMS. */
 export const returnReach = (order: { email: string }, settings: Pick<SiteSettings, 'contact'>): Reach => customerReach({ email: order.email, whatsapp: false }, settings)

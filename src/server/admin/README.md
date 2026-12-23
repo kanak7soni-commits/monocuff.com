@@ -409,7 +409,7 @@ Track an order read the order at request time and show the new state on their ne
 - **Two people at one order**: a form on an order's page sends what it was opened with (`seen`:
   `detailsSeen`, `itemSeen` and `itemsSeen` in src/lib/order-changes.ts, the courier and AWB, the delivery
   date), and the step compares it with the order under its lock. When someone else has changed it since,
-  nothing is saved: `changedSince` (order-step.ts) answers `conflict: true` with who and when, and the
+  nothing is saved: `changedSince` (changed-since.ts) answers `conflict: true` with who and when, and the
   dialog shows it with Open latest version. So an old page never puts an old value back, or takes an item
   away twice.
 - **Whether the customer is told** is said by one helper, in every dialog before a step and in every
@@ -736,7 +736,11 @@ itself, and is guarded:
 - **Complaints** (`complaints.ts`, src/lib/complaints.ts): recorded with a reference number (GR-0001,
   `complaint_number_seq`), acknowledged within 48 hours (`complaint-acknowledged`, with a copy) and
   answered within one month (`complaint-answered`), as /legal/grievance promises. The answer is final,
-  and three years after it the complaint is deleted.
+  and three years after it the complaint is deleted. Its messages go to one address, the email address or
+  else the mobile number: correct that after the acknowledgement, and the acknowledgement is sent again.
+  When none can reach the customer (`complaintReach`), the page, the dialogs and the answers ask staff to
+  give the reference number by phone and to send the answer in writing. The form to correct one sends back
+  what it was opened with (`complaintSeen`), as an order's do.
 - **Office notices** (`office-notices.ts` for the screen, src/server/office-notices.ts for the
   messages): each address in Settings, Office notices is emailed about new orders, returns booked,
   refunds to pay and sizes an order sells out (`office-*` templates). They never carry the customer's

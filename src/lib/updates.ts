@@ -16,7 +16,7 @@ export function updatesPhrase(byMobile: ByMobile, byEmail: boolean): string | nu
   return byMobile === 'by SMS' ? 'by SMS and email' : `${byMobile} and by email`
 }
 
-/** Which of an order's messages reach its customer: those to its email address, and those to its mobile number (src/server/customer-reach.ts). */
+/** Which of the messages about an order, or a complaint, reach its customer: those to its email address, and those to its mobile number (src/server/customer-reach.ts). */
 export interface Reach {
   email: boolean
   mobile: ByMobile
@@ -30,9 +30,9 @@ export const isReached = (reach: Reach): boolean => reach.email || reach.mobile 
  * after it. "A message is queued for the customer, with the reason." (`message`: what it says of note);
  * when none can reach them, that staff are to tell them by phone, or to give them `byPhone` there.
  */
-export function customerTold(reach: Reach, message: readonly string[] = [], byPhone: readonly string[] = []): string {
+export function customerTold(reach: Reach, message: readonly string[] = [], byPhone: readonly string[] = [], about: 'order' | 'complaint' = 'order'): string {
   if (isReached(reach)) return `A message is queued for the customer${message.length ? `, with ${listed(message, 'and')}` : ''}.`
-  return `This order has no email address. ${givenByPhone('the customer', byPhone)}`
+  return `This ${about} has no email address. ${givenByPhone('the customer', byPhone)}`
 }
 
 /** The same before a refund is paid. Of an order paid in cash it may be paid in cash too, and is then not on its way anywhere. */

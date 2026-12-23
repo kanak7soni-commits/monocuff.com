@@ -6,13 +6,17 @@ import { formatFullDate } from '@/lib/dates'
 import { istDateTime } from '@/lib/admin-orders'
 import { pageWindow } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
-import { answerBy, COMPLAINT_CHANNELS, complaintNumberFor, isComplaintNumber, type ComplaintState } from '@/lib/complaints'
+import { answerBy, COMPLAINT_CHANNELS, complaintNumberFor, complaintSeen, isComplaintNumber, type ComplaintState } from '@/lib/complaints'
 import { isOrderNumber } from '@/lib/ids'
+import { customerTold, isReached } from '@/lib/updates'
 import { normaliseMobile } from '../auth'
+import { complaintReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
 import { complaintNotes, complaints, orders, staff } from '../db/schema'
 import { sendComplaintAcknowledged, sendComplaintAnswered } from '../messages'
+import { getSettings } from '../site'
 import { listActions, recordAction, type AuditEntry } from './audit'
+import { changedSince } from './changed-since'
 import { can, type Permission } from './permissions'
 import type { Actor } from './refunds'
 import { refusalFor } from './session'
@@ -142,11 +146,20 @@ async function check(tx: Tx, input: z.output<typeof fields>, now: Date): Promise
   return { ok: true, values: { name: input.name, mobile, email: input.email, orderId, channel: input.channel, words: input.words, receivedAt: receivedAt! } }
 }
 
-/** Tells the customer the reference number, the day of the answer and, by email, the complaint as recorded. */
-async function acknowledge(tx: Tx, actor: Actor, c: typeof complaints.$inferSelect) {
-  await tx.update(complaints).set({ acknowledgedAt: sql`now()` }).where(eq(complaints.id, c.id))
+type Complaint = typeof complaints.$inferSelect
+
+/** Tells the customer the reference number, the day of the answer and, by email, the complaint as recorded. Answers what staff are told of it. */
+async function sendAcknowledgement(tx: Tx, c: Complaint): Promise<string> {
   await sendComplaintAcknowledged(c, { answerBy: formatFullDate(answerBy(c.receivedAt)), words: c.words }, tx)
+  const facts = ['the reference number', 'the date of the answer']
+  return customerTold(complaintReach(c, await getSettings()), facts, facts, 'complaint')
+}
+
+async function acknowledge(tx: Tx, actor: Actor, c: Complaint): Promise<string> {
+  await tx.update(complaints).set({ acknowledgedAt: sql`now()` }).where(eq(complaints.id, c.id))
+  const told = await sendAcknowledgement(tx, c)
   await recordAction(tx, actor, 'complaint.acknowledged', 'complaint', c.number)
+  return told
 }
 
 /** Records a complaint as it arrived, with its reference number, and acknowledges it when asked (`acknowledge`). */
@@ -167,27 +180,42 @@ export async function recordComplaint(actor: Actor, raw: unknown, now = new Date
 }
 
 /** Locks an unanswered complaint for a change. */
-async function open(tx: Tx, number: unknown): Promise<{ ok: true; complaint: typeof complaints.$inferSelect } | Extract<AdminResult, { ok: false }>> {
+async function open(tx: Tx, number: unknown): Promise<{ ok: true; complaint: Complaint } | Extract<AdminResult, { ok: false }>> {
   const [complaint] = isComplaintNumber(number) ? await tx.select().from(complaints).where(eq(complaints.number, number)).for('update') : []
   if (!complaint) return refused(NOT_FOUND)
   if (complaint.answeredAt) return refused('This complaint has already been answered.')
   return { ok: true, complaint }
 }
 
-/** Corrects the details of a complaint not yet answered. */
+/** The one address a complaint's messages go to. */
+const writesTo = (c: Pick<Complaint, 'email' | 'mobile'>) => c.email ?? c.mobile
+
+/**
+ * Corrects the details of a complaint not yet answered. One already acknowledged is acknowledged again when
+ * its messages now go to another address: the customer has not had the reference number there.
+ */
 export async function updateComplaint(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'complaints.record')
   if (no) return no
-  const parsed = fields.extend({ number: z.string() }).safeParse(raw)
+  const parsed = fields.extend({ number: z.string(), /** What the form was opened with (complaintSeen): the office's own form always sends it. */ seen: z.string().optional() }).safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
   return transact(async (tx): Promise<AdminResult> => {
     const found = await open(tx, parsed.data.number)
     if (!found.ok) return found
+    const { complaint } = found
+    const { seen } = parsed.data
+    if (seen !== undefined) {
+      const [order] = complaint.orderId ? await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, complaint.orderId)) : []
+      if (seen !== complaintSeen({ ...complaint, orderNumber: order?.number ?? null })) return changedSince(tx, 'complaint', complaint.number, ['complaint.updated'])
+    }
     const checked = await check(tx, parsed.data, now)
     if (!checked.ok) return checked
-    await tx.update(complaints).set(checked.values).where(eq(complaints.id, found.complaint.id))
-    await recordAction(tx, actor, 'complaint.updated', 'complaint', found.complaint.number)
-    return { ok: true, message: 'Changes saved.' }
+    const [saved] = await tx.update(complaints).set(checked.values).where(eq(complaints.id, complaint.id)).returning()
+    await recordAction(tx, actor, 'complaint.updated', 'complaint', complaint.number)
+    if (!complaint.acknowledgedAt || writesTo(saved!) === writesTo(complaint)) return { ok: true, message: 'Changes saved.' }
+    const told = await sendAcknowledgement(tx, saved!)
+    await recordAction(tx, actor, 'complaint.acknowledged_again', 'complaint', complaint.number)
+    return { ok: true, message: `Changes saved. ${told}` }
   })
 }
 
@@ -198,14 +226,13 @@ export async function acknowledgeComplaint(actor: Actor, raw: { number?: unknown
     const found = await open(tx, raw.number)
     if (!found.ok) return found
     if (found.complaint.acknowledgedAt) return refused('This complaint has already been acknowledged.')
-    await acknowledge(tx, actor, found.complaint)
-    return { ok: true, message: 'Complaint acknowledged.' }
+    return { ok: true, message: `Complaint acknowledged. ${await acknowledge(tx, actor, found.complaint)}` }
   })
 }
 
 const answerSchema = z.object({ number: z.string(), answer: z.string().trim().min(10, 'Enter the action taken and the reasons.').max(6000, 'Use 6,000 characters or fewer.') })
 
-/** The shop's answer, sent to the customer in writing (managers and owners). It closes the complaint. */
+/** The shop's answer, sent to the customer in writing (managers and owners). It closes the complaint. When no message reaches the customer, staff are to send it themselves. */
 export async function answerComplaint(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'complaints.answer')
   if (no) return no
@@ -219,7 +246,8 @@ export async function answerComplaint(actor: Actor, raw: unknown): Promise<Admin
     await tx.update(complaints).set({ answer, answeredAt: sql`now()` }).where(eq(complaints.id, found.complaint.id))
     await sendComplaintAnswered(found.complaint, { answer }, tx)
     await recordAction(tx, actor, 'complaint.answered', 'complaint', number)
-    return { ok: true, message: 'Answer sent to the customer.' }
+    const reached = isReached(complaintReach(found.complaint, await getSettings()))
+    return { ok: true, message: reached ? 'Answer sent to the customer.' : 'Answer recorded. This complaint has no email address. Please send the answer to the customer in writing.' }
   })
 }
 

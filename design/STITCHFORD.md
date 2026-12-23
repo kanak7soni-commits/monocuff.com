@@ -1017,7 +1017,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   return completed three years ago keeps what belongs to its order's accounts and loses what identifies the
   customer. Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
 - **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
-  grievance policy gives.
+  grievance policy gives. When no message can reach the customer, the office asks staff to give the number by
+  phone and to send the answer in writing themselves.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is
   closed.
 - **An address that has unsubscribed** stays so until its owner asks again: with the tick at checkout, beside

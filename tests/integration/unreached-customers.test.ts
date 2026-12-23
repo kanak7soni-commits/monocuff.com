@@ -19,7 +19,7 @@ async function shopWithEmails() {
   vi.stubEnv('MESSAGE_PROVIDER', 'resend')
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('RESEND_API_URL', 'http://127.0.0.1:9')
-  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }, { trackOrder }, { deliveryCodeWords }, returnSteps, returnChanges, returnParts, site] = await Promise.all([
+  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }, { trackOrder }, { deliveryCodeWords }, returnSteps, returnChanges, returnParts, site, complaints] = await Promise.all([
     import('./setup'),
     import('./office-orders'),
     import('./page-words'),
@@ -42,8 +42,9 @@ async function shopWithEmails() {
     import('@/server/admin/return-changes'),
     import('@/app/(admin)/admin/(office)/returns/[number]/parts'),
     import('@/server/site'),
+    import('@/server/admin/complaints'),
   ])
-  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser, trackOrder, deliveryCodeWords, returns: { ...returnSteps, ...returnChanges, ...returnParts }, site }
+  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser, trackOrder, deliveryCodeWords, returns: { ...returnSteps, ...returnChanges, ...returnParts }, site, complaints }
 }
 
 let shop: Awaited<ReturnType<typeof shopWithEmails>>
@@ -294,6 +295,38 @@ describe('an order without an email address, while only emails are sent', () => 
     const m = await shop.office.variant('the-poplin-shirt', 'White', 'M')
     const { number, message } = await byPhone([{ variantId: m.id, quantity: 1 }], '', { source: 'stall', handedOver: true, address: {} })
     expect(message).toBe(`Order ${number} placed. This order has no email address. Please print the GST invoice for the customer.`)
+  })
+})
+
+describe('a complaint, while only emails are sent', () => {
+  const REFERENCE = 'Please give the customer the reference number and the date of the answer by phone.'
+  const asReceived = (extra: object) => ({ name: 'Meera Iyer', mobile: '98765 43210', email: '', order: '', channel: 'phone', received: `${istDateValue(new Date(Date.now() - 86_400_000))}T10:00`, words: 'The shirt I received has a torn cuff.', ...extra })
+
+  it('without an email address is acknowledged by phone, and its answer sent in writing by staff', async () => {
+    const { office, complaints } = shop
+    const manager = await office.actor('manager')
+    const { number } = (await complaints.recordComplaint(manager, asReceived({}))) as { number: string }
+    expect(await complaints.acknowledgeComplaint(manager, { number })).toEqual({ ok: true, message: `Complaint acknowledged. This complaint has no email address. ${REFERENCE}` })
+    // Another mobile number: no message goes there either.
+    expect(await complaints.updateComplaint(manager, asReceived({ number, mobile: '98765 43211' }))).toEqual({ ok: true, message: `Changes saved. This complaint has no email address. ${REFERENCE}` })
+    expect(await complaints.answerComplaint(manager, { number, answer: 'We have refunded the shirt in full.' })).toEqual({
+      ok: true,
+      message: 'Answer recorded. This complaint has no email address. Please send the answer to the customer in writing.',
+    })
+  })
+
+  it('given an email address after its acknowledgement is acknowledged again there, and answered by email', async () => {
+    const { office, complaints } = shop
+    const manager = await office.actor('manager')
+    const { number } = (await complaints.recordComplaint(manager, asReceived({ acknowledge: 'on' }))) as { number: string }
+    const { email } = office.contact()
+    expect(await complaints.updateComplaint(manager, asReceived({ number, email }))).toEqual({
+      ok: true,
+      message: 'Changes saved. A message is queued for the customer, with the reference number and the date of the answer.',
+    })
+    expect((await office.sent(email, 'complaint-acknowledged'))[0]!.body).toContain(`Your reference number is ${number}.`)
+    expect(await complaints.answerComplaint(manager, { number, answer: 'We have refunded the shirt in full.' })).toEqual({ ok: true, message: 'Answer sent to the customer.' })
+    expect(await office.sent(email, 'complaint-answered')).toHaveLength(1)
   })
 })
 

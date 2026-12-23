@@ -46,6 +46,7 @@ describe('what staff are told of a customer’s messages', () => {
   it('or to tell them by phone, and what to give them', () => {
     expect(customerTold(none, ['the reason'])).toBe('This order has no email address. Please tell the customer by phone.')
     expect(customerTold(none, ['the GST invoice'], ['the tracking number', 'the delivery code'])).toBe('This order has no email address. Please give the customer the tracking number and the delivery code by phone.')
+    expect(customerTold(none, ['the reference number'], ['the reference number'], 'complaint')).toBe('This complaint has no email address. Please give the customer the reference number by phone.')
   })
 
   it('of several orders names those to tell by phone', () => {

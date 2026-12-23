@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { actor, place, sent, variant } from './office-orders'
 import { istDateTimeValue } from '@/lib/admin-orders'
+import { complaintSeen } from '@/lib/complaints'
 import { acknowledgeComplaint, addComplaintNote, answerComplaint, complaintCounts, getComplaint, listComplaints, recordComplaint, updateComplaint } from '@/server/admin/complaints'
 import { messagesAbout, writeToCustomer } from '@/server/admin/messages'
 import { overviewWork } from '@/server/admin/overview'
@@ -51,7 +52,7 @@ describe('a complaint', () => {
     const answer = 'We have refunded the shirt in full, because the cuff was torn when it was packed.'
     expect(await answerComplaint(neha, { number: 'GR-0001', answer })).toMatchObject({ ok: false })
     expect(await answerComplaint(arjun, { number: 'GR-0001', answer: 'No.' })).toMatchObject({ ok: false, fieldErrors: { answer: expect.any(String) } })
-    expect(await answerComplaint(arjun, { number: 'GR-0001', answer })).toMatchObject({ ok: true })
+    expect(await answerComplaint(arjun, { number: 'GR-0001', answer })).toEqual({ ok: true, message: 'Answer sent to the customer.' })
     expect(await answerComplaint(arjun, { number: 'GR-0001', answer })).toMatchObject({ ok: false, message: 'This complaint has already been answered.' })
     expect((await sent(order.email, 'complaint-answered'))[0]!.body).toContain(answer)
     const detail = (await getComplaint('GR-0001'))!
@@ -71,5 +72,38 @@ describe('a complaint', () => {
     // To answer first, then those answered.
     expect((await listComplaints()).rows.map((c) => c.number)).toEqual(['GR-0002', 'GR-0001'])
     expect((await listComplaints({ state: 'answered' })).rows.map((c) => c.number)).toEqual(['GR-0001'])
+  })
+
+  it('is acknowledged again at a corrected address, and never written over by a form opened before a colleague changed it', async () => {
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    expect(await recordComplaint(neha, input({ email: 'mira@example.in', acknowledge: 'on' }))).toMatchObject({ ok: true, number: 'GR-0003' })
+    const opened = (await getComplaint('GR-0003'))!
+    const form = (extra: object = {}) => input({ number: 'GR-0003', email: 'mira@example.in', received: istDateTimeValue(opened.receivedAt), seen: complaintSeen(opened), ...extra })
+
+    // The customer's name: they have the reference number where the messages go.
+    expect(await updateComplaint(arjun, form({ name: 'Mira Iyer' }))).toEqual({ ok: true, message: 'Changes saved.' })
+    expect(await sent('mira@example.in', 'complaint-acknowledged')).toHaveLength(1)
+
+    // A form opened before that would put the old name back.
+    expect(await updateComplaint(neha, form({ email: 'meera.iyer@example.in' }))).toEqual({
+      ok: false,
+      conflict: true,
+      message: expect.stringMatching(/^Arjun Shah changed this complaint .+\. Open the latest version to see their changes\.$/),
+    })
+    const corrected = (await getComplaint('GR-0003'))!
+    expect(corrected).toMatchObject({ name: 'Mira Iyer', email: 'mira@example.in' })
+
+    expect(await updateComplaint(neha, form({ name: 'Mira Iyer', email: 'meera.iyer@example.in', seen: complaintSeen(corrected) }))).toEqual({
+      ok: true,
+      message: 'Changes saved. A message is queued for the customer, with the reference number and the date of the answer.',
+    })
+    expect((await sent('meera.iyer@example.in', 'complaint-acknowledged'))[0]!.body).toContain('Your reference number is GR-0003.')
+    const after = (await getComplaint('GR-0003'))!
+    // The 48 hours were kept by the first; the second is an entry of its own.
+    expect(after.acknowledgedAt).toEqual(corrected.acknowledgedAt)
+    expect(after.history.map((h) => h.action)).toEqual(['complaint.acknowledged_again', 'complaint.updated', 'complaint.updated', 'complaint.acknowledged', 'complaint.recorded'])
+    // A mobile number beside the address changes nothing about where the messages go.
+    expect(await updateComplaint(neha, form({ name: 'Mira Iyer', email: 'meera.iyer@example.in', mobile: '98765 43211', seen: complaintSeen(after) }))).toEqual({ ok: true, message: 'Changes saved.' })
   })
 })

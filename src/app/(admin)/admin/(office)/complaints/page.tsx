@@ -6,6 +6,7 @@ import { hrefWith, oneOf, pageParam, param, type SearchParamsRecord } from '@/li
 import { COMPLAINT_STATES, complaintDue, type ComplaintState } from '@/lib/complaints'
 import { COMPLAINT_PAGE_SIZE, complaintCounts, listComplaints, type ComplaintRow } from '@/server/admin/complaints'
 import { requireStaff } from '@/server/admin/session'
+import { reaches } from '@/server/senders'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
@@ -58,7 +59,7 @@ async function Complaints({ searchParams }: { searchParams: Promise<SearchParams
   return (
     <>
       <div className={styles.add}>
-        <ComplaintForm now={istDateTimeValue(now)} />
+        <ComplaintForm now={istDateTimeValue(now)} texts={reaches('sms')} />
       </div>
       <QueueLinks label="Complaints by status" links={[queue('acknowledge'), queue('answer')]} />
       <FiltersBar action={PATH} label="Find complaints" active={active}>

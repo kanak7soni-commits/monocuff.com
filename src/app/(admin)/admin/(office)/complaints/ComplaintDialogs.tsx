@@ -12,6 +12,8 @@ import { Textarea } from '@/ui/Textarea'
 
 export interface ComplaintValues {
   number: string
+  /** The details as the page shows them (complaintSeen), so that a colleague's change is never written over. */
+  seen: string
   name: string
   mobile: string
   email: string
@@ -23,8 +25,8 @@ export interface ComplaintValues {
 
 const FIELDS = ['received', 'channel', 'words', 'name', 'mobile', 'email', 'order']
 
-/** Record a complaint, or correct one: when and how it arrived, the customer’s words, and how to answer them. */
-export function ComplaintForm({ complaint, now }: { complaint?: ComplaintValues; now?: string }) {
+/** Record a complaint, or correct one: when and how it arrived, the customer’s words, and how to answer them. `texts`: messages are sent to mobile numbers too. */
+export function ComplaintForm({ complaint, now, texts }: { complaint?: ComplaintValues; now?: string; texts: boolean }) {
   const id = useId()
   return (
     <FormDialog
@@ -32,7 +34,7 @@ export function ComplaintForm({ complaint, now }: { complaint?: ComplaintValues;
       confirmLabel={complaint ? 'Save changes' : 'Record complaint'}
       pendingLabel="Saving"
       trigger={complaint ? { label: 'Edit details' } : { label: 'Record a complaint', variant: 'primary' }}
-      hidden={complaint ? { number: complaint.number } : undefined}
+      hidden={complaint ? { number: complaint.number, seen: complaint.seen } : undefined}
       action={complaint ? updateComplaintAction : recordComplaintAction}
       fieldNames={FIELDS}
     >
@@ -62,32 +64,51 @@ export function ComplaintForm({ complaint, now }: { complaint?: ComplaintValues;
           <Field id={`${id}-mobile`} label="Mobile number" error={errors.mobile}>
             {(p) => <TextInput {...p} name="mobile" type="tel" maxLength={20} autoComplete="off" defaultValue={complaint?.mobile} disabled={pending} />}
           </Field>
-          <Field id={`${id}-email`} label="Email address" hint="Enter at least one of the two. Messages go by email when there is an address." error={errors.email}>
+          <Field
+            id={`${id}-email`}
+            label="Email address"
+            hint={texts ? 'Enter at least one of the two. Messages go by email when there is an address.' : 'Enter at least one of the two. Messages are sent by email only.'}
+            error={errors.email}
+          >
             {(p) => <TextInput {...p} name="email" type="email" maxLength={254} autoComplete="off" defaultValue={complaint?.email} disabled={pending} />}
           </Field>
           <Field id={`${id}-order`} label="Order number" optional error={errors.order}>
             {(p) => <TextInput {...p} name="order" maxLength={20} autoComplete="off" defaultValue={complaint?.order} disabled={pending} />}
           </Field>
-          {complaint ? null : <Checkbox name="acknowledge" label="Acknowledge now" hint="Sends the customer the reference number and the date by which we will answer." defaultChecked disabled={pending} />}
+          {complaint ? null : (
+            <Checkbox
+              name="acknowledge"
+              label="Acknowledge now"
+              hint={`Sends the customer the reference number and the date by which we will answer.${texts ? '' : ' If there is no email address, please give them by phone.'}`}
+              defaultChecked
+              disabled={pending}
+            />
+          )}
         </>
       )}
     </FormDialog>
   )
 }
 
-/** The shop's answer, in writing: the action taken and the reasons. */
-export function AnswerComplaint({ number }: { number: string }) {
+/** The shop's answer, in writing: the action taken and the reasons. When no message reaches the customer (`reached`), it is recorded here and staff send it. */
+export function AnswerComplaint({ number, reached }: { number: string; reached: boolean }) {
   const id = useId()
   return (
     <FormDialog
       title={`Answer complaint ${number}`}
-      confirmLabel="Send answer"
-      pendingLabel="Sending answer"
+      confirmLabel={reached ? 'Send answer' : 'Record answer'}
+      pendingLabel={reached ? 'Sending answer' : 'Recording answer'}
       trigger={{ label: 'Answer the complaint', variant: 'primary' }}
       hidden={{ number }}
       action={answerComplaintAction}
       fieldNames={['answer']}
-      intro={<p>The answer is sent to the customer and closes the complaint. It cannot be changed afterwards.</p>}
+      intro={
+        reached ? (
+          <p>The answer is sent to the customer and closes the complaint. It cannot be changed afterwards.</p>
+        ) : (
+          <p>This complaint has no email address. Please send the answer to the customer in writing. Recording it here closes the complaint, and it cannot be changed afterwards.</p>
+        )
+      }
     >
       {({ errors, pending }) => (
         <Field id={`${id}-answer`} label="Answer" hint="The action taken and the reasons." error={errors.answer}>

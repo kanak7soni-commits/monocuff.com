@@ -5,13 +5,16 @@ import { Suspense } from 'react'
 import { acknowledgeComplaintAction, addComplaintNoteAction } from '@/app/actions/admin/complaints'
 import { formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateTimeValue } from '@/lib/admin-orders'
-import { acknowledgeBy, answerBy, channelLabel, complaintDue, complaintState } from '@/lib/complaints'
+import { acknowledgeBy, answerBy, channelLabel, complaintDue, complaintSeen, complaintState } from '@/lib/complaints'
 import { offersWhatsapp } from '@/lib/site/settings'
+import { isReached } from '@/lib/updates'
 import { formatMobile } from '@/server/auth'
 import { getComplaint } from '@/server/admin/complaints'
 import { messagesAbout } from '@/server/admin/messages'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { complaintReach } from '@/server/customer-reach'
+import { reaches } from '@/server/senders'
 import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -21,6 +24,7 @@ import { NoteList } from '@/ui/admin/NoteList'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Stamp } from '@/ui/admin/Stamp'
 import { Timeline } from '@/ui/admin/Timeline'
+import { Notice } from '@/ui/Notice'
 import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
 import { MessagesSection } from '../../orders/[number]/parts'
@@ -62,6 +66,7 @@ async function Complaint({ params }: { params: Params }) {
   const due = complaintDue(c, now)
   const messages = await messagesAbout(c.number, [c.email, c.mobile].filter((to): to is string => Boolean(to)))
   const mayAnswer = can(staff.role, 'complaints.answer')
+  const reached = isReached(complaintReach(c, settings))
 
   return (
     <>
@@ -73,11 +78,13 @@ async function Complaint({ params }: { params: Params }) {
         actions={
           <>
             {state === 'acknowledge' ? <ActionButton label="Acknowledge" pendingLabel="Acknowledging" action={acknowledgeComplaintAction} hidden={{ number: c.number }} /> : null}
-            {state === 'answer' && mayAnswer ? <AnswerComplaint number={c.number} /> : null}
+            {state === 'answer' && mayAnswer ? <AnswerComplaint number={c.number} reached={reached} /> : null}
             {state === 'answered' ? null : (
               <ComplaintForm
+                texts={reaches('sms')}
                 complaint={{
                   number: c.number,
+                  seen: complaintSeen(c),
                   name: c.name,
                   mobile: c.mobile ? formatMobile(c.mobile).replace(/^\+91 /, '') : '',
                   email: c.email ?? '',
@@ -91,6 +98,11 @@ async function Complaint({ params }: { params: Params }) {
           </>
         }
       />
+      {reached || state === 'answered' ? null : (
+        <Notice tone="info" className={styles.notice}>
+          This complaint has no email address, so messages do not reach the customer. Please give them the reference number and the date of the answer by phone, and send the answer in writing. You can also add an email address in Edit details.
+        </Notice>
+      )}
       <div className={styles.grid}>
         <div>
           <AdminSection title="Complaint" description={`Received ${inSentence(formatStamp(c.receivedAt, now))}. Recorded by ${c.recordedBy}.`}>

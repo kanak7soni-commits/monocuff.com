@@ -6,6 +6,7 @@
 
 import { formatStamp } from './admin-format'
 import { inSentence, istDateTimeValue } from './admin-orders'
+import { asSeen } from './admin-products'
 
 export const COMPLAINT_CHANNELS = [
   { value: 'email', label: 'Email' },
@@ -32,6 +33,11 @@ export function answerBy(receivedAt: Date): Date {
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   const due = new Date(Date.UTC(year, month, Math.min(date, lastDay)))
   return new Date(`${due.toISOString().slice(0, 10)}T${time}:00+05:30`)
+}
+
+/** The details the form to correct a complaint is opened with, sent back with it: a change a colleague has saved since is never written over unseen. */
+export function complaintSeen(c: { name: string; mobile: string | null; email: string | null; orderNumber: string | null; channel: string; receivedAt: Date; words: string }): string {
+  return asSeen(c.name, c.mobile, c.email, c.orderNumber, c.channel, istDateTimeValue(c.receivedAt), c.words)
 }
 
 export type ComplaintState = 'acknowledge' | 'answer' | 'answered'
