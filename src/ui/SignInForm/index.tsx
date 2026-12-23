@@ -85,7 +85,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
 
   const addressRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
-  const focusNext = useRef<{ target: FocusTarget; select?: boolean } | null>(null)
+  const focusNext = useRef<{ target: FocusTarget; select?: boolean; way?: Way } | null>(null)
 
   const loading = (kind: Busy) => isPending && busy === kind
   const working = isPending && busy !== null
@@ -93,12 +93,12 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
   const otherOffered = other === 'mobile' ? sends.sms : sends.email
 
   // Move focus once the step or error it belongs to is on screen. A render that commits before
-  // the new step does (effects left over from hydrating the page, say) leaves the request in place.
+  // the new step or field does (effects left over from hydrating the page, say) leaves the request in place.
   useEffect(() => {
     const request = focusNext.current
     if (!request) return
     const element = (request.target === 'address' ? addressRef : codeRef).current
-    if (!element) return
+    if (!element || (request.way && element.name !== request.way)) return
     focusNext.current = null
     element.focus()
     if (request.select) element.select()
@@ -239,7 +239,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     setCodeError(null)
     setCodeMessage(null)
     setWay(other)
-    focusNext.current = { target: 'address' }
+    focusNext.current = { target: 'address', way: other }
     setStep('address')
   }
 

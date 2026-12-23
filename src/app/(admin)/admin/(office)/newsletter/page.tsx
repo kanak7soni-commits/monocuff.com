@@ -157,8 +157,10 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
                 action={removeSubscriberAction}
               >
                 <p>
-                  The address will be permanently deleted from the newsletter list. This cannot be undone, but the subscriber can sign up again. If you have shared a downloaded list with a mailing service,
-                  remove the address there too.
+                  {row.unsubscribedAt
+                    ? 'The address and the record that it unsubscribed will be permanently deleted, so it could be signed up again. Remove it only when the person asks you to delete their details.'
+                    : 'The address will be permanently deleted from the newsletter list. This cannot be undone, but the subscriber can sign up again. If the person asked to stop receiving the newsletter, use Mark as unsubscribed, which keeps a record of the request.'}{' '}
+                  If you have shared a downloaded list with a mailing service, remove the address there too.
                 </p>
               </ConfirmDialog>
               </span>

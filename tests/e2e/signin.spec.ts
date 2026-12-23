@@ -76,7 +76,9 @@ test.describe('the sign-in page', () => {
     await expect(code).toBeFocused()
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
     await expect(code).toHaveAttribute('inputmode', 'numeric')
-    await expect(code).toHaveAttribute('maxlength', '6')
+    // Pasted as a message writes it, it keeps its last figure.
+    await code.fill('123 456')
+    await expect(code).toHaveValue('123456')
     await expect(page.getByText(`Sent to ${ANANYA.shown}`)).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page, 'main')

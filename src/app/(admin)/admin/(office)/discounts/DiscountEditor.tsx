@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useState, type ReactNode } from 'react'
 import { addDiscountAction, updateDiscountAction } from '@/app/actions/admin/discounts'
-import { coveredBy, COVERS, DISCOUNT_TYPES, discountEffect, MAX_ITEMS, MAX_PERCENT, namesItems, readDiscount, type DiscountFormValue } from '@/lib/admin-discounts'
+import { coveredBy, COVERS, DISCOUNT_TYPES, discountEffect, fewestItems, MAX_ITEMS, MAX_PERCENT, namesItems, readDiscount, type DiscountFormValue } from '@/lib/admin-discounts'
 import { countLabel } from '@/lib/admin-format'
 import { discountConditions, discountLabel, goodsWord, shownCodeLine, withCoverage, wordFits } from '@/lib/discounts'
 import { formatINR } from '@/lib/money'
@@ -340,6 +340,7 @@ function Outcome({ value, options }: { value: DiscountFormValue; options: Discou
   const conditions = terms ? discountConditions(terms, now) : null
   const example = effect?.example ?? null
   const delivery = value.type === 'delivery'
+  const { maxItems } = options.rules
   return (
     <section aria-labelledby={titleId} className={own.outcome}>
       <h2 id={titleId} className={own.outcomeTitle}>
@@ -369,7 +370,9 @@ function Outcome({ value, options }: { value: DiscountFormValue; options: Discou
             <div>
               <dt>Example</dt>
               <dd>
-                {example ? (
+                {maxItems !== null && fewestItems(terms, options.products) > maxItems ? (
+                  `Customers can order up to ${countLabel(maxItems, 'item')} at a time (Settings, Policies), so this discount can never apply. Please check the details.`
+                ) : example ? (
                   <>
                     <span className="num">{example.quantity}</span> × <Typeset text={example.product} />{delivery ? ', with delivery' : ''}: <span className="price">{formatINR(example.pays)}</span> instead of{' '}
                     <span className="price">{formatINR(example.full)}</span>, a saving of <span className="price">{formatINR(example.saves)}</span>.

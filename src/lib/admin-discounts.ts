@@ -409,6 +409,16 @@ export interface DiscountProduct {
   onSale: boolean
 }
 
+/**
+ * The fewest items an order must hold for a discount to apply to it: as many as its rule groups, and as
+ * many of the shop's dearest product as reach its minimum order value. With more than an order may hold
+ * (Settings, Policies) it never applies.
+ */
+export function fewestItems(discount: Pick<Discount, 'rule' | 'minimumGoods'>, products: readonly Pick<DiscountProduct, 'price'>[]): number {
+  const dearest = Math.max(0, ...products.map((product) => product.price))
+  return Math.max(1, itemsNeeded(discount.rule), dearest ? Math.ceil(discount.minimumGoods / dearest) : 1)
+}
+
 export interface DiscountEffect {
   /** How many of the products in the shop it covers. */
   covered: number

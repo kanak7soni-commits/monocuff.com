@@ -7,6 +7,7 @@ import {
   DISCOUNT_TYPES,
   discountDates,
   discountEffect,
+  fewestItems,
   discountState,
   discountToForm,
   istMoment,
@@ -248,6 +249,17 @@ describe('what it does, beside the form', () => {
     // One of three free, and one paid for online as any other.
     expect(effect(offer({ type: 'getfree' })).example).toEqual({ quantity: 3, product: 'The Linen Shirt', full: rupees(3_597), pays: rupees(2_398), saves: rupees(1_199) })
     expect(effect(code({ percent: '5', onlineOnly: true })).example?.saves).toBe(rupees(60))
+  })
+
+  it('counts the fewest items an order needs, to compare with the most it may hold', () => {
+    const fewest = (value: DiscountFormValue) => fewestItems(terms(value), products)
+    expect(fewest(code({ percent: '5' }))).toBe(1)
+    expect(fewest(offer({ type: 'getfree', buy: '4', free: '1' }))).toBe(5)
+    expect(fewest(offer({ type: 'multibuy', quantity: '3', percent: '10' }))).toBe(3)
+    // Two of the dearest item reach ₹1,999, and nine of it ₹10,000.
+    expect(fewest(code({ type: 'amount', amount: '200', minimumGoods: '1,999' }))).toBe(2)
+    expect(fewest(code({ type: 'amount', amount: '200', minimumGoods: '10,000' }))).toBe(9)
+    expect(fewestItems(terms(code({ percent: '5' })), [])).toBe(1)
   })
 
   it('counts the products of a collection, and those chosen one by one', () => {
