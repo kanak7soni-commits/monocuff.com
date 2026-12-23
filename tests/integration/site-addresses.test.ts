@@ -1,25 +1,30 @@
 import { execFileSync } from 'node:child_process'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { duplicateProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { addOldAddressAction, changeAddressAction, changeProductAddressAction, removeOldAddressAction } from '@/app/actions/admin/site/addresses'
+import { updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
 import { saveStoryAction } from '@/app/actions/admin/site/stories'
 import { bringBackAction } from '@/app/actions/admin/site/versions'
 import type { Block } from '@/content/types'
 import { garmentWord } from '@/lib/product-page'
+import type { CollectionsDocument } from '@/lib/site/content'
+import { isKnownSitePath } from '@/lib/site/links'
 import { signInStaff } from '@/server/admin/auth'
 import { listActions } from '@/server/admin/audit'
 import type { StaffRole } from '@/server/admin/permissions'
 import { listOldAddresses, previousAddresses } from '@/server/admin/site/addresses'
 import { readDocument } from '@/server/admin/site/documents'
+import { editorContext } from '@/server/admin/site/editor'
 import { pageHistory } from '@/server/admin/site/pages'
-import { linkChoices } from '@/server/admin/site/paths'
+import { linkChoices, sitePathIndex } from '@/server/admin/site/paths'
 import { db } from '@/server/db/client'
-import { categories, contentPages, fabrics, journalStories, oldAddresses, orderLines, products, rateLimitHits } from '@/server/db/schema'
+import { categories, contentPages, fabrics, journalStories, oldAddresses, orderLines, products, rateLimitHits, siteDocuments } from '@/server/db/schema'
+import { readPublishedPages, readStoredDocument } from '@/server/site/stored'
 import { notePathsChanged } from '@/lib/catalogue-changes'
 import { proxy } from '@/proxy'
 
@@ -27,7 +32,8 @@ import { proxy } from '@/proxy'
  * Change address (a page, story, category, fabric, product) and Site, Old addresses, against a real
  * database: the links and choices held in content follow, published and in drafts; the old address
  * answers with a permanent redirect through the proxy, never round in a circle, never over a page
- * that answers; the ones added by hand, and what is refused.
+ * that answers; the ones added by hand, and what is refused. And a text with no room for a new address,
+ * or for the new name of a category, which keeps what it had.
  */
 
 vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {}, io: async () => {} }))
@@ -299,5 +305,91 @@ describe('Site, Old addresses', () => {
   it('leaves the menus’ other links as they were when a save follows a change of address', async () => {
     const menus = await readDocument('settings.menus')
     expect(await as('manager', () => saveDocumentAction(null, form({ key: 'settings.menus', version: menus.info.version, value: JSON.stringify(menus.value), intent: 'publish' })))).toMatchObject({ ok: true })
+  })
+})
+
+describe('a text with no room for a new name or address', () => {
+  /** A text of so many characters that ends with a link. */
+  const upTo = (length: number, link: string) => `${'Soft, breathable shirts for warm days in the city and long weekends by the sea. '.repeat(20).slice(0, length - link.length - 1)} ${link}`
+  const category = async (slug: string) => (await db.select().from(categories).where(eq(categories.slug, slug)))[0]!
+  const saveWords = async (change: (words: CollectionsDocument) => CollectionsDocument) => {
+    const { value, info } = await readDocument('collections')
+    const words = change(value)
+    expect(await as('manager', () => saveDocumentAction(null, form({ key: 'collections', version: info.version, value: JSON.stringify(words), intent: 'publish' })))).toMatchObject({ ok: true })
+    return words
+  }
+  const addPage = async (slug: string, title: string, blocks: Block[], intent = 'publish') => {
+    const value = { title, description: 'Shirts for the office and special occasions, in cotton and linen, delivered across India.', blocks }
+    const saved = await as('manager', () => savePageAction(null, form({ section: 'offers', slug, version: 0, value: JSON.stringify(value), intent })))
+    if (!saved.ok) throw new Error(saved.message)
+    return saved
+  }
+
+  it('keeps the old name and says where, while every other link is renamed and no collection loses its words', async () => {
+    const words = await saveWords((now) => ({
+      ...now,
+      introductions: { ...now.introductions, 'men/denim-shirts': upTo(395, '[Oxford shirts](/men/oxford-shirts)'), 'men/formal-shirts': 'See also our [Oxford shirts](/men/oxford-shirts).', 'men/sale': 'Our favourites of the season, now at lower prices.' },
+    }))
+    const row = await category('oxford-shirts')
+    const renamed = await as('manager', () => updateCategoryAction(null, form({ id: row.id, version: row.version, name: 'Oxford and chambray shirts', description: row.description ?? '' })))
+    expect(renamed).toMatchObject({ ok: true })
+    expect(renamed.message).toMatch(
+      /^Oxford and chambray shirts saved\. Links named “Oxford shirts” were also renamed in .*Collections.*\. In Collections, the old name remains where the new one would make a text too long\. Please change it there\.$/,
+    )
+    const introductions = { ...words.introductions, 'men/formal-shirts': 'See also our [Oxford and chambray shirts](/men/oxford-shirts).' }
+    expect((await readStoredDocument('collections')).introductions).toEqual(introductions)
+    expect((await readDocument('collections')).value.introductions).toEqual(introductions)
+  })
+
+  it('keeps the old address, which opens the new one, and the page stays in the shop', async () => {
+    const link = '[Formal shirts](/men/formal-shirts)'
+    const added = await addPage('office-wear', 'Office wear', [{ type: 'note', text: upTo(398, link) }, { type: 'p', text: `See our ${link}.` }])
+    const row = await category('formal-shirts')
+    const moved = await change({ kind: 'category', id: row.id, version: row.version, slug: 'formal-shirts-for-work' })
+    expect(moved).toMatchObject({ ok: true })
+    expect(moved.message).toMatch(
+      /^The web address is now \/men\/formal-shirts-for-work\. \d pages and menus that linked to it were updated\. Visitors who open \/men\/formal-shirts are sent to the new address\. In Office wear \(page\), the old address remains where the new one would make a text too long\.$/,
+    )
+    const shown = (await readPublishedPages()).find((one) => one.id === added.id)
+    expect(shown?.document.blocks).toEqual([{ type: 'note', text: upTo(398, link) }, { type: 'p', text: 'See our [Formal shirts](/men/formal-shirts-for-work).' }])
+    expect(await visit('/men/formal-shirts')).toBe('/men/formal-shirts-for-work')
+    // The office knows where the link leads, and says nothing against it.
+    const { linkChoices: known } = await editorContext()
+    expect(known).toContainEqual({ href: '/men/formal-shirts', name: 'Formal shirts', group: 'Collections', off: 'old' })
+    expect(isKnownSitePath('/men/formal-shirts', await sitePathIndex())).toBe(true)
+  })
+
+  it('keeps an address nobody could open yet too, so that the link leads to the page once it is published', async () => {
+    const draft = await addPage('gifts', 'Gifts', [{ type: 'p', text: 'Shirts as gifts.' }], 'draft')
+    await addPage('weddings', 'Weddings', [{ type: 'note', text: upTo(399, '[our gifts](/offers/gifts)') }])
+    const moved = await change({ kind: 'page', id: draft.id!, version: draft.version, section: 'offers', slug: 'gifts-for-weddings' })
+    expect(moved).toMatchObject({
+      ok: true,
+      message:
+        'The web address is now /offers/gifts-for-weddings. Visitors who open /offers/gifts are sent to the new address. In Weddings (page), the old address remains where the new one would make a text too long.',
+    })
+    const row = await page('/offers/gifts-for-weddings')
+    expect(await as('manager', () => savePageAction(null, form({ id: row.id, version: row.version, value: JSON.stringify(row.draft), intent: 'publish' })))).toMatchObject({ ok: true })
+    expect(await visit('/offers/gifts')).toBe('/offers/gifts-for-weddings')
+  })
+
+  it('takes the place of words kept at the new address for a collection the shop does not have', async () => {
+    const slug = 'cuban-collar-and-resort-shirts'
+    await saveWords((now) => ({
+      ...now,
+      introductions: { ...now.introductions, 'men/cuban-collar-shirts': 'Our own words for these shirts.', [`men/${slug}`]: 'Words left from another collection.' },
+      lookRows: [{ ...now.lookRows[0]!, slug: 'cuban-collar-shirts', title: 'Our own look' }, { ...now.lookRows[0]!, slug, title: 'A look left from another collection' }],
+    }))
+    const row = await category('cuban-collar-shirts')
+    expect(await change({ kind: 'category', id: row.id, version: row.version, slug })).toMatchObject({ ok: true })
+    const words = await readStoredDocument('collections')
+    expect(words.introductions[`men/${slug}`]).toBe('Our own words for these shirts.')
+    expect(words.lookRows.map((look) => [look.slug, look.title])).toEqual([[slug, 'Our own look']])
+    // A collection that has none of its own there takes nobody else's.
+    await saveWords((now) => ({ ...now, introductions: { ...now.introductions, 'men/holiday-shirts': 'Words left from another collection.' }, lookRows: [] }))
+    const plain = await category('t-shirts')
+    await db.update(siteDocuments).set({ published: sql`${siteDocuments.published} #- '{introductions,men/t-shirts}'` }).where(eq(siteDocuments.key, 'collections'))
+    expect(await change({ kind: 'category', id: plain.id, version: plain.version, slug: 'holiday-shirts' })).toMatchObject({ ok: true })
+    expect((await readStoredDocument('collections')).introductions).not.toHaveProperty('men/holiday-shirts')
   })
 })

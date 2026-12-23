@@ -1,9 +1,10 @@
 import 'server-only'
 
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { ContentSection } from '@/content/types'
 import { earlierBandsSchema, pageDatesSchema, pageDocumentSchema, storyDocumentSchema, type HomeDocument, type PageDocument, type StoryDocument } from '@/lib/site/content'
-import { documentDefinition, SETTINGS_KEYS, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
+import { documentDefinition, isDocumentKey, SETTINGS_KEYS, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
+import { readByPart } from '@/lib/site/read-by-part'
 import { SETTINGS_GROUPS, settingsKey, type SiteSettings } from '@/lib/site/settings'
 import { db } from '../db/client'
 import { contentPages } from '../db/schema'
@@ -13,10 +14,11 @@ import { startingDocument, startingPages, startingSiteSettings, startingStories 
 /*
  * The site's stored content as the shop reads it, uncached: what is published (a draft whose time has
  * come included, ./rows.ts), each value checked
- * against its schema. A value that fails (bad data written by hand, or a schema that has grown
- * stricter since) is replaced by the starting content for that document and logged, so the shop
- * never breaks on bad data. Before the starting content has been loaded (content_pages empty), the
- * written pages and stories are the starting ones.
+ * against its schema. In a value that fails (bad data written by hand, or a schema that has grown
+ * stricter since) only the part that fails gives way, to the starting content or to nothing
+ * (src/lib/site/read-by-part.ts), and it is logged, so the shop never breaks on bad data. Before the
+ * starting content has been loaded (content_pages empty), the written pages and stories are the
+ * starting ones.
  *
  * The cached reads (./index.ts) and the proxy's path lists (src/server/editorial-paths.ts) are
  * built on these.
@@ -24,19 +26,19 @@ import { startingDocument, startingPages, startingSiteSettings, startingStories 
 
 const warned = new Set<string>()
 
-/** The stored value if it passes its schema, else the fallback (and a line in the server log, once per process). */
+/** The stored value if it passes its schema; else what passes of it, each part that fails as in the fallback or left out (and a line in the server log, once per process). */
 export function checked<Schema extends z.ZodType>(schema: Schema, stored: unknown, fallback: () => z.output<Schema>, label: string): z.output<Schema> {
   if (stored == null) return fallback()
   const parsed = schema.safeParse(stored)
   if (parsed.success) return parsed.data
   if (!warned.has(label)) {
     warned.add(label)
-    console.error(`[site] The stored ${label} does not pass its checks, so the shop shows the starting content instead: ${parsed.error.issues
+    console.error(`[site] The stored ${label} does not pass its checks. The shop shows the rest of it, with the starting content or nothing where a part cannot be shown: ${parsed.error.issues
       .slice(0, 3)
       .map((i) => `${i.path.join('.')}: ${i.message}`)
       .join('; ')}`)
   }
-  return fallback()
+  return readByPart(schema, stored, fallback()) ?? fallback()
 }
 
 /** Every settings group as stored (published), facts not filled in. */
@@ -108,6 +110,12 @@ export async function readPublishedPages(): Promise<StoredPage[]> {
 
 /** The row of site_documents that src/server/admin/site/page-dates.ts keeps. The office has no screen for it, so it is not among DOCUMENTS. */
 export const PAGE_DATES_KEY = 'page-dates'
+
+/** The checks of any row of site_documents, by its key. One the code has no use for has none. */
+export function rowSchema(key: string): z.ZodType {
+  if (isDocumentKey(key)) return documentDefinition(key).schema
+  return key === EARLIER_BANDS_KEY ? earlierBandsSchema : key === PAGE_DATES_KEY ? pageDatesSchema : z.unknown()
+}
 
 /** The day each page's words last changed without the page being edited, by the page's id. */
 export async function readPageDates(): Promise<Record<string, string>> {

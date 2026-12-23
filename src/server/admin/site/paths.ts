@@ -2,12 +2,13 @@ import 'server-only'
 
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { factValues, withFacts } from '@/lib/site/facts'
-import { HOME_CHOICE, SHOP_SCREENS, siteIndexOf, type LinkChoice, type SitePathIndex } from '@/lib/site/links'
+import { HOME_CHOICE, pagePath, SHOP_SCREENS, siteIndexOf, type LinkChoice, type SitePathIndex } from '@/lib/site/links'
 import { SECTION_PATHS } from '@/lib/site/content'
 import { db, type Tx } from '../../db/client'
 import { categories, collections, fabrics, products } from '../../db/schema'
 import { fabricsSectionShown, readFabricPlaces } from '../../fabric-places'
 import { readPickedCollections, readStandingCollections } from '../../listing-paths'
+import { readLeadingAddresses } from '../../old-addresses'
 import { pageRows, storyRows } from '../../site/rows'
 import { journalShown, readStoredSettings } from '../../site/stored'
 
@@ -63,9 +64,23 @@ export async function linkChoices(): Promise<LinkChoice[]> {
   ]
 }
 
-/** The addresses the checks look links up in (`linkChoices`, those not published yet apart). */
+/**
+ * What a link may hold: everything it can open, and the old addresses that send visitors on to one of
+ * those now (Site, Old addresses), which the shop shows as links too.
+ */
+export async function linkableAddresses(): Promise<LinkChoice[]> {
+  const choices = await linkChoices()
+  const leading = await readLeadingAddresses(new Set(choices.flatMap((choice) => (choice.off ? [] : [choice.href]))))
+  const old = [...leading].map(([href, target]): LinkChoice => {
+    const page = choices.find((choice) => choice.href === pagePath(target))
+    return { href, name: page?.name ?? target, group: page?.group ?? 'Pages', off: 'old' }
+  })
+  return [...choices, ...old]
+}
+
+/** The addresses the checks look links up in (`linkableAddresses`, those not published yet apart). */
 export async function sitePathIndex(): Promise<SitePathIndex> {
-  return siteIndexOf(await linkChoices())
+  return siteIndexOf(await linkableAddresses())
 }
 
 /** The last parts of the addresses under /men/ that a category or a hand-picked collection has, hidden ones included. */

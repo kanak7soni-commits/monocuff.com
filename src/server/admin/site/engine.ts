@@ -8,6 +8,7 @@ import { missingIn, type CopyContext, type CopyIssue } from '@/lib/site/copy-che
 import { DRAFT_MAX, editorShape, unsafeAddresses } from '@/lib/site/drafts'
 import { factValues, withFacts, type FactValues } from '@/lib/site/facts'
 import type { SitePathIndex } from '@/lib/site/links'
+import { readByPart } from '@/lib/site/read-by-part'
 import { isDue, settled, type ScheduledRow } from '@/lib/site/schedule'
 import { conflictMessage, HISTORY_PAGE, type RevisionState } from '@/lib/site/versions'
 import type { z } from 'zod'
@@ -260,8 +261,8 @@ export type SaveChecks<Value> = Omit<CheckOptions<Value>, 'context'> & {
 
 /** The addresses with no page that the published value links to or names. */
 function missingBefore<Schema extends z.ZodType>(schema: Schema, { before, copy }: Pick<SaveChecks<z.output<Schema>>, 'before' | 'copy'>, index: SitePathIndex): Set<string> {
-  const published = before == null ? null : schema.safeParse(before)
-  return new Set(published?.success && copy ? missingIn(copy(published.data), index) : [])
+  const published = before == null ? null : readByPart(schema, before, null)
+  return new Set(published && copy ? missingIn(copy(published), index) : [])
 }
 
 /** Runs every check before a save; a refusal carries each problem by its field's name. */

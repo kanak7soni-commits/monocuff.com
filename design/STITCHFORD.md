@@ -1077,8 +1077,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   when customers will see it. After its name, origin or weight changes, the office asks to check its
   products, which state their own fabric line and fabric details.
 - **Names and links.** Renaming a category or a collection renames the links that read its old name; "In
-  a sentence" holds how a proper name reads after other words. A link to anything not in the shop is
-  left out everywhere, and its words stay.
+  a sentence" holds how a proper name reads after other words. Where the new name would take a text past
+  its length, that text keeps the old one and the answer names the page. A link to anything not in the
+  shop is left out everywhere, and its words stay.
 - **A collection's page** has an introduction (two lines on phones, with Read more), a picture, which is
   also the one for shared links, and Shop the look after its first, second or third row, or hidden.
 - **Prices and stock** can be downloaded, changed in a spreadsheet and uploaded; every change is shown
@@ -1104,8 +1105,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   fixed pages can be neither unpublished, removed nor moved.
 - **Web addresses** of pages, stories, products, categories, hand-picked collections and fabrics can be
   changed: links follow, and the old address sends visitors to the new one (Old addresses, where the owner
-  adds others). Browsers ask again each time (308, `Cache-Control: no-cache`), so an address can be changed
-  back.
+  adds others). A link in a text without room for the new address keeps the old one, which leads on.
+  Browsers ask again each time (308, `Cache-Control: no-cache`), so an address can be changed back.
 - **Earlier versions** can be viewed and restored; a removed page or story comes back as a draft.
 - **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
   to start with), and "Read next" is optional.

@@ -17,6 +17,7 @@ import { signInStaff } from '@/server/admin/auth'
 import { duplicateProduct } from '@/server/admin/products'
 import type { StaffRole } from '@/server/admin/permissions'
 import { collectionOrder, listStandingCollections } from '@/server/admin/site/collections'
+import { discardDocumentDraft, readDocument, saveDocument } from '@/server/admin/site/documents'
 import { addMenuLink, changeMenus, linksSentence, menuLinksTo } from '@/server/admin/site/menu-links'
 import { listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
@@ -346,6 +347,18 @@ describe('New in, Sale and All products', () => {
     await show('sale', false)
     expect(await changeMenus(await owner(), (menus) => menusWithout(menus, '/men/all'))).toMatchObject({ ok: true })
     await show('all', true)
+  })
+
+  it('adds a link to the menus on the shop, and not to a waiting draft of them that has no room for it', async () => {
+    const { value: menus, info } = await readDocument('settings.menus')
+    const full = Array.from({ length: 12 }, (_, index) => ({ label: `New arrivals ${index + 1}`, href: '/men/new-in' }))
+    expect(await saveDocument(await owner(), 'settings.menus', { ...menus, nav: { ...menus.nav, men: full } }, info.version, { publish: false })).toMatchObject({ ok: true })
+    expect(await addMenuLink(await owner(), { label: 'All products', href: '/men/all' }, 'menu')).toEqual({ ok: true, changed: true })
+    const after = await readDocument('settings.menus')
+    expect(after.published.nav.men.map((link) => link.href)).toContain('/men/all')
+    expect(after.value.nav.men).toHaveLength(12)
+    expect(await discardDocumentDraft(await owner(), 'settings.menus', after.info.version)).toMatchObject({ ok: true })
+    expect(await changeMenus(await owner(), (now) => menusWithout(now, '/men/all'))).toMatchObject({ ok: true })
   })
 
   it('keeps its address: no category may take it, and one that had it first holds it back', async () => {

@@ -5,14 +5,16 @@ import { refused } from '@/lib/admin-result'
 import { siteUrl } from '@/lib/metadata'
 import { garmentWord } from '@/lib/product-page'
 import { newProductValues } from '@/lib/admin-products'
-import { CONTENT_SECTIONS, isFixedPage, SECTION_PATHS } from '@/lib/site/content'
+import { CONTENT_SECTIONS, isFixedPage, SECTION_PATHS, type CollectionsDocument } from '@/lib/site/content'
 import { oldAddressFrom, withAddressesMoved, type AddressMove } from '@/lib/site/addresses'
 import { categoryAddressProblem, categoryPath, fabricAddressProblem } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, DOCUMENT_KEYS, documentTag, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
 import { addressPart } from '@/lib/site/fields'
 import { isKnownSitePath, pagePath, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
 import { GONE_MESSAGE } from '@/lib/site/versions'
+import { changedWithinChecks } from '@/lib/site/within-checks'
 import type { ContentSection } from '@/content/types'
+import type { z } from 'zod'
 import { db, type Tx } from '../../db/client'
 import { categories, collections, contentPages, contentRevisions, fabrics, journalStories, oldAddresses } from '../../db/schema'
 import { oldAddressRows } from '../../old-addresses'
@@ -21,22 +23,24 @@ import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
+import { wordsWithout } from './categories'
 import { lockCollection } from './collections'
 import { conflictFor, settleLocked, staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { linkChoices, takenAddresses } from './paths'
 import { rewriteContent } from './rewrite'
+import { placesOf, placesSentence } from './usage'
 
 /*
  * Changing an address (Site, Pages and Journal; Site, Collections; Catalogue, Categories, Fabrics and
  * Products), and the
  * list of old ones (Site, Old addresses).
  *
- * In one transaction with the change itself, `followAddress` rewrites every link and choice of the
+ * In one transaction with the change itself, `moveAddress` rewrites every link and choice of the
  * address held in the documents, pages and stories, published and in drafts (each kept as a version
  * and audited), and sends the old addresses that led there straight to the new one, whether or not it
- * is published yet. `keepOldAddress` records the address itself, when customers could have had it, so
- * that src/proxy.ts sends its visitors on; the new address stops being an old one, so nothing goes
- * round in a circle.
+ * is published yet. It records the address itself, when customers could have had it or a text has no
+ * room for the new one and keeps it, so that src/proxy.ts sends its visitors on; the new address stops
+ * being an old one, so nothing goes round in a circle.
  *
  * An address that a page, story, product, category or fabric has now can never be sent elsewhere
  * while it is in the shop; the proxy looks here only when nothing answers.
@@ -49,38 +53,55 @@ export function expireAddresses(): void {
   expireSiteContent([SETTINGS_TAG, PAGES_TAG, STORIES_TAG, CATEGORIES_TAG, 'catalog', ...DOCUMENT_KEYS.map(documentTag)], ['collections', 'products', 'editorial', 'redirects'])
 }
 
+/** An address that moved, with what followed it. */
+interface Moved extends AddressMove {
+  /** How many documents, pages and stories were changed with it. */
+  links: number
+  /** Whether the old address sends its visitors to the new one. */
+  redirected: boolean
+  /** Where a text without room for the new address keeps the old one ("Office wear (page)"), or "". */
+  stayedIn: string
+}
+
 /**
  * Every stored document, page and story with its links and choices of a moved address following it,
- * each kept as a version, and the old addresses that led to it leading to where it is now. Answers
- * how many documents, pages and stories changed.
+ * each kept as a version, and the old addresses that led to it leading to where it is now. `out` keeps
+ * the address itself as an old one: customers could have had it. So does a link that keeps it, in a
+ * text without room for the new address, so that every link leads on.
  */
-export async function followAddress(tx: Tx, actor: Actor, move: AddressMove): Promise<number> {
-  const changed = await rewriteContent(tx, actor, (value) => withAddressesMoved(value, [move]), { action: 'links_followed', note: `Links to ${move.from} now open ${move.to}`, detail: { from: move.from, to: move.to } })
+export async function moveAddress(tx: Tx, actor: Actor, move: AddressMove, out: boolean): Promise<Moved> {
+  const { from, to } = move
+  // The words left at the new address by a collection the shop no longer has are not this one's.
+  const collection = /^\/men\/(.+)$/.exec(to)?.[1]
+  const cleared = (value: unknown) => (value && collection ? wordsWithout(value as CollectionsDocument, { side: 'men', slug: collection }) : null) ?? value
+  const { changed, stayed } = await rewriteContent(tx, actor, (value, stays, { ref }) => withAddressesMoved(ref === 'collections' ? cleared(value) : value, [move], stays), {
+    action: 'links_followed',
+    note: `Links to ${from} now open ${to}`,
+    detail: { from, to },
+  })
   await tx
     .update(oldAddresses)
-    .set({ target: sql`${move.to} || substr(${oldAddresses.target}, ${move.from.length + 1})` })
-    .where(leadsTo(move.from))
-  // One that led there from the address it has now would lead to itself.
-  await tx.delete(oldAddresses).where(and(eq(oldAddresses.path, move.to), leadsTo(move.to)))
-  return changed.length
+    .set({ target: sql`${to} || substr(${oldAddresses.target}, ${from.length + 1})` })
+    .where(leadsTo(from))
+  // The new address is an old one no longer. One that nobody could open yet leads on as it did until it is in the shop, though never to itself.
+  await tx.delete(oldAddresses).where(and(eq(oldAddresses.path, to), out ? undefined : leadsTo(to)))
+  const redirected = out || stayed.length > 0
+  if (redirected) {
+    await tx
+      .insert(oldAddresses)
+      .values({ path: from, target: to, reason: 'moved', createdBy: actor.id })
+      .onConflictDoUpdate({ target: oldAddresses.path, set: { target: to, reason: 'moved', createdAt: new Date(), createdBy: actor.id } })
+  }
+  return { ...move, links: changed.length, redirected, stayedIn: placesSentence(await placesOf(stayed)) }
 }
 
 /** Old addresses sent to a path, to a heading of its page or with a search. */
 const leadsTo = (path: string) => sql`(${oldAddresses.target} = ${path} or ${oldAddresses.target} like ${`${path}#%`} or ${oldAddresses.target} like ${`${path}?%`})`
 
-/** Records that an address customers could have had moved: it sends its visitors on, and the new one is an old address no longer. After `followAddress`. */
-export async function keepOldAddress(tx: Tx, actor: Actor, { from, to }: AddressMove): Promise<void> {
-  await tx.delete(oldAddresses).where(eq(oldAddresses.path, to))
-  await tx
-    .insert(oldAddresses)
-    .values({ path: from, target: to, reason: 'moved', createdBy: actor.id })
-    .onConflictDoUpdate({ target: oldAddresses.path, set: { target: to, reason: 'moved', createdAt: new Date(), createdBy: actor.id } })
-}
-
 /** What the message adds about the links and the old address. */
-export function movedLine(links: number, old: string | null): string {
+export function movedLine({ from, links, redirected, stayedIn }: Moved): string {
   const followed = links === 0 ? '' : links === 1 ? ' One page or menu that linked to it was updated.' : ` ${links} pages and menus that linked to it were updated.`
-  return `${followed}${old ? ` Visitors who open ${old} are sent to the new address.` : ''}`
+  return `${followed}${redirected ? ` Visitors who open ${from} are sent to the new address.` : ''}${stayedIn ? ` In ${stayedIn}, the old address remains where the new one would make a text too long.` : ''}`
 }
 
 const slugProblem = (message: string): SiteFailure => ({ ok: false, message: 'Please check the highlighted field. The web address has not been changed.', fieldErrors: { slug: message } })
@@ -88,15 +109,6 @@ const SAME = 'This is the address it has now. Enter another.'
 
 function denied(actor: Actor): SiteFailure | null {
   return can(actor.role, 'content.edit') ? null : refused(refusalFor('content.edit'))
-}
-
-type Moved = AddressMove & { links: number; redirected: boolean }
-
-/** The parts every change of address shares: the links follow, and the old address is kept when customers could have had it. */
-async function moveAddress(tx: Tx, actor: Actor, move: AddressMove, keep: boolean): Promise<Moved> {
-  const links = await followAddress(tx, actor, move)
-  if (keep) await keepOldAddress(tx, actor, move)
-  return { ...move, links, redirected: keep }
 }
 
 /** Whether customers could have had a page's or story's address: it has been in the shop, if only before it was removed and brought back. */
@@ -110,7 +122,7 @@ async function wasOut(tx: Tx, kind: 'page' | 'story', row: { id: number; publish
   return Boolean(version)
 }
 
-const movedMessage = (moved: Moved) => `The web address is now ${moved.to}.${movedLine(moved.links, moved.redirected ? moved.from : null)}`
+const movedMessage = (moved: Moved) => `The web address is now ${moved.to}.${movedLine(moved)}`
 
 /** Gives a page another address: another name, or another part of the site (Help, Legal and About; a campaign page stays one). Needs content.edit. */
 export async function changePageAddress(actor: Actor, id: number, input: { section: string; slug: string }, version: number): Promise<SiteResult<{ href?: string }>> {
@@ -336,11 +348,12 @@ export async function removeOldAddress(actor: Actor, path: string): Promise<Site
   return result
 }
 
-/** An earlier version's words with the addresses that have changed since, so that restoring it brings back no link to an old one. */
-export async function withAddressesNow<T>(snapshot: T): Promise<T> {
+/** An earlier version's words with the addresses that have changed since, so that restoring it brings back no link to an old one but in a text without room for the new address. */
+export async function withAddressesNow(schema: z.ZodType, snapshot: unknown): Promise<unknown> {
   const moved = await db.select({ from: oldAddresses.path, to: oldAddresses.target }).from(oldAddresses).where(eq(oldAddresses.reason, 'moved'))
   if (!moved.length) return snapshot
   const choices = await linkChoices()
   // An address another page has taken since is that page's.
-  return withAddressesMoved(snapshot, moved.filter((move) => !choices.some((choice) => choice.href === move.from)))
+  const moves = moved.filter((move) => !choices.some((choice) => choice.href === move.from))
+  return changedWithinChecks(schema, snapshot, (value, stays) => withAddressesMoved(value, moves, stays)).value
 }

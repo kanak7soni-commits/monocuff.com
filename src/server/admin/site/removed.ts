@@ -2,8 +2,7 @@ import 'server-only'
 
 import { and, desc, eq, max, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
-import { CONTENT_SECTIONS, SECTION_PATHS } from '@/lib/site/content'
-import type { StoryDocument } from '@/lib/site/content'
+import { CONTENT_SECTIONS, pageDocumentSchema, SECTION_PATHS, storyDocumentSchema, type StoryDocument } from '@/lib/site/content'
 import { isoDateSchema } from '@/lib/site/fields'
 import { istDay } from '@/lib/dates'
 import { db, type Tx } from '../../db/client'
@@ -102,7 +101,7 @@ export async function bringBack(actor: Actor, kind: Kind, id: number): Promise<S
   if (!can(actor.role, 'content.edit')) return refused(refusalFor('content.edit'))
   const item = (await removedItems(kind)).find((one) => one.id === id)
   if (!item) return refused(`This ${kind} is no longer in the list. Please reload the page.`)
-  const draft = await withAddressesNow(await wordsKept(kind, id))
+  const draft = await withAddressesNow(kind === 'page' ? pageDocumentSchema : storyDocumentSchema, await wordsKept(kind, id))
   return db.transaction(async (tx): Promise<SiteResult<{ id?: number }>> => {
     const [last] = await tx.select({ version: max(contentRevisions.version) }).from(contentRevisions).where(versionsOf(kind, id))
     // Above every version it has had, so that an editor still holding one of them takes this one.

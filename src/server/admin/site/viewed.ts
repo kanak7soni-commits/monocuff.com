@@ -26,8 +26,8 @@ export interface ViewedVersion<Value> {
 export async function versionWords(kind: RevisionKind, ref: string, id: number) {
   const revision = await revisionById(kind, ref, id)
   if (!revision) return null
-  const snapshot = await withAddressesNow(ref === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
   const schema = kind === 'page' ? pageDocumentSchema : kind === 'story' ? storyDocumentSchema : DOCUMENTS[ref as DocumentKey].schema
+  const snapshot = await withAddressesNow(schema, ref === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
   // A version that would no longer pass every check is read as it was kept.
   const checked = schema.safeParse(snapshot)
   return { value: checked.success ? checked.data : snapshot, revision }

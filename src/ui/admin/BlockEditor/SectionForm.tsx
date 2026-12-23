@@ -2,7 +2,7 @@
 
 import { PRODUCTS_COUNTS, PRODUCTS_MAX, type Block, type FaqItem, type Figure, type ListItem, type OfferedKey, type ProductsCount, type TableRow } from '@/content/types'
 import { addColumn, anchorFor, anchorsIn, asListItem, asTableRow, IMAGE_LAYOUTS, moveColumn, offeredLine, removeColumn, SIZE_CHART_LABELS, storedListItem, storedTableRow } from '@/lib/site/block-editing'
-import { choiceName } from '@/lib/site/links'
+import { choiceName, isOffered } from '@/lib/site/links'
 import { plainText } from '@/content/text'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -55,7 +55,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
   const err = (rest: string) => errors[rest]
   // A product no longer in the catalogue keeps its place under its address, to be taken out.
   const productFor = (slug: string): PickedProduct => productNamed(slug, tools.products)
-  const collections = tools.linkChoices.flatMap((choice) => (choice.group === 'Collections' && choice.off !== 'missing' ? [{ slug: choice.href.split('/').at(-1)!, name: choiceName(choice) }] : []))
+  const collections = tools.linkChoices.flatMap((choice) => (choice.group === 'Collections' && isOffered(choice) ? [{ slug: choice.href.split('/').at(-1)!, name: choiceName(choice) }] : []))
   const when = (
     <SideOptions
       id={`${id}-side`}

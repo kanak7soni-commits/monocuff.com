@@ -624,6 +624,19 @@ describe('the editors’ helpers', () => {
     expect(addressProblem('/men/linen-shirts', list)).toBe('There is no page at /men/linen-shirts. Check the address, or choose a page from the list.')
   })
 
+  it('keep a link to an old address, which opens the page it leads to, without offering it', () => {
+    const list: LinkChoice[] = [
+      { href: '/men/office-shirts', name: 'Office shirts', group: 'Collections' },
+      { href: '/men/formal-shirts', name: 'Office shirts', group: 'Collections', off: 'old' },
+    ]
+    expect(list.map(choiceName)).toEqual(['Office shirts', 'Office shirts (old address)'])
+    expect(choicesMatching(list, 'shirts').flatMap((g) => g.choices.map((c) => c.href))).toEqual(['/men/office-shirts'])
+    expect(addressProblem('/men/formal-shirts#fit', list)).toBeNull()
+    const words = [{ path: 'f', text: 'See our [office shirts](/men/formal-shirts).', kind: 'text' as const, links: true }]
+    expect(checkCopy(words, { facts: startingFacts, sitePaths: siteIndexOf(list) })).toEqual({ problems: [], notes: [] })
+    expect(missingIn(words, siteIndexOf(list))).toEqual([])
+  })
+
   it('list versions in words, the one open now without Restore', () => {
     const now = new Date('2026-10-29T10:10:00Z')
     const rows = historyRows(

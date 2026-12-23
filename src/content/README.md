@@ -3,7 +3,7 @@
 All customer-facing copy for the help, legal and house pages and the journal, and the store's own words on the home and collection pages, as typed data. There are no components or routes here. Pages render it using the shared UI. Another store replaces this folder's words; facts such as the name, contacts, policies and navigation come from `src/theme/store.ts`.
 
 **These files are the store's starting content.** The office now manages the site's words
-(src/server/site/README.md): a fresh database is loaded with what is here, and any value missing
+(src/server/site/README.md): a fresh database is loaded with what is here, and any part missing
 or failing its checks falls back to it. Edit these files to reskin a store before its first
 deployment; afterwards, use the office. A correction made here reaches a live shop with its next
 deployment wherever nobody has saved that part in the office (src/server/site/follow.ts). Each file builds its words from a facts object `f`

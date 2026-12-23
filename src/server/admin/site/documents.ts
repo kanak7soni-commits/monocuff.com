@@ -4,7 +4,9 @@ import { eq } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import { DOCUMENTS, documentTag, SETTINGS_TAG, STORIES_TAG, type DocumentDefinition, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import type { PathList } from '@/lib/catalogue-changes'
+import { asWritten } from '@/lib/site/read-by-part'
 import { HISTORY_PAGE, restoredNote, STARTING_CONTENT_NOTE } from '@/lib/site/versions'
+import { keepsPassing } from '@/lib/site/within-checks'
 import { db, type Tx } from '../../db/client'
 import { siteDocuments } from '../../db/schema'
 import { wordsOfDatedPages } from '../../site'
@@ -105,10 +107,10 @@ async function lockRow(tx: Tx, key: DocumentKey) {
 export async function readDocument<K extends DocumentKey>(key: K): Promise<EditableDocument<K>> {
   const definition = documentDefinition(key)
   const row = await documentRow(key)
-  const starting = () => startingDocument(key)
-  const published = await withEarlierBands(key, checked(definition.schema, row?.published, starting, key) as DocumentValue<K>)
-  // A draft that no longer passes its checks is still offered for editing, so nothing typed is lost.
-  const value = row?.draft ? await withEarlierBands(key, row.draft as DocumentValue<K>) : published
+  const read = checked(definition.schema, row?.published, () => startingDocument(key), key) as DocumentValue<K>
+  const published = await withEarlierBands(key, read)
+  // Words that no longer pass their checks, in a draft or on the shop, are still offered as they were written, so nothing typed is lost.
+  const value = await withEarlierBands(key, row?.draft ? (row.draft as DocumentValue<K>) : asWritten(definition.schema, row?.published, read))
   const info: VersionInfo = row
     ? await versionInfo(row, row.published != null)
     : { version: 1, hasDraft: false, isPublished: true, updatedAt: new Date(0), updatedBy: null, publishedAt: null, publishedBy: null, scheduledAt: null, scheduledBy: null }
@@ -240,13 +242,18 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
 /**
  * Takes something that no longer exists out of a document (a removed category's introduction and
  * Shop the look), on the shop and in the waiting draft alike, which stays a draft. `change` answers
- * null for a value without it. For the office's own follow-up changes, after the one staff asked for.
+ * null for a value without it; one that would no longer pass its checks stays as it is. For the
+ * office's own follow-up changes, after the one staff asked for.
  */
 export async function amendDocument<K extends DocumentKey>(actor: Actor, key: K, change: (value: DocumentValue<K>) => DocumentValue<K> | null): Promise<{ changed: boolean }> {
   const changed = await db.transaction(async (tx) => {
     const row = await lockRow(tx, key)
-    const published = row.published == null ? null : change(row.published as DocumentValue<K>)
-    const draft = row.draft == null ? null : change(row.draft as DocumentValue<K>)
+    const amended = (value: unknown) => {
+      const next = value == null ? null : change(value as DocumentValue<K>)
+      return next && keepsPassing(documentDefinition(key).schema, value, next) ? next : null
+    }
+    const published = amended(row.published)
+    const draft = amended(row.draft)
     if (!published && !draft) return false
     const next = row.version + 1
     const now = new Date()
@@ -361,7 +368,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   if (!revision) return refused('This version could not be found. Please reload the page.')
   const { before, conflict: newer } = await storedNow(key, version)
   if (newer) return newer
-  const snapshot = await withAddressesNow(key === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
+  const snapshot = await withAddressesNow(definition.schema, key === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
   const live = !definition.drafts
   const verdict = await checkFor({ publish: live }, definition.schema, snapshot, { copy: definition.copy, factsAllowed: definition.facts, before })
   if (!verdict.ok) {

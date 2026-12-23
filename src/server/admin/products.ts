@@ -68,7 +68,7 @@ import { changedSince, type ProductResult } from './product-changes'
 import { Refusal, transact } from './tx'
 import { refusalFor, type StaffViewer } from './session'
 import { queuedMessages } from '../back-in-stock'
-import { expireAddresses, followAddress, keepOldAddress, movedLine } from './site/addresses'
+import { expireAddresses, moveAddress, movedLine } from './site/addresses'
 import { placesSentence, whereProductShown } from './site/usage'
 import { moveStock } from '../stock-movements'
 import { notifyBackInStock, piecesToPack } from './stock'
@@ -872,14 +872,14 @@ export async function updateProductDetails(
     // Until a product has been in the shop, its SKUs follow the style code they were made from.
     if (!everOut && input.styleCode !== product.details.styleCode) await renameSkus(tx, product.id, product.details.styleCode, input.styleCode)
     const notified = columns.categoryId === product.categoryId ? 0 : await recordCategoryChange(tx, product, columns.categoryId)
-    if (nextSlug !== slug) await followProductAddress(tx, staff, slug, nextSlug)
+    const moved = nextSlug === slug ? null : await moveProduct(tx, staff, slug, nextSlug, false)
     await recordAction(tx, staff, 'product.updated', 'product', nextSlug, {
       productId: product.id,
       changed,
       ...(nextSlug !== slug ? { slug: { from: slug, to: nextSlug } } : {}),
       ...(notified ? { notified } : {}),
     })
-    return { ok: true as const, slug: nextSlug, message: `${input.name} saved.${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}` }
+    return { ok: true as const, slug: nextSlug, message: `${input.name} saved.${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}${moved?.stayedIn ? movedLine(moved) : ''}` }
   })
   if (result.ok && result.slug !== slug) expireAddresses()
   return result
@@ -899,8 +899,8 @@ export async function recordCategoryChange(tx: Tx, product: typeof products.$inf
   return notifyBackInStock(tx, sizes.filter((v) => v.stock > 0).map((v) => v.id))
 }
 
-/** What names a product by its address follows a new one: other products' Complete the look and You may also like, and every link and choice in the site's content. Answers how many pages and menus changed. */
-async function followProductAddress(tx: Tx, staff: Staff, slug: string, nextSlug: string): Promise<number> {
+/** What names a product by its address follows a new one: other products' Complete the look and You may also like, every link and choice in the site's content and, for one that has been `out` in the shop, the visitors of its old address. */
+async function moveProduct(tx: Tx, staff: Staff, slug: string, nextSlug: string, out: boolean) {
   for (const list of CHOSEN_LISTS) {
     await tx.execute(sql`
       update products set details = jsonb_set(details, array[${list}]::text[], (
@@ -908,7 +908,7 @@ async function followProductAddress(tx: Tx, staff: Staff, slug: string, nextSlug
         from jsonb_array_elements(details->${list}::text)))
       where details->${list}::text @> to_jsonb(array[${slug}::text])`)
   }
-  return followAddress(tx, staff, { from: `/products/${slug}`, to: `/products/${nextSlug}` })
+  return moveAddress(tx, staff, { from: `/products/${slug}`, to: `/products/${nextSlug}` }, out)
 }
 
 /**
@@ -930,11 +930,10 @@ export async function changeProductAddress(staff: Staff, slug: string, typed: st
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, next.data))
     if (taken) return problem('This web address is already in use. Please choose another.')
     await tx.update(products).set({ slug: next.data, version: product.version + 1 }).where(eq(products.id, product.id))
-    const links = await followProductAddress(tx, staff, slug, next.data)
+    const moved = await moveProduct(tx, staff, slug, next.data, true)
     await tx.update(orderLines).set({ productSlug: next.data }).where(eq(orderLines.productId, product.id))
-    await keepOldAddress(tx, staff, { from: `/products/${slug}`, to: `/products/${next.data}` })
     await recordAction(tx, staff, 'product.address_changed', 'product', next.data, { productId: product.id, changed: ['slug'], slug: { from: slug, to: next.data } })
-    return { ok: true as const, slug: next.data, message: `The web address is now /products/${next.data}.${movedLine(links, `/products/${slug}`)}` }
+    return { ok: true as const, slug: next.data, message: `The web address is now /products/${next.data}.${movedLine(moved)}` }
   })
   if (result.ok) expireAddresses()
   return result
