@@ -147,11 +147,14 @@ Hiding a button is a courtesy; the check is always on the server.
 
 `signInStaff(email, password, { userAgent })`: generic failure `STAFF_SIGN_IN_FAILED` ("The email
 or password is not right.") for an unknown address, a wrong password or a deactivated account,
-with a decoy hash so the timing does not tell them apart. Limits (src/server/rate-limit.ts): five
-attempts per email address and twenty per network address in fifteen minutes, counted before the
-password is checked; the fifth wrong password locks the address for fifteen minutes from the
-first, even for the right password ("Too many sign-in attempts. Please try again in 12
-minutes."). A successful sign-in clears that email address's count. `changeOwnPassword(current, new)`:
+with a decoy hash so the timing does not tell them apart. Limits (`signInRules`, on
+src/server/rate-limit.ts), counted before the password is checked: the fifth wrong password for an email
+address from one network locks the address out **there** for fifteen minutes from the first, even for
+the right password ("Too many sign-in attempts. Please try again in 12 minutes."). Every other network
+goes on signing in, so nobody who only knows the address can keep its owner out of the office; a hundred
+wrong passwords for it from everywhere stop them all. Twenty attempts from one network, for whichever
+addresses, stop that network. A successful sign-in clears the count on its network, and a new password
+starts a new one. `changeOwnPassword(current, new)`:
 at least 12 characters, ends the staff member's other sessions. Actions:
 `staffSignInAction`, `staffSessionAction`, `changePasswordAction` (src/app/actions/admin/auth.ts);
 signing out is `POST /admin/sign-out` (same-site only).
@@ -160,7 +163,8 @@ An owner who forgets the password uses a **recovery code** (recovery.ts): `creat
 makes ten under Change password, shown once and kept only as hashes (`staff_recovery_codes`), replacing
 any earlier ones; `recoverWithCode({ email, code, password })` on `/admin/recover` (Forgotten password on
 the sign-in page) uses one up, sets the new password, ends every other session and signs in, under the
-same limits as signing in. Deactivating an owner or resetting their password ends their codes.
+same limits as signing in but counted apart: whoever has just tried every password they remember can still
+use a code. Deactivating an owner or resetting their password ends their codes.
 
 ## Writing a change: the pattern
 
@@ -724,8 +728,8 @@ itself, and is guarded:
   password made on the server, returned **once** in the result, kept only as a hash, never in the
   audit), `changeStaffRole`, `deactivateStaff` (ends their sessions at once), `reactivateStaff` (a
   new temporary password: the old one is not trusted again), `resetStaffPassword` (ends their
-  sessions). Both lift the sign-in lock on the email address (`clearStaffSignInLimit`, auth.ts), so
-  someone locked out by wrong passwords signs in with the temporary one at once. The page keeps
+  sessions). Someone locked out by wrong passwords signs in with the temporary one at once: the
+  attempts are counted for a password (`signInRules`, auth.ts). The page keeps
   Reactivate's PasswordDialog rendered once the person is active again (`trigger.hidden`): the
   refresh after the change would otherwise unmount it and the password would never be seen. The rules (`staffChangeProblem`, src/lib/admin-staff.ts): nobody changes their own
   role, deactivates themselves or resets their own password here (Change password is for that), and

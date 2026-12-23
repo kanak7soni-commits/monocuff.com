@@ -20,30 +20,30 @@ import { endStaffSessions, getStaff, staffCookieToken, startStaffSession, writeS
 export const STAFF_SIGN_IN_FAILED = 'Incorrect email address or password.'
 
 /**
- * Wrong passwords: five for one email address in fifteen minutes lock that address out until the
- * oldest attempt is fifteen minutes old (the right password is refused too meanwhile); twenty from
- * one network address, so one office's staff do not lock each other out, while one machine
- * cannot try many addresses. Each attempt is counted before the password is checked, so attempts
- * sent all at once are limited too; a successful sign-in is given back.
+ * Wrong passwords, in fifteen minutes: five for one email address from one network lock the address out
+ * there until the oldest attempt is fifteen minutes old (the right password is refused too meanwhile), so
+ * a stranger who knows the address cannot keep its owner out of the office; a hundred for it from
+ * everywhere, so that many networks together cannot go on guessing; twenty from one network for all
+ * addresses, so one office's staff do not lock each other out, while one machine cannot try many of
+ * them. Each attempt is counted before the password is checked, so attempts sent all at once are
+ * limited too; a successful sign-in is given back.
  */
-export const STAFF_SIGN_IN_LIMITS = { perEmail: 5, perAddress: 20, windowSeconds: 15 * 60 } as const
-
-export function signInRules(email: string, address: string | null): RateRule[] {
-  const { perEmail, perAddress, windowSeconds } = STAFF_SIGN_IN_LIMITS
-  return [
-    { bucket: 'staff-sign-in:email', key: email, max: perEmail, windowSeconds },
-    { bucket: 'staff-sign-in:address', key: address, max: perAddress, windowSeconds },
-  ]
-}
+export const STAFF_SIGN_IN_LIMITS = { perEmail: 5, perEmailEverywhere: 100, perAddress: 20, windowSeconds: 15 * 60 } as const
 
 /**
- * Lifts the lock on an email address after too many wrong passwords. For an owner giving the
- * staff member a temporary password (reset or reactivate, src/server/admin/staff.ts): the person
- * locked out for forgetting their password can sign in with the new one at once. The limit per
- * network address stays.
+ * The limits on signing in with an email address, the one of the address on this network first; and on
+ * recovery codes (recovery.ts), counted by themselves: a code is what is left to an owner who has just
+ * tried every password they remember. `passwordHash` is the account's: a new password (a reset, a
+ * reactivation, a recovery) starts a new count, so whoever was locked out signs in with it at once.
  */
-export async function clearStaffSignInLimit(email: string): Promise<void> {
-  await clearRate(signInRules(email.trim().toLowerCase(), null).slice(0, 1))
+export function signInRules(what: 'staff-sign-in' | 'staff-recovery', email: string, address: string | null, passwordHash = ''): RateRule[] {
+  const { perEmail, perEmailEverywhere, perAddress, windowSeconds } = STAFF_SIGN_IN_LIMITS
+  const account = `${email}\n${passwordHash}`
+  return [
+    { bucket: `${what}:email`, key: `${account}\n${address ?? ''}`, max: perEmail, windowSeconds },
+    { bucket: `${what}:email-everywhere`, key: account, max: perEmailEverywhere, windowSeconds },
+    { bucket: `${what}:address`, key: address, max: perAddress, windowSeconds },
+  ]
 }
 
 const credentialsSchema = z.object({
@@ -73,18 +73,18 @@ export async function signInStaff(rawEmail: unknown, rawPassword: unknown, optio
   }
   const { email, password } = parsed.data
 
-  const rules = signInRules(email, await clientAddress())
+  const [member] = await db.select().from(staff).where(eq(staff.email, email)).limit(1)
+  const rules = signInRules('staff-sign-in', email, await clientAddress(), member?.passwordHash)
   const attemptAt = new Date()
   const allowed = await takeRate(rules, attemptAt)
   if (!allowed.ok) {
     return { ok: false, message: `Too many sign-in attempts. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
   }
 
-  const [member] = await db.select().from(staff).where(eq(staff.email, email)).limit(1)
   const right = member ? await verifyPassword(password, member.passwordHash) : await decoyPasswordCheck(password)
   if (!member || !right || !member.active) return { ok: false, message: STAFF_SIGN_IN_FAILED }
 
-  // Signed in: the address's other attempts stand, but this one was not a wrong password.
+  // Signed in: the wrong passwords typed here before are forgotten; everybody else's stand, but this one was not wrong.
   await clearRate(rules.slice(0, 1))
   await releaseRate(rules.slice(1), attemptAt)
 

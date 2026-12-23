@@ -72,6 +72,19 @@ describe('recovery codes', () => {
     expect(await asBrowser(here, () => changeOwnPassword('a-new-long-password-1', PASSWORD))).toEqual({ ok: true })
   })
 
+  it('are counted apart from passwords, so an owner who has tried every password they remember can use one', async () => {
+    const made = await asBrowser(await office(PRIYA), () => createRecoveryCodes(PASSWORD))
+    if (!made.ok) throw new Error(made.message)
+    const network = { 'x-real-ip': '198.51.100.30' }
+    for (let i = 0; i < 5; i++) await asBrowser(newBrowser(network), () => signInStaff(PRIYA, `an-old-password-${i}`))
+    expect(await asBrowser(newBrowser(network), () => signInStaff(PRIYA, PASSWORD))).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many sign-in attempts/) })
+    const here = newBrowser(network)
+    expect(await asBrowser(here, () => recoverWithCode({ email: PRIYA, code: made.codes[0], password: 'a-new-long-password-1' }))).toEqual({ ok: true })
+    // The new password signs in at once: the wrong ones were tries at the old one.
+    expect((await asBrowser(newBrowser(network), () => signInStaff(PRIYA, 'a-new-long-password-1'))).ok).toBe(true)
+    expect(await asBrowser(here, () => changeOwnPassword('a-new-long-password-1', PASSWORD))).toEqual({ ok: true })
+  })
+
   it('stop after five wrong tries, and end with the account', async () => {
     for (let i = 0; i < 5; i++) await recoverWithCode({ email: PRIYA, code: `wrong-${i}`, password: 'a-new-long-password-1' })
     expect(await recoverWithCode({ email: PRIYA, code: 'wrong', password: 'a-new-long-password-1' })).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many attempts/) })

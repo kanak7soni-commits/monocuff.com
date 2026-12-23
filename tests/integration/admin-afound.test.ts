@@ -8,7 +8,7 @@ import { asBrowser, cookieOptions, jar, newBrowser, type Browser } from './setup
 import { staffSignInAction } from '@/app/actions/admin/auth'
 import { hashPassword } from '@/lib/password'
 import { recordAction, listActions } from '@/server/admin/audit'
-import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInStaff } from '@/server/admin/auth'
+import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInRules, signInStaff } from '@/server/admin/auth'
 import { ALL_PERMISSIONS, PERMISSIONS, STAFF_ROLES, can, type StaffRole } from '@/server/admin/permissions'
 import {
   STAFF_COOKIE,
@@ -200,6 +200,26 @@ describe('limits on signing in', () => {
     // Fifteen minutes later the address can sign in again.
     await db.execute(sql`update rate_limit_hits set at = at - interval '16 minutes' where bucket = 'staff-sign-in:email'`)
     expect((await signInStaff(ARJUN, PASSWORD)).ok).toBe(true)
+  })
+
+  it('leave everybody else signing in while a stranger who knows the address tries passwords', async () => {
+    const [stranger, home] = [{ 'x-real-ip': '203.0.113.50' }, { 'x-real-ip': '198.51.100.20' }]
+    for (let i = 0; i < 5; i++) await asBrowser(newBrowser(stranger), () => signInStaff(PRIYA, `wrong-password-${i}`))
+    expect(await asBrowser(newBrowser(stranger), () => signInStaff(PRIYA, PASSWORD))).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many sign-in attempts/) })
+    expect((await asBrowser(newBrowser(home), () => signInStaff(PRIYA, PASSWORD))).ok).toBe(true)
+    // Signing in at home does not let the stranger go on.
+    expect(await asBrowser(newBrowser(stranger), () => signInStaff(PRIYA, PASSWORD))).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many sign-in attempts/) })
+  })
+
+  it('stop many networks together at a hundred wrong passwords for one email address', async () => {
+    const [{ passwordHash } = { passwordHash: '' }] = await db.select({ passwordHash: staff.passwordHash }).from(staff).where(eq(staff.email, PRIYA))
+    for (let network = 1; network <= 20; network++) {
+      for (let i = 0; i < 5; i++) expect((await takeRate(signInRules('staff-sign-in', PRIYA, `203.0.113.${network}`, passwordHash))).ok).toBe(true)
+    }
+    const elsewhere = newBrowser({ 'x-real-ip': '198.51.100.21' })
+    expect(await asBrowser(elsewhere, () => signInStaff(PRIYA, PASSWORD))).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many sign-in attempts/) })
+    // Nobody else in the office notices.
+    expect((await asBrowser(newBrowser({ 'x-real-ip': '198.51.100.21' }), () => signInStaff(NEHA, PASSWORD))).ok).toBe(true)
   })
 
   it('count attempts sent at the same moment, so a burst cannot get past the limit', async () => {

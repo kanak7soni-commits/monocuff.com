@@ -58,8 +58,9 @@ export type RecoverResult = { ok: true } | { ok: false; message: string; fieldEr
 
 /**
  * Forgotten password: an active owner's email address, one of their codes and a new password. Uses
- * up the code, signs them out everywhere else and signs this browser in. Limited as signing in is,
- * and with one message for an unknown address, a wrong code and an account that is no owner's.
+ * up the code, signs them out everywhere else and signs this browser in. Limited as signing in is, by
+ * a count of its own, and with one message for an unknown address, a wrong code and an account that is
+ * no owner's.
  */
 export async function recoverWithCode(raw: unknown, options: { userAgent?: string | null } = {}): Promise<RecoverResult> {
   const parsed = recoverSchema.safeParse(raw)
@@ -69,7 +70,7 @@ export async function recoverWithCode(raw: unknown, options: { userAgent?: strin
     return { ok: false, message: 'Please check the details.', fieldErrors }
   }
   const { email, code, password } = parsed.data
-  const rules = signInRules(email, await clientAddress())
+  const rules = signInRules('staff-recovery', email, await clientAddress())
   const attemptAt = new Date()
   const allowed = await takeRate(rules, attemptAt)
   if (!allowed.ok) return { ok: false, message: `Too many attempts. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }

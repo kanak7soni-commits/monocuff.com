@@ -10,7 +10,6 @@ import { db, type Tx } from '../db/client'
 import { staff, staffActions, staffRecoveryCodes, staffSessions } from '../db/schema'
 import { auditLabel, listActions, recordAction, type AuditEntry } from './audit'
 import { subjectsOf } from './audit-subjects'
-import { clearStaffSignInLimit } from './auth'
 import { can, type StaffRole } from './permissions'
 import type { Actor } from './refunds'
 import { endStaffSessions, refusalFor } from './session'
@@ -349,7 +348,11 @@ export async function deactivateStaff(actor: Actor, raw: unknown): Promise<Admin
   })
 }
 
-/** Gives a password change to an account: a new temporary password, its sessions ended. Shared by reset and reactivate. */
+/**
+ * Gives a password change to an account: a new temporary password, its sessions ended. Shared by reset
+ * and reactivate. Someone locked out by wrong passwords, the usual reason for a reset, signs in with the
+ * new one at once: the attempts are counted for a password (`signInRules`, auth.ts).
+ */
 async function withTemporaryPassword(
   actor: Actor,
   raw: unknown,
@@ -362,15 +365,13 @@ async function withTemporaryPassword(
   const { id } = parsed.data
   const password = generateStaffPassword()
   const passwordHash = await hashPassword(password)
-  const changed: { email?: string } = {}
-  const result = await transact(async (tx) => {
+  return transact(async (tx) => {
     const locked = await lockFor(tx, actor, id)
     checkChange(actor, locked, change)
     await tx.update(staff).set({ passwordHash, mustChangePassword: true, active: true }).where(eq(staff.id, id))
     await tx.delete(staffRecoveryCodes).where(eq(staffRecoveryCodes.staffId, id))
     const sessionsEnded = await endStaffSessions(tx, id)
     const name = locked.target.name
-    changed.email = locked.target.email
     if (change.kind === 'reactivate') {
       await recordAction(tx, actor, 'staff.reactivated', 'staff', id, { role: locked.target.role })
       return { ok: true as const, message: `${name} is active again.`, password, name, id }
@@ -378,13 +379,6 @@ async function withTemporaryPassword(
     await recordAction(tx, actor, 'staff.password_reset', 'staff', id, { sessionsEnded })
     return { ok: true as const, message: `${name} has a new temporary password.`, password, name, id }
   })
-  // Someone locked out by wrong passwords (the usual reason for a reset) can sign in with the new one at once.
-  if (result.ok && changed.email) {
-    await clearStaffSignInLimit(changed.email).catch((error: unknown) => {
-      console.error('[admin/staff] the sign-in lock could not be lifted', error instanceof Error ? error.message : 'unknown error')
-    })
-  }
-  return result
 }
 
 /**
