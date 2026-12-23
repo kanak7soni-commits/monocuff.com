@@ -2,13 +2,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { draftLine, historyRows } from '@/lib/site/versions'
+import { WORDING_PARTS } from '@/lib/site/wording'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { loadDocumentEditor } from '@/server/admin/site/editor'
 import { getShopScope } from '@/server/site/sides'
 import { helpfulLinks } from '@/ui/NotFoundBody'
 import { Skeleton } from '@/ui/Skeleton'
-import { SiteScreenHeader } from '../../_shell/SiteScreen'
+import { SiteScreenHeader, ViewOnShop } from '../../_shell/SiteScreen'
 import { WordingEditor } from './WordingEditor'
 import styles from './wording.module.css'
 
@@ -16,7 +17,8 @@ export const metadata: Metadata = { title: 'Standard wording' }
 
 /**
  * /admin/site/wording: the wording of Page not found (with its links), the empty bag and wishlist, a
- * search without results, the error page and the introduction to signing in (`settings.words`).
+ * search without results, the error page, the introduction to signing in, the order confirmation and
+ * Track an order (`settings.words`).
  * Everyone in the office can read it; managers and owners change it, in the shop as soon as it is saved.
  */
 export default function WordingPage() {
@@ -47,6 +49,7 @@ async function Editor() {
       state={canEdit && !document.info.hasDraft ? 'Changes appear in the shop as soon as you save.' : draftLine(document.info)}
       facts={context.facts}
       linkChoices={context.linkChoices}
+      views={Object.fromEntries(WORDING_PARTS.flatMap(({ key, title, view }) => (view ? [[key, <ViewOnShop key={key} href={view} of={title} />]] : [])))}
       history={historyRows(history)}
       readOnly={canEdit ? null : 'You can view the standard wording. Only managers and owners can edit it.'}
     />

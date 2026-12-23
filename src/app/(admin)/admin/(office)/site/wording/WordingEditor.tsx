@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type FormEvent } from 'react'
+import { useMemo, type FormEvent, type ReactNode } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { wordingFields } from '@/lib/site/copy-fields'
@@ -45,6 +45,8 @@ export interface WordingEditorProps {
   facts: readonly FactOption[]
   linkChoices: readonly LinkChoice[]
   history: readonly HistoryRow[]
+  /** "View in shop" for each part with a page that shows it, drawn on the server. */
+  views: Partial<Record<WordingPart, ReactNode>>
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
 }
@@ -54,7 +56,7 @@ export interface WordingEditorProps {
  * Page not found and the benefits of an account, each under the name of its page with where it is
  * shown. The text may hold links and facts. Saved at once, with its versions below.
  */
-export function WordingEditor({ value: stored, version, state, facts, linkChoices, history, readOnly }: WordingEditorProps) {
+export function WordingEditor({ value: stored, version, state, facts, linkChoices, history, views, readOnly }: WordingEditorProps) {
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
@@ -86,6 +88,7 @@ export function WordingEditor({ value: stored, version, state, facts, linkChoice
                     {title}
                   </h2>
                   <p className={styles.where}>{where}</p>
+                  {views[key]}
                 </div>
                 <div className={styles.fields}>
                   {fields.map(({ name, label, hint, long }) => (

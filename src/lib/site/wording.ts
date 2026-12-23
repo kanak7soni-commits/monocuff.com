@@ -76,6 +76,8 @@ export interface WordingPartInfo {
   title: string
   /** Where its words show. */
   where: string
+  /** A page of the shop that shows them (the bag and the wishlist while they are empty); none where `where` says how to see them. */
+  view?: string
   fields: readonly WordingField[]
 }
 
@@ -84,16 +86,16 @@ const TEXT: WordingField = { name: 'text', label: 'Text', long: true }
 
 /** The parts in the screen's order: what each is called, where its words show, and its texts (the links of Page not found and the benefits of an account are lists of their own). */
 export const WORDING_PARTS: readonly WordingPartInfo[] = [
-  { key: 'notFound', title: 'Page not found', where: 'Shown at a web address that is not in the shop, with the search and a list of links.', fields: [HEADING, TEXT] },
-  { key: 'bag', title: 'Empty bag', where: 'Shown in an empty bag, above its buttons.', fields: [HEADING, TEXT] },
-  { key: 'wishlist', title: 'Empty wishlist', where: 'Shown on an empty wishlist, above Continue shopping.', fields: [HEADING, TEXT] },
-  { key: 'search', title: 'Search without results', where: 'Shown below “No results for …” in the search panel and on the search page.', fields: [TEXT] },
+  { key: 'notFound', title: 'Page not found', where: 'Shown at a web address that is not in the shop, with the search and a list of links.', view: '/page-not-found', fields: [HEADING, TEXT] },
+  { key: 'bag', title: 'Empty bag', where: 'Shown in an empty bag, above its buttons.', view: '/bag', fields: [HEADING, TEXT] },
+  { key: 'wishlist', title: 'Empty wishlist', where: 'Shown on an empty wishlist, above Continue shopping.', view: '/wishlist', fields: [HEADING, TEXT] },
+  { key: 'search', title: 'Search without results', where: 'Shown below “No results for …” in the search panel and on the search page.', view: '/search?q=zzzz', fields: [TEXT] },
   { key: 'error', title: 'Error page', where: 'Shown when a page cannot be opened, above Try again.', fields: [HEADING, TEXT] },
-  { key: 'signIn', title: 'Sign in', where: 'Shown in the sign-in panel and on the sign-in page.', fields: [HEADING, { ...TEXT, hint: 'Shown above the benefits of an account.' }] },
+  { key: 'signIn', title: 'Sign in', where: 'Shown in the sign-in panel and on the sign-in page.', view: '/sign-in', fields: [HEADING, { ...TEXT, hint: 'Shown above the benefits of an account.' }] },
   {
     key: 'order',
     title: 'Order confirmation',
-    where: 'Shown to customers after they place an order. The steps and the delivery and payment details follow each order and cannot be changed.',
+    where: 'Shown on the page that opens when a customer has placed an order. The steps and the delivery and payment details follow each order and cannot be changed.',
     fields: [
       { ...HEADING, hint: 'The customer’s first name follows it, for example “Thank you, Kabir”.' },
       { ...TEXT, hint: 'Shown below the line with the order number.' },
@@ -105,6 +107,7 @@ export const WORDING_PARTS: readonly WordingPartInfo[] = [
     key: 'track',
     title: 'Track an order',
     where: 'Shown on the Track an order page. The name of the page, its form and the progress of an order cannot be changed.',
+    view: '/track',
     fields: [
       { name: 'intro', label: 'Introduction', hint: 'Shown above the form.', long: true },
       { name: 'accountHeading', label: 'Heading of the note about accounts' },
