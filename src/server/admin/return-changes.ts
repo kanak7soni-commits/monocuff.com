@@ -6,6 +6,7 @@ import {
   canCancelReturn,
   carriers,
   daysBetween,
+  inReturn,
   isAwb,
   istDateValue,
   istDayStart,
@@ -31,6 +32,7 @@ import { onlyLeft } from '@/lib/product-display'
 import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { forNewSize, ONE_SIZE } from '@/lib/sizes'
 import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
@@ -392,7 +394,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     const units = line.receivedQuantity ?? line.quantity
     if (size) {
       const stock = (await exchangeVariant(ordered, size, fault))?.stock ?? 0
-      if (stock < units) return check({ outcome: `${stock ? onlyLeft(stock, size) : `Size ${size} is not in stock`}. Choose another size or a refund.` })
+      if (stock < units) return check({ outcome: `${stock ? onlyLeft(stock, size) : `${size === ONE_SIZE ? 'This item' : `Size ${size}`} is not in stock`}. Choose ${size === ONE_SIZE ? '' : 'another size or '}a refund.` })
     }
     if (!itemChoices(ordered, fault, policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
@@ -410,7 +412,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
       },
       tx,
     )
-    return { ok: true, message: `Item changed to ${size ? `an exchange for size ${size}` : 'a refund'}. ${await returnToldAfter(order)}` }
+    return { ok: true, message: `Item changed to ${size ? `an exchange${forNewSize(size)}` : 'a refund'}. ${await returnToldAfter(order)}` }
   })
 }
 
@@ -582,7 +584,9 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     const done = nextReturnStep({ ...facts, ...sent }) === 'exchange'
     await tx.update(returns).set({ ...sent, ...(done ? { status: 'exchanged' as const } : {}) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.new_size_sent', 'return', ret.number, { order: order.number, sizes, carrier: input.carrier, awb })
-    await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
+    // One for each item, however many of it there are, as when it was booked.
+    const told = lines.flatMap(({ line }) => (line.exchangeSize && inReturn(line) ? line.exchangeSize : []))
+    await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes: told, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
     return { ok: true, message: `New size dispatched with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })
 }

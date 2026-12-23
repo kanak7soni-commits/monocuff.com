@@ -18,6 +18,7 @@ import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, pack
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
+import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { reaches } from './senders'
@@ -550,8 +551,8 @@ export function refundIssued(_: SiteSettings, input: Refunded): Written {
   }
 }
 
-/** "size M", "your new sizes" */
-const sizesInWords = (sizes: readonly string[]) => (sizes.length === 1 ? `size ${sizes[0]}` : 'your new sizes')
+/** "size M", "a replacement", "your new sizes" */
+const sizesInWords = (sizes: readonly string[]) => (sizes.length === 1 ? newSizeInWords(sizes[0]!) : 'your new sizes')
 
 /** How long the check of a return takes, from the settings: "2 working days", "1 working day". */
 function checkTime(s: SiteSettings): string {
@@ -586,7 +587,7 @@ export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
   const sizes = input.newSizes ?? []
   const kind = kindOf(sizes, Boolean(input.exchangeOnly))
   const later = sizes.length > 0 && (input.exchangeAt === 'after' || !input.pickup)
-  const handOver = later || !sizes.length ? '' : sizes.length === 1 ? `, and deliver size ${sizes[0]} at the same time` : ', and deliver your new sizes at the same time'
+  const handOver = later || !sizes.length ? '' : `, and deliver ${sizesInWords(sizes)} at the same time`
   const pack = packingFor(s.policies, input.pickup ? 'pickup' : 'customer')
   const charge = input.courierCharge ? ` ${chargeInWords(s, input.courierCharge)}` : ''
   const handover = input.pickup
@@ -679,7 +680,7 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
     ].join(' ')
     const refundSentence = refund ? willRefund(s, refund) : ''
     // Named with its item, a new size is not taken for that of one missing or not accepted.
-    const items = `${itemNames(newSizes.map((n) => `${piecesInSentence([n.name])} in size ${n.size}`))}${and(newSizes.length > 1, ',')}`
+    const items = `${itemNames(newSizes.map((n) => `${piecesInSentence([n.name])}${and(n.size !== ONE_SIZE, ` in size ${n.size}`)}`))}${and(newSizes.length > 1, ',')}`
     return { kind: 'return-not-accepted', details: { ...about, notAccepted, refundSentence, newSizeSentence: and(following, sizesFollowing(items)) } }
   }
   if (!refund) return { kind: 'exchange-received', details: { ...about, nextStep: newSizeSentence || 'No further action is needed.' } }
@@ -709,7 +710,7 @@ export const returnChanged = (_: SiteSettings, to: AboutReturn, input: OutcomeCh
   kind: 'return-changed',
   details: {
     ...about(to),
-    changes: `${sentenceCase(itemsInFull([input.item]))} will ${input.exchangeSize ? `be exchanged for size ${input.exchangeSize}` : input.refund ? 'be refunded instead of exchanged' : 'no longer be exchanged'}.`,
+    changes: `${sentenceCase(itemsInFull([input.item]))} will ${input.exchangeSize ? `be exchanged${forNewSize(input.exchangeSize)}` : input.refund ? 'be refunded instead of exchanged' : 'no longer be exchanged'}.`,
     refundSentence: input.refund ? `${input.received ? 'We' : 'Once we have received and checked your parcel, we'} will refund ${refundInWords(input.refund)} to ${input.refund.destination}.` : '',
   },
 })
@@ -735,7 +736,7 @@ export type ReturnParcel = ({ what: 'new-size'; sizes: readonly string[] } | { w
 export function returnParcel(_: SiteSettings, to: AboutReturn, input: ReturnParcel): Written {
   const details = { ...about(to), ...parcelDetails(input.parcel) }
   if (input.what === 'sent-back') return { kind: 'return-sent-back', details: { ...details, item: itemsInFull(input.items) } }
-  return { kind: 'return-new-size-sent', details: { ...details, newSizes: sizesInWords(input.sizes), newSizeHas: input.sizes.length > 1 ? 'new sizes have' : 'new size has' } }
+  return { kind: 'return-new-size-sent', details: { ...details, newSizes: sizesInWords(input.sizes), newSizeHas: input.sizes.length > 1 ? 'new sizes have' : input.sizes[0] === ONE_SIZE ? 'replacement has' : 'new size has' } }
 }
 
 export interface ReturnCancelled {

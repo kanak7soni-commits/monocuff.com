@@ -73,6 +73,21 @@ Stitchford customer care
 
 Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch size L once the courier has collected your parcel.
 
+════ exchange booked, an item in one size at the pickup
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 is booked
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver a replacement at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver a replacement at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+
 ════ return and exchange booked, the new sizes afterwards
 
 ── return-scheduled, email to ananya.rao@gmail.com
@@ -303,6 +318,21 @@ Stitchford customer care
 ── return-changed, sms to +919820041873
 
 Your Stitchford exchange RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be exchanged for size L. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ return changed to an exchange of an item in one size
+
+── return-changed, email to ananya.rao@gmail.com
+Subject: Your exchange RT-0120 has been updated
+
+Your Stitchford exchange RT-0120 has been updated. The Tie in White, one size, will be exchanged.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-changed, sms to +919820041873
+
+Your Stitchford exchange RT-0120 has been updated. The Tie in White, one size, will be exchanged. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ pickup changed
 

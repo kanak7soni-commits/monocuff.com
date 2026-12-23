@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { deliveryOptions, dispatchDate, expressOffered, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
 import { modelNote, packedSizeLabel, sizeLabel, STARTING_BODY_CHARTS } from '@/lib/size-chart'
-import { asSizeSystem, heightLabel, sizeAfterColour, startingSize } from '@/lib/sizes'
+import { asSizeSystem, forNewSize, heightLabel, newSizeInWords, sizeAfterColour, startingSize } from '@/lib/sizes'
 import { STARTING_RULES as R } from '@/lib/shop-rules'
 
 describe('delivery', () => {
@@ -96,5 +96,12 @@ describe('one size, and packs', () => {
     expect(packedSizeLabel('Size M (40)', undefined)).toBe('Size M (40)')
     expect(sizeAfterColour(packedSizeLabel('One size', 3))).toBe('pack of 3')
     expect(sizeAfterColour('One size')).toBe('one size')
+  })
+
+  it('names what an exchange sends: a size, or a replacement of an item that comes in one', () => {
+    expect(newSizeInWords('M')).toBe('size M')
+    expect(newSizeInWords('One size')).toBe('a replacement')
+    expect(`Exchanged${forNewSize('L (42)')}.`).toBe('Exchanged for size L (42).')
+    expect(`Exchanged${forNewSize('One size')}.`).toBe('Exchanged.')
   })
 })

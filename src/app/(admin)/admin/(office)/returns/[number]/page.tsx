@@ -18,6 +18,7 @@ import { returnRefundTiming } from '@/lib/refund-account'
 import { maskedAccount, refundRouteForStaff, refundWithin } from '@/lib/refunds'
 import { keptFor } from '@/lib/retention'
 import { courierChargePhrase, itemChoices, sentenceCase } from '@/lib/return-terms'
+import { forNewSize, newSizeInWords } from '@/lib/sizes'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { customerTold } from '@/lib/updates'
@@ -121,7 +122,7 @@ async function ReturnOffice({ params }: { params: Params }) {
       const sizes = enoughLeft(await sizesInStock(l, l.ourFault), l.receivedQuantity ?? l.quantity).filter(({ size }) => size !== l.exchangeSize)
       const options = [
         ...(l.exchangeSize && (offered.refund || any) ? [{ value: 'refund', label: 'Refund' }] : []),
-        ...(offered.exchange || any ? sizes.map(({ size }) => ({ value: size, label: `Exchange for size ${size}` })) : []),
+        ...(offered.exchange || any ? sizes.map(({ size }) => ({ value: size, label: `Exchange${forNewSize(size)}` })) : []),
       ]
       if (options.length) changes.set(l.id, options)
     }
@@ -169,7 +170,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             ) : null}
             {exchanges.length && waiting && ret.exchangeAt === 'pickup' ? (
               <Notice tone="info" className={styles.notice} title="Exchange at pickup.">
-                The courier delivers {exchanges.map((l) => `size ${l.exchangeSize}`).join(' and ')} when collecting the return. Stock is deducted when you mark the
+                The courier delivers {exchanges.map((l) => newSizeInWords(l.exchangeSize!)).join(' and ')} when collecting the return. Stock is deducted when you mark the
                 return as picked up.
               </Notice>
             ) : null}
@@ -213,7 +214,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                   cell: (l) =>
                     l.exchangeSize ? (
                       <span className={styles.itemText}>
-                        <span>Exchange for size {l.exchangeSize}</span>
+                        <span>Exchange{forNewSize(l.exchangeSize)}</span>
                         {l.exchangeStock !== null && inReturn(l) && (waiting || newSizesToSend(facts)) ? (
                           <span className={styles.muted}>{l.exchangeStock > 0 ? `${l.exchangeStock} in stock` : 'Out of stock'}</span>
                         ) : null}

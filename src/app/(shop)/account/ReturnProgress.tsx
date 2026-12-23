@@ -5,6 +5,7 @@ import { afterReturnFee, refundCall, refundDestination as accountDestination, re
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
 import { courierChargeSentence, sentenceCase } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
+import { newSizeInWords, ONE_SIZE } from '@/lib/sizes'
 import type { AccountReturn } from '@/server/account'
 import { getSettings } from '@/server/site'
 import { Typeset } from '@/ui/Typeset'
@@ -55,10 +56,11 @@ function items(lines: AccountReturn['lines']): string {
 /** Once the parcel has left the customer: collected, or received when they sent it themselves. */
 const collectedBy = (status: AccountReturn['status']) => status !== 'requested' && status !== 'pickup_scheduled' && status !== 'cancelled'
 
-/** "Size M", "New sizes": what an exchange sends. */
+/** "Size M", "Replacement", "New sizes": what an exchange sends. */
 function newSizeLabel(ret: AccountReturn): string {
   const [first, ...others] = exchangedLines(ret)
-  return first && !others.length ? `Size ${first.exchangeSize}` : 'New sizes'
+  if (!first || others.length) return 'New sizes'
+  return first.exchangeSize === ONE_SIZE ? 'Replacement' : `Size ${first.exchangeSize}`
 }
 
 function steps(ret: AccountReturn, p: Promised): Step[] {
@@ -164,7 +166,8 @@ function Parcel({ parcel }: { parcel: ParcelCourier }) {
 function newSize(ret: AccountReturn): string | null {
   const [first, ...others] = exchangedLines(ret)
   if (!first || others.length) return first ? 'your new sizes' : null
-  return ret.lines.length > 1 ? `${piecesInSentence([first.name])} in size ${first.exchangeSize}` : `size ${first.exchangeSize}`
+  if (ret.lines.length === 1) return newSizeInWords(first.exchangeSize!)
+  return first.exchangeSize === ONE_SIZE ? piecesInSentence([first.name]) : `${piecesInSentence([first.name])} in size ${first.exchangeSize}`
 }
 
 /** The new size of an exchange that is sent on its own: on its way, or when it will be. */

@@ -27,6 +27,16 @@ export const LONGEST_SIZE = 12
 /** The size of a product that comes in one. */
 export const ONE_SIZE = 'One size'
 
+/** What an exchange sends, for the middle of a sentence: "size M"; of an item that comes in one size, "a replacement". */
+export function newSizeInWords(size: string): string {
+  return size === ONE_SIZE ? 'a replacement' : `size ${size}`
+}
+
+/** Written straight after "Exchange" or "Exchanged": " for size M"; an item that comes in one size has none to name. */
+export function forNewSize(size: string): string {
+  return size === ONE_SIZE ? '' : ` for size ${size}`
+}
+
 /** A size's words after the colour, in lower case: "White, size M (40)", "White, pack of 3". */
 export function sizeAfterColour(label: string): string {
   return label.charAt(0).toLowerCase() + label.slice(1)

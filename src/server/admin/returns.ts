@@ -34,6 +34,7 @@ import { formatINR, sum, type Paise } from '@/lib/money'
 import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
 import { feesLeft, refundDestination, refundSummary, refundTiming, type OrderFees, type RefundDestinationInput, type RefundPayee, type RefundSummary, type RefundTiming } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, type CourierCharge } from '@/lib/return-terms'
+import { forNewSize } from '@/lib/sizes'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
@@ -544,7 +545,7 @@ export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: 
       returnId: ret.id,
       orderId: ret.orderId,
       staffId: actor.id,
-      note: `Exchange for size ${ordered.size}, return ${ret.number}`,
+      note: `Exchange${forNewSize(ordered.size)}, return ${ret.number}`,
     })
     if (!moved.ok) {
       throw new Refusal(
@@ -605,7 +606,8 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
         email: order.email,
         mobile: order.mobile,
         returnNumber: ret.number,
-        newSizes: ret.exchangeAt === 'pickup' ? handed : lines.flatMap(({ line }) => line.exchangeSize ?? []),
+        // One for each item, however many of it there are: two of a shirt in L are "size L", as when it was booked.
+        newSizes: lines.flatMap(({ line }) => line.exchangeSize ?? []),
         sizesFollow: ret.exchangeAt === 'after',
         exchangeOnly: allExchanged(lines),
         refund: await refundDue(tx, order, ret),

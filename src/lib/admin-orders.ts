@@ -18,10 +18,11 @@ import { formatWeekdayDate } from './dates'
 import { formatINR } from './money'
 import { collectedPhrase, orderSourceLabel, type CollectedAs } from './office-orders'
 import type { OrderStatus } from './order-status'
-import { paidBy, type PaymentMethod } from './order-summary'
+import { itemNames, paidBy, type PaymentMethod } from './order-summary'
 import { ATTEMPT_REASONS, type ParcelState } from './parcels'
 import { whyRefundDue } from './refunds'
-import { ONE_SIZE } from './sizes'
+import { sentenceCase } from './return-terms'
+import { forNewSize, newSizeInWords, ONE_SIZE } from './sizes'
 import { OWN_DELIVERY, type Courier } from './courier'
 
 /** What staff choose from when an order is dispatched: the couriers that are on (Settings, Delivery), the usual one first, then the shop's own delivery. */
@@ -493,7 +494,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
     case 'return.picked_up': {
       if (text(detail.collectedOn)) parts.push(`Collected on ${day(detail.collectedOn)}.`)
       const sizes = Array.isArray(detail.handedOver) ? (detail.handedOver as string[]) : []
-      if (sizes.length) parts.push(sizes.length === 1 ? `Size ${sizes[0]} delivered at pickup.` : `Sizes ${sizes.join(', ')} delivered at pickup.`)
+      if (sizes.length) parts.push(`${sizes.includes(ONE_SIZE) ? sentenceCase(itemNames([...new Set(sizes)].map(newSizeInWords))) : sizes.length === 1 ? `Size ${sizes[0]}` : `Sizes ${sizes.join(', ')}`} delivered at pickup.`)
       break
     }
     case 'return.received': {
@@ -515,7 +516,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       if (text(detail.lateReason)) parts.push(`Accepted outside the policy: ${ended(detail.lateReason)}`)
       break
     case 'return.item_changed':
-      parts.push(`${text(detail.name) ?? 'Item'}: ${text(detail.size) ? `exchange for size ${detail.size}` : 'refund'}.`)
+      parts.push(`${text(detail.name) ?? 'Item'}: ${text(detail.size) ? `exchange${forNewSize(String(detail.size))}` : 'refund'}.`)
       break
     case 'return.pickup_changed':
       if (text(detail.pickup)) parts.push(`${formatWeekdayDate(new Date(`${detail.pickup}T12:00:00+05:30`))}.`)

@@ -106,7 +106,7 @@ const MESSAGE_DETAILS = {
   andDelivered: { label: '“and delivered” with the new size', joins: true },
   notAccepted: { label: 'Items missing or not accepted', sentence: true },
   newSizes: { label: 'New size', phrase: true },
-  newSizeHas: { label: '“new size has” or “new sizes have”' },
+  newSizeHas: { label: '“new size has”, “new sizes have” or “replacement has”' },
   andPickupHave: { label: '“has” or “and its pickup have”', joins: true },
   andPickup: { label: '“and its pickup”, when there was one', joins: true },
   returnWindowSentence: { label: 'Last day to request a return', sentence: true },

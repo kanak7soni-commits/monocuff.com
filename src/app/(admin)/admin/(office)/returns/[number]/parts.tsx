@@ -31,8 +31,10 @@ import { OWN_DELIVERY } from '@/lib/courier'
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
+import { sentenceCase } from '@/lib/return-terms'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
+import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
 import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { pickupSeen } from '@/server/admin/return-changes'
@@ -109,7 +111,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           <p>
             Confirm only after the courier has collected the return.
             {exchanges.length && ret.exchangeAt === 'pickup'
-              ? ` ${exchanges.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
+              ? ` ${sentenceCase(exchanges.map((l) => newSizeInWords(l.exchangeSize!)).join(' and '))}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
               : ''}
             {isMessageOn(messages, completes ? 'exchange-completed' : 'return-picked-up') ? ` ${customerTold(reach)}` : ''}
           </p>
@@ -125,7 +127,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
             title: lineTitle(l),
             quantity: l.quantity,
             reason: l.reason,
-            exchange: l.exchangeSize ? `${newSizeGone(ret) ? 'Exchanged' : 'Exchange'} for size ${l.exchangeSize}` : null,
+            exchange: l.exchangeSize ? `${newSizeGone(ret) ? 'Exchanged' : 'Exchange'}${forNewSize(l.exchangeSize)}` : null,
             exchanged: Boolean(l.exchangeSize) && newSizeGone(ret),
           }))}
         />
@@ -143,7 +145,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           <p>
             {exchanges
               .filter(inReturn)
-              .map((l) => `${l.name}, size ${l.exchangeSize}`)
+              .map((l) => `${l.name}${l.exchangeSize === ONE_SIZE ? '' : `, size ${l.exchangeSize}`}`)
               .join('; ')}
             . The stock is deducted. {customerTold(reach, ['the tracking details'], ['the tracking details'])}
           </p>

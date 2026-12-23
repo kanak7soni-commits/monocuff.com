@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { bookReturnAction } from '@/app/actions/admin/returns'
 import { formatINR } from '@/lib/money'
 import { courierChargePhrase, itemChoices, itemReturnsNote, refundsInTurn, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { forNewSize } from '@/lib/sizes'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
@@ -185,7 +186,7 @@ export function BookReturnForm({ number, lines, reasons, terms, refundable, pick
                           <option value="refund">{replaces ? `Refund on order ${replaces}` : `Refund ${formatINR(amounts[rows.indexOf(line)]!)}`}</option>
                           {sizes.map(({ size, stock }) => (
                             <option key={size} value={size} disabled={stock < c.quantity}>
-                              Exchange for size {size}
+                              Exchange{forNewSize(size)}
                               {stock < c.quantity ? `, only ${stock} left` : ''}
                             </option>
                           ))}

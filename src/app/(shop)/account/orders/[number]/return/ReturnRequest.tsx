@@ -8,6 +8,7 @@ import { enoughLeft, heldExchangeSize, misfitOf, suggestedExchangeSize } from '@
 import { formatINR } from '@/lib/money'
 import { onlyLeft } from '@/lib/product-display'
 import { feesBeside, refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
+import { forNewSize, newSizeInWords, ONE_SIZE } from '@/lib/sizes'
 import { courierChargePhrase, courierChargeSentence, itemChoices, itemReturnsNote, REFUND_LIMIT, refundsInTurn, returnRefund, returnsLine, sentenceCase, type CourierCharge, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { updatesPhrase, type ByMobile } from '@/lib/updates'
 import { Button } from '@/ui/Button'
@@ -237,7 +238,7 @@ function Outcome({ line, choice, reason, amount, refundTo, after, sent, error, u
         checked={choice.resolution === 'exchange'}
         onChange={() => onChange({ resolution: 'exchange', exchangeSize: sizes.some((s) => s.size === choice.exchangeSize) ? choice.exchangeSize : suggested })}
         title={sameSize ? 'Exchange' : 'Exchange for another size'}
-        description={`${sizes.length === 1 ? `Size ${sizeList(sizes)} is` : `Sizes ${sizeList(sizes)} are`} available. ${arrives} the ${line.shortName}.${few ? ` ${few}` : ''}`}
+        description={`${sizes.length === 1 ? `${sentenceCase(newSizeInWords(sizeList(sizes)))} is` : `Sizes ${sizeList(sizes)} are`} available. ${arrives} the ${line.shortName}.${few ? ` ${few}` : ''}`}
         disabled={sizes.length === 0}
         disabledReason={sizes.length ? undefined : (tooFew(line, reason, choice.quantity) ?? `${line.exchangeNote}${refundOffered ? ' You can return it for a refund.' : ' Please contact customer care.'}`)}
       >
@@ -405,9 +406,11 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const charge: CourierCharge = { cap: terms.courierCap, fault: rows.some((r) => reasonOf(r.choice.reason)?.fault) }
   const chargeSentence = courierChargeSentence(charge, props.careEmail)
   const after = props.exchangeAt === 'after'
-  const unfit = `If the new size does not fit, please call or message customer care within ${terms.days} days of the original delivery, and we will arrange its return.`
-  const anySize = exchanges.length > 1 ? 'new sizes' : 'new size'
-  const exchangeItems = newSizes ? newSizes.map((n) => `size ${n.size}${newSizes.length > 1 ? ` of the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
+  const unfit = exchanges.some((r) => r.choice.exchangeSize !== ONE_SIZE)
+    ? ` If the new size does not fit, please call or message customer care within ${terms.days} days of the original delivery, and we will arrange its return.`
+    : ''
+  const anySize = exchanges.length > 1 ? 'new sizes' : exchanges[0]?.choice.exchangeSize === ONE_SIZE ? 'replacement' : 'new size'
+  const exchangeItems = newSizes ? newSizes.map((n) => `${newSizeInWords(n.size)}${newSizes.length > 1 ? ` ${n.size === ONE_SIZE ? 'for' : 'of'} the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
   const exchanged = names(exchanges.map((r) => r.line.shortName))
   const exchangeSentence = after
     ? `We will dispatch ${exchangeItems} once ${sent ? 'we have received' : 'the courier has collected'} ${exchanged}, free of charge.`
@@ -570,7 +573,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
 
   // Under the total: how the new sizes arrive, or where the refund goes, how soon and what limits it.
   const totalNote = allExchange
-    ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, ${after ? `dispatched once ${sent ? 'we have received' : 'the courier has collected'} ${pieces}` : `delivered when the courier collects ${pieces}`}.`
+    ? `${newSizes ? sentenceCase(newSizes.map((n) => newSizeInWords(n.size)).join(' and ')) : `The ${anySize}`}, ${after ? `dispatched once ${sent ? 'we have received' : 'the courier has collected'} ${pieces}` : `delivered when the courier collects ${pieces}`}.`
     : [due.amount ? `To ${refund.destination}, ${refund.timing}.` : '', due.limited ? REFUND_LIMIT : '', exchanges.length && !sent ? 'Exchanges are free.' : ''].filter(Boolean).join(' ')
   const summary = (
     <section aria-labelledby={`${uid}-h-summary`} className={styles.summary}>
@@ -604,7 +607,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                 ) : null}
                 {choice.reason ? <span className={styles.small}>Reason: {choice.reason}</span> : null}
                 {choice.resolution === 'exchange' && choice.exchangeSize ? (
-                  <span className={styles.small}>Exchange for size {sizeName(line, choice.exchangeSize)}</span>
+                  <span className={styles.small}>Exchange{forNewSize(sizeName(line, choice.exchangeSize))}</span>
                 ) : null}
               </span>
               <span className={`price ${styles.summaryPrice}`}>{formatINR(refundOf(line, choice.quantity))}</span>
@@ -692,7 +695,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             steps={[
               ...(props.packing ? [props.packing] : []),
               ...(done.pickup ? [] : [`Send the parcel by tracked courier. ${chargeSentence}`]),
-              ...(exchanges.length ? [`${exchangeSentence} ${unfit}`] : []),
+              ...(exchanges.length ? [`${exchangeSentence}${unfit}`] : []),
               ...(refunds.length ? [refundStep] : []),
               ...(asksAccount && !done.account ? [`${props.account!.call} You can also enter them in your account.`] : []),
             ]}
@@ -894,7 +897,8 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           </h2>
           {allExchange ? (
             <p className={styles.panel}>
-              {exchangeSentence} {unfit}
+              {exchangeSentence}
+              {unfit}
             </p>
           ) : nothingDue ? (
             <p className={styles.panel}>No refund is due for this return.</p>

@@ -14,6 +14,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { packingFor, returnsSentence, returnTerms, sendingSentences } from '@/lib/return-terms'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
+import { forNewSize } from '@/lib/sizes'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProductForOrder, getStock } from '@/server/catalog'
@@ -269,13 +270,13 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   const exchanged = returned?.exchangeSize
   if (returned?.accepted === false) return { text: 'Not accepted for return.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
   // An item exchanged, or refunded before another of the same return: what became of this one.
-  if (exchanged && ret.status === 'refunded') return { text: ret.exchangeAt === 'after' && !ret.newSize ? 'Return received.' : `Exchanged for size ${exchanged}.`, link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
+  if (exchanged && ret.status === 'refunded') return { text: ret.exchangeAt === 'after' && !ret.newSize ? 'Return received.' : `Exchanged${forNewSize(exchanged)}.`, link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
   if (ret.refundedBefore && ret.status === 'received' && !exchanged && !returned?.inRefund) return { text: 'Returned. Refund issued.', link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
   switch (ret.status) {
     case 'refunded':
       return { text: `Returned. Refund issued${ret.refundedAt ? ` on ${formatShortDate(ret.refundedAt)}` : ''}.`, link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
     case 'exchanged':
-      return { text: exchanged ? `Exchanged for size ${exchanged}.` : 'Returned.', link: null }
+      return { text: exchanged ? `Exchanged${forNewSize(exchanged)}.` : 'Returned.', link: null }
     case 'closed':
       return { text: 'Returned. This return is closed.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
     case 'received':

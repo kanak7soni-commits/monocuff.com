@@ -15,6 +15,7 @@ import { needsRefundAccount, ownRefundAccountFields, payeeOf } from '@/lib/refun
 import { feesLeft, maskedAccount, type RefundPayee } from '@/lib/refunds'
 import { EXCHANGE_ONLY_SENTENCE, isOurFault, itemChoices, itemReturnsSentence, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import type { PoliciesSettings } from '@/lib/site/settings'
+import { ONE_SIZE } from '@/lib/sizes'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
 import { db, type Tx } from './db/client'
 import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from './db/schema'
@@ -416,9 +417,10 @@ export async function problemWithItems(bought: readonly (typeof orderLines.$infe
     const line = bought.find((l) => l.id === item.orderLineId)
     if (!item.exchangeSize) continue
     const next = line && (await exchangeVariant(line, item.exchangeSize, item.reason.fault))
-    if (!next?.stock) return `Size ${item.exchangeSize} is no longer in stock. Please choose another size or a refund.`
+    const oneSize = item.exchangeSize === ONE_SIZE
+    if (!next?.stock) return oneSize ? 'This item is no longer in stock. Please choose a refund.' : `Size ${item.exchangeSize} is no longer in stock. Please choose another size or a refund.`
     const pieces = (asked.get(next.id) ?? 0) + item.quantity
-    if (next.stock < pieces) return `${onlyLeft(next.stock, item.exchangeSize)}. Please reduce the quantity, or choose another size or a refund.`
+    if (next.stock < pieces) return `${onlyLeft(next.stock, item.exchangeSize)}. Please reduce the quantity${oneSize ? ' or choose a refund' : ', or choose another size or a refund'}.`
     asked.set(next.id, pieces)
   }
   return null

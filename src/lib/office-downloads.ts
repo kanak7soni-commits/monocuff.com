@@ -8,6 +8,7 @@ import { csvFile } from './admin-newsletter'
 import { istDateTimeValue, istDateValue } from './admin-orders'
 import { formatFullDate } from './dates'
 import type { Paise } from './money'
+import { ONE_SIZE } from './sizes'
 import type { DatedTally, ProductSales } from './sales-figures'
 import { stateByCode } from './states'
 
@@ -70,7 +71,7 @@ export function ordersCsv(rows: readonly OrderCells[]): string {
     ...rows.map((o) => [
       o.number, time(o.placedAt), o.status, o.source, o.customer, mobileCell(o.mobile), o.email, o.address, o.city, o.state, o.pin,
       o.items.reduce((t, i) => t + i.quantity, 0),
-      o.items.map((i) => `${i.name}, ${i.colourName}, size ${i.size}${i.sku ? ` (${i.sku})` : ''} × ${i.quantity}`).join('; '),
+      o.items.map((i) => `${i.name}, ${i.colourName}, ${i.size === ONE_SIZE ? 'one size' : `size ${i.size}`}${i.sku ? ` (${i.sku})` : ''} × ${i.quantity}`).join('; '),
       rupeesCell(o.subtotal), rupeesCell(o.discount), o.discountLabel, rupeesCell(o.deliveryFee), rupeesCell(o.codFee), rupeesCell(o.total), rupeesCell(o.gst),
       o.paymentMethod, o.paymentStatus, o.test ? 'Yes' : '', rupeesCell(o.refunded),
       o.deliveryMethod, o.courier, o.awb, o.deliveryDate, time(o.deliveredAt),

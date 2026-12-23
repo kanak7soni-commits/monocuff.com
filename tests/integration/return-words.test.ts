@@ -1,12 +1,12 @@
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { prerender } from 'react-dom/static'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
-import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, variant, type Placed } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, stockOf, variant, type Placed } from './office-orders'
 import InvoicePage from '@/app/(print)/invoice/[number]/page'
 import { accountOrder, isActiveReturn, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
 import OrderPage from '@/app/(shop)/account/orders/[number]/page'
@@ -25,7 +25,7 @@ import { bookReturn, changeReturnItem, closeReturn, getBookable, sendBackRefused
 import { cancelReturn, getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { outbox, products, rateLimitHits, users } from '@/server/db/schema'
+import { outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
 import { getOrderForViewer } from '@/server/orders'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { signInAs } from '@/server/session'
@@ -503,6 +503,89 @@ async function taken<Who extends Pick<Placed, 'mobile' | 'email' | 'browser'>>(w
   return { ...who, number: number! }
 }
 const tracked = async ({ number, mobile, browser }: Pick<Placed, 'number' | 'mobile' | 'browser'>) => done(await asBrowser(browser, () => trackOrder(number, mobile))).order
+
+describe('two of an item exchanged', () => {
+  it.each([
+    ['pickup', 'return-picked-up', /^We have collected your Stitchford return RT-0 and delivered size L\./],
+    ['after', 'return-picked-up', /We will dispatch size L and send you the tracking details\./],
+    ['after', 'return-new-size-sent', /^We have dispatched size L for your Stitchford return RT-0 with Delhivery/],
+  ] as const)('names their size once, as when they were booked: %s, %s', async (exchangeHandover, kind, says) => {
+    const items: Items = [{ wants: 'exchange', booked: 2 }, { wants: 'refund' }]
+    const { order, number } = await request(items, { exchangeHandover })
+    done(await markPickedUp(await actor('assistant'), { number }))
+    if (kind === 'return-new-size-sent') {
+      await check(number, items)
+      await finish(number)
+    }
+    const messages = await told(order)
+    expect(messages[kind]).toMatch(says)
+    for (const text of Object.values(messages)) expect(text).not.toContain('your new sizes')
+  })
+})
+
+describe('an item that comes in one size', () => {
+  /** The Denim Shirt as an item in one colour and one size. */
+  async function oneSize(): Promise<number> {
+    const { id } = await variant('the-denim-shirt', 'Indigo', 'M')
+    const [product] = await db.select({ id: products.id }).from(products).where(eq(products.slug, 'the-denim-shirt'))
+    await db.delete(variants).where(and(eq(variants.productId, product!.id), ne(variants.id, id)))
+    await db.update(variants).set({ size: 'One size' }).where(eq(variants.id, id))
+    await db.update(products).set({ sizeSystem: 'one-size' }).where(eq(products.id, product!.id))
+    return id
+  }
+
+  it('is replaced by another when the fault is ours, and no size is named', async () => {
+    await savePolicies({ returnFee: 0, exchangeHandover: 'after' })
+    const id = await oneSize()
+    await setStock(id, 5)
+    const order = await place([{ id, quantity: 2 }])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    const replace = (reason: string) =>
+      asBrowser(order.browser, async () => {
+        const info = (await getReturnable(order.number))!
+        const [line] = info.lines
+        return requestReturn({ orderNumber: order.number, lines: [{ orderLineId: line!.orderLineId, quantity: 2, reason, resolution: 'exchange', exchangeSize: 'One size' }], pickupDate: info.pickupDates[0], refundTo: 'original' })
+      })
+    // None left, or fewer than are returned.
+    await setStock(id, 0)
+    expect(await replace('Arrived damaged')).toMatchObject({ ok: false, message: 'This item is no longer in stock. Please choose a refund.' })
+    await setStock(id, 1)
+    expect(await replace('Arrived damaged')).toMatchObject({ ok: false, message: 'Only 1 left. Please reduce the quantity or choose a refund.' })
+    await setStock(id, 5)
+    const number = done(await replace('Arrived damaged')).returnNumber
+    expect(await card(order)).toEqual({
+      says: expect.stringMatching(/^Your exchange is booked: .* We will dispatch a replacement once the courier has collected your parcel\.$/),
+      steps: expect.stringMatching(/, Replacement dispatched After the pickup$/),
+    })
+
+    // The office offers a refund in its place, and the exchange again.
+    const arjun = await actor('manager')
+    const { lines } = await detailOf(number)
+    expect(await changeReturnItem(arjun, { number, lineId: lines[0]!.id, outcome: 'refund' })).toMatchObject({ ok: true, message: expect.stringMatching(/^Item changed to a refund\./) })
+    await setStock(id, 0)
+    expect(await changeReturnItem(arjun, { number, lineId: lines[0]!.id, outcome: 'One size' })).toMatchObject({ ok: false, fieldErrors: { outcome: 'This item is not in stock. Choose a refund.' } })
+    await setStock(id, 1)
+    expect(await changeReturnItem(arjun, { number, lineId: lines[0]!.id, outcome: 'One size' })).toMatchObject({ ok: false, fieldErrors: { outcome: 'Only 1 left. Choose a refund.' } })
+    await setStock(id, 5)
+    expect(await changeReturnItem(arjun, { number, lineId: lines[0]!.id, outcome: 'One size' })).toMatchObject({ ok: true, message: expect.stringMatching(/^Item changed to an exchange\./) })
+
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, [{ wants: 'exchange', booked: 2 }])
+    await finish(number)
+    expect(await card(order)).toEqual({
+      says: 'Your exchange has been dispatched: We have received the Denim Shirt. We dispatched a replacement on [today] with Delhivery, AWB NEW123456.',
+      steps: 'Picked up [today], Replacement dispatched [today]',
+    })
+    expect(await page(order, ReturnPage)).toContain('Exchanged.')
+    const messages = await told(order)
+    expect(messages['return-changed']).toContain('The Denim Shirt in Indigo, one size, will be exchanged.')
+    expect(messages['return-new-size-sent']).toMatch(/^We have dispatched a replacement for your Stitchford exchange RT-0 with Delhivery/)
+    for (const text of [...Object.values(messages), await page(order, ReturnPage), await page(order, OrderPage)]) expect(text).not.toMatch(/size One size/i)
+    expect(await stockOf(id)).toBe(3)
+  })
+})
 
 describe('an order whose returns are arranged with customer care', () => {
   beforeAll(() => savePolicies({ returnFee: 0 }))
