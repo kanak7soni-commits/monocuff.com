@@ -429,7 +429,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
               <dd className={styles.fabricLines}>
                 {fabricLines(d).map((line) => (
                   <p key={line}>
-                    <Typeset text={line} />
+                    <Typeset text={line.replaceAll('% ', '%\u00a0')} />
                   </p>
                 ))}
               </dd>

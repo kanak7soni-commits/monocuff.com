@@ -343,6 +343,9 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
   await expect(page.getByRole('region', { name: 'Products in this fabric' }).getByRole('link', { name: 'The Oxford Shirt' })).toBeInViewport()
   await weight.fill(stored)
   await save(page, check)
+  // The link leads there a second time too, with the address already on that part.
+  await page.getByRole('link', { name: 'View products' }).last().click()
+  await expect(page.getByRole('region', { name: 'Products in this fabric' }).getByRole('link', { name: 'The Oxford Shirt' })).toBeInViewport()
   await page.goto(categoryScreen)
   await fill(page, 'Name', 'Formal shirts')
   await save(page, 'Formal shirts saved.')
