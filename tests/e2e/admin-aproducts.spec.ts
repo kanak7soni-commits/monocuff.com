@@ -345,6 +345,7 @@ test.describe('the care instructions', () => {
       const form = page.getByRole('form', { name: 'Product details' })
       const care = form.getByRole('group', { name: 'Care instructions' })
       const ticked = care.getByRole('checkbox', { checked: true })
+      await expect(ticked).not.toHaveCount(0)
       while (await ticked.count()) await tick(ticked.first(), false)
       for (const label of LABELS) await tick(care.getByRole('checkbox', { name: label, exact: true }))
       await expect(ticked).toHaveCount(LABELS.length)
