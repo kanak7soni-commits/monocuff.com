@@ -167,7 +167,7 @@ describe('Site, Home page: a home page through the actions', () => {
     const again = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-missing-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'] }, v, 'publish')
     expect(again.ok).toBe(false)
     if (again.ok) return
-    expect(again.fieldErrors).toMatchObject({ 'look.1': 'This product is not in the shop. Choose a product from the list.', 'journal.1': 'This story is not published. Choose a story from the list.' })
+    expect(again.fieldErrors).toMatchObject({ 'look.1': 'This product is not in the catalogue. Choose another product.', 'journal.1': 'This story is not in the journal. Choose another story.' })
     expect(await versionOf('home.men')).toBe(v)
   })
 
@@ -537,7 +537,7 @@ describe('Site, Home page: New in, Shop by category and the first screen', () =>
     await publish({ newIn: { shown: true, picks: chosen, count: 6 } })
     expect(await newIn()).toEqual([...chosen, ...start])
     const refused = await save('manager', 'home.men', { ...startingDocument('home.men'), newIn: { shown: true, picks: ['no-such-shirt'] } }, await versionOf('home.men'), 'publish')
-    expect(refused).toMatchObject({ ok: false, fieldErrors: { 'newIn.picks.0': 'This product is not in the shop. Choose a product from the list.' } })
+    expect(refused).toMatchObject({ ok: false, fieldErrors: { 'newIn.picks.0': 'This product is not in the catalogue. Choose another product.' } })
   })
 
   it('put a photograph with its caption and link beside the categories, or nothing, and count the photograph as in use', async () => {
@@ -699,7 +699,7 @@ describe('Site, Collections: the collection words through the actions', () => {
     expect(result.fieldErrors?.['lookRows.1.slug']).toBe('This collection already has a Shop the look section.')
     const missing = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }] }, v, 'publish')
     if (missing.ok) throw new Error('saved a piece not in the shop')
-    expect(missing.fieldErrors?.['lookRows.0.productSlugs.0']).toBe('This product is not in the shop. Choose a product from the list.')
+    expect(missing.fieldErrors?.['lookRows.0.productSlugs.0']).toBe('This product is not in the catalogue. Choose another product.')
     const none = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: [] }] }, v, 'publish')
     if (none.ok) throw new Error('saved a row without pieces')
     expect(none.fieldErrors?.['lookRows.0.productSlugs']).toBe('Choose at least one product.')

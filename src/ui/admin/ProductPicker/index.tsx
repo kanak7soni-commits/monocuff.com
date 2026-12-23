@@ -166,7 +166,8 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
                     <Price amount={product.price} size="sm" />
                   </>
                 )}
-                <Standing product={product} gone={named[product.slug] === null} />
+                {/* A refusal of the row says the same of a product not in the catalogue. */}
+                <Standing product={product} gone={named[product.slug] === null && !itemErrors[String(index)]} />
                 {itemErrors[String(index)] ? (
                   <span className={styles.problem} role="alert">
                     <Icon name="alert" size={16} /> {itemErrors[String(index)]}
@@ -275,7 +276,7 @@ function Thumb({ product }: { product: PickedProduct }) {
 
 /** Why customers do not see a product of the list: it is not in the catalogue, not published, or in a hidden category. Nothing for one they do. */
 function Standing({ product, gone }: { product: PickedProduct; gone: boolean }) {
-  if (gone) return <span className={styles.problem}>This product is not in the catalogue, so customers do not see it here. Remove it, or choose one of your products.</span>
+  if (gone) return <span className={styles.problem}>This product is not in the catalogue, so customers do not see it here. Remove it, or choose another product.</span>
   if (product.known === false) return null
   if (!product.inShop) return <span className={styles.problem}>Not in the shop, so customers do not see it here.</span>
   if (product.hiddenWith) return <span className={styles.problem}>In {product.hiddenWith}, which is hidden from the shop, so customers do not see it here.</span>

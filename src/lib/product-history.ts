@@ -28,7 +28,7 @@ export function productHistoryDetail(entry: { action: string; detail: Record<str
     case 'product.duplicated':
       return `Copied from ${(d.from as { name: string }).name}`
     case 'product.updated': {
-      const changed = (d.changed as string[] | undefined) ?? []
+      const changed = [...((d.changed as string[] | undefined) ?? [])].sort((a, b) => FIELD_ORDER.indexOf(a) - FIELD_ORDER.indexOf(b))
       const slug = d.slug as { from: string; to: string } | undefined
       const { was = {}, now = {} } = d as { was?: SavedTogether; now?: SavedTogether }
       const fields = [...new Set(changed.map((key) => savedTogether(key, was, now) ?? fieldWords(key)))]
@@ -105,46 +105,49 @@ function datesOf(detail: Record<string, unknown>, now = new Date()): string {
   return discountDates({ startsAt: at('startsAt'), endsAt: at('endsAt') }, now)
 }
 
-/** Every field the details form saves (and the ones only the starting catalogue sets), as History names it. */
+/** Every field the details form saves (and the ones only the starting catalogue sets), as History names it and in its order there. */
 export const FIELD_WORDS: Record<ProductField, string> = {
   name: 'name',
   fabricLine: 'fabric line',
   side: 'side',
   categoryId: 'category',
   fabricId: 'fabric',
+  isNew: 'New in',
+  label: 'badge',
   summary: 'summary',
   searchWords: 'search words',
-  sizeSystem: 'size system',
-  hsn: 'HSN',
-  genericName: 'product type',
-  gstRule: 'GST',
-  label: 'badge',
-  isNew: 'New in',
   description: 'description',
   features: 'features',
   composition: 'composition',
-  outer: 'fabric details',
   lining: 'lining',
+  outer: 'fabric details',
   care: 'care',
   careNote: 'care note',
-  countryOfOrigin: 'country of origin',
-  manufactureMonth: 'month of manufacture',
-  importMonth: 'month of import',
-  styleCode: 'style code',
+  making: 'how it is made',
+  sizeSystem: 'size system',
   fit: 'fit',
   guideNote: 'size guide note',
   model: 'model details',
   measurements: 'measurements',
-  completeTheLook: 'Complete the look',
-  alsoLike: 'You may also like',
-  maker: 'manufacturer or packer',
+  countryOfOrigin: 'country of origin',
+  manufactureMonth: 'month of manufacture',
+  importMonth: 'month of import',
+  styleCode: 'style code',
+  hsn: 'HSN',
   piecesInPack: 'pieces in a pack',
-  facts: 'more details',
+  genericName: 'product type',
+  gstRule: 'GST',
+  maker: 'manufacturer or packer',
   noReturns: 'whether it can be returned',
   exchangeOnly: 'whether it can only be exchanged',
+  facts: 'more details',
   sharing: 'search engines and shared links',
-  making: 'how it is made',
+  completeTheLook: 'Complete the look',
+  alsoLike: 'You may also like',
 }
+
+/** The order an entry names its fields in, however the change was stored. One the shop no longer has comes first. */
+const FIELD_ORDER = Object.keys(FIELD_WORDS)
 
 /** A field an older entry names and the shop no longer has reads "details" rather than its key. */
 function fieldWords(key: string): string {

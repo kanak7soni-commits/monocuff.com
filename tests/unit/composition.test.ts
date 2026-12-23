@@ -37,6 +37,9 @@ describe('fibreParts', () => {
     expect(read('100% cotton, shrinkage below 3%')).toBe('100% cotton')
     expect(read('100% cotton, of which 50% is recycled')).toBe('100% cotton')
     expect(read('Cotton Oxford, 100% handwoven in Erode')).toBe('')
+    expect(read('100% cotton, 20% softer than cotton poplin, dyed with 20% less water')).toBe('100% cotton')
+    expect(read('100% cotton, 5% variation in weight, 100% breathable')).toBe('100% cotton')
+    expect(read('Oxford, weight may vary by up to 5%')).toBe('')
     expect(fibreParts('Soft Oxford, woven in Ahmedabad, 140 g per square metre')).toEqual([])
     expect(fibreParts('')).toEqual([])
   })
@@ -74,6 +77,21 @@ describe('compositionProblem', () => {
     expect(problem('Pure cotton', '100% cotton Oxford')).toBe('Fabric details says 100% cotton Oxford, but Composition does not give any percentages. Please correct one of them.')
   })
 
+  it('compares fibres only: another percentage about the fabric stops no save', () => {
+    for (const said of ['dyed with 20% less water', '30% lighter than flannel', 'wrinkle resistant for up to 50% less ironing', 'up to 5% variation in weight', 'weight may vary by up to 5%', '100% breathable', '50% UV protection', '100% natural dyes', 'packed in 100% recycled paper']) {
+      expect(problem('100% cotton', `100% cotton Oxford, ${said}`), said).toBeNull()
+      expect(problem('100% cotton', `Oxford, ${said}`), said).toBeNull()
+      expect(problem('98% cotton, 2% elastane', `100% cotton, ${said}`), said).toBe('Fabric details says 100% cotton, but Composition says 98% cotton, 2% elastane. Please correct one of them.')
+    }
+  })
+
+  it('compares every fibre, and one the list does not have where Composition names it', () => {
+    expect(problem('100% cotton', '100% kapok')).toBe('Fabric details says 100% kapok, but Composition says 100% cotton. Please correct one of them.')
+    expect(problem('100% leather', '100% polyurethane')).not.toBeNull()
+    expect(problem('95% cotton, 5% soya', '95% cotton, 5% soft soya')).toBeNull()
+    expect(problem('95% cotton, 5% soya', '90% cotton, 10% soya')).toBe('Fabric details says 90% cotton, 10% soya, but Composition says 95% cotton, 5% soya. Please correct one of them.')
+  })
+
   it('has nothing to say while either is blank or Fabric details names no percentages', () => {
     expect(problem('100% cotton')).toBeNull()
     expect(problem('', '100% cotton')).toBeNull()
@@ -91,6 +109,8 @@ describe('fabricLines', () => {
     expect(fabricLines({ composition: '100% cotton, 140 g per square metre' })).toEqual(['100% cotton, 140 g per square metre'])
     expect(fabricLines({ composition: '100% cotton', outer: '100% cotton Oxford, woven in Ahmedabad' })).toEqual(['100% cotton Oxford, woven in Ahmedabad'])
     expect(fabricLines({ composition: '100% cotton', outer: 'Oxford, woven in Ahmedabad' })).toEqual(['100% cotton', 'Oxford, woven in Ahmedabad'])
+    expect(fabricLines({ composition: '100% cotton', outer: 'Oxford, dyed with 20% less water' })).toEqual(['100% cotton', 'Oxford, dyed with 20% less water'])
+    expect(fabricLines({ composition: '100% cotton', outer: '100% cotton Oxford, dyed with 20% less water' })).toEqual(['100% cotton Oxford, dyed with 20% less water'])
     // Saved before the two were compared: what the shop declares is Composition.
     expect(fabricLines({ composition: '98% cotton, 2% elastane', outer: '100% cotton Oxford' })).toEqual(['98% cotton, 2% elastane'])
     expect(fabricLines({ composition: '', outer: '100% cotton Oxford' })).toEqual(['100% cotton Oxford'])

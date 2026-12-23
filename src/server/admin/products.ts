@@ -33,6 +33,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
 import type { SwatchesUsed } from '@/lib/colours'
+import { NOT_THERE } from '@/lib/site/copy-checks'
 import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
@@ -619,7 +620,7 @@ async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly 
   for (const [field, slugs] of [['look', input.completeTheLook], ['alsoLike', input.alsoLike]] as const) {
     slugs.forEach((slug, index) => {
       if (slug === ownSlug) errors[`${field}.${index}`] = 'Choose a product other than this one.'
-      else if (!found.some((f) => f.slug === slug)) errors[`${field}.${index}`] = 'Choose a product from the list.'
+      else if (!found.some((f) => f.slug === slug)) errors[`${field}.${index}`] = NOT_THERE.product
     })
   }
   return errors

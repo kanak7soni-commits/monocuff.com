@@ -22,6 +22,12 @@ describe('a product’s history', () => {
     }
   })
 
+  it('names several fields in the order of the form, however the change was stored', () => {
+    for (const changed of [['outer', 'composition', 'summary'], ['summary', 'composition', 'outer']]) {
+      expect(productHistoryDetail({ action: 'product.updated', detail: { changed } })).toBe('Summary, composition and fabric details')
+    }
+  })
+
   it('never shows a key it does not know', () => {
     expect(productHistoryDetail({ action: 'product.updated', detail: { changed: ['oldField', 'summary'] } })).toBe('Details and summary')
   })

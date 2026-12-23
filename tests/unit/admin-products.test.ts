@@ -311,6 +311,15 @@ describe('care symbols that contradict each other', () => {
     ])
   })
 
+  it('names the same symbols once', () => {
+    expect(careContradictions(['dry-clean', 'hand-wash', 'machine-wash-40'])).toEqual(['Dry clean only, Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.'])
+    // "Do not wash" goes with "Dry clean only", so each has a line.
+    expect(careContradictions(['dry-clean', 'do-not-wash', 'hand-wash', 'machine-wash-40'])).toEqual([
+      'Do not wash, Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.',
+      'Dry clean only, Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.',
+    ])
+  })
+
   it('has nothing to say of symbols that go together', () => {
     expect(careContradictions([])).toEqual([])
     expect(careContradictions(['dry-clean', 'do-not-wash', 'do-not-bleach', 'do-not-tumble', 'iron-low'])).toEqual([])

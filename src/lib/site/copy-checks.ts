@@ -77,10 +77,11 @@ export interface CopyContext {
 
 export const META_MAX = 160
 
-const NOT_THERE = {
-  product: 'This product is not in the shop. Choose a product from the list.',
-  story: 'This story is not published. Choose a story from the list.',
-  category: 'This category has been removed. Choose another category.',
+/** Why a product, story or category that exists nowhere is refused. One that only waits to be published is noted instead (`pickedNote`). */
+export const NOT_THERE = {
+  product: 'This product is not in the catalogue. Choose another product.',
+  story: 'This story is not in the journal. Choose another story.',
+  category: 'This category is not in the catalogue. Choose another category.',
 } as const
 
 function hrefProblem(href: string, ctx: CopyContext): string | null {

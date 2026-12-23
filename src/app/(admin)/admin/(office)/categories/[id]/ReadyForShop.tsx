@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { addCategoryLinkAction } from '@/app/actions/admin/site/categories'
 import { countLabel } from '@/lib/admin-format'
 import { newProductValues } from '@/lib/admin-products'
-import { itemWord } from '@/lib/product-page'
+import { itemWord, nameSaysType } from '@/lib/product-page'
 import type { OfficeCategory } from '@/server/admin/site/categories'
 import type { MenuLinks } from '@/server/admin/site/menu-links'
 import type { PickedProduct } from '@/server/admin/site/products'
@@ -52,7 +52,7 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
   }
   // What customers read each item is: a word nobody chose is right only for shirts.
   const type = itemWord(undefined, category, newProductValues(category).sizeSystem)
-  const typed = category.itemName !== null || /shirt/i.test(category.name)
+  const typed = category.itemName !== null || nameSaysType(category.name, type)
   const typeShown = `Customers see “${type}” in Product details, the size guide and delivery information.`
   const beside = menus.shown.includes('the menu') ? 'is shown beside the category in the menu' : 'will be shown beside the category once it is in the menu'
   const points: Point[] = [
@@ -109,6 +109,9 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
             <div className={styles.readyAction}>
               {point.add && canEdit ? (
                 <ActionButton label={`Add to the ${point.add}`} pendingLabel={`Adding to the ${point.add}`} action={addCategoryLinkAction} hidden={{ id: String(category.id), where: point.add }} variant="secondary" />
+              ) : point.screen.href.startsWith('#') ? (
+                // Next's link moves the page once for an address with a #; the browser's own does so each time.
+                <a href={point.screen.href}>{point.screen.label}</a>
               ) : (
                 <Link href={point.screen.href}>{point.screen.label}</Link>
               )}

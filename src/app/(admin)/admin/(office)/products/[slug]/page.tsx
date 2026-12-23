@@ -341,7 +341,10 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }
           <p>Before you publish this product, add:</p>
           <ul>
             {product.publishProblems.map((problem) => (
-              <li key={problem.label}>{mayEdit ? <Link href={`/admin/products/${product.slug}${problem.at}`}>{problem.label}</Link> : problem.label}</li>
+              <li key={problem.label}>
+                {/* A part of this page through the browser's own link, which leads there each time it is pressed. */}
+                {!mayEdit ? problem.label : problem.at.startsWith('#') ? <a href={problem.at}>{problem.label}</a> : <Link href={`/admin/products/${product.slug}${problem.at}`}>{problem.label}</Link>}
+              </li>
             ))}
           </ul>
         </div>

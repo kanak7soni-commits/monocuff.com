@@ -414,7 +414,7 @@ describe('a product that leaves the shop', () => {
       // An address no product has is still refused, beside its field.
       const wrong = await collections()
       wrong.value.lookRows[at]!.productSlugs[0] = 'no-such-shirt'
-      expect(await save(wrong.value, wrong.version)).toMatchObject({ ok: false, fieldErrors: { [`lookRows.${at}.productSlugs.0`]: 'This product is not in the shop. Choose a product from the list.' } })
+      expect(await save(wrong.value, wrong.version)).toMatchObject({ ok: false, fieldErrors: { [`lookRows.${at}.productSlugs.0`]: 'This product is not in the catalogue. Choose another product.' } })
     } finally {
       expect(await status(slug, 'active')).toMatchObject({ ok: true })
     }

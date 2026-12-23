@@ -589,6 +589,7 @@ test.describe('more that staff do with orders', () => {
 
   test('several orders are packed, printed, dispatched and downloaded together', async ({ browser, viewport }) => {
     const both = [await makeOrder(), await makeOrder({ cod: true })]
+    const later = await makeOrder()
     const priya = await office(browser, 'owner', viewport)
     await open(priya, '/admin/orders')
     const tickBoth = async () => {
@@ -598,8 +599,23 @@ test.describe('more that staff do with orders', () => {
     await tickBoth()
     await check(priya)
     await noSidewaysScroll(priya)
+    // One ticked while the others are being saved keeps its tick.
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    await priya.route('**/admin/orders*', async (route) => {
+      if (route.request().method() === 'POST') await held
+      await route.continue()
+    })
+    const another = main(priya).getByRole('checkbox', { name: `Tick order ${later.number}` })
     await main(priya).getByRole('button', { name: 'Mark as packed' }).click()
+    await tick(another)
+    await expect(main(priya).getByText('3 orders ticked')).toBeVisible()
+    answer()
     await expect(priya.getByRole('status').filter({ hasText: '2 orders marked as packed.' })).toBeVisible()
+    await expect(main(priya).getByText('1 order ticked')).toBeVisible()
+    await expect(another).toBeChecked()
+    await priya.unroute('**/admin/orders*')
+    await tick(another, false)
 
     await tickBoth()
     const download = priya.waitForEvent('download')

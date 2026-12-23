@@ -42,6 +42,8 @@ async function axe(page: Page) {
   await expect(page).toHaveTitle(/\S/)
   // A title streams in just after a client-side navigation: check the page once it has settled.
   await expect(page).not.toHaveTitle('')
+  // So does an order's heading, a moment after what it is about when the machine is busy.
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveCount(1)
   // @axe-core/playwright types its Page against an older Playwright; the object is the same.
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])

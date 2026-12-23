@@ -414,11 +414,15 @@ test('a story naming a product that is no longer in the catalogue: said beside i
     await signIn(page, 'manager', `/admin/site/journal/${story!.id}`)
     const products = page.getByRole('group', { name: 'Shop the story' })
     const gone = products.getByRole('listitem').filter({ hasText: 'The khadi kurta' })
-    await expect(gone).toContainText('This product is not in the catalogue, so customers do not see it here. Remove it, or choose one of your products.')
+    await expect(gone).toContainText('This product is not in the catalogue, so customers do not see it here. Remove it, or choose another product.')
     await expect(gone).not.toContainText(/Free|₹/)
     const linen = products.getByRole('listitem').filter({ hasText: 'The Linen Shirt' })
     await expect(linen).toContainText('₹')
     await expect(linen).not.toContainText('catalogue')
+    // Refused, the row says so once.
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(gone.getByRole('alert')).toHaveText('This product is not in the catalogue. Choose another product.')
+    await expect(gone).not.toContainText('customers do not see it here')
   } finally {
     await db`update journal_stories set draft = null where slug = 'caring-for-cotton-and-linen'`
   }

@@ -307,12 +307,10 @@ const ONE_OF_THESE: readonly (readonly CareSymbolKey[])[] = [
  */
 export function careContradictions(symbols: readonly CareSymbolKey[]): string[] {
   const label = (key: CareSymbolKey) => CARE_SYMBOLS.find((c) => c.symbol === key)!.label
-  return ONE_OF_THESE.flatMap((group, index) => {
-    const chosen = group.filter((key) => symbols.includes(key))
-    // Several ways to wash have their own line already, the first.
-    if (chosen.length < 2 || (index === ONE_OF_THESE.length - 1 && !chosen.includes('dry-clean'))) return []
-    return [`${listed(chosen.map(label), 'and')} contradict each other. Please keep one of them.`]
-  })
+  const chosen = ONE_OF_THESE.map((group) => group.filter((key) => symbols.includes(key))).filter((keys) => keys.length > 1)
+  // Symbols all named in another line need none of their own: two ways to wash beside "Dry clean only", for example.
+  const named = (keys: CareSymbolKey[], index: number) => chosen.some((other, at) => at !== index && keys.every((key) => other.includes(key)) && (other.length > keys.length || at < index))
+  return chosen.filter((keys, index) => !named(keys, index)).map((keys) => `${listed(keys.map(label), 'and')} contradict each other. Please keep one of them.`)
 }
 
 /** The badges suggested for a product's card; staff may write their own, up to 16 letters. */

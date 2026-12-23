@@ -37,8 +37,15 @@ export function madeInLabel(country: string): string {
  * anything else the owner adds is a garment.
  */
 export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): string {
-  if (/(^|-)t-shirts?\b/.test(categorySlug)) return 'T-shirt'
+  if (/(^|-)t-?shirts?\b/.test(categorySlug)) return 'T-shirt'
   return sizeSystem === 'shirt' || /shirt/.test(categorySlug) ? 'Shirt' : 'Garment'
+}
+
+/** Whether a category's name bears out what customers read each item is while nobody has entered it: "Linen shirts" for Shirt and "T-shirts" for T-shirt, but not "Sweatshirts" or "Overshirts" for Shirt. */
+export function nameSaysType(name: string, type: string): boolean {
+  const tShirts = /\bt[ -]?shirts?\b/gi
+  if (type === 'T-shirt') return name.search(tShirts) >= 0
+  return type === 'Shirt' && /\bshirts?\b/i.test(name.replace(tShirts, ''))
 }
 
 /** What one item is called, for the size guide, delivery and Product details: the product's own word, else its category's, else what the category and the sizes say (`garmentWord`). */

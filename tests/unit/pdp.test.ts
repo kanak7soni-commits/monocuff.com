@@ -18,6 +18,7 @@ import {
   isShirt,
   itemWord,
   makerRows,
+  nameSaysType,
   netQuantity,
   sizesDeclaration,
   productCrumbs,
@@ -62,8 +63,19 @@ describe('garmentWord', () => {
     // A T-shirt is not called a shirt (STITCHFORD.md §4.6); a shirt whose name ends in t still is one.
     expect(garmentWord('t-shirts', 'shirt')).toBe('T-shirt')
     expect(garmentWord('striped-t-shirts', 'shirt')).toBe('T-shirt')
+    expect(garmentWord('tshirts', 'shirt')).toBe('T-shirt')
     expect(garmentWord('print-shirts', 'shirt')).toBe('Shirt')
     expect(garmentWord('accessories', 'one-size')).toBe('Garment')
+  })
+})
+
+describe('nameSaysType', () => {
+  it('trusts a category’s name only where it names what customers read', () => {
+    for (const name of ['Shirts', 'Linen shirts', 'Cuban collar shirts', 'Shirts for work', 'Polo shirts', 'Print shirts', 'Kurta-shirts', 'Shirts and T-shirts']) expect(nameSaysType(name, 'Shirt'), name).toBe(true)
+    // A word of its own is needed for these: customers would read "Shirt".
+    for (const name of ['Sweatshirts', 'Overshirts', 'Trousers', 'T-shirts', 'T shirts', 'Tshirts']) expect(nameSaysType(name, 'Shirt'), name).toBe(false)
+    for (const name of ['T-shirts', 'T shirts', 'Tshirts', 'Striped T-shirts']) expect(nameSaysType(name, 'T-shirt'), name).toBe(true)
+    expect(nameSaysType('Accessories', 'Garment')).toBe(false)
   })
 })
 

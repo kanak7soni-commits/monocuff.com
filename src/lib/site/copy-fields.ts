@@ -323,7 +323,7 @@ export function menusFields(menus: MenusSettings): CopyField[] {
     ...list(menus.nav.men, 'nav.men'),
     ...menus.nav.men.flatMap(({ panel }, i): CopyField[] => {
       const path = `nav.men.${i}.panel`
-      if (panel?.kind === 'product') return [{ path: `${path}.slug`, text: panel.slug, kind: 'product' }]
+      if (panel?.kind === 'product') return [{ path: `${path}.slug`, text: panel.slug, kind: 'product', instead: 'the panel shows the first product in the category, or the newest product if the link is not to a category' }]
       if (panel?.kind !== 'photo') return []
       return [...photoFields(panel.photo, `${path}.photo`), { path: `${path}.text`, text: panel.text, kind: 'text' }, ...linkFields(panel.link, `${path}.link`)]
     }),

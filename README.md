@@ -77,7 +77,7 @@ The staff office ("Stitchford office") is at <http://localhost:3000/admin>. Staf
   | Menus, the footer and social media links | Site, Menus and footer |
   | Collections: introduction, picture, filters, order of the products, products picked by hand | Site, Collections |
   | Help, legal, About and campaign pages; journal stories | Site, Pages; Site, Journal |
-  | Page not found, the empty bag, the error page | Site, Standard wording |
+  | Page not found, the empty bag, the error page, the order confirmation, Track an order | Site, Standard wording |
   | Photographs used across the site | Site, Photographs |
   | Products, prices, sales with dates, photographs, sizes | Catalogue, Products |
   | Stock | Catalogue, Stock |

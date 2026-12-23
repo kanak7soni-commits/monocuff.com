@@ -240,7 +240,7 @@ describe('the stored home pages and collection words', () => {
   it('check the journal band’s stories against the journal, by name', () => {
     const home = { ...startingDocument('home.women'), journal: ['caring-for-cotton-and-linen', 'not-a-story'] }
     const report = checkCopy(homeFields(homeDocumentSchema.parse(home)), { facts: startingFacts, sitePaths: { paths: ['/journal/caring-for-cotton-and-linen'] } })
-    expect(report.problems.filter((p) => p.path.startsWith('journal'))).toEqual([{ path: 'journal.1', message: 'This story is not published. Choose a story from the list.' }])
+    expect(report.problems.filter((p) => p.path.startsWith('journal'))).toEqual([{ path: 'journal.1', message: 'This story is not in the journal. Choose another story.' }])
   })
 })
 
@@ -298,7 +298,7 @@ describe('the sections below the first screen', () => {
     const products = new Set(['the-linen-shirt', 'the-oxford-shirt'])
     const problems = problemsByField(checkCopy(homeFields(home).filter((f) => f.path.startsWith('sections.')), { facts: startingFacts, sitePaths, productSlugs: products }))
     expect(Object.keys(problems).sort()).toEqual(['sections.0.photo.src', 'sections.0.secondary.href', 'sections.0.text', 'sections.1.products.2', 'sections.2.category'])
-    expect(problems['sections.2.category']).toBe('This category has been removed. Choose another category.')
+    expect(problems['sections.2.category']).toBe('This category is not in the catalogue. Choose another category.')
   })
 
   it('leaves what is hidden out of the check until it is shown again', () => {

@@ -815,9 +815,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **A category sets what its new products start with** (HSN code, GST, size chart, fabric, country of
   origin, care) and what one item is called; a product may have a word of its own.
 - **Composition** is the declared fibre content, and the care label on the product page takes its fibres
-  from it alone. Fabric details, when filled in, is what customers read in Fabric & care: percentages in
-  it that do not agree with Composition are not saved, and without percentages it stands below
-  Composition.
+  from it alone. Fabric details, when filled in, is what customers read in Fabric & care: fibres in it
+  that do not agree with Composition are not saved, and without any it stands below Composition.
 - **Duplicate** makes a draft with a new name, address and style code and no stock. **Delete** is only
   for a product never published or ordered; anything else is archived, and stays on its orders.
 - **Photographs** belong to the only colour a product has. When a second is added, those without a

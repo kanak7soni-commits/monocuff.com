@@ -300,7 +300,7 @@ test.describe('what the product page says', () => {
       await axe(page)
       await form.getByRole('button', { name: 'Save changes' }).click()
       await expect(page).toHaveURL(`/admin/products/${slug}`)
-      await expect(page.getByRole('main')).toContainText('Badge, You may also like, more details and whether it can be returned')
+      await expect(page.getByRole('main')).toContainText('Badge, whether it can be returned, more details and You may also like')
 
       await shopShows(page, `/products/${slug}`, 'This item cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered.')
       const details = page.getByRole('main').getByRole('button', { name: 'Product details' }).or(page.locator('summary', { hasText: 'Product details' })).first()
@@ -377,9 +377,8 @@ test.describe('the care instructions', () => {
       while (await ticked.count()) await tick(ticked.first(), false)
       for (const label of LABELS) await tick(care.getByRole('checkbox', { name: label, exact: true }))
       await expect(ticked).toHaveCount(LABELS.length)
-      // Two that cannot both be true are named, and do not stop the save.
-      await expect(care.getByText('Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.')).toBeVisible()
-      await expect(care.getByText('Dry clean only, Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.')).toBeVisible()
+      // Those that cannot all be true are named, once, and do not stop the save.
+      await expect(care.getByText('contradict each other')).toHaveText('Dry clean only, Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.')
       await care.getByRole('textbox', { name: 'Instruction for Dry flat' }).fill('Dry flat, away from direct sun')
       await form.getByRole('button', { name: 'Save changes' }).click()
       await expect(page).toHaveURL(`/admin/products/${slug}`)

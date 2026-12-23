@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { menusLeading } from '@/lib/site/catalogue'
+import { checkCopy } from '@/lib/site/copy-checks'
+import { menusFields } from '@/lib/site/copy-fields'
+import { startingFacts } from '@/lib/site/facts'
 import { footerWithLink, linksOn, menusOnShop } from '@/lib/site/menus'
 import { menusSettingsSchema, navItemSchema, type MenusSettings } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -68,6 +71,18 @@ describe('the menu’s panels', () => {
     expect(problems(withPanel({ kind: 'product', slug: '' }))).toEqual({ 'nav.men.0.panel.slug': 'Choose a product from the list.' })
     const empty = problems(withPanel({ kind: 'photo', photo: { src: '', alt: '' }, text: '', link: { label: '', href: '' } }))
     expect(empty).toMatchObject({ 'nav.men.0.panel.photo.src': 'Choose a photograph from the library.', 'nav.men.0.panel.text': expect.any(String), 'nav.men.0.panel.link.href': expect.any(String) })
+  })
+
+  it('say what they show while the product chosen for them is not in the shop', () => {
+    const menus = menusSettingsSchema.parse(withPanel({ kind: 'product', slug: 'the-linen-shirt' }))
+    const notes = (context: Partial<Parameters<typeof checkCopy>[1]>) =>
+      checkCopy(menusFields(menus), { facts: startingFacts, ...context }).notes.filter((note) => note.path === 'nav.men.0.panel.slug').map((note) => note.message)
+    expect(notes({ offShop: new Map([['the-linen-shirt', 'The Linen Shirt']]) })).toEqual([
+      'The Linen Shirt is not in the shop. Until it is published, the panel shows the first product in the category, or the newest product if the link is not to a category.',
+    ])
+    expect(notes({ sitePaths: { paths: [], missing: new Set(['/products/the-linen-shirt']) } })).toEqual([
+      'The linen shirt is not in the catalogue, so the panel shows the first product in the category, or the newest product if the link is not to a category. Choose another product.',
+    ])
   })
 
   it('lose the link under a photograph while the category it leads to is hidden', () => {

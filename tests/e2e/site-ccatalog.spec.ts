@@ -251,8 +251,13 @@ test('a category of another kind of clothing: what one item is called is asked w
     await add('Waistcoats', '')
     await expect(point.getByRole('heading')).toHaveText('Product type: missing')
     await expect(point).toContainText('Customers see “Shirt” in Product details, the size guide and delivery information. Enter another product type if these are not shirts.')
-    await point.getByRole('link', { name: 'Edit the product type' }).click()
-    await expect(field).toBeInViewport()
+    // As often as it is pressed: the second time the address already names the field.
+    for (let press = 0; press < 2; press++) {
+      await point.getByRole('link', { name: 'Edit the product type' }).click()
+      await expect(field).toBeInViewport()
+      await page.getByRole('heading', { level: 1 }).scrollIntoViewIfNeeded()
+      await expect(field).not.toBeInViewport()
+    }
     await field.fill('Waistcoat')
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(toast(page, /^Waistcoats saved\./)).toBeVisible()
