@@ -774,6 +774,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   when stock is read, and from the Overview. The first money to arrive while an order waits pays for it,
   whichever attempt brings it; what arrives after that is marked for a refund. Paid for in another tab,
   an order opens from every payment page left open, and one given up names the order placed since.
+- **A lost answer.** When the connection fails as an order is placed, the same button opens that order, and
+  the empty bag names it for an hour.
 - **Limits.** An hour takes at most 10 orders from one customer, 10 for one mobile number and 100 from one
   network (`ORDERS_AN_HOUR`, src/server/orders.ts): stock is held, and messages are sent, as soon as an
   order is placed.
