@@ -28,6 +28,7 @@ import {
   sizeSystemOptions,
   type ChartSizeNames,
 } from '@/lib/admin-products'
+import { compositionProblem } from '@/lib/composition'
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
@@ -1060,6 +1061,9 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
     if (!product) return refused(NOT_FOUND)
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
+    // Details saved before the two were compared are corrected first, not copied.
+    const composition = compositionProblem(product.details)
+    if (composition) return refused(`${product.name} cannot be copied yet. ${composition}`)
     const { first, next } = await newPlace(tx)
     const styleCode = input.styleCode || (await freeStyleCode(tx, input.name, next))
     const { fabricLine, side, categoryId, fabricId, gstRule, hsn, sizeSystem, summary, searchWords, details } = product

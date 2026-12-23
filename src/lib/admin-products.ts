@@ -9,6 +9,7 @@
 import { z } from 'zod'
 import type { CareInstruction, NewProductDefaults } from '@/server/db/schema'
 import { COLOUR_FAMILY_NAMES } from './colours'
+import { compositionProblem } from './composition'
 import type { GstRule } from './gst'
 import { withoutSeparators, type Paise } from './money'
 import { garmentWord } from './product-page'
@@ -508,6 +509,9 @@ export const productDetailsSchema = z
   })
   .superRefine((value, ctx) => {
     if (gstRateMissing(value)) ctx.addIssue({ code: 'custom', path: ['gstRate'], message: GST_RATE })
+    // The composition is a declared fact: Fabric details, which customers read in its place, never gives another.
+    const composition = compositionProblem(value)
+    if (composition) ctx.addIssue({ code: 'custom', path: ['outer'], message: composition })
     if (value.modelSize && value.modelHeight === undefined) {
       ctx.addIssue({ code: 'custom', path: ['modelHeight'], message: 'Enter the model’s height, or clear the size.' })
     }

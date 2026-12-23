@@ -6,6 +6,7 @@
  */
 
 import type { CareInstruction, ProductDetails } from '@/server/db/schema'
+import { fibreParts, fibresLine } from './composition'
 import { hourLabel } from './dates'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
@@ -83,9 +84,12 @@ export function careSummary(care: readonly CareInstruction[]): string | null {
   return (dry ?? care.find((c) => c.symbol === 'hand-wash') ?? care[0])?.label ?? null
 }
 
-/** The fibre lines on the satin care label: "100% cotton", and a lining's as "Lining 100% cotton". */
-export function careLabelLines(details: { outer?: string; composition: string; lining?: string }): string[] {
-  const outer = (details.outer ?? details.composition.replace(/^Outer:\s*/i, '')).split(/[,.]/)[0]?.trim()
+/**
+ * The fibre lines on the satin care label: every fibre Composition declares ("55% linen, 45% cotton";
+ * its first words when it gives no percentages), and a lining's as "Lining 100% cotton".
+ */
+export function careLabelLines(details: { composition: string; lining?: string }): string[] {
+  const outer = fibresLine(fibreParts(details.composition)) || details.composition.replace(/^Outer:\s*/i, '').split(/[,.]/)[0]?.trim()
   const lines = outer ? [outer] : []
   if (details.lining && /^\d/.test(details.lining)) lines.push(`Lining ${details.lining}`)
   return lines

@@ -280,6 +280,12 @@ describe('a product’s own badge, facts, maker, pack and sharing', () => {
     expect(parse({ piecesInPack: '3' }).data?.piecesInPack).toBe(3)
   })
 
+  it('refuses a Fabric details that gives another composition, beside it', () => {
+    expect(problem({ composition: '98% cotton, 2% elastane', outer: '100% cotton Oxford, woven in Ahmedabad' })).toEqual([['outer', 'Fabric details says 100% cotton Oxford, but Composition says 98% cotton, 2% elastane. Please correct one of them.']])
+    expect(problem({ composition: '100% cotton', outer: '100% cotton Oxford, woven in Ahmedabad' })).toBeUndefined()
+    expect(problem({ composition: '98% cotton, 2% elastane', outer: 'Woven in Ahmedabad' })).toBeUndefined()
+  })
+
   it('reads the facts and the chosen products from the form in their order', () => {
     const data = new FormData()
     for (const [name, value] of [['facts.0.label', 'Collar'], ['facts.0.text', 'Spread'], ['alsoLike', 'the-linen-shirt'], ['alsoLike', 'the-oxford-shirt'], ['returns', 'none']]) data.append(name!, value!)
