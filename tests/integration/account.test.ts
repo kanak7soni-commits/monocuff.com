@@ -113,6 +113,64 @@ describe('account details', () => {
     expect(await theirs()).toMatchObject({ consentAt, unsubscribedAt: null })
   })
 
+  describe('the newsletter', () => {
+    const [MAY, JUNE] = [new Date('2026-05-04T09:00:00Z'), new Date('2026-06-04T09:00:00Z')]
+    const onList = async (email: string) => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)))[0]
+    /** A signed-in customer with this email address, only typed unless `confirmed`; answers when their account joined the newsletter. */
+    async function customer(mobile: string, email: string, confirmed = false) {
+      const [user] = await db.insert(users).values({ mobile, email, name: 'Vikram Shah', emailVerifiedAt: confirmed ? MAY : null }).returning()
+      jar.clear()
+      await signInAs(user!.id)
+      return async () => (await db.select().from(users).where(eq(users.id, user!.id)))[0]!.marketingEmailConsentAt
+    }
+
+    it('keeps the day it was joined when other details are saved, on the list as in the account', async () => {
+      const email = 'vikram.shah@example.in'
+      const joined = await customer('+919833010001', email)
+      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
+      expect(await updateDetails({ name: 'Vikram R. Shah', email }, JUNE)).toMatchObject({ ok: true, details: { newsletter: true } })
+      expect(await onList(email)).toMatchObject({ source: 'account', consentAt: MAY, unsubscribedAt: null })
+      expect(await joined()).toEqual(MAY)
+      // Joined in the footer: the account takes over the date on the list.
+      const footer = 'leela.shah@example.in'
+      await db.insert(newsletterSubscribers).values({ email: footer, source: 'footer', consentAt: MAY })
+      const joinedToo = await customer('+919833010002', footer, true)
+      expect(await updateDetails({ name: 'Leela R. Shah' }, JUNE)).toMatchObject({ ok: true, details: { newsletter: true } })
+      expect(await onList(footer)).toMatchObject({ source: 'footer', consentAt: MAY })
+      expect(await joinedToo()).toEqual(MAY)
+    })
+
+    it('takes back an address that has unsubscribed only from the customer who signs in with it', async () => {
+      const email = 'farah.khan@example.in'
+      await db.insert(newsletterSubscribers).values({ email, source: 'footer', consentAt: MAY, unsubscribedAt: JUNE })
+      const typed = await customer('+919833010003', email)
+      expect(await updateDetails({ name: 'Farah Khan', newsletter: true })).toEqual({
+        ok: false,
+        message: 'This email address has been unsubscribed from our newsletter. To subscribe again, please sign in with this email address.',
+      })
+      expect(await getAccountDetails()).toMatchObject({ name: 'Vikram Shah', newsletter: false })
+      expect(await onList(email)).toMatchObject({ source: 'footer', consentAt: MAY, unsubscribedAt: JUNE })
+      expect(await typed()).toBeNull()
+
+      const confirmed = await customer('+919833010004', email, true)
+      const now = new Date()
+      expect(await updateDetails({ newsletter: true }, now)).toMatchObject({ ok: true, details: { newsletter: true } })
+      expect(await onList(email)).toMatchObject({ source: 'account', consentAt: now, unsubscribedAt: null })
+      expect(await confirmed()).toEqual(now)
+    })
+
+    it('stays off when a subscriber changes to an address that has unsubscribed', async () => {
+      const [before, after] = ['imran.shah@example.in', 'imran.ali.shah@example.in']
+      await db.insert(newsletterSubscribers).values({ email: after, source: 'checkout', consentAt: MAY, unsubscribedAt: MAY })
+      const joined = await customer('+919833010005', before)
+      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
+      expect(await updateDetails({ email: after }, JUNE)).toMatchObject({ ok: true, details: { email: after, newsletter: false } })
+      expect(await onList(before)).toMatchObject({ unsubscribedAt: JUNE })
+      expect(await onList(after)).toMatchObject({ source: 'checkout', unsubscribedAt: MAY })
+      expect(await joined()).toBeNull()
+    })
+  })
+
   it('explains what is wrong instead of saving', async () => {
     await signIn(ANANYA)
     const short = await updateDetails({ name: 'A' })

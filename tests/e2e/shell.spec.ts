@@ -352,7 +352,9 @@ test.describe('footer', () => {
 
     await field.fill(`shell-${Date.now()}@example.in`)
     await footer.getByRole('button', { name: 'Subscribe' }).click()
-    await expect(footer.getByRole('status')).toHaveText('Thank you for subscribing. We will email you about new arrivals, collections and offers.')
+    const thanks = 'Thank you for subscribing. We will email you about new arrivals, collections and offers. If you have unsubscribed before, please subscribe again in your account.'
+    await expect(footer.getByRole('status')).toHaveText(thanks)
+    await expect(footer.getByRole('status').getByRole('link', { name: 'your account' })).toHaveAttribute('href', '/account/details')
     await expect(field).toHaveValue('')
     await expect(footer.getByText('GSTIN 27ABCDE1234F1Z5', { exact: false })).toBeVisible()
     await expect(footer.getByRole('link', { name: 'grievance@stitchford.com' })).toHaveAttribute('href', 'mailto:grievance@stitchford.com')

@@ -94,8 +94,8 @@ export function TitleBlock({ title, next }: { title: string; next: string }) {
 }
 
 async function SignedInAs({ next }: { next: string }) {
-  const user = await requireAccount(next)
-  return <p className={styles.signedIn}>Signed in as {user.email ?? user.mobileShown}</p>
+  const { signsInWith } = await requireAccount(next)
+  return signsInWith ? <p className={styles.signedIn}>Signed in as {signsInWith}</p> : null
 }
 
 /** "Hello, Ananya" with "Signed in as …", for Orders & returns. */
@@ -115,11 +115,11 @@ export function Greeting({ next }: { next: string }) {
 }
 
 async function GreetingText({ next }: { next: string }) {
-  const user = await requireAccount(next)
+  const { firstName } = await requireAccount(next)
   return (
     <>
-      <h1 className={styles.title}>{user.firstName ? `Hello, ${user.firstName}` : 'Your account'}</h1>
-      <p className={styles.signedIn}>Signed in as {user.email ?? user.mobileShown}</p>
+      <h1 className={styles.title}>{firstName ? `Hello, ${firstName}` : 'Your account'}</h1>
+      <SignedInAs next={next} />
     </>
   )
 }

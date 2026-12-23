@@ -122,6 +122,21 @@ describe('accounts not used for years', () => {
     await db.delete(users).where(inArray(users.id, [byMobile.id, byEmail.id, typed.id]))
   })
 
+  it('are told again when the message has been deleted with the other old ones', async () => {
+    const old = await account(5)
+    expect(await closeUnusedAccounts()).toEqual({ noticed: 1, closed: 0 })
+    // Never sent, as no email service was connected: two years later the message goes (src/server/old-data.ts).
+    await db.delete(outbox).where(eq(outbox.recipient, old.email))
+    const noticedAgo = (time: string) => db.update(users).set({ closingNoticeAt: sql`now() - ${time}::interval` }).where(eq(users.id, old.id))
+    await noticedAgo('23 months')
+    expect(await closeUnusedAccounts()).toEqual({ noticed: 0, closed: 0 })
+    await noticedAgo('25 months')
+    expect(await closeUnusedAccounts()).toEqual({ noticed: 1, closed: 0 })
+    expect(await sent(old.email, 'account-closing')).toHaveLength(1)
+    await markSent(old.email, 49)
+    expect((await closeUnusedAccounts()).closed).toBe(1)
+  })
+
   it('are kept when used again, or while an order is open', async () => {
     const back = await account(4)
     const waiting = await account(4)

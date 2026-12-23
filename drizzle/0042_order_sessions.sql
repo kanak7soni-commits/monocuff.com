@@ -1,0 +1,1 @@
+CREATE INDEX "orders_session_idx" ON "orders" USING btree ("session_id") WHERE "orders"."session_id" is not null;

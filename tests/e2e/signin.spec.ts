@@ -11,7 +11,7 @@ import { expectNoOverflow, expectProfessionalCopy, forgetSignInCodeLimits, lates
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 
-// The whole run signs in from one address; each test starts clear of the hourly limits for it.
+// The whole run signs in from one address; each test starts clear of the limits on sending codes.
 test.beforeEach(forgetSignInCodeLimits)
 
 test.afterAll(async () => {
@@ -199,9 +199,9 @@ test.describe('the sign-in page', () => {
     const resend = page.getByRole('button', { name: 'Resend code', exact: true })
     await expect(resend).toBeEnabled()
 
-    // The server's own 30 seconds have not passed in real time; age the first code instead.
+    // The server's own 30 seconds have not passed in real time.
     const first = await latestCode(mobile.e164)
-    await db`update otp_challenges set created_at = created_at - interval '1 minute' where mobile = ${mobile.e164}`
+    await forgetSignInCodeLimits()
     await resend.click()
     await expect(page.getByRole('main').getByRole('status').filter({ hasText: `We have sent a new code to ${mobile.shown}.` })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Resend code in 0:(30|29)$/ })).toBeDisabled()
@@ -264,6 +264,34 @@ test.describe('the sign-in page', () => {
     await expect(main.getByRole('status').filter({ hasText: 'Your details have been saved.' })).toBeVisible()
     await expectProfessionalCopy(page)
     await expectNoOverflow(page, 'Account details, signed in by email')
+  })
+
+  test('a code asked for in another browser neither works here nor stops this one', async ({ page, browser }) => {
+    const mobile = freshMobile()
+    const stranger = await browser.newContext()
+    const theirs = await stranger.newPage()
+    await theirs.goto('/sign-in')
+    await sendCode(theirs, mobile)
+    await expect(theirs.getByLabel('6-digit code')).toBeFocused()
+    const first = await latestCode(mobile.e164)
+
+    await page.goto('/sign-in?next=/men')
+    await sendCode(page, mobile)
+    await expect(page.getByLabel('6-digit code')).toBeFocused()
+    let own = first
+    await expect.poll(async () => (own = await latestCode(mobile.e164))).not.toBe(first)
+    await page.getByLabel('6-digit code').fill(first)
+    await page.getByRole('button', { name: 'Verify and sign in' }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect code. 4 attempts remaining.')
+    await page.getByLabel('6-digit code').fill(own)
+    await page.getByRole('button', { name: 'Verify and sign in' }).click()
+    await expect(page).toHaveURL(/\/men$/)
+
+    // Its owner has signed in: the code sent before is used up with the rest.
+    await theirs.getByLabel('6-digit code').fill(first)
+    await theirs.getByRole('button', { name: 'Verify and sign in' }).click()
+    await expect(theirs.getByRole('main').getByRole('alert')).toHaveText('This code has expired. Please request a new code.')
+    await stranger.close()
   })
 
   test('the two ways to receive a code lead to each other, from either step', async ({ page }) => {

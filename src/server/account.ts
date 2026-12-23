@@ -16,6 +16,7 @@ import { normaliseMobile } from './auth'
 import { guestOrdersOf } from './customer-data'
 import { db } from './db/client'
 import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
+import { leaveNewsletter, subscribe } from './newsletter'
 import { lookupPinCode } from './pincode'
 import { reaches } from './senders'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
@@ -34,6 +35,10 @@ import { normaliseOrderNumber, NUMBER_PROBLEM, searchLimit } from './track'
 type Failure = { ok: false; message: string; fieldErrors?: Record<string, string> }
 
 const NOT_SIGNED_IN = { ok: false, message: 'Please sign in again to make changes to your account.' } as const satisfies Failure
+const HAS_UNSUBSCRIBED = {
+  ok: false,
+  message: 'This email address has been unsubscribed from our newsletter. To subscribe again, please sign in with this email address.',
+} as const satisfies Failure
 
 function fieldErrorsOf(issues: readonly { path: readonly PropertyKey[]; message: string }[]): Record<string, string> {
   const out: Record<string, string> = {}
@@ -134,11 +139,18 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
     return { ok: false, message: 'Please add your email address to receive our newsletter.', fieldErrors: { email: 'Enter an email address to receive our newsletter.' } }
   }
 
-  const updated = await db.transaction(async (tx) => {
+  const saved = await db.transaction(async (tx): Promise<{ ok: true; user: typeof users.$inferSelect } | Failure> => {
     // Read again under a lock: staff may have changed them in this very moment, which stays, and signs the customer out when they sign in with it.
     const [kept] = await tx.select().from(users).where(eq(users.id, user.id)).for('update')
-    if (!kept || kept.mobile !== user.mobile || (kept.emailVerifiedAt && kept.email !== user.email)) return undefined
+    if (!kept || kept.mobile !== user.mobile || (kept.emailVerifiedAt && kept.email !== user.email)) return NOT_SIGNED_IN
     const address = input.email === undefined ? kept.email : email
+
+    // The newsletter list is kept by email address: a new address joins it as the old one leaves.
+    const theirs = input.newsletter === true && Boolean(kept.emailVerifiedAt)
+    const joined = newsletter && email ? await subscribe(tx, email, 'account', { theirs, now }) : null
+    if (input.newsletter && !joined) return HAS_UNSUBSCRIBED
+    if (user.email && wasSubscribed && (!newsletter || email !== user.email)) await leaveNewsletter(tx, user.email, now)
+
     const [row] = await tx
       .update(users)
       .set({
@@ -147,24 +159,13 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
         formerContacts: formerContactsAfter(kept, { mobile: kept.mobile, email: address }, now),
         marketingWhatsappConsentAt:
           input.whatsappUpdates === undefined ? user.marketingWhatsappConsentAt : input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
-        marketingEmailConsentAt: newsletter ? (wasSubscribed && email === user.email ? (user.marketingEmailConsentAt ?? now) : now) : null,
+        marketingEmailConsentAt: joined,
       })
       .where(eq(users.id, user.id))
       .returning()
-
-    // The newsletter list is kept by email address: unsubscribe the old address when it changes.
-    if (user.email && (!newsletter || email !== user.email) && wasSubscribed) {
-      await tx.update(newsletterSubscribers).set({ unsubscribedAt: now }).where(eq(newsletterSubscribers.email, user.email))
-    }
-    if (newsletter && email) {
-      await tx
-        .insert(newsletterSubscribers)
-        .values({ email, source: 'account', consentAt: now })
-        .onConflictDoUpdate({ target: newsletterSubscribers.email, set: { unsubscribedAt: null, consentAt: now } })
-    }
-    return row
+    return { ok: true, user: row! }
   })
-  return updated ? { ok: true, details: await detailsOf(updated) } : NOT_SIGNED_IN
+  return saved.ok ? { ok: true, details: await detailsOf(saved.user) } : saved
 }
 
 /* ───────────────────────── Saved addresses ───────────────────────── */

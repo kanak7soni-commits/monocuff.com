@@ -7,7 +7,7 @@ import { auditSubjectHref } from '@/lib/admin-staff'
 import { documentDefinition, isDocumentKey } from '@/lib/site/documents'
 import { formatMobile } from '../auth'
 import { db } from '../db/client'
-import { categories, collections, discounts, fabrics, media, orders, productColours, products, reviews, staff, users, variants } from '../db/schema'
+import { categories, collections, complaints, discounts, fabrics, media, orders, productColours, products, reviews, staff, users, variants } from '../db/schema'
 import { readStandingCollections } from '../listing-paths'
 import { pageRows, storyRows } from '../site/rows'
 import type { AuditEntry } from './audit'
@@ -48,7 +48,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
   const staffIds = ids('staff').filter((id) => uuid.test(id))
   const accountIds = ids('customer').filter((id) => uuid.test(id))
   const guests = ids('customer').filter((id) => /^91\d{10}$/.test(id)).map((id) => `+${id}`)
-  const [productRows, variantRows, staffRows, accountRows, guestRows, pages, stories, mediaRows, categoryRows, collectionRows, fabricRows, discountRows, reviewRows] = await Promise.all([
+  const [productRows, variantRows, staffRows, accountRows, guestRows, pages, stories, mediaRows, categoryRows, collectionRows, fabricRows, discountRows, reviewRows, complaintRows] = await Promise.all([
     read(slugs, () => db.select({ slug: products.slug, name: products.name }).from(products).where(inArray(products.slug, slugs))),
     read(variantIds, () =>
       db
@@ -76,6 +76,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
     read(ids('fabric'), () => db.select({ id: fabrics.id, slug: fabrics.slug, name: fabrics.name }).from(fabrics).where(inArray(fabrics.slug, ids('fabric')))),
     read(numbers('discount'), () => db.select({ id: discounts.id }).from(discounts).where(inArray(discounts.id, numbers('discount')))),
     read(numbers('review'), () => db.select({ id: reviews.id }).from(reviews).where(inArray(reviews.id, numbers('review')))),
+    read(ids('complaint'), () => db.select({ number: complaints.number }).from(complaints).where(inArray(complaints.number, ids('complaint')))),
   ])
   const facts = pages.length || stories.length ? await currentFacts() : null
 
@@ -102,7 +103,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
       case 'return':
         return entityId === 'list' ? { name: 'Returns', href: '/admin/returns' } : named(`Return ${entityId}`)
       case 'complaint':
-        return named(`Complaint ${entityId}`, `/admin/complaints/${id}`)
+        return named(`Complaint ${entityId}`, complaintRows.some((c) => c.number === entityId) ? `/admin/complaints/${id}` : null)
       case 'message':
         return typeof detail.template === 'string' ? { name: templateLabel(detail.template), href: null } : null
       case 'product':

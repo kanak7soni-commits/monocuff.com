@@ -403,6 +403,13 @@ describe('checkout’s optional parts', () => {
     expect(await placeOrder(checkout({ email: 'a.relative@example.in', newsletter: true }))).toMatchObject({ ok: true })
     expect(await getAccountDetails()).toMatchObject({ email: 'joins.at.checkout@example.in', newsletter: false })
     expect(await db.select({ left: newsletterSubscribers.unsubscribedAt }).from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'a.relative@example.in'))).toEqual([{ left: null }])
+    // Ticked again beside an order that goes to the address, it is joined again, from the same moment on the list as in the account.
+    await bagOf()
+    expect(await placeOrder(checkout({ email: 'joins.at.checkout@example.in', newsletter: true }))).toMatchObject({ ok: true })
+    expect(await getAccountDetails()).toMatchObject({ newsletter: true })
+    const [list] = await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'joins.at.checkout@example.in'))
+    const [account] = await db.select().from(users).where(eq(users.id, customer!.id))
+    expect(account!.marketingEmailConsentAt).toEqual(list!.consentAt)
   })
 
   it('keep delivery instructions with the order only while they are offered', async () => {

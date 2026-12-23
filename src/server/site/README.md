@@ -712,6 +712,9 @@ Besides store.ts, these are fixed in code on purpose:
   (scripts/brand/icons.mjs): the drawing shows until the owner uploads a logo, while the wordmark in Settings, Store details is the
   word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old
   drawing in the header. A new drawing, mark or share image means editing those files.
+- **How long personal data is kept** (src/lib/retention.ts): the scheduled job deletes by it
+  (src/server/old-data.ts), and the starting privacy policy's words are made from it. The page can be edited in
+  the office, and the job does not read it: change a period in both.
 - **The fixed pages** (`FIXED_PAGES`): /about and /credits, /legal/terms, /legal/privacy,
   /help/delivery, /help/returns, /help/contact and /help/size-guide. Checkout, sign in, the bag,
   product pages and other screens link to them by address, so they can be edited but never
@@ -1056,7 +1059,7 @@ the tags and path lists):
 | `addFabric`, `updateFabric(…, version)`, `moveFabric`, `removeFabric(…, version)` | content.edit | `fabricSchema` (name, origin, weight, description, used for, swatch with its description, wording for one side) and the copy checks; the address checked (`fabricAddressProblem`); removal refused while a product is made in it (naming them) or a page links to it; expires `catalog` and the proxy's `editorial`. A change of its name, origin or weight answers with `productsToCheck`, as products state their own fabric line and fabric details |
 | `photographUsage()` (usage.ts) | | Counts each fabric's swatch ("Oxford cotton (fabric swatch)"), so the library says where and refuses to remove it |
 | `listSubscribers(filter)`, `subscriberCounts()`, `exportSubscribers(filter)` | newsletter.manage (the screen and route check) | Search by part of the address and by the day they signed up (India), who receives it, who left, everyone; counts (receive it, last 30 days, left) |
-| `addSubscriber(actor, input)`, `recordLeavers(actor, text)` | newsletter.manage | Adds a person with how they agreed (`CONSENT_WAYS`); marks one address, or a pasted list, as unsubscribed and keeps the date. A subscriber leaves by the signed link in the download too (`/unsubscribe/<link>`, src/server/newsletter.ts): one button, no sign-in; joining again clears the date |
+| `addSubscriber(actor, input)`, `recordLeavers(actor, text)` | newsletter.manage | Adds a person with how they agreed (`CONSENT_WAYS`); marks one address, or a pasted list, as unsubscribed and keeps the date. A subscriber leaves by the signed link in the download too (`/unsubscribe/<link>`, src/server/newsletter.ts): one button, no sign-in. Joining again clears the date, and only its owner can ask for that: at checkout, in an account that signs in with the address, or through Add a subscriber (`subscribe`, `theirs`); the footer's form and an account where the address was only typed leave it unsubscribed |
 | `removeSubscriber(actor, email)` | newsletter.manage | Deletes the address, audited masked ("pr•••@example.in") |
 
 **Actions** (each checks the permission, then the function checks again; results are `SiteResult`

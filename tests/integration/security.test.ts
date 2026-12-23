@@ -239,17 +239,26 @@ describe('limits on what can be tried again and again', () => {
     expect(refused && !refused.ok && refused.retryInSeconds).toBeGreaterThan(0)
   })
 
-  it('sends one sign-in code when the same number asks many times at once', async () => {
+  it('sends one browser one sign-in code when it asks many times at once, and one network six', async () => {
     const mobile = '98450 11223'
-    const results = await Promise.all(Array.from({ length: 6 }, () => asBrowser(newBrowser(), () => sendCode(mobile))))
+    const sent = async () => {
+      const [codes] = await db.select({ n: count() }).from(otpChallenges).where(eq(otpChallenges.mobile, '+919845011223'))
+      const [texts] = await db.select({ n: count() }).from(outbox).where(and(eq(outbox.recipient, '+919845011223'), eq(outbox.template, 'sign-in-code')))
+      expect(texts!.n).toBe(codes!.n)
+      return codes!.n
+    }
+    const network = { 'x-real-ip': '203.0.113.77' }
+    const browser = newBrowser(network)
+    await asBrowser(browser, () => requireViewer())
+    const results = await Promise.all(Array.from({ length: 6 }, () => asBrowser(browser, () => sendCode(mobile))))
     expect(results.filter((r) => r.ok)).toHaveLength(1)
     for (const refused of results.filter((r) => !r.ok)) {
       expect(refused).toMatchObject({ ok: false, message: expect.stringMatching(/^Please wait \d+ seconds? before requesting another code\.$/) })
     }
-    const [codes] = await db.select({ n: count() }).from(otpChallenges).where(eq(otpChallenges.mobile, '+919845011223'))
-    const [texts] = await db.select({ n: count() }).from(outbox).where(and(eq(outbox.recipient, '+919845011223'), eq(outbox.template, 'sign-in-code')))
-    expect(codes!.n).toBe(1)
-    expect(texts!.n).toBe(1)
+    expect(await sent()).toBe(1)
+    const others = await Promise.all(Array.from({ length: 9 }, () => asBrowser(newBrowser(network), () => sendCode(mobile))))
+    expect(others.filter((r) => r.ok)).toHaveLength(5)
+    expect(await sent()).toBe(6)
   })
 
   it('gives five guesses at a code, also when they are sent all at once', async () => {
@@ -257,7 +266,7 @@ describe('limits on what can be tried again and again', () => {
     const [text] = await db.select({ body: outbox.body }).from(outbox).where(eq(outbox.recipient, '+919845033445'))
     const right = text!.body.slice(0, 6)
     const wrong = right === '000000' ? '111111' : '000000'
-    const guesses = await Promise.all(Array.from({ length: 12 }, () => asBrowser(newBrowser(), () => verifyCode('98450 33445', wrong))))
+    const guesses = await Promise.all(Array.from({ length: 12 }, () => verifyCode('98450 33445', wrong)))
     expect(guesses.filter((g) => !g.ok && g.message.startsWith('Incorrect code.'))).toHaveLength(4)
     expect(guesses.filter((g) => !g.ok && g.message === 'Too many attempts. Please request a new code.')).toHaveLength(8)
     // Even the right code is refused then.

@@ -256,6 +256,23 @@ const LABELS: Record<string, string> = {
   'sides.turned_on': 'Shop section made visible',
 }
 
+/**
+ * Signing in, and data taken out of the office: entries of who had access, where nothing was changed. They
+ * are kept for as long as the privacy policy says (src/server/old-data.ts), and every other entry stays.
+ */
+export const ACCESS_ACTIONS = [
+  'staff.signed_in',
+  'staff.signed_out',
+  'order.exported',
+  'order.gst_exported',
+  'order.figures_exported',
+  'return.exported',
+  'customer.exported',
+  'customer.downloaded',
+  'subscriber.exported',
+  'history.exported',
+] as const
+
 export function auditLabel(action: string): string {
   const known = LABELS[action]
   if (known) return known

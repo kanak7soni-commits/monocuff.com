@@ -832,6 +832,8 @@ export const orders = pgTable(
     index('orders_placed_idx').on(t.placedAt).where(sql`${t.placedAt} is not null`),
     index('orders_discount_idx').on(t.discountId).where(sql`${t.discountId} is not null`),
     index('orders_replaces_idx').on(t.replacesOrderId).where(sql`${t.replacesOrderId} is not null`),
+    // A session that has ended is looked for here as it is deleted (./old-data.ts).
+    index('orders_session_idx').on(t.sessionId).where(sql`${t.sessionId} is not null`),
     check('orders_discount_within_goods', sql`${t.discount} >= 0 and ${t.discount} <= ${t.subtotal}`),
     check('orders_delivery_discount_not_negative', sql`${t.deliveryDiscount} >= 0`),
   ],

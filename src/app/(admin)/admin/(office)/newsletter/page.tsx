@@ -63,7 +63,8 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
       <p className={newsletterStyles.where}>
         {settings.menus.footer.newsletter.on ? null : <strong>The newsletter is turned off, so customers cannot sign up.</strong>}{' '}
         The newsletter’s heading, text and on/off setting are in <Link href="/admin/site/menus#menus-footer">Menus and footer</Link>. The tick box at checkout is in{' '}
-        <Link href="/admin/settings/policies#setting-newsletterTickOn">Policies</Link>.
+        <Link href="/admin/settings/policies#setting-newsletterTickOn">Policies</Link>. An address that has unsubscribed is subscribed again only{' '}
+        {settings.policies.newsletterTickOn ? 'at checkout, ' : null}in an account that signs in with it or through Add a subscriber.
       </p>
       <div className={newsletterStyles.summary}>
         <p className={newsletterStyles.counts}>

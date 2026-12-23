@@ -397,7 +397,8 @@ another category.
   number or address signs in to, or creates one, and brings along the orders placed as a guest in
   the same browser with it. What was only typed signs no one in: an email address in the account's
   details is where confirmations go, and a mobile number given at checkout stays with the order. Nor
-  does it show whether that address receives the newsletter, unless it joined from this account.
+  does it subscribe an address that has unsubscribed (§13.7), or show whether that address receives the
+  newsletter, unless it joined from this account.
 - An account without a name, an email address or a saved address takes them from the latest order that joins
   it on signing in. That email address only receives messages until a code confirms it, and is left out when
   another account has it. What the account has already is never changed.
@@ -406,8 +407,14 @@ another category.
   tries are limited as in Track an order.
 - A customer without orders, whose number or address is on orders of another account, is told that they are
   there and how that account signs in; while no code can be sent to it, to contact customer care.
-- Signing in ends every code sent to that number or address before it.
-- The number or address that signs in is shown in the account's details and changed by customer care.
+- A code works for 10 minutes, for five guesses, and only in the browser that asked for it: any code that
+  browser asked for will do, and signing in ends every code sent to that number or address. What somebody
+  else asks for or guesses is therefore never counted against its owner's browser.
+- Codes sent to one number or address: from one browser one every 30 seconds and five an hour, from one
+  network address six an hour and twelve a day, from everywhere twelve an hour and forty a day. To any
+  number or address: ten an hour from one browser, thirty from one network address.
+- The number or address that signs in is named at the top of the account ("Signed in as +91 98200 41873"),
+  where the Account board shows an email address, and in the account's details. Customer care changes it.
 
 ## 5. Money rules (defaults; all editable in the office)
 
@@ -640,6 +647,16 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     other language listed in the Eighth Schedule on request (the translations are to be made), and says
     the Data Protection Board accepts complaints online through its portal and app (the lawyer
     confirms the address to give).
+  - How long personal data is kept: a daily job deletes it when the policy's table says (§13.7), by the
+    periods in `src/lib/retention.ts`; a period changed on the page in the office is changed there too.
+    The policy names none for three things that go sooner: Notify me requests (90 days after the answer),
+    sign-in codes (a day after they expire) and a guest's bag and wishlist (with the browser's session,
+    90 days after it began). The lawyer says whether it should, and whether rule 8(3) of the Rules of
+    2025 (from May 2027: personal data, traffic data and logs are kept for at least a year after they are
+    processed) asks for these, and for the data of a customer who is erased, to be kept longer. A return
+    keeps, with its order, its items, reasons, amounts and the account a refund was paid to, and History
+    keeps what staff did to it, including why an item was not accepted. No job deletes orders and
+    invoices after their eight years yet.
   - Who makes the shirts: every product page declares the seller as "Manufactured and marketed
     by" at its registered office. If a contract maker makes them, enter its name and address in
     Settings, Contact and legal, Manufacturer: the pages then name it (Legal Metrology rule 6), and the
@@ -655,9 +672,12 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   for the whole of what is left when an order is cancelled after it was packed.
 - **The next invoice number.** Trial orders take invoice numbers too. Clear the sample data (Settings,
   Store details) and check the next number (Settings, Contact and legal) before the first real sale.
-- **A promise kept by hand** (no office screen does it yet): the return of an item received in an
-  exchange, within the window from the original delivery. The help page asks the customer to call or message
-  customer care; staff refund it on the order and correct the stock.
+- **Promises kept by hand** (no office screen does them yet):
+  - the return of an item received in an exchange, within the window from the original delivery. The help
+    page asks the customer to call or message customer care; staff refund it on the order and correct the
+    stock;
+  - the messages customers send by email and on WhatsApp are in customer care's mailbox and phone, not in the
+    shop: set both to delete them after two years, as the privacy policy says.
 - **Words written as plain words, not facts:** the catalogue's facts the journal's fabric guide
   repeats (the weights and the 55 to 45 blend); change them with the range. The room a shirt gives
   (5 to 9 cm, a Cuban collar shirt 9 to 13 cm, in every size) in the help page's size guide, the fit
@@ -978,10 +998,19 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **An unused account** is closed 48 hours after its notice was sent. A notice never sent closes nothing.
   An order placed without signing in, with the account's mobile number or confirmed email address, counts
   as use.
+- **Personal data that is no longer needed** is deleted each day when the privacy policy says: ended sessions
+  with a guest's bag and wishlist, old sign-in codes, messages after two years, answered complaints after
+  three, sign-ins and downloads in History after one, and Notify me requests 90 days after the answer. A
+  return completed three years ago keeps what belongs to its order's accounts and loses what identifies the
+  customer. Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
 - **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
   grievance policy gives.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is
   closed.
+- **An address that has unsubscribed** stays so until its owner asks again: with the tick at checkout, beside
+  an order that goes to it; in an account that signs in with it; or through staff (Newsletter, Add a
+  subscriber). The form in the footer leaves it as it is and answers every address alike, so it never shows
+  who is or was on the list. An account where the address was only typed says to sign in with it.
 - **Staff.** An owner can hold ten recovery codes, each of which sets a new password once. Owners see
   every change in History, and can sign a device out.
 - **Office notices** email the addresses the owner lists about new orders, returns, refunds and sizes that

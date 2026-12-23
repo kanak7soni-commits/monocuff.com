@@ -1,15 +1,15 @@
 import 'server-only'
 
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
-import { and, desc, eq, gt, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { db, type Tx } from './db/client'
+import { db } from './db/client'
 import { otpChallenges, users } from './db/schema'
 import { env } from './env'
 import { sendSignInCode, sendSignInCodeByEmail } from './messages'
-import { clientAddress, takeRate, waitPhrase, type RateRule } from './rate-limit'
+import { clientAddress, takeRate, waitPhrase, type RateRule, type RateVerdict } from './rate-limit'
 import { reaches } from './senders'
-import { getViewer, signInAs } from './session'
+import { getViewer, requireViewer, signInAs } from './session'
 
 /*
  * Customers sign in with a one-time code sent to their mobile number, or to their email address. A
@@ -21,17 +21,38 @@ import { getViewer, signInAs } from './session'
 const CODE_MINUTES = 10
 const MAX_ATTEMPTS = 5
 const RESEND_SECONDS = 30
-const MAX_SENDS_PER_HOUR = 5
+const HOUR = 3600
+const DAY = 24 * HOUR
 
 /*
- * Beyond the limits for each number and address above, one browser may ask for codes to at most ten
- * of them an hour and one network address to thirty (generous, because many phones in India share an
- * address through their carrier), so the form cannot be used to write to a list of people.
+ * A code belongs to the browser that asked for it and opens the account nowhere else, so what a
+ * stranger asks for or guesses never costs a customer their own. Sent at most:
+ *
+ * - to one number or address, from one browser: one every 30 seconds and five an hour; from one network
+ *   address: six an hour and twelve a day; from everywhere: twelve an hour and forty a day, which limits
+ *   what a stranger can make the shop pay for and its owner receive.
+ * - to any number or address, from one browser: ten an hour; from one network address: thirty (generous,
+ *   because many phones in India share an address through their carrier), so the form cannot be used to
+ *   write to a list of people.
+ *
+ * A code is one of 1,000,000 and is guessed at five times at most, so a stranger finds one in 200,000
+ * of the codes they ask for. At forty a day, somebody guessing at one account from everywhere, all day,
+ * has a chance of 1 in 5,000, while its owner is sent every one of those codes.
+ *
+ * Each limit counts in a bucket of its own, because a bucket keeps only the hits of its own window.
  */
-function sendRules(session: string | null, address: string | null): RateRule[] {
+function sendRules({ to }: CodeAddress, session: string, network: string | null): RateRule[] {
+  const bySession = `${session} ${to}`
+  const byAddress = network && `${network} ${to}`
   return [
-    { bucket: 'sign-in-code:session', key: session, max: 10, windowSeconds: 3600 },
-    { bucket: 'sign-in-code:address', key: address, max: 30, windowSeconds: 3600 },
+    { bucket: 'sign-in-code:again', key: bySession, max: 1, windowSeconds: RESEND_SECONDS },
+    { bucket: 'sign-in-code:to-by-session', key: bySession, max: 5, windowSeconds: HOUR },
+    { bucket: 'sign-in-code:to-by-address', key: byAddress, max: 6, windowSeconds: HOUR },
+    { bucket: 'sign-in-code:to-by-address-a-day', key: byAddress, max: 12, windowSeconds: DAY },
+    { bucket: 'sign-in-code:to', key: to, max: 12, windowSeconds: HOUR },
+    { bucket: 'sign-in-code:to-a-day', key: to, max: 40, windowSeconds: DAY },
+    { bucket: 'sign-in-code:session', key: session, max: 10, windowSeconds: HOUR },
+    { bucket: 'sign-in-code:address', key: network, max: 30, windowSeconds: HOUR },
   ]
 }
 
@@ -71,48 +92,25 @@ function hashCode({ to }: CodeAddress, code: string): string {
 
 export type SendCodeResult = { ok: true; resendInSeconds: number } | { ok: false; message: string; retryInSeconds?: number }
 
-/** The limits for one number or address (a code every 30 seconds, five an hour), from the codes already sent to it. */
-async function addressLimit(tx: Tx | typeof db, address: CodeAddress): Promise<SendCodeResult | null> {
-  const recent = await tx
-    .select({ createdAt: otpChallenges.createdAt })
-    .from(otpChallenges)
-    .where(and(sentTo(address), gt(otpChallenges.createdAt, sql`now() - interval '1 hour'`)))
-    .orderBy(desc(otpChallenges.createdAt))
-  const last = recent[0]
-  if (last) {
-    const wait = RESEND_SECONDS - Math.floor((Date.now() - last.createdAt.getTime()) / 1000)
-    if (wait > 0) return { ok: false, message: `Please wait ${wait} ${wait === 1 ? 'second' : 'seconds'} before requesting another code.`, retryInSeconds: wait }
-  }
-  if (recent.length >= MAX_SENDS_PER_HOUR) {
-    return { ok: false, message: `Too many codes have been requested for this ${address.by === 'mobile' ? 'number' : 'email address'}. Please try again in an hour.` }
-  }
-  return null
+/** What a request refused by one of the limits is told. */
+function refusal({ by }: CodeAddress, { bucket, retryInSeconds }: Extract<RateVerdict, { ok: false }>): SendCodeResult {
+  const wait = waitPhrase(retryInSeconds)
+  if (bucket === 'sign-in-code:again') return { ok: false, message: `Please wait ${wait} before requesting another code.`, retryInSeconds }
+  if (bucket === 'sign-in-code:session' || bucket === 'sign-in-code:address') return { ok: false, message: `Too many sign-in codes have been requested. Please try again in ${wait}.` }
+  return { ok: false, message: `Too many codes have been requested for this ${by === 'mobile' ? 'number' : 'email address'}. Please try again in ${retryInSeconds > HOUR ? wait : 'an hour'}.` }
 }
 
 async function sendCodeTo(address: CodeAddress): Promise<SendCodeResult> {
-  const refused = await addressLimit(db, address)
-  if (refused) return refused
-  const [viewer, from] = await Promise.all([getViewer(), clientAddress()])
-  const allowed = await takeRate(sendRules(viewer?.sessionId ?? null, from))
-  if (!allowed.ok) {
-    return { ok: false, message: `Too many sign-in codes have been requested. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
-  }
-
+  const [{ sessionId }, network] = await Promise.all([requireViewer(), clientAddress()])
+  const allowed = await takeRate(sendRules(address, sessionId, network))
+  if (!allowed.ok) return refusal(address, allowed)
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-  // Requests for the same number or address queue here and check its limits again, so a burst sent
-  // all at once (a double tap, a script) sends one code, not one each.
-  const queued = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('sign-in-code'), hashtext(${address.to}))`)
-    const late = await addressLimit(tx, address)
-    if (late) return late
-    await tx.insert(otpChallenges).values({
-      [address.by]: address.to,
-      codeHash: hashCode(address, code),
-      expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
-    })
-    return null
+  await db.insert(otpChallenges).values({
+    [address.by]: address.to,
+    sessionId,
+    codeHash: hashCode(address, code),
+    expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
   })
-  if (queued) return queued
   await (address.by === 'mobile' ? sendSignInCode : sendSignInCodeByEmail)(address.to, code)
   return { ok: true, resendInSeconds: RESEND_SECONDS }
 }
@@ -135,40 +133,44 @@ export async function sendEmailCode(rawEmail: unknown): Promise<SendCodeResult> 
 
 export type VerifyResult = { ok: true; isNewCustomer: boolean } | { ok: false; message: string }
 
-/** Whether `code` is the one sent last to this address. A code is confirmed once, and guessed at most five times. */
-async function confirmCode(address: CodeAddress, code: string): Promise<{ ok: true } | { ok: false; message: string }> {
-  const [challenge] = await db
-    .select()
-    .from(otpChallenges)
-    .where(and(sentTo(address), isNull(otpChallenges.consumedAt), gt(otpChallenges.expiresAt, sql`now()`)))
-    .orderBy(desc(otpChallenges.createdAt))
-    .limit(1)
-  if (!challenge) return { ok: false, message: 'This code has expired. Please request a new code.' }
-  if (challenge.attempts >= MAX_ATTEMPTS) return { ok: false, message: 'Too many attempts. Please request a new code.' }
+const EXPIRED = { ok: false, message: 'This code has expired. Please request a new code.' } as const
+const NO_ATTEMPTS_LEFT = { ok: false, message: 'Too many attempts. Please request a new code.' } as const
 
-  // Each attempt is counted in the database before the code is compared, in one statement, so
-  // guesses sent all at once cannot each find the count below the limit.
-  const [claimed] = await db
+/**
+ * Whether `code` is one that this browser asked for at this address: any of those still open, since a
+ * second message may arrive before the first. A code is confirmed once, and guessed at most five times.
+ */
+async function confirmCode(address: CodeAddress, code: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const viewer = await getViewer()
+  if (!viewer) return EXPIRED
+  const open = and(sentTo(address), eq(otpChallenges.sessionId, viewer.sessionId), isNull(otpChallenges.consumedAt), gt(otpChallenges.expiresAt, sql`now()`))
+
+  // A guess is counted against every one of them in the database before it is compared, in one
+  // statement, so guesses sent all at once cannot each find the count below the limit.
+  const claimed = await db
     .update(otpChallenges)
     .set({ attempts: sql`${otpChallenges.attempts} + 1` })
-    .where(and(eq(otpChallenges.id, challenge.id), lt(otpChallenges.attempts, MAX_ATTEMPTS), isNull(otpChallenges.consumedAt)))
-    .returning({ attempts: otpChallenges.attempts })
-  if (!claimed) return { ok: false, message: 'Too many attempts. Please request a new code.' }
-
-  const expected = Buffer.from(challenge.codeHash, 'hex')
-  const given = Buffer.from(hashCode(address, code), 'hex')
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
-    const left = MAX_ATTEMPTS - claimed.attempts
-    return { ok: false, message: left > 0 ? `Incorrect code. ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.` : 'Too many attempts. Please request a new code.' }
+    .where(and(open, lt(otpChallenges.attempts, MAX_ATTEMPTS)))
+    .returning({ id: otpChallenges.id, codeHash: otpChallenges.codeHash, attempts: otpChallenges.attempts })
+  if (!claimed.length) {
+    const [guessedAt] = await db.select({ id: otpChallenges.id }).from(otpChallenges).where(open).limit(1)
+    return guessedAt ? NO_ATTEMPTS_LEFT : EXPIRED
   }
 
-  // The codes sent before it go with it, so none of them becomes the last one and opens the account again.
+  const given = Buffer.from(hashCode(address, code), 'hex')
+  const right = claimed.filter(({ codeHash }) => timingSafeEqual(Buffer.from(codeHash, 'hex'), given)).map(({ id }) => id)
+  if (!right.length) {
+    const left = MAX_ATTEMPTS - Math.min(...claimed.map(({ attempts }) => attempts))
+    return left > 0 ? { ok: false, message: `Incorrect code. ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.` } : NO_ATTEMPTS_LEFT
+  }
+
+  // Every other code sent to the address goes with it, whichever browser asked, so none of them opens the account again.
   const consumed = await db
     .update(otpChallenges)
     .set({ consumedAt: new Date() })
     .where(and(sentTo(address), isNull(otpChallenges.consumedAt)))
     .returning({ id: otpChallenges.id })
-  return consumed.some(({ id }) => id === challenge.id) ? { ok: true } : { ok: false, message: 'This code has expired. Please request a new code.' }
+  return consumed.some(({ id }) => right.includes(id)) ? { ok: true } : EXPIRED
 }
 
 const sixDigits = (raw: unknown): string | null => {

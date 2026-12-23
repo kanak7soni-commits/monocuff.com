@@ -127,14 +127,11 @@ export async function pruneRateLimits(now = new Date()): Promise<number> {
   return removed.length
 }
 
-/** "12 minutes", "1 minute", "45 seconds": how long to wait, for a customer message. */
+/** "45 seconds", "1 minute", "12 minutes", "22 hours": how long to wait, for a customer message. */
 export function waitPhrase(seconds: number): string {
-  if (seconds < 60) {
-    const s = Math.max(1, Math.ceil(seconds))
-    return `${s} ${s === 1 ? 'second' : 'seconds'}`
-  }
-  const minutes = Math.ceil(seconds / 60)
-  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  const [size, unit] = seconds < 60 ? [1, 'second'] : seconds <= 3600 ? [60, 'minute'] : [3600, 'hour']
+  const amount = Math.max(1, Math.ceil(seconds / size))
+  return `${amount} ${amount === 1 ? unit : `${unit}s`}`
 }
 
 /**

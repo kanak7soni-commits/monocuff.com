@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { KEPT_YEARS } from '@/lib/retention'
 import { db } from './db/client'
 import { orders, outbox, sessions, users } from './db/schema'
 import { customerPerson, eraseCustomer, forgetErasedOrders, guestOrdersOfAccounts, stillNeeded } from './customer-data'
@@ -45,8 +46,11 @@ export async function countUnusedAccounts(): Promise<{ accounts: number; years: 
  */
 export async function closeUnusedAccounts(): Promise<{ noticed: number; closed: number }> {
   const years = await yearsKept()
-  // Used again since the notice: the next one starts afresh.
-  await db.update(users).set({ closingNoticeAt: null }).where(and(isNotNull(users.closingNoticeAt), sql`not (${unusedFor(years)})`))
+  // Used again since the notice, or told so long ago that the message is no longer kept (./old-data.ts): the next one starts afresh.
+  await db
+    .update(users)
+    .set({ closingNoticeAt: null })
+    .where(and(isNotNull(users.closingNoticeAt), sql`(not ${unusedFor(years)} or ${users.closingNoticeAt} < now() - make_interval(years => ${KEPT_YEARS.messages}::int))`))
 
   const told = sql`exists (
     select 1 from ${outbox}

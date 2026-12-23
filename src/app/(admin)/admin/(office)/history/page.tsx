@@ -5,6 +5,7 @@ import { countLabel, formatDay } from '@/lib/admin-format'
 import { HISTORY_SECTIONS } from '@/lib/admin-history'
 import { istDateValue } from '@/lib/admin-orders'
 import { hrefWith, pageParam, type SearchParamsRecord } from '@/lib/admin-query'
+import { keptFor } from '@/lib/retention'
 import { HISTORY_PAGE_SIZE, historyPeople, listHistory, type HistoryEntry } from '@/server/admin/history'
 import { requireStaff } from '@/server/admin/session'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -22,13 +23,13 @@ export const metadata: Metadata = { title: 'History' }
 const PATH = '/admin/history'
 
 /**
- * /admin/history (owners): every change made in the office, sign-ins and downloads included, by the
- * day it was made, filtered by person, section and dates, each leading to what it was made to.
+ * /admin/history (owners): every change made in the office, with the sign-ins and downloads still kept
+ * (src/lib/retention.ts), by day, filtered by person, section and dates, each leading to what it was made to.
  */
 export default function HistoryPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="History" description="Every change made in the office, newest first, with sign-ins and downloads." />
+      <PageHeader title="History" description={`Every change made in the office, newest first. Sign-ins and downloads are kept for ${keptFor('accessLog')}.`} />
       <Suspense fallback={<Skeleton lines={12} />}>
         <History searchParams={searchParams} />
       </Suspense>

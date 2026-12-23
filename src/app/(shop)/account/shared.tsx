@@ -7,9 +7,8 @@ import { redirect } from 'next/navigation'
 import { formatDayMonth, formatFullDate, istParts } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { lineDetail } from '@/ui/OrderSummary'
-import { signInHref } from '@/lib/sign-in'
+import { signInHref, signsInWith } from '@/lib/sign-in'
 import type { PaidWith } from '@/server/account'
-import { formatMobile } from '@/server/auth'
 import { getSignedInUser } from '@/server/session'
 import { deliveryCodeWords } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
@@ -25,10 +24,9 @@ export interface AccountUser {
   id: string
   name: string | null
   firstName: string | null
-  email: string | null
   mobile: string | null
-  /** "+91 98200 41873" */
-  mobileShown: string | null
+  /** "+91 98200 41873", or the confirmed email address: for "Signed in as …". */
+  signsInWith: string | null
 }
 
 /**
@@ -43,9 +41,8 @@ export async function requireAccount(next: string): Promise<AccountUser> {
     id: user.id,
     name: user.name,
     firstName: user.name?.trim().split(/\s+/)[0] || null,
-    email: user.email,
     mobile: user.mobile,
-    mobileShown: user.mobile ? formatMobile(user.mobile) : null,
+    signsInWith: signsInWith(user),
   }
 }
 

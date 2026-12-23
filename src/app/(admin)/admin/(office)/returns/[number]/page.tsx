@@ -15,6 +15,7 @@ import { courierTrackingUrl } from '@/lib/courier'
 import { piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { maskedAccount, refundRouteForStaff, refundWithin } from '@/lib/refunds'
+import { keptFor } from '@/lib/retention'
 import { courierChargePhrase, itemChoices, sentenceCase } from '@/lib/return-terms'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
@@ -230,15 +231,15 @@ async function ReturnOffice({ params }: { params: Params }) {
                     l.received ? (
                       <span className={styles.itemText}>
                         <span>
-                          {l.received.refusal ? 'Not accepted' : 'Accepted'}
+                          {l.accepted === false ? 'Not accepted' : 'Accepted'}
                           {l.received.quantity < l.quantity ? (
                             <>
                               , <span className="num">{l.received.quantity}</span> of <span className="num">{l.quantity}</span> received
                             </>
                           ) : null}
                         </span>
-                        {l.received.refusal ? (
-                          <span className={styles.muted}>{l.received.refusal}</span>
+                        {l.accepted === false ? (
+                          l.received.refusal ? <span className={styles.muted}>{l.received.refusal}</span> : null
                         ) : (
                           <span className={styles.muted}>{l.received.restocked ? (l.received.restocked < l.received.quantity ? `${l.received.restocked} returned to stock` : 'Returned to stock') : 'Not returned to stock'}</span>
                         )}
@@ -361,7 +362,8 @@ async function ReturnOffice({ params }: { params: Params }) {
                 { label: 'Courier', value: <Parcel carrier={ret.carrier} awb={ret.awb} couriers={settings.delivery.couriers} empty={ended ? 'Not recorded' : 'Not yet available'} /> },
                 {
                   label: 'From',
-                  value: (
+                  // An old return has none left (src/server/old-data.ts).
+                  value: ret.pickupAddress.fullName ? (
                     <span className={styles.addressLines}>
                       <span>{ret.pickupAddress.fullName}</span>
                       {/* An order handed over at a stall has no address, unless one was given with its return. */}
@@ -378,7 +380,10 @@ async function ReturnOffice({ params }: { params: Params }) {
                         Mobile <span className="num">{formatMobile(ret.pickupAddress.mobile)}</span>
                       </span>
                     </span>
+                  ) : (
+                    'No longer kept'
                   ),
+                  hint: ret.pickupAddress.fullName ? undefined : `Personal details are deleted ${keptFor('returns')} after a return is completed.`,
                 },
                 // The customer's own courier: what they were told is paid back, then what was.
                 ...(ret.courierPaidAt
