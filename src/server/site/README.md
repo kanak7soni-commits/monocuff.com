@@ -589,7 +589,7 @@ limit is above ₹0, and everything follows it: checkout and the payment page (`
 limits, and cash on delivery only where `codAtPin`), the bag's UPI button, the product page's cash on
 delivery paragraph, the footer's marks and sentence (`marksOffered`, in `getSettings`), the fact
 `{{paymentMethods}}`, and any part of a page with `offered: 'upi' | 'card' | 'netbanking' | 'cod'`, or `'deliveryCode' | 'notify' |
-'limitedArea'` for the other choices of Settings (src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
+'reviews' | 'limitedArea'` for the other choices of Settings (src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
 line under it). The server refuses the rest (`methodRefusal`, orders.ts). An unpaid order may become cash on
 delivery (`retryPayment` with `cod` and the total shown): the fee is added, the open attempt withdrawn and the
 order confirmed.
@@ -990,7 +990,7 @@ after a "was" price, in whole percents rounded down, wherever `ShopChoicesProvid
 
 **Reviews** (Settings, Policies, `reviewsOn`): off, `ratingShown()` (src/server/catalog.ts) gives every
 card, page and structured data no rating, the product page no Reviews, and the order page no Write a
-review; the office keeps them all.
+review, and the terms of sale and the privacy policy leave them out (`offered: 'reviews'`); the office keeps them all.
 
 **Office** (src/server/admin/site/categories.ts, fabrics.ts; src/server/admin/newsletter.ts; every
 function checks the permission itself, writes in one transaction with its audit entry, then expires

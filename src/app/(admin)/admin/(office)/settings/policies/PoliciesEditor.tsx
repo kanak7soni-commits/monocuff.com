@@ -286,7 +286,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="reviewsOn"
           label="Ratings and reviews"
-          hint="Ratings appear on product pages, on product cards and in search results, and delivered orders show Write a review. If not shown, reviews are still kept in the office."
+          hint="Ratings appear on product pages, on product cards and in search results, and delivered orders show Write a review. If not shown, reviews are still kept in the office, and the terms of sale and the privacy policy leave them out."
           options={SHOWN}
         />
       </Section>

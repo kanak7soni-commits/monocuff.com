@@ -234,18 +234,21 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         text: 'The text, images and designs on this website are owned by us or by our licensors, and may not be copied for commercial use without permission. Photographs and typefaces are credited on our [Credits](/credits) page.',
       },
 
-      { type: 'h2', text: 'Customer reviews', id: 'reviews' },
+      { type: 'h2', text: 'Customer reviews', id: 'reviews', offered: 'reviews' },
       {
         type: 'p',
         text: 'Only customers who have bought an item from us and received it can review it. We check each review before publishing it, and we publish every review that follows these guidelines, whatever its rating.',
+        offered: 'reviews',
       },
       {
         type: 'p',
         text: 'A review should be about the item, in your own words and based on your own use of it. We do not publish reviews that contain personal information, offensive language, advertising or links, or that are not about the item. If we do not publish your review, we tell you why in your account, and you can change it and submit it again.',
+        offered: 'reviews',
       },
       {
         type: 'p',
         text: 'We do not edit reviews. You can change or remove your review at any time in [Orders & returns](/account). By submitting a review, you allow us to show it on this website with your first name, the initial of your surname and your city.',
+        offered: 'reviews',
       },
 
       { type: 'h2', text: 'Governing law and disputes', id: 'law' },
@@ -304,7 +307,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Payment details: the payment method you used, the last four digits of your card or your UPI ID, and the transaction reference. Your full card number is handled by your bank and our payment partner, and we never see it.',
           'Refund details: the UPI ID or bank account you give us to receive a cash on delivery refund or the reimbursement of a courier charge.',
           'Messages: what you tell us by phone, and the messages you send us on WhatsApp or by email.',
-          'Reviews: the reviews you write of items you have bought.',
+          { text: 'Reviews: the reviews you write of items you have bought.', offered: 'reviews' },
           'Bag and wishlist: the items you have added.',
           { text: 'Notification requests: the sold-out sizes you have asked to be notified about.', offered: 'notify' },
           'Technical data: your IP address, browser and device type, and the times of your visits, which we use to keep the website and your account secure.',
@@ -329,7 +332,10 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Processing returns, exchanges and refunds', 'Order details, payment details and refund details', 'Provided by you for this purpose'],
           { cells: ['Notifying you when a sold-out size is back in stock', 'Email address or mobile number', 'Provided by you for this purpose'], offered: 'notify' },
           ['Responding to your questions and complaints', 'Contact details and messages', 'Provided by you for this purpose'],
-          ['Publishing your reviews on the website', 'Reviews, your first name, the initial of your surname, your city, and the size and colour you bought', 'Provided by you for this purpose'],
+          {
+            cells: ['Publishing your reviews on the website', 'Reviews, your first name, the initial of your surname, your city, and the size and colour you bought', 'Provided by you for this purpose'],
+            offered: 'reviews',
+          },
           ['Sending our newsletter about new arrivals, collections and offers', 'Email address', 'Your consent'],
           ['Keeping tax and accounting records', 'Invoices and payment records', 'Required by law'],
         ],
@@ -379,7 +385,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Returns and exchanges', '3 years after the return is completed'],
           ['Complaints and our answers', '3 years after we have answered them'],
           ['Messages with customer care', '2 years'],
-          ['Reviews', 'Until you remove them or we close your account'],
+          { cells: ['Reviews', 'Until you remove them or we close your account'], offered: 'reviews' },
           ['Marketing consent', 'Until you withdraw it. We then keep a record that you have opted out, so that we do not contact you again.'],
           ['Security and access logs', '1 year, as required by the rules made under the Act'],
         ],

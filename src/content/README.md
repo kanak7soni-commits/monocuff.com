@@ -62,8 +62,9 @@ so (`offered: 'upi' | 'card' | 'netbanking' | 'cod'`) and shows only while it is
 lists them all uses `f.paymentMethods` ("You can pay by …"). What concerns orders already placed (refunds for
 cash on delivery) carries no condition. `offered` works in the same way for `'exchanges'`, `'returnFee'` (while a
 return has a fee), `'returnLimits'` (while an item in the shop cannot be returned, or only exchanged), `'pickup'`
-(while returns are collected by doorstep pickup), `'customerSends'` (while customers send their returns) and
-`'packing'` (while Settings, Policies has packing instructions).
+(while returns are collected by doorstep pickup), `'customerSends'` (while customers send their returns),
+`'packing'` (while Settings, Policies has packing instructions) and `'reviews'` (while the shop shows ratings and
+reviews).
 
 **Returns.** Never write "free returns" or "returns and exchanges" by hand: `f.returnsPromise`, `f.returnsPhrase`,
 `f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns` and `f.doorstepPickup` follow the fee, the days,
