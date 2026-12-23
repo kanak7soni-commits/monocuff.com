@@ -60,6 +60,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     returns,
   }
   const refunded: say.Refunded = { orderNumber, amount: total - 100_00, destination: refund.destination, expectedBy: 'Monday 2 November', dependsOnBank: true, lowerBecause: 'a button is missing', courierPaid: 85_00 }
+  const ofReturn: say.Refunded = { ...refunded, amount: refunded.amount - returnFee, returnFee, returnNumber: booked.returnNumber }
   const notified = { productName: 'The Oxford Shirt', size: 'M', colourName: 'Sky' }
 
   const written = [
@@ -81,7 +82,9 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.orderDelivered(s, { orderNumber, deliveredOn: confirmed.arrives, returnUntil: 'Friday 13 November', returns, hasAccount: true }),
     say.deliveryCorrected(s, { orderNumber, comingBack: false }),
     say.refundIssued(s, refunded),
-    say.refundIssued(s, { ...refunded, amount: refunded.amount - returnFee, returnFee, returnNumber: booked.returnNumber }),
+    say.refundIssued(s, { ...refunded, destination: null }),
+    say.refundIssued(s, ofReturn),
+    say.refundIssued(s, { ...ofReturn, destination: null }),
     say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge, returnFee }),
     say.returnChanged(s, aReturn, { item, exchangeSize: null, received: false, refund: refundOfReturn }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false }),

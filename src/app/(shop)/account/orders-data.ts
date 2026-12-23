@@ -148,6 +148,7 @@ export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
   if (ret.toSend || parcels.some((sent) => sent && addDays(sent, 14) >= now)) return true
   if (ret.status === 'exchanged' || ret.status === 'closed') return false
   if (ret.status !== 'refunded') return true
+  if (ret.refundedInCash) return false
   if (ret.refundExpectedBy) return new Date(`${ret.refundExpectedBy}T23:59:59+05:30`) >= now
   return Boolean(ret.refundedAt && addDays(ret.refundedAt, 14) >= now)
 }

@@ -326,7 +326,7 @@ describe('an order with an email address, while only emails are sent', () => {
     expect(await markPickedUp(neha, { number: rt })).toEqual({ ok: true, message: `Return ${rt} marked as picked up. A message is queued for the customer.` })
     const { lines: [line] } = (await getReturnDetail(rt))!
     expect(await markReceived(neha, { number: rt, lines: [{ id: line!.id, restock: true }] })).toEqual({ ok: true, message: expect.stringMatching(/returned to stock\. Next, refund ₹[\d,]+\.$/) })
-    expect(await returnPage(rt)).toContain('A message is queued for the customer, with the amount, where it will be paid and when to expect it.')
+    expect(await returnPage(rt)).toContain('A message is queued for the customer, with the amount and how it is paid.')
     const amount = String((await getReturnDetail(rt))!.ret.refundAmount / 100)
     expect(await refundReturn(await office.actor('manager'), { number: rt, amount, method: 'upi', upiId: 'meera@okaxis', reference: 'UTR445577' })).toMatchObject({ ok: true, message: expect.stringMatching(new RegExp(`refunded on order ${number}\\.$`)) })
     expect(await returnPage(rt)).not.toContain('no email address')

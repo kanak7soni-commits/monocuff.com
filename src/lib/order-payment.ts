@@ -7,7 +7,7 @@
 import { formatDayMonth } from './dates'
 import { formatINR, sum, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
-import { receivedTooLate, refundDestination, refundTiming, refundWithin, timingTogether, type RefundMethod, type RefundPayee, type RefundStatus, type RefundTiming, type RefundWindows } from './refunds'
+import { receivedTooLate, refundedTo, refundRoute, refundRoutes, refundWithin, type RefundMethod, type RefundPayee, type RefundRoute, type RefundStatus, type RefundWindows } from './refunds'
 
 interface PaymentRow {
   id: string
@@ -43,7 +43,9 @@ export interface OrderMoney {
   left: Paise
   /** All that was received has been paid back. */
   refundedInFull: boolean
-  /** How soon what is left reaches the customer, by how it was paid and where it is refunded: "within 3 working days". */
+  /** How what is left is paid back: "to your original payment method", "in cash". */
+  refundWay: string
+  /** How soon it reaches the customer, by how it was paid and where it is refunded: "within 3 working days". */
   refundTime: string
 }
 
@@ -53,23 +55,23 @@ function refundFor(refund: RefundRow): string {
   return refund.reason === 'items_cancelled' ? ', for the cancelled part of your order' : ''
 }
 
-/** "We will refund ₹849 to your card ending 1111 within 5 to 7 working days, for the cancelled part of your order.", with the time for how it was paid, then "₹849 refunded to … on 27 October, for …" */
+/** "We will refund ₹849 to your card ending 1111 within 5 to 7 working days, for the cancelled part of your order.", with the time for how it was paid, then "₹849 refunded to … on 27 October, for …"; in cash, "₹849 refunded in cash on 27 October." */
 function refundSentence(refund: RefundRow, payment: PaymentRow | undefined, windows: RefundWindows): string {
-  const to = refundDestination({ method: refund.method, paidBy: payment?.method, cardLast4: payment?.cardLast4, upiId: payment?.upiId, payee: refund.payee })
-  const amount = formatINR(refund.amount)
+  const route = refundRoute({ method: refund.method, paidBy: payment?.method, cardLast4: payment?.cardLast4, upiId: payment?.upiId, payee: refund.payee })
+  const [amount, to] = [formatINR(refund.amount), refundedTo(route)]
   return refund.status === 'processed'
-    ? `${amount} refunded to ${to}${refund.processedAt ? ` on ${formatDayMonth(refund.processedAt)}` : ''}${refundFor(refund)}.`
-    : `We will refund ${amount} to ${to} ${refundWithin(refundTiming(refund.method, payment?.method), windows)}${refundFor(refund)}.`
+    ? `${amount} refunded ${to}${refund.processedAt ? ` on ${formatDayMonth(refund.processedAt)}` : ''}${refundFor(refund)}.`
+    : `We will refund ${amount} ${to} ${refundWithin(route.timing, windows)}${refundFor(refund)}.`
 }
 
-/** How soon what is still to be refunded arrives: both times when parts of it differ, or while nothing says how it was paid. */
-function timingLeft(order: Parameters<typeof orderMoney>[0]): RefundTiming {
+/** How what is still to be refunded goes back, and how soon: both times when parts of it differ, or while nothing says how it was paid. */
+function routeLeft(order: Parameters<typeof orderMoney>[0]): RefundRoute {
   const back = (payment: PaymentRow) => sum(order.refunds.filter((r) => r.paymentId === payment.id).map((r) => r.amount))
-  const timings = [
-    ...order.refunds.filter((r) => r.status === 'pending').map((r) => refundTiming(r.method, order.payments.find((p) => p.id === r.paymentId)?.method)),
-    ...order.payments.filter((p) => (p.status === 'captured' || receivedTooLate([p]) > 0) && p.amount > back(p)).map((p) => refundTiming('original', p.method)),
+  const parts = [
+    ...order.refunds.filter((r) => r.status === 'pending').map((r) => ({ method: r.method, paidBy: order.payments.find((p) => p.id === r.paymentId)?.method })),
+    ...order.payments.filter((p) => (p.status === 'captured' || receivedTooLate([p]) > 0) && p.amount > back(p)).map((p) => ({ method: 'original' as const, paidBy: p.method })),
   ]
-  return timingTogether(timings) ?? refundTiming('original', order.paymentMethod)
+  return refundRoutes(parts) ?? refundRoute({ method: 'original', paidBy: order.paymentMethod })
 }
 
 /** `windows`: the refund times the store promises now (Settings, Policies). */
@@ -79,6 +81,7 @@ export function orderMoney(order: { paymentMethod: PaymentMethod | null; payment
   const lateIds = new Set(order.payments.filter((p) => receivedTooLate([p]) > 0).map((p) => p.id))
   const lateOwed = late > sum(order.refunds.filter((r) => r.paymentId && lateIds.has(r.paymentId)).map((r) => r.amount))
   const left = Math.max(0, paid + late - sum(order.refunds.filter((r) => r.status === 'processed').map((r) => r.amount)))
+  const { destination, timing } = routeLeft(order)
   return {
     paid,
     late,
@@ -89,13 +92,14 @@ export function orderMoney(order: { paymentMethod: PaymentMethod | null; payment
     ],
     left,
     refundedInFull: paid + late > 0 && !left,
-    refundTime: refundWithin(timingLeft(order), windows),
+    refundWay: destination === null ? 'in cash' : 'to your original payment method',
+    refundTime: refundWithin(timing, windows),
   }
 }
 
 /** What a cancelled order's page says of its money, before anything else about it. It names no amount: Track an order says it too. */
-export function cancelledRefund(order: { paymentMethod: PaymentMethod | null }, { paid, late, refundedInFull, refundTime }: Pick<OrderMoney, 'paid' | 'late' | 'refundedInFull' | 'refundTime'>): string {
+export function cancelledRefund(order: { paymentMethod: PaymentMethod | null }, { paid, late, refundedInFull, refundWay, refundTime }: Pick<OrderMoney, 'paid' | 'late' | 'refundedInFull' | 'refundWay' | 'refundTime'>): string {
   if (refundedInFull) return 'Your payment has been refunded in full.'
   if (order.paymentMethod === 'cod' && !paid && !late) return 'You have not been charged.'
-  return `${paid || late ? 'Your payment' : 'Any payment made'} will be refunded to your original payment method ${refundTime}.`
+  return `${paid || late ? 'Your payment' : 'Any payment made'} will be refunded ${refundWay} ${refundTime}.`
 }

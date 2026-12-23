@@ -945,7 +945,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   first, by a transfer or in cash, before they record it.
 - **How soon a refund arrives** is said for how it is made, in the shop and in messages: the UPI time for a
   payment by UPI or a refund to a UPI ID, the time for cards and banks for the others, and both, each with
-  its payment methods, where that is not known (`refundWithin`, src/lib/refunds.ts).
+  its payment methods, where that is not known (`refundWithin`, src/lib/refunds.ts). A refund in cash is
+  said to be in cash, with its time until it is paid and no date after that, as the customer then has it.
 - **A return's credit note** is for what was refunded for it, whatever else was paid by mistake. A second
   payment given back has none.
 - **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves

@@ -6,9 +6,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { prerender } from 'react-dom/static'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
-import { actor, contact, deliver, nextAwb, packAndShip, place, setStock, variant, type Placed } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, variant, type Placed } from './office-orders'
 import InvoicePage from '@/app/(print)/invoice/[number]/page'
-import { accountOrder, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
+import { accountOrder, isActiveReturn, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
 import OrderPage from '@/app/(shop)/account/orders/[number]/page'
 import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
@@ -19,9 +19,9 @@ import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { createOrder } from '@/server/admin/new-order'
-import { markDelivered } from '@/server/admin/orders'
-import { issueRefund } from '@/server/admin/refunds'
-import { changeReturnItem, closeReturn, getBookable, sendBackRefused, sendNewSize } from '@/server/admin/return-changes'
+import { cancelOrder, markDelivered } from '@/server/admin/orders'
+import { issueRefund, listRefunds, payRefund } from '@/server/admin/refunds'
+import { bookReturn, changeReturnItem, closeReturn, getBookable, sendBackRefused, sendNewSize } from '@/server/admin/return-changes'
 import { cancelReturn, getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
@@ -33,8 +33,8 @@ import { trackOrder } from '@/server/track'
 
 /*
  * What the customer reads of a return, whatever becomes of its items: its card in the account, the note under the
- * order, its line on the order's page once it has ended, and the messages about it; and how to ask for one, where
- * it is arranged with customer care.
+ * order, its line on the order's page once it has ended, and the messages about it; how to ask for one, where it is
+ * arranged with customer care; and what is said of a refund paid in cash.
  */
 
 // The pages are drawn without a request, which they would wait for.
@@ -91,7 +91,7 @@ async function page({ number, browser }: Pick<Placed, 'number' | 'browser'>, Pag
 }
 
 /** The return's card in the account: its heading and sentences, then its steps. */
-async function card(order: Placed): Promise<{ says: string; steps: string }> {
+async function card(order: Pick<Placed, 'browser'>): Promise<{ says: string; steps: string }> {
   const html = await asBrowser(order.browser, async () => renderToStaticMarkup(await ReturnProgress({ ret: (await listAccountReturns())[0]! })))
   const [, heading, body] = html.match(/<h2[^>]*>(.*?)<\/h2><p[^>]*>(.*?)<\/p>/s)!
   const steps = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/gs)].map(([, step]) => words(step!.replace(/<span class="visually-hidden">.*?<\/span>/, '').replaceAll('</span><span', '</span> <span')))
@@ -99,7 +99,7 @@ async function card(order: Placed): Promise<{ says: string; steps: string }> {
 }
 
 /** What the order's own pages say of its return: the note under it on the overview, the line once it has ended, and why nothing else can be returned. */
-async function onOrder(order: Placed) {
+async function onOrder(order: Pick<Placed, 'number' | 'browser'>) {
   return asBrowser(order.browser, async () => {
     const [returns, view] = [await listAccountReturns(), (await getOrderForViewer(order.number))!]
     return {
@@ -486,24 +486,31 @@ describe('a return of an order with less left to refund than its items came to',
   })
 })
 
+/** A customer with an account, and an order of a Poplin Shirt that staff take for them, paid in cash. */
+async function customer(): Promise<Pick<Placed, 'mobile' | 'email' | 'browser'>> {
+  const who = { ...contact(), browser: newBrowser() }
+  await openAccount(who)
+  return who
+}
+const ADDRESS = { pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: '', city: 'Bengaluru', stateCode: '29' }
+const AT_A_STALL = { source: 'stall', handedOver: true, address: {} }
+async function taken<Who extends Pick<Placed, 'mobile' | 'email' | 'browser'>>(who: Who, choices: Record<string, unknown>): Promise<Who & { number: string }> {
+  const m = await variant('the-poplin-shirt', 'White', 'M')
+  await setStock(m.id, 5)
+  const [{ price }] = (await db.select({ price: products.price }).from(products).where(eq(products.slug, 'the-poplin-shirt'))) as [{ price: number }]
+  const lines = [{ variantId: m.id, quantity: 1 }]
+  const { number } = done(await createOrder(await actor('manager'), { id: randomUUID(), lines, mobile: who.mobile, email: who.email, fullName: 'Meera Iyer', payment: 'cash', waiveFees: true, expectedTotal: price, ...choices }))
+  return { ...who, number: number! }
+}
+const tracked = async ({ number, mobile, browser }: Pick<Placed, 'number' | 'mobile' | 'browser'>) => done(await asBrowser(browser, () => trackOrder(number, mobile))).order
+
 describe('an order whose returns are arranged with customer care', () => {
   beforeAll(() => savePolicies({ returnFee: 0 }))
-
-  /** Taken by staff for a customer who has an account. */
-  async function taken(who: Pick<Placed, 'mobile' | 'email' | 'browser'>, choices: Record<string, unknown>) {
-    const m = await variant('the-poplin-shirt', 'White', 'M')
-    await setStock(m.id, 5)
-    const lines = [{ variantId: m.id, quantity: 1 }]
-    const { number } = done(await createOrder(await actor('manager'), { id: randomUUID(), lines, mobile: who.mobile, email: who.email, fullName: 'Meera Iyer', payment: 'cash', expectedTotal: 0, ...choices }))
-    return { ...who, number: number! }
-  }
-  const tracked = async ({ number, mobile, browser }: Pick<Placed, 'number' | 'mobile' | 'browser'>) => done(await asBrowser(browser, () => trackOrder(number, mobile))).order
 
   it('is told so for a replacement, before and after it is delivered', async () => {
     const first = await place([{ id: (await variant('the-poplin-shirt', 'White', 'M')).id }])
     await openAccount(first)
-    const address = { pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: '', city: 'Bengaluru', stateCode: '29' }
-    const order = await taken(first, { source: 'replacement', replaces: first.number, address })
+    const order = await taken(first, { source: 'replacement', replaces: first.number, address: ADDRESS, expectedTotal: 0 })
     expect(await page(order, ReturnPage)).toContain('has not been delivered yet. To return or exchange an item after delivery, please contact customer care.')
     expect(await tracked(order)).toMatchObject({ returnsByCare: true })
     await packAndShip(order.number, nextAwb())
@@ -514,15 +521,48 @@ describe('an order whose returns are arranged with customer care', () => {
   })
 
   it('names no place, and promises no pickup, for a sale handed over at a stall', async () => {
-    const who = { ...contact(), browser: newBrowser() }
-    await openAccount(who)
-    const [poplin] = await db.select({ price: products.price }).from(products).where(eq(products.slug, 'the-poplin-shirt'))
-    const order = await taken(who, { source: 'stall', handedOver: true, address: {}, expectedTotal: poplin!.price })
+    const order = await taken(await customer(), AT_A_STALL)
     const receipt = (await told(order))['stall-receipt']!
     expect(receipt).toMatch(/return it until [A-Z][a-z]+ \d+ [A-Z][a-z]+\. Both are free\. To request a return or exchange, please call or WhatsApp customer care on [+0-9 ]+ with your order number, and we will book it for you\./)
     expect(receipt).toContain('Billed to Meera Iyer, Maharashtra. Place of supply: Maharashtra, code 27.')
     expect(await tracked(order)).toMatchObject({ deliverTo: null, returnsByCare: true, returnTerms: { noAddress: true } })
     expect(await page(order, OrderPage)).toMatch(/Contact details Meera Iyer Mobile [+0-9 ]+ Delivery Handed over at our stall/)
     expect(await page(order, InvoicePage)).toMatch(/Billed to Meera Iyer Maharashtra State code 27 Contact details Mobile [+0-9 ]+ meera/)
+  })
+})
+
+describe('a refund paid in cash', () => {
+  it('is told of as such for an order, and until then with the time it takes', async () => {
+    const arjun = await actor('manager')
+    const order = await taken(await customer(), { source: 'phone', address: ADDRESS })
+    done(await cancelOrder(arjun, { number: order.number, reason: 'customer' }))
+    const [refund] = await listRefunds((await orderOf(order.number)).id)
+    const due = 'We will refund ₹849 in cash within 5 to 7 working days'
+    expect((await told(order))['order-cancelled']).toBe(`Your Stitchford order ${order.number} has been cancelled at your request. ${due}, and notify you when the refund has been issued.`)
+    const promised = 'Your payment will be refunded in cash within 5 to 7 working days.'
+    expect(await page(order, OrderPage)).toMatch(new RegExp(`${promised} .* Paid ₹849 in cash ${due}\\.`))
+    expect((await tracked(order)).refund).toBe(promised)
+
+    done(await payRefund(arjun, { refundId: refund!.id }))
+    expect((await told(order))['refund-issued']).toBe(`We have refunded ₹849 for your Stitchford order ${order.number} in cash.`)
+    expect(await page(order, OrderPage)).toMatch(/Your payment has been refunded in full\. .* Paid ₹849 in cash ₹849 refunded in cash on \[today\]\./)
+  })
+
+  it('is told of as such for a return, with nothing said to be on its way', async () => {
+    await savePolicies({ returnFee: 100_00 })
+    const neha = await actor('assistant')
+    const order = await taken(await customer(), AT_A_STALL)
+    const [line] = (await getBookable(order.number))!.lines
+    const { returnNumber: number } = done(await bookReturn(neha, { number: order.number, lines: [{ orderLineId: line!.orderLineId, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'customer' }))
+    await check(number!, [came('refund')])
+    await finish(number!)
+    const refunded = 'We have refunded ₹749, after deducting the ₹100 return fee, for'
+    expect((await told(order))['return-refunded']).toBe(`${refunded} your Stitchford return RT-0 (order ${order.number}) in cash.`)
+    expect(await card(order)).toEqual({ says: `Your refund has been issued: ${refunded} the Poplin Shirt in cash.`, steps: 'Return booked, Return received, Refunded in cash [today]' })
+    expect((await onOrder(order)).line).toBe('Return RT-0: ₹749 refunded in cash for the Poplin Shirt on [today], after deducting the ₹100 return fee.')
+    // The customer has it, so it is no longer shown as a return in progress, and the office expects nothing.
+    const [ret] = await asBrowser(order.browser, listAccountReturns)
+    expect(isActiveReturn(ret!)).toBe(false)
+    expect((await detailOf(number!)).ret.refundExpectedBy).toBeNull()
   })
 })

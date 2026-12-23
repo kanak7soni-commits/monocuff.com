@@ -33,6 +33,20 @@ describe('an order’s money, as its customer reads it', () => {
     ])
   })
 
+  it('says of an order paid in cash that its refund is paid in cash', () => {
+    const cash = { ...upi, method: 'cash' as const, upiId: null }
+    const back = { ...refund, amount: cash.amount, reason: 'cancelled' }
+    const read = (refunds: Parameters<typeof orderMoney>[0]['refunds'], payments: Parameters<typeof orderMoney>[0]['payments'] = [cash]) => {
+      const order = { paymentMethod: 'cash' as const, payments, refunds }
+      const money = orderMoney(order, WINDOWS)
+      return [cancelledRefund(order, money), ...money.notes]
+    }
+    expect(read([back])).toEqual(['Your payment will be refunded in cash within 5 to 7 working days.', 'We will refund ₹1,925 in cash within 5 to 7 working days.'])
+    expect(read([{ ...back, ...paidOn }])).toEqual(['Your payment has been refunded in full.', '₹1,925 refunded in cash on 27 October.'])
+    // With a card payment refunded as well, each part goes back the way it was paid.
+    expect(read([back], [cash, card])[0]).toBe('Your payment will be refunded to your original payment method within 5 to 7 working days.')
+  })
+
   it('counts a payment that came too late apart, owed until its refund is recorded', () => {
     const back = { ...refund, paymentId: 'b', amount: 1_925_00, reason: 'refund_due' }
     expect(orderMoney({ paymentMethod: 'upi', payments: [card], refunds: [] }, WINDOWS)).toMatchObject({ paid: 0, late: 1_925_00, lateOwed: true, refundedInFull: false })

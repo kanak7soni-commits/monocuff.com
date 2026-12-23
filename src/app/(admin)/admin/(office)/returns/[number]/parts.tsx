@@ -33,7 +33,7 @@ import { formatINR } from '@/lib/money'
 import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
-import { customerTold, isReached, type Reach } from '@/lib/updates'
+import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { pickupSeen } from '@/server/admin/return-changes'
 import { accountMark, type ReturnDetail } from '@/server/admin/returns'
@@ -158,7 +158,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               variant={refundFirst}
               {...order.refundsBack}
               cashOnDelivery={order.paymentMethod === 'cod'}
-              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded. ${customerTold(reach, ['the amount', 'when to expect it'])}`}
+              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded. ${refundTold(reach, order.refundsBack.byHand)}`}
             />
           ) : left > 0 ? (
             <RefundDialog
@@ -182,7 +182,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               }
               paidBy={order.paymentMethod}
               {...order.refundsBack}
-              intro={`The return will be marked as refunded. ${customerTold(reach, ['the amount', 'where it will be paid', 'when to expect it'])}`}
+              intro={`The return will be marked as refunded. ${refundTold(reach, order.refundsBack.byHand)}`}
               forReturn={{
                 fees: feeWords ? { words: feeWords, amount: fees.delivery + fees.cod, due: fault } : null,
                 courierCharge: ret.courierPaidAt || !reimbursed ? null : courierCharge,

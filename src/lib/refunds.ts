@@ -160,6 +160,11 @@ export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: Refund
 
 /* ───────────────────────── Where it goes, in words ───────────────────────── */
 
+/** Paid in cash and refunded in cash: staff hand the money to the customer, so it goes to no account, and none of it is on its way once the refund is recorded. */
+export function refundedInCash(method: RefundMethod, paidBy: PaymentMethod | null | undefined): boolean {
+  return method === 'original' && paidBy === 'cash'
+}
+
 export interface RefundDestinationInput {
   method: RefundMethod
   /** How the order was paid. */
@@ -183,7 +188,7 @@ export function maskUpiId(upiId: string): string {
 }
 
 /**
- * Where the money goes, for the middle of a sentence to the customer: "your card ending 4417",
+ * The account the money goes to, for the middle of a sentence to the customer: "your card ending 4417",
  * "the UPI account you paid from (ananyarao@okicici)", "UPI ID an••••@okaxis", "your bank account ending 9012". An
  * account given for the refund is never written in full, as these words go into messages.
  */
@@ -200,26 +205,35 @@ export function refundDestination(input: RefundDestinationInput): string {
     case 'netbanking':
     case 'bank':
       return 'the bank account you paid from'
-    case 'cash':
-      return 'you in cash'
     default:
       return 'your original payment method'
   }
 }
 
-/** Where a refund goes and how soon it arrives, for a message that promises it. */
+/** Where a refund goes and how soon it is there, for a message that promises it. */
 export interface RefundRoute {
-  destination: string
+  /** "your card ending 4417"; null for one paid in cash. */
+  destination: string | null
   timing: RefundTiming
 }
 
-export const refundRoute = (input: RefundDestinationInput): RefundRoute => ({ destination: refundDestination(input), timing: refundTiming(input.method, input.paidBy) })
+export const refundRoute = (input: RefundDestinationInput): RefundRoute => ({
+  destination: refundedInCash(input.method, input.paidBy) ? null : refundDestination(input),
+  timing: refundTiming(input.method, input.paidBy),
+})
 
-/** Refunds told of in one amount, when an order was paid more than once: every place it goes, each once, "your card ending 4417 and the UPI account you paid from". Null for none. */
+/** Refunds told of in one amount, when an order was paid more than once: every place it goes, each once, "your card ending 4417 and the UPI account you paid from", "your card ending 4417 and in cash". Null for none. */
 export function refundRoutes(refunds: readonly RefundDestinationInput[]): RefundRoute | null {
   const routes = refunds.map(refundRoute)
   const timing = timingTogether(routes.map((r) => r.timing))
-  return timing && { destination: listed([...new Set(routes.map((r) => r.destination))], 'and'), timing }
+  const accounts = [...new Set(routes.flatMap((r) => r.destination ?? []))]
+  const cash = routes.some((r) => r.destination === null)
+  return timing && { destination: accounts.length ? listed([...accounts, ...(cash ? ['in cash'] : [])], 'and') : null, timing }
+}
+
+/** Where a refund goes, after its amount: "to your card ending 4417", "in cash". */
+export function refundedTo({ destination }: Pick<RefundRoute, 'destination'>): string {
+  return destination === null ? 'in cash' : `to ${destination}`
 }
 
 /** An account kept for a refund, as staff see it once saved: "UPI ID an••••@okaxis", "Bank account •••• 9012, HDFC0000123". */

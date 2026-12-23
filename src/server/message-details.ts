@@ -13,7 +13,7 @@ import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { feesPhrase, itemNames, notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
 import { productHref } from '@/lib/product-address'
-import { refundInWords, refundWithin, type RefundAmount, type RefundRoute } from '@/lib/refunds'
+import { refundedTo, refundInWords, refundWithin, type RefundAmount, type RefundRoute } from '@/lib/refunds'
 import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type ItemReturns, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
@@ -127,6 +127,11 @@ export interface OrderRecipient {
 /** What becomes of an amount paid: how much of it goes back, where ("your card ending 4417"), and how soon it arrives there. */
 interface Refund extends RefundRoute, Pick<RefundAmount, 'amount' | 'returnFee'> {}
 
+/** The same of a return, until it is paid. It is never promised in cash: a customer who paid in cash is asked for an account. */
+interface ReturnRefund extends Refund {
+  destination: string
+}
+
 /** What a message says of the delivery code. */
 const SHARE_CODE = 'Please share it with the courier only at the time of delivery.'
 
@@ -146,7 +151,7 @@ function codeByEmail(s: SiteSettings, to: Pick<OrderRecipient, 'mobile' | 'whats
 const firstName = (name: string) => name.split(' ')[0] ?? name
 /** For money still to be paid back; "notify you", as this is read in an email, an SMS and on WhatsApp alike. */
 const willRefund = (s: SiteSettings, refund: Refund) =>
-  `We will refund ${refundInWords(refund)} to ${refund.destination} ${refundWithin(refund.timing, s.policies.promises)}, and notify you when the refund has been issued.`
+  `We will refund ${refundInWords(refund)} ${refundedTo(refund)} ${refundWithin(refund.timing, s.policies.promises)}, and notify you when the refund has been issued.`
 
 /* ───────────────────────── Signing in ───────────────────────── */
 
@@ -515,33 +520,35 @@ export const deliveryCorrected = (_: SiteSettings, input: { orderNumber: string;
 
 /* ───────────────────────── Refunds and returns ───────────────────────── */
 
-export interface Refunded extends RefundAmount {
+export type Refunded = RefundAmount & {
   orderNumber: string
   returnNumber?: string | null
-  /** "your card ending 4417" */
-  destination: string
-  /** "Monday 2 November" */
-  expectedBy: string
-  /** Card, net banking and bank transfers depend on the customer's bank; UPI does not. */
-  dependsOnBank: boolean
   /** Why it is less than the price of the items, as staff wrote it for the customer. */
   lowerBecause?: string | null
   /** The customer's own courier charge, paid back apart from the refund. */
   courierPaid?: Paise
-}
+} & (
+    | {
+        /** "your card ending 4417" */
+        destination: string
+        /** "Monday 2 November" */
+        expectedBy: string
+        /** Card, net banking and bank transfers depend on the customer's bank; UPI does not. */
+        dependsOnBank: boolean
+      }
+    // Paid in cash: the customer already has it.
+    | { destination: null }
+  )
 
-export const refundIssued = (_: SiteSettings, input: Refunded): Written => ({
-  kind: input.returnNumber ? 'return-refunded' : 'refund-issued',
-  details: {
-    orderNumber: input.orderNumber,
-    returnNumber: input.returnNumber ?? '',
-    refundAmount: refundInWords(input),
-    refundTo: input.destination,
-    refundDate: `${input.expectedBy}${and(input.dependsOnBank, ', depending on your bank')}`,
-    lowerReason: input.lowerBecause ?? '',
-    courierCharge: input.courierPaid ? formatINR(input.courierPaid) : '',
-  },
-})
+export function refundIssued(_: SiteSettings, input: Refunded): Written {
+  const order = { orderNumber: input.orderNumber, refundAmount: refundInWords(input) }
+  const ofReturn = { ...order, returnNumber: input.returnNumber ?? '', lowerReason: input.lowerBecause ?? '', courierCharge: input.courierPaid ? formatINR(input.courierPaid) : '' }
+  if (input.destination === null) return input.returnNumber ? { kind: 'return-refunded-in-cash', details: ofReturn } : { kind: 'refund-issued-in-cash', details: order }
+  return {
+    kind: input.returnNumber ? 'return-refunded' : 'refund-issued',
+    details: { ...ofReturn, refundTo: input.destination, refundDate: `${input.expectedBy}${and(input.dependsOnBank, ', depending on your bank')}` },
+  }
+}
 
 /** "size M", "your new sizes" */
 const sizesInWords = (sizes: readonly string[]) => (sizes.length === 1 ? `size ${sizes[0]}` : 'your new sizes')
@@ -607,7 +614,7 @@ export interface PickedUp {
   /** The new sizes were not handed over: they are dispatched now that the parcel is collected. */
   sizesFollow: boolean
   exchangeOnly: boolean
-  refund: Refund | null
+  refund: ReturnRefund | null
 }
 
 export function returnPickedUp(s: SiteSettings, input: PickedUp): Written {
@@ -653,7 +660,7 @@ export interface Received {
   /** Those sizes are still to be dispatched. */
   sizesFollow: boolean
   exchangeOnly: boolean
-  refund: Refund | null
+  refund: ReturnRefund | null
   /** The items of which fewer came than were booked. */
   missing: readonly (ReturnedItem & { received: number; booked: number })[]
   refused: readonly (ReturnedItem & { reason: string })[]
@@ -695,7 +702,7 @@ export interface OutcomeChanged {
   exchangeSize: string | null
   received: boolean
   /** What the return is to refund now; null when nothing is due. */
-  refund: Refund | null
+  refund: ReturnRefund | null
 }
 
 export const returnChanged = (_: SiteSettings, to: AboutReturn, input: OutcomeChanged): Written => ({

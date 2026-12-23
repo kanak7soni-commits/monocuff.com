@@ -42,7 +42,7 @@ import { ATTEMPT_REASONS, dateToPutBack, deliveryStays, removableScan, stateAfte
 import { listed } from '@/lib/pay-methods'
 import { rupeesInput } from '@/lib/refunds'
 import { isMessageOn } from '@/lib/site/messages'
-import { customerTold, isReached, type Reach } from '@/lib/updates'
+import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import type { OrderDetail } from '@/server/admin/orders'
 import type { OfficeItem } from '@/server/admin/order-items'
 import { can, type StaffRole } from '@/server/admin/permissions'
@@ -124,10 +124,8 @@ function notify(reach: Reach, message?: readonly string[]): ConfirmField[] {
   return isReached(reach) ? [{ name: 'tell', label: 'Notify the customer', hint: customerTold(reach, message), kind: 'checkbox', defaultValue: 'on' }] : []
 }
 
-/** The same for a refund that is paid. Its messages go by email and SMS, never on WhatsApp. */
-export async function refundTold(order: OrderDetail['order']): Promise<string> {
-  return customerTold(await reachOf({ ...order, whatsappUpdates: false }), ['the amount', 'when to expect it'])
-}
+/** Which messages about a refund reach the customer: they go by email and SMS, never on WhatsApp. */
+export const refundReach = (order: OrderDetail['order']) => reachOf({ ...order, whatsappUpdates: false })
 
 /* ───────────────────────── Under the heading ───────────────────────── */
 
@@ -304,7 +302,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           original={refund.original}
           byHand={refund.byHand}
           reasons={refundReasonsFor(order)}
-          intro={await refundTold(order)}
+          intro={refundTold(await refundReach(order), refund.byHand)}
         />
       ) : null}
 
