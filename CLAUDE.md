@@ -17,7 +17,7 @@ A men's shirt shop for India (prices in ₹, GST included), made from the Tenter
 - `src/lib/*`: pure functions with unit tests: `money` (paise; `formatINR`), `gst`, `pricing` (`totals`, the single source of every total), `delivery`, `dates` (IST, "Thursday 29 October"), `sizes`, `states`, `images` (`staticImage(src)` for editorial photos).
 - `src/server/*`: server-only data access (`import 'server-only'`). Never import these from a Client Component. `catalog` (cached reads), `cart`, `wishlist`, `session`, `auth` (mobile one-time code), `orders` (place, pay, expire, read), `returns`, `messages` (outbox), `pincode`, `payments/*` (provider interface and the test gateway).
 - `src/app/actions/*`: the only way the browser changes data. Client Components import these Server Actions; they return typed results (`{ ok: true, … } | { ok: false, message }`) and call `refresh()` so server-rendered counts update.
-- `src/ui/*`: shared components (one folder per component with its `.module.css`). `src/app/*`: routes. The shop's Client Components load no Zod and no settings schema (a third of a page's scripts once): what they share with a schema has a module of its own, such as `src/lib/site/link-kind.ts` (`tests/unit/shop-scripts.test.ts`).
+- `src/ui/*`: shared components (one folder per component with its `.module.css`). `src/app/*`: routes. The shop's Client Components load no Zod and no settings schema (once a fifth of what a page downloads): what they share with a schema has a module of its own, such as `src/lib/site/link-kind.ts` (`tests/unit/shop-scripts.test.ts`).
 
 ## Next.js 16 rules (read `node_modules/next/dist/docs/` before using any API you are unsure of)
 

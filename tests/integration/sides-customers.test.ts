@@ -103,8 +103,9 @@ describe('the bag', () => {
     await olderBagLine(dress.variantId('S'))
     expect(await addToBag(dress.variantId('S'))).toEqual({ ok: false, message: 'This item is no longer available.' })
     expect(await addToBag(dress.variantId('L'))).toEqual({ ok: false, message: 'This item is no longer available.' })
-    const line = (await getCart()).unavailable[0]!
-    expect(await setLineQuantity(line.id, 2)).toEqual({ ok: false, message: 'This item is no longer available.' })
+    const cart = await getCart()
+    const line = cart.unavailable[0]!
+    expect(await setLineQuantity(line.id, 2)).toEqual({ ok: false, message: 'This item is no longer available.', cart })
     expect((await removeLine(line.id)).ok).toBe(true)
     expect((await getCart()).unavailable).toEqual([])
   })

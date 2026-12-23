@@ -908,7 +908,8 @@ describe('stock adjustments', () => {
         // One shirt: no offer for two, and its own price.
         expect(cart).toMatchObject({ discount: null, totals: { itemCount: 1, subtotal: oxford.price, total: oxford.price } })
         expect(await getBagCount()).toBe(1)
-        expect(await setLineQuantity(cart.unavailable[0]!.id, 2)).toEqual({ ok: false, message: 'This item is no longer available.' })
+        // Refused, with the bag as it is.
+        expect(await setLineQuantity(cart.unavailable[0]!.id, 2)).toEqual({ ok: false, message: 'This item is no longer available.', cart })
 
         const wishlist = await getWishlistView()
         expect(wishlist.pieces.map((p) => p.name)).toEqual(['The Oxford Shirt'])
@@ -949,7 +950,7 @@ describe('stock adjustments', () => {
     letGo()
     await holding
     try {
-      expect(await placing).toEqual({ ok: false, message: 'The Linen Shirt is no longer available. Please remove it from your bag.' })
+      expect(await placing).toEqual({ ok: false, message: 'The Linen Shirt in White is no longer available. Please remove it from your bag.' })
       expect(await stockNow(linen.id)).toBe(linen.stock)
     } finally {
       expect(await setProductStatus(owner, 'the-linen-shirt', 'active')).toMatchObject({ ok: true })
