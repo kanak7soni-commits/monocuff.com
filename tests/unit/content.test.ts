@@ -203,6 +203,14 @@ describe('content pages', () => {
     // The privacy policy (DPDP Rules 2025, rule 3): any language of the Eighth Schedule, and how to complain to the Board.
     expect(text('/legal/privacy')).toContain('any other language listed in the Eighth Schedule')
     expect(text('/legal/privacy')).toContain('The Board accepts complaints online')
+    // What is kept: a UPI ID or bank account for either payment back, what is said by phone, the bag and wishlist, and complaints.
+    for (const kept of [
+      'to receive a cash on delivery refund or the reimbursement of a courier charge.',
+      'Messages: what you tell us by phone, and the messages you send us on WhatsApp or by email.',
+      '["Saving your bag and wishlist","Bag and wishlist","Provided by you for this purpose"]',
+      '["Complaints and our answers","3 years after we have answered them"]',
+    ])
+      expect(text('/legal/privacy')).toContain(kept)
   })
 
   it('calls the material Fabric in every title and heading, never cloth (DESIGN.md §13)', () => {

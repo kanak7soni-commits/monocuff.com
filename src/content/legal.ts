@@ -302,8 +302,8 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Addresses: your delivery and billing addresses, including a business name if you provide one for billing, any delivery instructions you give us, and your GSTIN if you provide it.',
           'Order details: your orders, returns and exchanges, including any reasons and comments on fit that you give us.',
           'Payment details: the payment method you used, the last four digits of your card or your UPI ID, and the transaction reference. Your full card number is handled by your bank and our payment partner, and we never see it.',
-          'Refund details: for a cash on delivery refund, the UPI ID or bank account you give us to receive it.',
-          'Messages: the messages you send us by phone, on WhatsApp or by email.',
+          'Refund details: the UPI ID or bank account you give us to receive a cash on delivery refund or the reimbursement of a courier charge.',
+          'Messages: what you tell us by phone, and the messages you send us on WhatsApp or by email.',
           'Reviews: the reviews you write of items you have bought.',
           'Bag and wishlist: the items you have added.',
           { text: 'Notification requests: the sold-out sizes you have asked to be notified about.', offered: 'notify' },
@@ -322,6 +322,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         head: ['Purpose', 'Data used', 'Legal basis'],
         rows: [
           ['Processing, delivering and invoicing your order, and verifying that payments are genuine', 'Contact details, addresses, order details and payment details', 'Provided by you for this purpose'],
+          ['Saving your bag and wishlist', 'Bag and wishlist', 'Provided by you for this purpose'],
           ['Sending order, delivery and return updates', 'Name, mobile number and email address', 'Provided by you for this purpose'],
           ['Sending order updates on WhatsApp', 'Name and mobile number', 'Your consent'],
           ['Signing you in and keeping your account secure', 'Mobile number, email address and technical data', 'Provided by you for this purpose'],
