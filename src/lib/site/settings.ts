@@ -14,7 +14,9 @@ import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
-import { ALL_PAY_METHODS, offeredMethods, PAY_METHODS } from '@/lib/pay-methods'
+import { formatINR } from '@/lib/money'
+import { ALL_PAY_METHODS, methodLimits, offeredMethods, PAY_METHOD_LABELS, PAY_METHODS } from '@/lib/pay-methods'
+import { windowDays } from '@/lib/refunds'
 import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
@@ -545,6 +547,31 @@ export const policiesSettingsSchema = z.preprocess(
   }),
 )
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
+
+/**
+ * Policies that contradict each other in what customers read, by the field to change: a return
+ * checked after its refund is promised to have arrived (both are counted from the day the item is
+ * received), and a minimum order above the most a payment method on offer takes. The office refuses
+ * them when the document is saved or restored (src/server/admin/site/documents.ts). They are not part
+ * of the schema, which the shop reads with, so a shop that has already stored one keeps its settings.
+ */
+export function policiesProblems(policies: PoliciesSettings): Record<string, string> {
+  const problems: Record<string, string> = {}
+  const { returnCheckDays, refundWindow, fastRefundWindow } = policies.promises
+  const [to, refundTime] = windowDays(fastRefundWindow) <= windowDays(refundWindow) ? ['UPI', fastRefundWindow] : ['cards and banks', refundWindow]
+  const longest = windowDays(refundTime)
+  if (returnCheckDays > longest) {
+    problems['promises.returnCheckDays'] =
+      `Refunds to ${to} are promised within ${refundTime} of receiving the item, and this includes checking it. Enter ${longest === 1 ? '1' : `${longest} or fewer`}, or increase the refund time.`
+  }
+  const limits = methodLimits(policies)
+  const outOfReach = offeredMethods(policies).find((method) => (limits[method] ?? Infinity) < policies.minOrder)
+  if (outOfReach) {
+    const limit = formatINR(limits[outOfReach]!)
+    problems.minOrder = `${PAY_METHOD_LABELS[outOfReach]} is offered on orders up to ${limit}, less than this minimum. Enter ${limit} or less, increase its maximum, or turn it off.`
+  }
+  return problems
+}
 
 /* ───────────────────────── Delivery ───────────────────────── */
 

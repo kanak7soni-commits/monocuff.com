@@ -791,7 +791,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   with a tracking number before it is saved.
 - **Limits of an order.** The most of one item (5 to start with), the most items in all and a minimum
   order value. The minimum counts the items at their prices, before any discount, so a code never takes
-  a bag below it. A bag past a limit says what to change in place of the checkout buttons.
+  a bag below it. It cannot be saved above the most a payment method on offer takes. A bag past a limit
+  says what to change in place of the checkout buttons.
 - **Stock messages.** Whether customers read that stock is low, and from how many; the number staff see
   as low is separate, and Sold out always shows. Notify me can be turned off; requests already made
   are still answered.
@@ -938,7 +939,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   first, by a transfer or in cash, before they record it.
 - **How soon a refund arrives** is said for how it is made, in the shop and in messages: the UPI time for a
   payment by UPI or a refund to a UPI ID, the time for cards and banks for the others, and both, each with
-  its payment methods, where that is not known (`refundWithin`, src/lib/refunds.ts).
+  its payment methods, where that is not known (`refundWithin`, src/lib/refunds.ts). The time to check a
+  return is counted from the same day and cannot be saved longer than a refund takes.
 - **A return's credit note** is for what was refunded for it, whatever else was paid by mistake. A second
   payment given back has none.
 - **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves

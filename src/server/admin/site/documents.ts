@@ -41,7 +41,7 @@ import {
   type VersionInfo,
 } from './engine'
 import { appearanceProblems } from '@/lib/site/appearance'
-import type { AppearanceSettings } from '@/lib/site/settings'
+import { policiesProblems, type AppearanceSettings, type PoliciesSettings } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ShopStatus } from '@/lib/site/shop-status'
 import { getDyeBook } from '../../site/dye-book'
@@ -136,7 +136,8 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
  * What a document must pass beyond its schema and the copy checks: a palette (Settings, Appearance)
  * whose text would be too faint to read is refused, with each pair named beside its colours
  * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css); and a time to close or to open the
- * shop again that has already passed is refused (Settings, Shop status). Null when it passes.
+ * shop again that has already passed is refused (Settings, Shop status), as are policies that contradict
+ * each other (`policiesProblems`, src/lib/site/settings.ts). Null when it passes.
  */
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
   if (key === 'settings.status') {
@@ -146,6 +147,11 @@ function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
     if (!past) return null
     const message = 'Choose a date and time in the future, or leave the field blank.'
     return { ok: false, message: `This date and time has already passed. ${message}`, fieldErrors: { [past]: message } }
+  }
+  if (key === 'settings.policies') {
+    const problems = policiesProblems(value as PoliciesSettings)
+    const messages = Object.values(problems)
+    return messages.length ? { ok: false, message: `${messages.join(' ')} Your changes have not been saved.`, fieldErrors: problems } : null
   }
   if (key !== 'settings.appearance') return null
   const book = getDyeBook()

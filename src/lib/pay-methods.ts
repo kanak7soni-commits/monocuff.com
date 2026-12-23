@@ -36,10 +36,15 @@ export interface PayPolicies {
   codMaxOrder: Paise
 }
 
+/** The most an order paid each way can come to, for the ways that have a maximum. */
+export function methodLimits(policies: PayPolicies): Partial<Record<PayMethod, Paise>> {
+  return { upi: policies.upiMaxPerTransaction, cod: policies.codMaxOrder }
+}
+
 /** The ways offered, in order: those that are on. A limit of ₹0 is off too, as no order is within it. */
 export function offeredMethods(policies: PayPolicies): PayMethod[] {
-  const limit: Partial<Record<PayMethod, Paise>> = { upi: policies.upiMaxPerTransaction, cod: policies.codMaxOrder }
-  return policies.payMethods.filter((m) => m.on && limit[m.method] !== 0).map((m) => m.method)
+  const limits = methodLimits(policies)
+  return policies.payMethods.filter((m) => m.on && limits[m.method] !== 0).map((m) => m.method)
 }
 
 /**

@@ -20,6 +20,7 @@ import {
   derivedSettings,
   menusSettingsSchema,
   officeNameUnderWordmark,
+  policiesProblems,
   policiesSettingsSchema,
   sellerStateCode,
   sellerStateName,
@@ -455,6 +456,40 @@ describe('the money rules in a Policies document (STITCHFORD.md §5)', () => {
     expect(problem({ expressOn: 'yes' })).toBe('Choose whether express delivery is offered.')
     expect(problem({ codMaxOrder: 5_00_001_00 })).toBe('Enter no more than ₹5,00,000 for the maximum cash on delivery order.')
     expect(problem({ returnDays: 6 })).toBe('Enter at least 7 for the days to return.')
+  })
+})
+
+describe('policies that contradict each other', () => {
+  const problems = ({ promises = {}, ...change }: Partial<Omit<SiteSettings['policies'], 'promises'>> & { promises?: Partial<SiteSettings['policies']['promises']> } = {}) => {
+    const { policies } = startingSettings
+    return policiesProblems({ ...policies, ...change, promises: { ...policies.promises, ...promises } })
+  }
+
+  it('are a return checked after its refund is promised, whichever refund is sooner', () => {
+    expect(problems()).toEqual({})
+    // As long as the refund takes is no contradiction: a refund to UPI is immediate once issued.
+    expect(problems({ promises: { returnCheckDays: 3 } })).toEqual({})
+    expect(problems({ promises: { returnCheckDays: 4 } })).toEqual({
+      'promises.returnCheckDays': 'Refunds to UPI are promised within 3 working days of receiving the item, and this includes checking it. Enter 3 or fewer, or increase the refund time.',
+    })
+    expect(problems({ promises: { fastRefundWindow: '1 working day' } })).toEqual({
+      'promises.returnCheckDays': 'Refunds to UPI are promised within 1 working day of receiving the item, and this includes checking it. Enter 1, or increase the refund time.',
+    })
+    expect(problems({ promises: { returnCheckDays: 9, refundWindow: '5 to 7 working days', fastRefundWindow: '8 working days' } })).toEqual({
+      'promises.returnCheckDays': 'Refunds to cards and banks are promised within 5 to 7 working days of receiving the item, and this includes checking it. Enter 7 or fewer, or increase the refund time.',
+    })
+  })
+
+  it('are a minimum order above the most a payment method takes, while that method is offered', () => {
+    expect(problems({ minOrder: 3_000_00 })).toEqual({})
+    const codOutOfReach = { minOrder: 'Cash on delivery is offered on orders up to ₹3,000, less than this minimum. Enter ₹3,000 or less, increase its maximum, or turn it off.' }
+    expect(problems({ minOrder: 3_500_00 })).toEqual(codOutOfReach)
+    expect(problems({ minOrder: 3_500_00, codMaxOrder: 5_000_00 })).toEqual({})
+    const without = (off: string) => startingSettings.policies.payMethods.map((way) => ({ ...way, on: way.method !== off }))
+    expect(problems({ minOrder: 3_500_00, payMethods: without('cod') })).toEqual({})
+    expect(problems({ minOrder: 3_500_00, payMethods: without('cod'), upiMaxPerTransaction: 2_000_00 })).toEqual({
+      minOrder: 'UPI is offered on orders up to ₹2,000, less than this minimum. Enter ₹2,000 or less, increase its maximum, or turn it off.',
+    })
   })
 })
 
