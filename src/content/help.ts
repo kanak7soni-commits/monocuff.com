@@ -449,13 +449,17 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         type: 'faq',
         items: [
           {
+            question: 'Which payment methods do you accept?',
+            answer: `You can pay by ${f.paymentMethods}.`,
+          },
+          {
             question: 'Can I pay with UPI?',
-            answer: `Yes. You can pay with Google Pay, PhonePe, Paytm or any other UPI app on orders up to ${f.upiMax}. At checkout, you can pay by ${f.paymentMethods}.`,
+            answer: `Yes. You can pay with Google Pay, PhonePe, Paytm or any other UPI app on orders up to ${f.upiMax}.`,
             offered: 'upi',
           },
           {
             question: 'Do you offer cash on delivery?',
-            answer: `${f.cashOnDelivery}. At checkout, you can pay by ${f.paymentMethods}.`,
+            answer: `Yes. ${f.cashOnDelivery}.`,
             offered: 'cod',
           },
           {

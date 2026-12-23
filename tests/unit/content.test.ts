@@ -3,6 +3,9 @@ import images from '@/data/images.json'
 import { CATEGORIES, PRODUCTS } from '@/server/data/catalogue'
 import { SHIRT_INDIAN_SIZES } from '@/lib/sizes'
 import { cmToHalfInch, conversionLine, formatInches } from '@/lib/size-chart'
+import { factValues } from '@/lib/site/facts'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { helpPagesWith } from '@/content/help'
 import { store } from '@/theme/store'
 import type { BuiltInImage } from '@/lib/images'
 import { LICENCES } from '@/content/about'
@@ -170,13 +173,28 @@ describe('content pages', () => {
     }
   })
 
-  it('answers between 8 and 12 questions on the FAQs page to start with, and two more once returns have a fee or limits', () => {
+  it('answers between 8 and 13 questions on the FAQs page to start with, and two more once returns have a fee or limits', () => {
     const faqs = getContentPage('/help/faqs')!
     // A question answered in two ways, for returns collected and for those customers send, counts once.
     const later: readonly unknown[] = ['returnFee', 'returnLimits', 'customerSends']
     const count = faqs.blocks.reduce((n, b) => n + (b.type === 'faq' ? b.items.filter((item) => !later.includes(item.offered)).length : 0), 0)
     expect(count).toBeGreaterThanOrEqual(8)
-    expect(count).toBeLessThanOrEqual(12)
+    expect(count).toBeLessThanOrEqual(13)
+  })
+
+  it('answers which payment methods the shop accepts, then about UPI and cash on delivery while each is offered', () => {
+    const items = (policies: Partial<typeof startingSettings.policies> = {}) => {
+      const settings = { ...startingSettings, policies: { ...startingSettings.policies, ...policies } }
+      const faqs = helpPagesWith(factValues(settings)).find((p) => p.slug === 'faqs')!
+      return faqs.blocks.flatMap((b) => (b.type === 'faq' ? b.items : [])).filter((item) => /payment methods|UPI|cash on delivery/.test(item.question))
+    }
+    expect(items()).toEqual([
+      { question: 'Which payment methods do you accept?', answer: 'You can pay by UPI, credit or debit card, net banking or cash on delivery.' },
+      { question: 'Can I pay with UPI?', answer: 'Yes. You can pay with Google Pay, PhonePe, Paytm or any other UPI app on orders up to ₹1,00,000.', offered: 'upi' },
+      { question: 'Do you offer cash on delivery?', answer: 'Yes. Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49.', offered: 'cod' },
+    ])
+    expect(items({ codFee: 0, codMinOrder: 500_00, codExcludedPins: ['79'] })[2]!.answer).toBe('Yes. Cash on delivery is available in most PIN codes on orders from ₹500 to ₹3,000, free of charge.')
+    expect(items({ codMaxOrder: 0 })[0]!.answer).toBe('You can pay by UPI, credit or debit card or net banking.')
   })
 
   it('has every legal page', () => {
