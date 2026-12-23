@@ -894,7 +894,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 
 - **A return fee** (₹0 to start with, at most ₹1,000) is deducted from the refund, once for each return.
   It is never charged for an exchange or when any item in the return is the shop's fault, and an order
-  keeps the fee it was placed with.
+  keeps the fee it was placed with. Customers read it beside the amount wherever the refund is told: in the
+  messages, from the day the return is booked, and on its page.
 - **The reasons** are the owner's list, each with Offered and Our fault. At least one reason marked Our
   fault stays offered, and "Delivery arrived late" is offered on every order. The law does not allow a
   shop to refuse, or charge for, the return of a faulty, incorrect or late item, so no setting can.

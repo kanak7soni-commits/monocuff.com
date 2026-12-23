@@ -285,6 +285,24 @@ export function feesInWords(fees: OrderFees): string | null {
   return feeList(fees)?.words ?? null
 }
 
+/** An amount to refund or refunded, and what makes it other than the price of its items. */
+export interface RefundAmount {
+  amount: Paise
+  /** The order's fees given back inside it, in words (`feesInWords`). */
+  fees?: string | null
+  /** The return fee taken from it. */
+  returnFee?: Paise
+}
+
+/** "after deducting the ₹100 return fee": said beside every refund that is less by it. */
+export const afterReturnFee = (fee: Paise) => `after deducting the ${formatINR(fee)} return fee`
+
+/** For the middle of a sentence, ended with a comma where it says more than the amount: "₹1,099", "₹1,248, including the ₹49 cash on delivery fee,", "₹1,099, after deducting the ₹100 return fee,". */
+export function refundInWords({ amount, fees, returnFee }: RefundAmount): string {
+  const besides = [fees ? `including ${fees}` : null, returnFee ? afterReturnFee(returnFee) : null].filter(Boolean)
+  return `${formatINR(amount)}${besides.length ? `, ${besides.join(' and ')},` : ''}`
+}
+
 /* ───────────────────────── Payments that came too late ───────────────────────── */
 
 /** Payment event marking money taken for an order that no longer wanted it: it is refunded. */

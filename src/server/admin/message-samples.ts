@@ -22,7 +22,8 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
   const total = 1_598_00
   const refund = { amount: total, destination: 'your card ending 4417', timing: 'slow' as const }
   const terms = promisedReturns(s.policies)
-  const returns = { fee: terms.returnFee, courierCap: terms.returnCourierCap }
+  const { returnFee } = terms
+  const returns = { fee: returnFee, courierCap: terms.returnCourierCap }
   const courierCharge = { cap: s.policies.promises.selfShipCap, fault: false }
   const item: say.ReturnedItem = { name: 'The Oxford Shirt', colourName: 'Sky', size: 'M' }
   const carrier = couriersOn(s.delivery)[0]!
@@ -41,7 +42,8 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     total,
     seller,
   }
-  const booked = { returnNumber: returnNumberFor(120), newSizes: [], sizesFollow: false, exchangeOnly: false, refund, missing: [], refused: [] }
+  const refundOfReturn = { ...refund, amount: total - returnFee, returnFee }
+  const booked = { returnNumber: returnNumberFor(120), newSizes: [], sizesFollow: false, exchangeOnly: false, refund: refundOfReturn, missing: [], refused: [] }
   const exchange = { ...booked, newSizes: ['L'], exchangeOnly: true, refund: null }
   const aReturn: say.AboutReturn = { returnNumber: booked.returnNumber, kind: 'return' }
   const anExchange: say.AboutReturn = { ...aReturn, kind: 'exchange' }
@@ -79,9 +81,9 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.orderDelivered(s, { orderNumber, deliveredOn: confirmed.arrives, returnUntil: 'Friday 13 November', returns, hasAccount: true }),
     say.deliveryCorrected(s, { orderNumber, comingBack: false }),
     say.refundIssued(s, refunded),
-    say.refundIssued(s, { ...refunded, returnNumber: booked.returnNumber }),
-    say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge }),
-    say.returnChanged(s, aReturn, { item, exchangeSize: null, received: false, refund }),
+    say.refundIssued(s, { ...refunded, amount: refunded.amount - returnFee, returnFee, returnNumber: booked.returnNumber }),
+    say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge, returnFee }),
+    say.returnChanged(s, aReturn, { item, exchangeSize: null, received: false, refund: refundOfReturn }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: true }),
     say.customerSends(s, aReturn, { parcel: null, courierCharge }),

@@ -51,7 +51,7 @@ import { checkDestination } from './order-address'
 import { can } from './permissions'
 import { returnToldAfter } from './order-step'
 import type { Actor } from './refunds'
-import { allExchanged, denied, linesOf, lockReturn, recount, refundsPaid, refundsTo, returnIs, returnNumber, takeNewSizes } from './returns'
+import { allExchanged, denied, linesOf, lockReturn, recount, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes } from './returns'
 import { transact } from './tx'
 
 /*
@@ -300,7 +300,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
 
   return transact(async (tx): Promise<AdminResult<{ returnNumber?: string }>> => {
     const exchangeAt = input.sentBy === 'customer' ? 'after' : settings.policies.exchangeHandover
-    const number = await insertReturn(tx, order, items, {
+    const ret = await insertReturn(tx, order, items, {
       pickupDate: input.sentBy === 'pickup' ? input.pickupDate! : null,
       pickupAddress: address,
       exchangeAt,
@@ -310,8 +310,8 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
       bookedBy: actor.id,
       lateReason: against.length ? input.lateReason : null,
     })
-    if (!number) return refused('One of the items has just been returned. Please reload the page.')
-    await recordAction(tx, actor, 'return.booked', 'return', number, {
+    if (!ret) return refused('One of the items has just been returned. Please reload the page.')
+    await recordAction(tx, actor, 'return.booked', 'return', ret.number, {
       order: order.number,
       sentBy: input.sentBy,
       ...(input.sentBy === 'pickup' ? { pickup: input.pickupDate } : {}),
@@ -321,18 +321,19 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
       {
         email: order.email,
         mobile: order.mobile,
-        returnNumber: number,
+        returnNumber: ret.number,
         pickup: input.sentBy === 'pickup' ? dayWords(input.pickupDate!) : null,
         parcel: input.sentBy === 'customer' && input.carrier ? { carrier: input.carrier, awb: input.awb } : null,
         courierCharge: { cap: terms.courierCap, fault: items.some((l) => l.reason.fault) },
         newSizes: items.flatMap((l) => l.exchangeSize ?? []),
         exchangeOnly: items.every((l) => l.exchangeSize),
         exchangeAt,
+        returnFee: ret.fee,
       },
       tx,
     )
     const byPhone = ['the return number', ...(input.sentBy === 'pickup' ? ['the pickup date'] : input.carrier ? [] : [PARCEL_ADDRESS])]
-    return { ok: true, returnNumber: number, message: `Return ${number} booked. ${await returnToldAfter(order, [], byPhone)}` }
+    return { ok: true, returnNumber: ret.number, message: `Return ${ret.number} booked. ${await returnToldAfter(order, [], byPhone)}` }
   })
 }
 
@@ -383,7 +384,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
     await tx.update(returnLines).set({ exchangeSize: size }).where(eq(returnLines.id, line.id))
-    const due = ret.status === 'refunded' ? (size ? 0 : await refundOneMore(tx, ret, order, line.id)) : (await recount(tx, ret, order)).refundAmount
+    const after = ret.status !== 'refunded' ? await recount(tx, ret, order) : size ? ret : await refundOneMore(tx, ret, order, line.id)
     await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size })
     await sendReturnChanged(
       recipient(ret, order, await linesOf(tx, ret.id)),
@@ -391,7 +392,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
         item: ordered,
         exchangeSize: size,
         received: ret.status === 'received' || ret.status === 'refunded',
-        refund: due > 0 ? { amount: due, ...(await refundsTo(tx, order, ret)) } : null,
+        refund: await refundDue(tx, order, after),
       },
       tx,
     )
@@ -402,17 +403,17 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
 /**
  * One more item of a refunded return is to be refunded: the items refunded already are marked with the
  * refund that paid for them, and the return is received again with only this item's amount due. What it
- * was refunded stays when nothing is due for the item. Returns the amount due.
+ * was refunded stays when nothing is due for the item.
  */
-async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect, lineId: number): Promise<number> {
+async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect, lineId: number): Promise<ReturnRow> {
   const paid = await refundsPaid(tx, ret.id)
   await tx
     .update(returnLines)
     .set({ refundId: paid.at(-1)!.id })
     .where(and(eq(returnLines.returnId, ret.id), ne(returnLines.id, lineId), isNull(returnLines.exchangeSize), isNull(returnLines.refundId), sql`${returnLines.accepted} is distinct from false`))
   const { refundAmount } = await recount(tx, ret, order)
-  await tx.update(returns).set(refundAmount > 0 ? { status: 'received' } : { refundAmount: ret.refundAmount }).where(eq(returns.id, ret.id))
-  return refundAmount
+  const [after] = await tx.update(returns).set(refundAmount > 0 ? { status: 'received' } : { refundAmount: ret.refundAmount }).where(eq(returns.id, ret.id)).returning()
+  return after!
 }
 
 /* ───────────────────────── The pickup ───────────────────────── */

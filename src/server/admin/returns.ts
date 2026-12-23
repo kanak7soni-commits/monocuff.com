@@ -489,12 +489,20 @@ export async function linesOf(tx: Tx, returnId: string) {
 }
 
 /** "your card ending 4417": where the return's refund goes and how soon, for the customer's messages: the account kept with it, or back the way they paid. */
-export async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<RefundRoute> {
+async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<RefundRoute> {
   if (ret.refundAccount) return refundRoute({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null })
   const rows = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(asc(payments.createdAt))
   const captured = rows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
   if (needsRefundAccount(captured?.method ?? order.paymentMethod)) return { destination: 'your UPI ID or bank account', timing: 'account' }
   return refundRoute({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
+}
+
+/** The refund still due for a return, as its messages tell it: how much, after which fee, where it goes and how soon. Null when none is. */
+export async function refundDue(tx: Tx, order: typeof orders.$inferSelect, ret: ReturnRow) {
+  if (ret.refundAmount === 0 || ret.status === 'refunded') return null
+  // The fee is taken once, from the first refund of the return.
+  const returnFee = (await refundsPaid(tx, ret.id)).length ? 0 : ret.fee
+  return { amount: ret.refundAmount, returnFee, ...(await refundsTo(tx, order, ret)) }
 }
 
 /** Whether everything in the return is exchanged: the customer then reads "exchange". */
@@ -510,7 +518,7 @@ export async function recount(tx: Tx, ret: ReturnRow, order: typeof orders.$infe
   const lines = await linesOf(tx, ret.id)
   const kept = lines.filter(({ line }) => inReturn(line))
   const due = kept.filter(({ line }) => !line.exchangeSize && !line.refundId).reduce((t, { line }) => t + line.paid, 0)
-  const fee = returnFeeFor(order.returnFee, kept.map(({ line }) => ({ refund: !line.exchangeSize, fault: isOurFault(line) })))
+  const fee = returnFeeFor(order.returnFee, kept.map(({ line }) => ({ refund: !line.exchangeSize && line.paid > 0, fault: isOurFault(line) })))
   const feeTaken = kept.some(({ line }) => line.refundId)
   const [updated] = await tx
     .update(returns)
@@ -612,7 +620,7 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
         newSizes: ret.exchangeAt === 'pickup' ? handed : lines.flatMap(({ line }) => line.exchangeSize ?? []),
         sizesFollow: ret.exchangeAt === 'after',
         exchangeOnly: allExchanged(lines),
-        refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, ...(await refundsTo(tx, order, ret)) } : null,
+        refund: await refundDue(tx, order, ret),
       },
       tx,
     )
@@ -753,7 +761,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         newSizes: counted.flatMap((l) => (l.line.exchangeSize && l.accepted && l.received ? { name: l.ordered.name, size: l.line.exchangeSize } : [])),
         sizesFollow: newSizesToSend(facts),
         exchangeOnly: allExchanged(lines),
-        refund: after.refundAmount > 0 ? { amount: after.refundAmount, ...(await refundsTo(tx, order, ret)) } : null,
+        refund: await refundDue(tx, order, after),
         missing: counted.filter((l) => l.received < l.line.quantity).map((l) => ({ ...named(l.ordered), received: l.received, booked: l.line.quantity })),
         refused: counted.filter((l) => !l.accepted).map((l) => ({ ...named(l.ordered), reason: l.refusal! })),
       },

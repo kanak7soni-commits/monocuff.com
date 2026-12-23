@@ -13,7 +13,7 @@ import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { feesPhrase, itemNames, notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
 import { productHref } from '@/lib/product-address'
-import { refundWithin, type RefundRoute } from '@/lib/refunds'
+import { refundInWords, refundWithin, type RefundAmount, type RefundRoute } from '@/lib/refunds'
 import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type ItemReturns, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
@@ -121,10 +121,8 @@ export interface OrderRecipient {
   orderNumber: string
 }
 
-/** What becomes of an amount paid: "your card ending 4417", and how soon it arrives there. */
-interface Refund extends RefundRoute {
-  amount: Paise
-}
+/** What becomes of an amount paid: how much of it goes back, where ("your card ending 4417"), and how soon it arrives there. */
+interface Refund extends RefundRoute, Pick<RefundAmount, 'amount' | 'returnFee'> {}
 
 /** What a message says of the delivery code. */
 const SHARE_CODE = 'Please share it with the courier only at the time of delivery.'
@@ -145,7 +143,7 @@ function codeByEmail(s: SiteSettings, to: Pick<OrderRecipient, 'mobile' | 'whats
 const firstName = (name: string) => name.split(' ')[0] ?? name
 /** For money still to be paid back; "notify you", as this is read in an email, an SMS and on WhatsApp alike. */
 const willRefund = (s: SiteSettings, refund: Refund) =>
-  `We will refund ${formatINR(refund.amount)} to ${refund.destination} ${refundWithin(refund.timing, s.policies.promises)}, and notify you when the refund has been issued.`
+  `We will refund ${refundInWords(refund)} to ${refund.destination} ${refundWithin(refund.timing, s.policies.promises)}, and notify you when the refund has been issued.`
 
 /* ───────────────────────── Signing in ───────────────────────── */
 
@@ -514,18 +512,15 @@ export const deliveryCorrected = (_: SiteSettings, input: { orderNumber: string;
 
 /* ───────────────────────── Refunds and returns ───────────────────────── */
 
-export interface Refunded {
+export interface Refunded extends RefundAmount {
   orderNumber: string
   returnNumber?: string | null
-  amount: Paise
   /** "your card ending 4417" */
   destination: string
   /** "Monday 2 November" */
   expectedBy: string
   /** Card, net banking and bank transfers depend on the customer's bank; UPI does not. */
   dependsOnBank: boolean
-  /** The order's fees inside the amount, in words: "the ₹79 delivery charge"; null for none. */
-  fees?: string | null
   /** Why it is less than the price of the items, as staff wrote it for the customer. */
   lowerBecause?: string | null
   /** The customer's own courier charge, paid back apart from the refund. */
@@ -537,7 +532,7 @@ export const refundIssued = (_: SiteSettings, input: Refunded): Written => ({
   details: {
     orderNumber: input.orderNumber,
     returnNumber: input.returnNumber ?? '',
-    refundAmount: `${formatINR(input.amount)}${and(input.fees, `, including ${input.fees},`)}`,
+    refundAmount: refundInWords(input),
     refundTo: input.destination,
     refundDate: `${input.expectedBy}${and(input.dependsOnBank, ', depending on your bank')}`,
     lowerReason: input.lowerBecause ?? '',
@@ -571,6 +566,8 @@ export interface ReturnBooked {
   newSizes?: readonly string[]
   exchangeOnly?: boolean
   exchangeAt?: 'pickup' | 'after'
+  /** The return fee to be taken from its refund; 0 for none. */
+  returnFee?: Paise
 }
 
 const chargeInWords = (s: SiteSettings, charge: CourierCharge) => courierChargeSentence(charge, s.contact.clientServices.email)
@@ -582,16 +579,18 @@ export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
   const handOver = later || !sizes.length ? '' : sizes.length === 1 ? `, and deliver size ${sizes[0]} at the same time` : ', and deliver your new sizes at the same time'
   const pack = packingFor(s.policies, input.pickup ? 'pickup' : 'customer')
   const charge = input.courierCharge ? ` ${chargeInWords(s, input.courierCharge)}` : ''
+  const handover = input.pickup
+    ? `The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}.${and(pack, ` ${pack}`)}`
+    : input.parcel
+      ? `Your parcel is on its way to us ${withCourier(input.parcel.carrier, input.parcel.awb)}.${charge}`
+      : `Please send your parcel by tracked courier to ${returnAddress(s)}, with the return number inside the parcel.${and(pack, ` ${pack}`)}${charge}`
   return {
     kind: 'return-scheduled',
     details: {
       returnNumber: input.returnNumber,
       returnKind: kind,
-      handoverSentence: input.pickup
-        ? `The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}.${and(pack, ` ${pack}`)}`
-        : input.parcel
-          ? `Your parcel is on its way to us ${withCourier(input.parcel.carrier, input.parcel.awb)}.${charge}`
-          : `Please send your parcel by tracked courier to ${returnAddress(s)}, with the return number inside the parcel.${and(pack, ` ${pack}`)}${charge}`,
+      // With the detail that every text of this message keeps, so that the fee is told in the owner's own words too.
+      handoverSentence: `${handover}${input.returnFee ? ` The ${formatINR(input.returnFee)} return fee will be deducted from your refund.` : ''}`,
       newSizeSentence: and(later, `We will dispatch ${sizesInWords(sizes)} once ${input.pickup ? 'the courier has collected' : 'we have received'} your parcel.`),
       // An exchange has no refund to wait for.
       checkTime: and(kind === 'return', checkTime(s)),
@@ -621,7 +620,7 @@ export function returnPickedUp(s: SiteSettings, input: PickedUp): Written {
       andDelivered: and(sizes.length, `and delivered ${sizesInWords(sizes)}`),
       newSizeSentence,
       checkTime: checkTime(s),
-      refundSentence: input.refund ? `We will check the items within ${checkTime(s)} of receiving them, and then refund ${formatINR(input.refund.amount)} to ${input.refund.destination}.` : '',
+      refundSentence: input.refund ? `We will check the items within ${checkTime(s)} of receiving them, and then refund ${refundInWords(input.refund)} to ${input.refund.destination}.` : '',
     },
   }
 }
@@ -674,7 +673,7 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
     return { kind: 'return-not-accepted', details: { ...about, notAccepted, refundSentence, newSizeSentence: and(following, sizesFollowing(items)) } }
   }
   if (!refund) return { kind: 'exchange-received', details: { ...about, nextStep: newSizeSentence || 'No further action is needed.' } }
-  return { kind: 'return-received', details: { ...about, checkTime: checkTime(s), refundAmount: formatINR(refund.amount), refundTo: refund.destination } }
+  return { kind: 'return-received', details: { ...about, checkTime: checkTime(s), refundAmount: refundInWords(refund), refundTo: refund.destination } }
 }
 
 /** Words typed by staff, ended as a sentence. */
@@ -700,7 +699,7 @@ export const returnChanged = (_: SiteSettings, to: AboutReturn, input: OutcomeCh
   details: {
     ...about(to),
     changes: `${sentenceCase(itemsInFull([input.item]))} will be ${input.exchangeSize ? `exchanged for size ${input.exchangeSize}` : 'refunded instead of exchanged'}.`,
-    refundSentence: input.refund ? `${input.received ? 'We' : 'Once we have received and checked your parcel, we'} will refund ${formatINR(input.refund.amount)} to ${input.refund.destination}.` : '',
+    refundSentence: input.refund ? `${input.received ? 'We' : 'Once we have received and checked your parcel, we'} will refund ${refundInWords(input.refund)} to ${input.refund.destination}.` : '',
   },
 })
 

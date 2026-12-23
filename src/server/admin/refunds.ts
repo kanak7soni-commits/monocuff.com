@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { refundReasonLabel, REFUND_REASONS } from '@/lib/admin-orders'
+import { itemsOfRefund, refundReasonLabel, REFUND_REASONS } from '@/lib/admin-orders'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
@@ -24,8 +24,9 @@ import {
   type RefundPayee,
   type RefundSummary,
 } from '@/lib/refunds'
+import { feeDeducted } from '@/lib/return-terms'
 import { db, type Tx } from '../db/client'
-import { orders, payments, refunds, returns, staff as staffTable, type PaymentEvent } from '../db/schema'
+import { orders, payments, refunds, returnLines, returns, staff as staffTable, type PaymentEvent } from '../db/schema'
 import { isTestPayments } from '../env'
 import { creditRefund } from '../invoices'
 import { sendRefundIssued } from '../messages'
@@ -177,6 +178,7 @@ interface RefundNotice {
   expectedBy: string
   dependsOnBank: boolean
   fees: string | null
+  returnFee: Paise
   lowerBecause: string | null
   courierPaid: Paise
 }
@@ -259,6 +261,7 @@ async function settle(
   const creditNote = await creditRefund(tx, order.id, refund, now)
   let returnNumber: string | null = null
   let courierPaid = 0
+  let returnFee = 0
   const fees = refund.deliveryFee + refund.codFee
   if (refund.returnId) {
     // An item refunded after the others: the return is worth both refunds.
@@ -268,10 +271,15 @@ async function settle(
       .update(returns)
       .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: itemsBefore + refund.amount - fees })
       .where(and(eq(returns.id, refund.returnId), eq(returns.status, 'received')))
-      .returning({ number: returns.number, courierPaid: returns.courierPaid, courierPaidAt: returns.courierPaidAt })
+      .returning({ number: returns.number, fee: returns.fee, courierPaid: returns.courierPaid, courierPaidAt: returns.courierPaidAt })
     returnNumber = ret?.number ?? null
     // The message names the customer's courier charge once: with the refund it was paid back with.
     courierPaid = ret?.courierPaidAt && before.every((r) => r.processedAt! < ret.courierPaidAt!) ? ret.courierPaid : 0
+    // The fee is taken once, from the first refund of the return; staff can leave some of it out.
+    if (ret?.fee && !before.length) {
+      const lines = itemsOfRefund(await tx.select().from(returnLines).where(eq(returnLines.returnId, refund.returnId)), refund.id)
+      returnFee = feeDeducted(ret.fee, lines.reduce((t, l) => t + l.paid, 0), refund.amount - fees)
+    }
     if (ret) await recordAction(tx, actor, 'return.refunded', 'return', ret.number, { amount: refund.amount, refund: refund.id })
   }
   await recordAction(tx, actor, 'refund.processed', 'order', order.number, {
@@ -303,6 +311,7 @@ async function settle(
       expectedBy: formatWeekdayDate(expectedBy),
       dependsOnBank: speed === 'slow',
       fees: feesInWords({ delivery: refund.deliveryFee, cod: refund.codFee }),
+      returnFee,
       lowerBecause: refund.customerNote,
       courierPaid,
     },

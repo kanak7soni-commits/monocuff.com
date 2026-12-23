@@ -1,7 +1,7 @@
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
-import { refundCall, refundDestination as accountDestination, refundWithin } from '@/lib/refunds'
+import { afterReturnFee, refundCall, refundDestination as accountDestination, refundInWords, refundWithin } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
 import { courierChargeSentence, sentenceCase } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
@@ -232,7 +232,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const collectedOn = dayOf(ret.collectedOn)
   const accepted = ret.lines.filter((l) => l.inReturn)
   const refunded = ret.lines.filter((l) => l.inRefund)
-  const refundNow = ret.refundAmount - ret.refundedBefore
+  // The return fee is taken once, from the first refund.
+  const refundNow = <Typeset text={refundInWords({ amount: ret.refundAmount - ret.refundedBefore, returnFee: ret.refundedBefore ? 0 : ret.returnFee })} />
   const what = items((ret.status === 'received' || ret.status === 'refunded') && refunded.length ? refunded : accepted)
   const checkTime = `${p.returnCheckDays} working ${p.returnCheckDays === 1 ? 'day' : 'days'}`
   const many = ret.lines.length > 1
@@ -268,7 +269,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const then = refund ? (
     <>
       {' '}
-      We check returns within {checkTime} of receiving them, and will then refund <Amount value={ret.refundAmount} />
+      We check returns within {checkTime} of receiving them, and will then refund {refundNow}
       {refundFor} to {to}.
     </>
   ) : null
@@ -276,14 +277,15 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const before = ret.refundedBefore ? (
     <>
       {' '}
-      We have already refunded <Amount value={ret.refundedBefore} /> for {items(accepted.filter((l) => !l.exchangeSize && !l.inRefund))}.
+      We have already refunded <Typeset text={refundInWords({ amount: ret.refundedBefore, returnFee: ret.returnFee })} /> for{' '}
+      {items(accepted.filter((l) => !l.exchangeSize && !l.inRefund))}.
     </>
   ) : null
   switch (ret.status) {
     case 'refunded':
       return (
         <>
-          We have refunded <Amount value={refundNow} /> for {what}. It will reach {to}{' '}
+          We have refunded {refundNow} for {what}. It will reach {to}{' '}
           {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : withinOf(ret, p)}.{before}
           <CourierPaid ret={ret} />
           <NotAccepted ret={ret} />
@@ -295,11 +297,11 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         <>
           {before ? (
             <>
-              We will refund <Amount value={refundNow} /> for {what} to {to}.{before}
+              We will refund {refundNow} for {what} to {to}.{before}
             </>
           ) : refund ? (
             <>
-              We are checking {what} and will issue your refund of <Amount value={ret.refundAmount} /> to {to} within {checkTime} of receiving{' '}
+              We are checking {what} and will issue your refund of {refundNow} to {to} within {checkTime} of receiving{' '}
               {refunded.length > 1 ? 'them' : 'it'}.
             </>
           ) : (
@@ -371,7 +373,8 @@ export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolea
       ) : ret.status === 'refunded' ? (
         <>
           <Amount value={ret.refundAmount} /> refunded for {items(refunded)}
-          {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.
+          {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}
+          {ret.returnFee ? <Typeset text={`, ${afterReturnFee(ret.returnFee)}`} /> : null}.
         </>
       ) : null}
       {exchanged.length ? `${ret.status === 'exchanged' ? 'e' : ' E'}xchange completed for ${items(exchanged)}.` : null}

@@ -185,6 +185,18 @@ describe('the owner’s words', () => {
     expect((await written()).filter((m) => m.channel === 'sms').map((m) => m.body)).toEqual(['धन्यवाद, Ananya। आपका ऑर्डर SF-0418 पक्का हो गया है।', 'धन्यवाद, Ananya। आपका ऑर्डर SF-0418 पक्का हो गया है। आपको ₹200 की छूट मिली है।'])
   })
 
+  it('tell the return fee where the refund is told, as they are', async () => {
+    const booked = withMessage(NOTHING, 'return-scheduled', { mobile: 'Return {{returnNumber}} is booked. {{handoverSentence}}' })
+    await saved(withMessage(booked, 'return-refunded', { mobile: 'Return {{returnNumber}}: we have paid {{refundAmount}} to {{refundTo}}.\nRefund: {{refundAmount}}.' }))
+    const about = { ...ANANYA, returnNumber: 'RT-0120', returnFee: 100_00 }
+    await messages.sendReturnScheduled({ ...about, pickup: null, parcel: { carrier: 'India Post', awb: null } })
+    await messages.sendRefundIssued({ ...about, amount: 699_00, destination: 'your UPI account', expectedBy: 'Friday 30 October', dependsOnBank: false })
+    expect((await written()).filter((m) => m.channel === 'sms').map((m) => m.body)).toEqual([
+      'Return RT-0120 is booked. Your parcel is on its way to us with India Post. The ₹100 return fee will be deducted from your refund.',
+      'Return RT-0120: we have paid ₹699, after deducting the ₹100 return fee, to your UPI account.\nRefund: ₹699, after deducting the ₹100 return fee.',
+    ])
+  })
+
   it('close every email, those staff write and a test included, and never an SMS', async () => {
     await saved({ ...NOTHING, signOff: 'Regards,\n{{storeName}}, {{carePhone}}' })
     const { phone } = (await getSettings()).contact.clientServices
@@ -292,6 +304,16 @@ describe('how an email leaves', () => {
 })
 
 describe('the samples of the preview', () => {
+  it('show the return fee while the shop charges one', async () => {
+    const settings = await getSettings()
+    const samples = sampleDetails({ ...settings, policies: { ...settings.policies, returnFee: 100_00 } })
+    expect(composeMessage(NOTHING, 'return-scheduled', samples['return-scheduled']).email).toContain('The ₹100 return fee will be deducted from your refund.')
+    for (const key of ['return-changed', 'return-picked-up', 'return-received', 'return-not-accepted', 'return-refunded'] as const) {
+      expect(composeMessage(NOTHING, key, samples[key]).email, key).toMatch(/₹1,\d98, after deducting the ₹100 return fee,/)
+    }
+    expect(composeMessage(NOTHING, 'refund-issued', samples['refund-issued']).email).not.toContain('fee')
+  })
+
   it('fill in every detail of every message, as the shop’s settings say them', async () => {
     const settings = await getSettings()
     const samples = sampleDetails(settings)

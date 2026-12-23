@@ -287,3 +287,6 @@ export function mayBeDamaged(reason: string): boolean {
 export function returnFeeFor(fee: Paise, lines: readonly { refund: boolean; fault: boolean }[]): Paise {
   return lines.some((l) => l.fault) || !lines.some((l) => l.refund) ? 0 : fee
 }
+
+/** What a refund was less by for the return's fee: all of it, or less when staff left some out as a gesture. `paid` is the price of its items, `refunded` what was given back of it. */
+export const feeDeducted = (fee: Paise, paid: Paise, refunded: Paise): Paise => Math.min(fee, Math.max(0, paid - refunded))

@@ -62,17 +62,17 @@ describe('the notices', () => {
     await deliver(order.number)
     const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id))
     const { shippingAddress: pickupAddress } = await orderOf(order.number)
-    const number = await db.transaction((tx) =>
+    const { number } = (await db.transaction((tx) =>
       insertReturn(tx, { id: order.id, returnFee: 0, lines }, [{ orderLineId: lines[0]!.id, quantity: 1, reason: { words: 'Too big', fault: false }, comment: null, exchangeSize: null } as never], {
         pickupDate: '2026-12-31',
         pickupAddress,
         exchangeAt: 'pickup',
       }),
-    )
+    ))!
     expect((await notices('all@stitchford.com')).at(-1)).toMatchObject({ template: 'office-return', subject: `Return ${number} booked` })
 
-    await db.update(returns).set({ status: 'picked_up' }).where(eq(returns.number, number!))
-    const [ret] = await db.select().from(returns).where(eq(returns.number, number!))
+    await db.update(returns).set({ status: 'picked_up' }).where(eq(returns.number, number))
+    const [ret] = await db.select().from(returns).where(eq(returns.number, number))
     const [line] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
     expect(await markReceived(priya, { number, lines: [{ id: line!.id, restock: true }] })).toMatchObject({ ok: true })
     const due = (await notices('all@stitchford.com')).at(-1)!

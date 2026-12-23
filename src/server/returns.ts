@@ -232,7 +232,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
 
   // Asked for only when the refund cannot go back the way the customer paid.
   const refundAccount = info.needsAccount && input.refundAccount && chosen.some((l) => !l.exchangeSize) ? payeeOf(input.refundAccount) : null
-  const number = await db.transaction((tx) =>
+  const ret = await db.transaction((tx) =>
     insertReturn(tx, info.order, chosen, {
       refundAccount,
       pickupDate,
@@ -241,19 +241,20 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
       exchangeAt: info.exchangeAt,
     }),
   )
-  if (!number) return { ok: false, message: GONE }
+  if (!ret) return { ok: false, message: GONE }
   const pickup = pickupDate && formatWeekdayDate(new Date(`${pickupDate}T12:00:00+05:30`))
   await sendReturnScheduled({
     mobile: info.order.mobile,
     email: info.order.email,
-    returnNumber: number,
+    returnNumber: ret.number,
+    returnFee: ret.fee,
     pickup,
     courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },
     newSizes: chosen.flatMap((l) => l.exchangeSize ?? []),
     exchangeOnly: chosen.every((l) => l.exchangeSize),
     exchangeAt: info.exchangeAt,
   })
-  return { ok: true, returnNumber: number, pickup }
+  return { ok: true, returnNumber: ret.number, pickup }
 }
 
 /** Why an item sold on other terms is not taken back as asked. */
@@ -353,13 +354,13 @@ export interface ReturnBooking {
   lateReason?: string | null
 }
 
-/** Books a return inside the caller's transaction: its number, or null when an item was returned meanwhile. */
+/** Books a return inside the caller's transaction, or null when an item was returned meanwhile. */
 export async function insertReturn(
   tx: Tx,
   order: { id: string; returnFee: number; lines: readonly (typeof orderLines.$inferSelect)[] },
   items: readonly ReturnItem[],
   booking: ReturnBooking,
-): Promise<string | null> {
+): Promise<typeof returns.$inferSelect | null> {
   // One return request for an order at a time. A second sent at the same moment (a double click,
   // another tab) waits here, then finds the items already in this one and is refused, so the
   // same piece is never booked for collection twice.
@@ -374,7 +375,7 @@ export async function insertReturn(
     paid.set(item.orderLineId, refundFor(bought, item.quantity, before))
   }
   const refunded = items.filter((l) => !l.exchangeSize).reduce((t, l) => t + paid.get(l.orderLineId)!, 0)
-  const fee = returnFeeFor(order.returnFee, items.map((l) => ({ refund: !l.exchangeSize, fault: l.reason.fault })))
+  const fee = returnFeeFor(order.returnFee, items.map((l) => ({ refund: !l.exchangeSize && paid.get(l.orderLineId)! > 0, fault: l.reason.fault })))
 
   const [{ n }] = (await tx.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
   const returnNumber = returnNumberFor(n)
@@ -414,7 +415,7 @@ export async function insertReturn(
     })),
   )
   await noticeReturnBooked(tx, { number: returnNumber, orderNumber: locked!.number, quantity: items.reduce((n, l) => n + l.quantity, 0) })
-  return returnNumber
+  return ret!
 }
 
 /** A size of the same piece in the same colour, in stock now: what an exchange can send. The size bought itself only when the fault is ours. */

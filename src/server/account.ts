@@ -9,7 +9,7 @@ import { pinListed } from '@/lib/delivery'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import type { RefundPayee } from '@/lib/refunds'
-import { courierChargeOf, type CourierCharge } from '@/lib/return-terms'
+import { courierChargeOf, feeDeducted, type CourierCharge } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
 import { guestOrdersOf } from './customer-data'
@@ -416,6 +416,8 @@ export interface AccountReturn {
   refundAmount: number
   /** The part of it refunded before, when one item is refunded after the others; else 0. */
   refundedBefore: number
+  /** The return fee taken from it, once, from the first refund; 0 for none. */
+  returnFee: number
   /** "2026-11-02" */
   refundExpectedBy: string | null
   refundedAt: Date | null
@@ -495,7 +497,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     paymentsForOrders([...new Set(rows.map((r) => r.ret.orderId))]),
     getSettings(),
     db
-      .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, payee: refunds.payee, status: refunds.status })
+      .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, deliveryFee: refunds.deliveryFee, codFee: refunds.codFee, payee: refunds.payee, status: refunds.status })
       .from(refunds)
       .where(inArray(refunds.returnId, ids))
       .orderBy(asc(refunds.processedAt)),
@@ -510,6 +512,8 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     const last = ret.status === 'refunded' ? paidBack.at(-1) : undefined
     const before = paidBack.filter((r) => r !== last).reduce((t, r) => t + r.amount, 0)
     const toRefund = new Set(itemsOfRefund(facts.lines, last?.id ?? null).map((l) => l.id))
+    const [first] = paidBack
+    const firstItems = itemsOfRefund(facts.lines, first?.id ?? null).reduce((t, l) => t + l.paid, 0)
     return {
       id: ret.id,
       number: ret.number,
@@ -520,6 +524,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       refundTo: ret.refundTo,
       refundAmount: before + (last?.amount ?? ret.refundAmount),
       refundedBefore: before,
+      returnFee: feeDeducted(ret.fee, firstItems, first ? first.amount - first.deliveryFee - first.codFee : ret.refundAmount),
       refundExpectedBy: ret.status === 'refunded' ? ret.refundExpectedBy : null,
       refundedAt: ret.status === 'refunded' ? ret.refundedAt : null,
       pickupDate: ret.pickupDate,

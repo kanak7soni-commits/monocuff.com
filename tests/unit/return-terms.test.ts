@@ -7,6 +7,7 @@ import {
   courierChargeSentence,
   doesNotFitSentence,
   exceptClause,
+  feeDeducted,
   itemChoices,
   itemReturns,
   itemReturnsNote,
@@ -166,5 +167,13 @@ describe('the fee of one return', () => {
     expect(returnFeeFor(99_00, [{ refund: false, fault: false }])).toBe(0)
     expect(returnFeeFor(99_00, [{ refund: true, fault: false }, { refund: true, fault: true }])).toBe(0)
     expect(returnFeeFor(99_00, [])).toBe(0)
+  })
+  it('is what the refund was less by, however much of it staff gave back', () => {
+    expect(feeDeducted(99_00, 799_00, 700_00)).toBe(99_00)
+    expect(feeDeducted(99_00, 799_00, 799_00)).toBe(0)
+    expect(feeDeducted(99_00, 799_00, 750_00)).toBe(49_00)
+    // A refund lower still, for a reason staff wrote.
+    expect(feeDeducted(99_00, 799_00, 500_00)).toBe(99_00)
+    expect(feeDeducted(0, 799_00, 500_00)).toBe(0)
   })
 })
