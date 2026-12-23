@@ -12,7 +12,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import { isReplacement, needsReference, OFFICE_PAYMENTS, OFFICE_PROVIDER, type OfficePayment } from '@/lib/office-orders'
 import { detailsSeen, itemSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { arrivalLabel, paidBy } from '@/lib/order-summary'
-import { refundRoute, type RefundRoute } from '@/lib/refunds'
+import { refundRoutes, type RefundDestinationInput, type RefundRoute } from '@/lib/refunds'
 import { formatMobile, normaliseMobile } from '../auth'
 import { customerReach } from '../customer-reach'
 import type { Tx } from '../db/client'
@@ -336,7 +336,7 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
 async function refundLess(tx: Tx, actor: Actor, order: OrderRow, amount: Paise): Promise<(RefundRoute & { amount: Paise }) | null> {
   const { payments: rows, summary } = await refundState(tx, order.id)
   let left = amount
-  let route: RefundRoute | null = null
+  const made: RefundDestinationInput[] = []
   for (const state of summary.payments) {
     const row = rows.find((p) => p.id === state.id)!
     const part = Math.min(left, state.refundable)
@@ -344,8 +344,9 @@ async function refundLess(tx: Tx, actor: Actor, order: OrderRow, amount: Paise):
     const recorded = await recordRefund(tx, actor, order, { method: 'original', amount: part, reason: 'items_cancelled', payee: null, paymentId: state.id })
     if (!recorded.ok) throw new Refusal(recorded)
     left -= part
-    route ??= refundRoute({ method: 'original', paidBy: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
+    made.push({ method: 'original', paidBy: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
   }
+  const route = refundRoutes(made)
   return route ? { amount: amount - left, ...route } : null
 }
 

@@ -32,7 +32,7 @@ import { itemsSeen } from '@/lib/order-changes'
 import { isRunningLate } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
 import { isCurrentParcel, type ParcelState } from '@/lib/parcels'
-import { parseRupees, refundRoute, refundSummary, type RefundRoute, type RefundSummary } from '@/lib/refunds'
+import { parseRupees, refundRoutes, refundSummary, type RefundDestinationInput, type RefundSummary } from '@/lib/refunds'
 import { limitedReturnsIn } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
 import { orderInvoice } from '@/lib/tax-invoice'
@@ -940,7 +940,7 @@ export async function closeOrder(
   // Money taken goes back: one refund to pay for each payment with something left on it.
   const state = await refundState(tx, order.id)
   let refund = 0
-  let route: RefundRoute | null = null
+  const made: RefundDestinationInput[] = []
   let refundId: string | null = null
   for (const payment of state.summary.payments) {
     if (payment.refundable <= 0) continue
@@ -956,14 +956,14 @@ export async function closeOrder(
     if (!recorded.ok) throw new Refusal(recorded)
     refund += payment.refundable
     if (!payment.refundDue) refundId ??= recorded.refund.id
-    route ??= refundRoute({ method: 'original', paidBy: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
+    made.push({ method: 'original', paidBy: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
   }
   // Nothing more to record, but a refund recorded before it still to be paid: that is the one to tell of.
   const due = refund || state.summary.pending
-  const earlier = refund ? undefined : state.refunds.find((r) => r.status === 'pending')
-  if (earlier) {
-    const paid = state.payments.find((p) => p.id === earlier.paymentId)
-    route = refundRoute({ method: earlier.method, payee: earlier.payee, paidBy: paid?.method, cardLast4: paid?.cardLast4, upiId: paid?.upiId })
+  const earlier = refund ? [] : state.refunds.filter((r) => r.status === 'pending')
+  for (const { method, payee, paymentId } of earlier) {
+    const paid = state.payments.find((p) => p.id === paymentId)
+    made.push({ method, payee, paidBy: paid?.method, cardLast4: paid?.cardLast4, upiId: paid?.upiId })
   }
 
   // An order already packed has its GST invoice: a credit note takes back all that is left of it.
@@ -979,7 +979,7 @@ export async function closeOrder(
     ...(notified ? { notified } : {}),
   })
   const to = await recipientOf(order, tx)
-  await sendOrderCancelled({ ...to, reason: input.reason, refund: due ? { amount: due, ...route! } : null, refunded: state.summary.processed }, tx)
+  await sendOrderCancelled({ ...to, reason: input.reason, refund: due ? { amount: due, ...refundRoutes(made)! } : null, refunded: state.summary.processed }, tx)
   const items = restocked ? ` and ${countLabel(restocked, 'item')} returned to stock` : ', with nothing returned to stock'
   return {
     ok: true,

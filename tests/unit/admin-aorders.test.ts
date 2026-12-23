@@ -46,6 +46,7 @@ import {
   refundDestination,
   refundExpectedBy,
   refundRouteForStaff,
+  refundRoutes,
   refundSpeed,
   refundTiming,
   refundWithin,
@@ -243,6 +244,16 @@ describe('refunds', () => {
     expect(refundWithin(refundTiming('original', 'cod'), windows)).toBe('within 3 working days for UPI and within 5 to 7 working days for bank accounts')
     const same = { fastRefundWindow: '5 working days', refundWindow: '5 working days' }
     for (const timing of ['fast', 'slow', 'account', 'either'] as const) expect(refundWithin(timing, same)).toBe('within 5 working days')
+  })
+
+  it('tells of refunds made together: every place they go, and both times where they differ', () => {
+    const card = { method: 'original' as const, paidBy: 'card' as const, cardLast4: '4417' }
+    const upi = { method: 'original' as const, paidBy: 'upi' as const, upiId: 'ananya@okicici' }
+    expect(refundRoutes([])).toBeNull()
+    expect(refundRoutes([upi])).toEqual({ destination: 'the UPI account you paid from (ananya@okicici)', timing: 'fast' })
+    expect(refundRoutes([card, card])).toEqual({ destination: 'your card ending 4417', timing: 'slow' })
+    expect(refundRoutes([card, { ...card, cardLast4: '1111' }])).toEqual({ destination: 'your card ending 4417 and your card ending 1111', timing: 'slow' })
+    expect(refundRoutes([upi, card])).toEqual({ destination: 'the UPI account you paid from (ananya@okicici) and your card ending 4417', timing: 'either' })
   })
 
   it('names where the money goes, for the customer and for staff, never showing a whole account number', () => {

@@ -159,6 +159,24 @@ describe('cancelling an order', () => {
     expect(email!.body).not.toContain('You have not been charged')
   })
 
+  it('paid twice, by card and by UPI, names both refunds and the time of each', async () => {
+    const order = await place([{ id: await poplin() }])
+    const [second] = await db
+      .insert(payments)
+      .values({ orderId: order.id, provider: 'test', method: 'upi', amount: order.total, status: 'cancelled', upiId: 'meera@okicici', events: [{ at: new Date().toISOString(), type: 'created' }] })
+      .returning()
+    await applyPaymentOutcome(second!.id, { kind: 'captured' })
+    expect(await cancelOrder(await actor('manager'), { number: order.number, reason: 'customer' })).toMatchObject({ ok: true, refund: order.total * 2 })
+    const both = `within ${windows.fastRefundWindow} for UPI and within ${window} for cards and net banking`
+    const [email] = await sent(order.email, 'order-cancelled')
+    expect(email!.body).toContain(`We will refund ${formatINR(order.total * 2)} to your card ending 1111 and the UPI account you paid from (meera@okicici) ${both}, and notify you when the refund has been issued.`)
+    expect(await cancelled(order)).toBe(`Your payment will be refunded to your original payment method ${both}.`)
+    expect((await payment(order)).slice(-2)).toEqual([
+      `We will refund ${formatINR(order.total)} to your card ending 1111 within ${window}.`,
+      `We will refund ${formatINR(order.total)} to the UPI account you paid from (meera@okicici) within ${windows.fastRefundWindow}.`,
+    ])
+  })
+
   it('in part, while it is to be paid on delivery, lowers what is collected and leaves a late payment out of it', async () => {
     const order = await place([{ id: await poplin(), quantity: 2 }], { method: 'cod' })
     const [late] = await db

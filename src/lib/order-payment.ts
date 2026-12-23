@@ -7,7 +7,7 @@
 import { formatDayMonth } from './dates'
 import { formatINR, sum, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
-import { receivedTooLate, refundDestination, refundTiming, refundWithin, type RefundMethod, type RefundPayee, type RefundStatus, type RefundTiming, type RefundWindows } from './refunds'
+import { receivedTooLate, refundDestination, refundTiming, refundWithin, timingTogether, type RefundMethod, type RefundPayee, type RefundStatus, type RefundTiming, type RefundWindows } from './refunds'
 
 interface PaymentRow {
   id: string
@@ -65,12 +65,11 @@ function refundSentence(refund: RefundRow, payment: PaymentRow | undefined, wind
 /** How soon what is still to be refunded arrives: both times when parts of it differ, or while nothing says how it was paid. */
 function timingLeft(order: Parameters<typeof orderMoney>[0]): RefundTiming {
   const back = (payment: PaymentRow) => sum(order.refunds.filter((r) => r.paymentId === payment.id).map((r) => r.amount))
-  const timings = new Set([
+  const timings = [
     ...order.refunds.filter((r) => r.status === 'pending').map((r) => refundTiming(r.method, order.payments.find((p) => p.id === r.paymentId)?.method)),
     ...order.payments.filter((p) => (p.status === 'captured' || receivedTooLate([p]) > 0) && p.amount > back(p)).map((p) => refundTiming('original', p.method)),
-  ])
-  if (!timings.size) return refundTiming('original', order.paymentMethod)
-  return timings.size === 1 ? [...timings][0]! : 'either'
+  ]
+  return timingTogether(timings) ?? refundTiming('original', order.paymentMethod)
 }
 
 /** `windows`: the refund times the store promises now (Settings, Policies). */
