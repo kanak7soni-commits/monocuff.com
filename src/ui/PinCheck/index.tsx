@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, hourLabel } from '@/lib/dates'
-import { isPinCode } from '@/lib/pin-code'
+import { isPinCode, pinCodeTyped } from '@/lib/pin-code'
 import { expressChargePhrase, expressDeliveryLine, freeDeliveryLine, remoteDeliveryLine, standardDeliveryLine, type PinCheckDelivery } from '@/lib/product-display'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -188,9 +188,8 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
                   ref={inputRef}
                   inputMode="numeric"
                   autoComplete="postal-code"
-                  // Digits only, the first six: a pasted "400 050" still reads as 400050.
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={(event) => setDraft(pinCodeTyped(event.target.value))}
                   onKeyDown={onKeyDown}
                   className={`${styles.input} num`}
                 />

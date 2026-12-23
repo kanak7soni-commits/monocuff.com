@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { OWN_DELIVERY, TRACKING_PLACE, triedTrackingUrl, type Courier } from '@/lib/courier'
 import { formatWeekdayDate, hourLabel } from '@/lib/dates'
 import { dispatchDate } from '@/lib/delivery'
+import { pinCodeTyped } from '@/lib/pin-code'
 import { CUTOFF_HOURS, deliveryToForm, listFrom, rowsFrom, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import { STATES } from '@/lib/states'
@@ -137,7 +138,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
           max={200}
           render={(row, index, update, error) => (
             <RowFields>
-              <RowText id={`pin-${index}-pin`} label="PIN code" inputMode="numeric" maxLength={6} value={row.pin} error={error('pin')} onChange={(pin) => update({ pin: pin.replace(/\D/g, '') })} />
+              <RowText id={`pin-${index}-pin`} label="PIN code" inputMode="numeric" value={row.pin} error={error('pin')} onChange={(pin) => update({ pin: pinCodeTyped(pin) })} />
               <RowText id={`pin-${index}-town`} label="Town or city" maxLength={60} value={row.town} error={error('town')} onChange={(town) => update({ town })} />
               <Field id={`pin-${index}-state`} label="State" error={error('state')}>
                 {(control) => (

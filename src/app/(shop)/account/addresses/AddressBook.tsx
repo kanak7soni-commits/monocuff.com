@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { deleteAddressAction, saveAddressAction, setDefaultAddressAction } from '@/app/actions/account'
 import { checkPinAction } from '@/app/actions/checkout'
+import { isPinCode, pinCodeTyped } from '@/lib/pin-code'
 import { STATES } from '@/lib/states'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -347,7 +348,7 @@ function AddressForm({
 
   async function lookUp(pin: string) {
     const request = ++latest.current
-    if (!/^[1-9]\d{5}$/.test(pin)) {
+    if (!isPinCode(pin)) {
       setPlace(null)
       return
     }
@@ -418,7 +419,6 @@ function AddressForm({
             autoComplete="shipping tel-national"
             value={value.mobile}
             onChange={(e) => patch({ mobile: e.currentTarget.value })}
-            maxLength={14}
             className="num"
           />
         )}
@@ -431,7 +431,7 @@ function AddressForm({
               aria-describedby={[p['aria-describedby'], `${prefix}-place`].filter(Boolean).join(' ')}
               value={value.pin}
               onChange={(e) => {
-                const pin = e.currentTarget.value.replace(/\D/g, '').slice(0, 6)
+                const pin = pinCodeTyped(e.currentTarget.value)
                 patch({ pin })
                 if (pin.length === 6) void lookUp(pin)
                 else setPlace(null)
@@ -441,7 +441,6 @@ function AddressForm({
               }}
               inputMode="numeric"
               autoComplete="shipping postal-code"
-              maxLength={6}
               className="num"
             />
           )}

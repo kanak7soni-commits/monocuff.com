@@ -310,7 +310,6 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
                 autoComplete="one-time-code"
                 enterKeyHint="go"
                 pattern="[0-9]*"
-                maxLength={6}
                 spellCheck={false}
                 value={code}
                 onChange={(event) => {

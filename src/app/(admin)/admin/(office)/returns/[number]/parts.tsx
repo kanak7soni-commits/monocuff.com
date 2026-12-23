@@ -310,7 +310,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
           { name: 'line2', label: 'Street, area or locality', defaultValue: address.line2, maxLength: 120 },
           { name: 'landmark', label: 'Landmark', optional: true, defaultValue: address.landmark ?? '', maxLength: 120 },
           { name: 'city', label: 'City', defaultValue: address.city, maxLength: 60 },
-          { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin, maxLength: 6 },
+          { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin },
         ]}
       >
         <p>

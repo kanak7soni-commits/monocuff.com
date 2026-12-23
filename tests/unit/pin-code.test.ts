@@ -1,7 +1,21 @@
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pinCodeTyped } from '@/lib/pin-code'
 import { deliveryPin, rememberedPin, rememberPin, subscribe } from '@/ui/PinCheck/remembered'
 
-/** The PIN code the shop gives delivery dates for: one everywhere, the one checked last in this browser. */
+vi.mock('@/app/actions/account', () => ({ deleteAddressAction: vi.fn(), saveAddressAction: vi.fn(), setDefaultAddressAction: vi.fn() }))
+vi.mock('@/app/actions/checkout', () => ({ checkPinAction: vi.fn() }))
+vi.mock('@/app/actions/track', () => ({ cancelTrackedOrderAction: vi.fn(), trackOrderAction: vi.fn() }))
+
+const { AddressFields, EMPTY_ADDRESS } = await import('@/app/(checkout)/checkout/AddressFields')
+const { AddressBook } = await import('@/app/(shop)/account/addresses/AddressBook')
+const { TrackForm } = await import('@/app/(shop)/track/TrackForm')
+
+/**
+ * PIN codes as customers write them in a field, and the one the shop gives delivery dates for: the same
+ * everywhere, the one checked last in this browser.
+ */
 
 const KEY = 'stitchford_pin'
 
@@ -29,6 +43,22 @@ function browser() {
   })
   return { kept, state, otherTab: (pin: string) => (kept.set(KEY, pin), listeners.forEach((listener) => listener())) }
 }
+
+describe('a PIN code typed, pasted or filled in', () => {
+  it('is its six digits, however it is spaced', () => {
+    for (const written of ['400050', '400 050', ' 400050 ', '400-050', '4 0 0 0 5 0', 'PIN 400050', '4000501']) expect(pinCodeTyped(written), written).toBe('400050')
+    expect(pinCodeTyped('4000')).toBe('4000')
+  })
+
+  it('reaches the page whole: neither its field nor one for a mobile number is cut short by the browser', () => {
+    const address = h(AddressFields, { idPrefix: 'co', errorKey: 'address', value: EMPTY_ADDRESS, onChange() {}, onPinInput() {}, onPinBlur() {}, lookup: { pin: null, info: null, checking: false, error: null }, errors: {} })
+    const book = h(AddressBook, { initial: [], defaults: { fullName: '', mobile: '' }, max: 10, mobileHint: '' })
+    const track = h(TrackForm, { intro: '', phone: '', phoneHref: '', whatsappHref: null })
+    const fields = [address, book, track].flatMap((form) => renderToStaticMarkup(form).match(/<input[^>]+(?:postal-code|tel-national)[^>]*>/g) ?? [])
+    expect(fields).toHaveLength(4)
+    for (const field of fields) expect(field).not.toMatch(/maxlength/i)
+  })
+})
 
 describe('the PIN code to give delivery dates for', () => {
   it('is the one checked last in this browser, else the one of the customer’s saved address', () => {

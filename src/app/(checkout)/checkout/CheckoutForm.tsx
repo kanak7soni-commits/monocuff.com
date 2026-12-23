@@ -463,7 +463,6 @@ export function CheckoutForm({
                       type="tel"
                       inputMode="numeric"
                       autoComplete="tel-national"
-                      maxLength={16}
                       value={mobile}
                       onChange={(event) => {
                         setMobile(event.target.value)
