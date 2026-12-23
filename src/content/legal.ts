@@ -454,7 +454,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Browser storage', id: 'storage' },
       {
         type: 'p',
-        text: `When you check delivery for a PIN code, the PIN code is saved in your browser’s local storage as ${store.storageKeys.pin}, so that it can be used again for delivery dates and at checkout. It remains on your device until you clear it.`,
+        text: `When you check delivery for a PIN code, or enter a delivery address at checkout, the PIN code is saved in your browser’s local storage as ${store.storageKeys.pin}, so that it can be used again for delivery dates and at checkout. It remains on your device until you clear it.`,
       },
 
       { type: 'h2', text: 'Optional cookies', id: 'optional' },
