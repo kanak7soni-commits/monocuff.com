@@ -120,7 +120,7 @@ async function CustomerOffice({ params }: { params: Params }) {
       <div className={detail.grid}>
         <div className={detail.main}>
           <AdminSection title="Orders" description={ordersLine(customer, can(staff.role, 'figures.view'))} actions={canEdit && !guest ? <AddOrder customer={customer.id} /> : null}>
-            <OrdersTable rows={theirs} now={now} caption={`Orders placed by ${name}`} empty="No orders yet." />
+            <OrdersTable rows={theirs} now={now} caption={`Orders placed by ${name}`} empty="No orders yet." search={customer.mobile ?? customer.email} />
           </AdminSection>
 
           {!guest && customer.guestOrders.length ? (
@@ -128,7 +128,7 @@ async function CustomerOffice({ params }: { params: Params }) {
               title="Guest orders"
               description="Orders placed without signing in, with the mobile number or email address on this customer’s account at the time."
             >
-              <OrdersTable rows={customer.guestOrders} now={now} caption="Guest orders with the customer’s mobile number or email address" empty="None." />
+              <OrdersTable rows={customer.guestOrders} now={now} caption="Guest orders with the customer’s mobile number or email address" empty="None." search={customer.mobile ?? customer.email} />
             </AdminSection>
           ) : null}
 
@@ -337,11 +337,14 @@ function Address({ address }: { address: CustomerAddress }) {
   )
 }
 
-function OrdersTable({ rows, now, caption, empty }: { rows: CustomerOrderRow[]; now: Date; caption: string; empty: string }) {
-  return (
+/** The most orders listed here: a stall's own number can have hundreds. The others are in Orders, found by what they have in common (`search`). */
+const LISTED = 200
+
+function OrdersTable({ rows, now, caption, empty, search }: { rows: CustomerOrderRow[]; now: Date; caption: string; empty: string; search: string | null }) {
+  const table = (
     <DataTable<CustomerOrderRow>
       caption={caption}
-      rows={rows}
+      rows={rows.slice(0, LISTED)}
       rowKey={(o) => o.id}
       isMuted={(o) => o.status === 'cancelled'}
       columns={[
@@ -375,6 +378,18 @@ function OrdersTable({ rows, now, caption, empty }: { rows: CustomerOrderRow[]; 
       ]}
       empty={empty}
     />
+  )
+  if (rows.length <= LISTED) return table
+  return (
+    <>
+      {table}
+      <p className={detail.more}>
+        The latest {LISTED} of {rows.length} orders are shown.{' '}
+        <Link href={hrefWith('/admin/orders', {}, { q: search?.replace(/^\+91/, '') })} prefetch={false}>
+          See all in Orders
+        </Link>
+      </p>
+    </>
   )
 }
 

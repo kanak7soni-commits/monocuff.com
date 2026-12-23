@@ -39,6 +39,12 @@
   display: inline;
 }
 
+/* Under a list that is not whole: how many there are, and where the others are. */
+.more {
+  margin-top: var(--s-3);
+  font-size: var(--fs-ui);
+}
+
 .chipLine {
   display: flex;
   flex-wrap: wrap;

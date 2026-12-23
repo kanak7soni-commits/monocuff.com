@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
@@ -114,6 +114,19 @@ describe('the list', () => {
     expect(await getCustomer('919999999999')).toBeNull()
     expect(await getCustomer('nobody')).toBeNull()
   })
+})
+
+it('counts every order of a customer with hundreds of them, as the list does', async () => {
+  const first = await place([{ id: oxford }], { method: 'cod' })
+  // The stall's own number, say: 229 more, one a day before it.
+  await db.execute(sql`insert into orders select (jsonb_populate_record(o, jsonb_build_object('id', gen_random_uuid(), 'number', 'SF-9' || lpad(n::text, 4, '0'), 'placed_at', o.placed_at - make_interval(days => n)))).* from orders o, generate_series(1, 229) n where o.number = ${first.number}`)
+  const customer = (await getCustomer(guestRef(first.mobile)))!
+  expect(customer.guestOrders).toHaveLength(230)
+  expect(customer.guestOrders[0]!.number).toBe(first.number)
+  expect(customer.totals).toMatchObject({ orders: 230, spent: 230 * first.total })
+  const { rows } = await listCustomers({ q: first.email })
+  expect(rows).toMatchObject([{ orders: 230, spent: customer.totals.spent, joinedAt: customer.joinedAt }])
+  await db.delete(orders).where(and(eq(orders.mobile, first.mobile), ne(orders.id, first.id)))
 })
 
 describe('an order placed without signing in', () => {

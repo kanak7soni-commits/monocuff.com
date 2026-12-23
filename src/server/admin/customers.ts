@@ -306,7 +306,6 @@ async function ordersWhere(where: SQL, asGuest: boolean): Promise<CustomerOrderR
     .from(orders)
     .where(and(where, sql`${orders.placedAt} is not null`))
     .orderBy(desc(orders.placedAt), desc(orders.number))
-    .limit(200)
   return rows.map(({ heldAt, ...r }) => ({ ...r, placedAt: r.placedAt!, held: heldAt !== null, items: Number(r.items), asGuest }))
 }
 
