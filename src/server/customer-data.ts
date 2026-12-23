@@ -184,6 +184,9 @@ export async function stillNeeded(tx: Reader, person: Pick<CustomerPerson, 'orde
   return complaint ? `Complaint ${complaint.number} has not been answered.` : null
 }
 
+/** A return without the account for its refund. The day it was last changed is the day it was completed, from which the rest is kept (./old-data.ts), so it stays. */
+const withoutAccount = { refundAccount: null, updatedAt: sql`${returns.updatedAt}` }
+
 /**
  * Erases everything but the orders and their documents, and tells the customer. Check `stillNeeded`
  * first, in the same transaction. True when a published review went (the caller redraws the shop's pages).
@@ -217,7 +220,7 @@ export async function eraseCustomer(tx: Tx, person: CustomerPerson, maskedRef: s
           sql`jsonb_typeof(${staffActions.detail}->'changes') = 'array'`,
         ),
       )
-    await tx.update(returns).set({ refundAccount: null }).where(and(inArray(returns.orderId, orderIds), isNotNull(returns.refundAccount)))
+    await tx.update(returns).set(withoutAccount).where(and(inArray(returns.orderId, orderIds), isNotNull(returns.refundAccount)))
   }
   await tx.delete(outbox).where(messagesOf(person))
   if (contacts.length) {
@@ -272,7 +275,7 @@ export async function forgetErasedOrders(): Promise<void> {
       const theirs = order && { orderIds: [id], contacts: [], shared: [order.mobile, order.email.toLowerCase()], references: [order.number, ...(await returnNumbers(tx, [id]))] }
       if (!theirs || (await stillNeeded(tx, theirs))) return
       await tx.delete(outbox).where(messagesOf(theirs))
-      await tx.update(returns).set({ refundAccount: null }).where(and(eq(returns.orderId, id), isNotNull(returns.refundAccount)))
+      await tx.update(returns).set(withoutAccount).where(and(eq(returns.orderId, id), isNotNull(returns.refundAccount)))
     })
   }
 }

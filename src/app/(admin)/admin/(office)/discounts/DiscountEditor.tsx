@@ -8,6 +8,7 @@ import { coveredBy, COVERS, DISCOUNT_TYPES, discountEffect, fewestItems, MAX_ITE
 import { countLabel } from '@/lib/admin-format'
 import { discountConditions, discountLabel, goodsWord, shownCodeLine, withCoverage, wordFits } from '@/lib/discounts'
 import { formatINR } from '@/lib/money'
+import { onlyCash } from '@/lib/pay-methods'
 import { deliveryFeeFor } from '@/lib/pricing'
 import { PICKED_PRODUCTS_MAX } from '@/lib/site/catalogue'
 import type { DiscountOptions } from '@/server/admin/discounts'
@@ -286,7 +287,7 @@ export function DiscountEditor({ id, value: stored, version, options, chosen = [
               })}
             </div>
             <Checkbox name="onlineOnly" checked={value.onlineOnly} onChange={(event) => set('onlineOnly', event.target.checked)} label="Online payment only" hint="For orders paid by UPI, card or net banking. It does not apply to cash on delivery." />
-            {value.onlineOnly && !payMethods.some((method) => method !== 'cod') ? (
+            {value.onlineOnly && onlyCash(payMethods) ? (
               <Notice tone="info">The shop does not offer UPI, cards or net banking at present, so customers cannot use this discount. Change the payment methods in Settings, Policies.</Notice>
             ) : null}
             {isCode ? (

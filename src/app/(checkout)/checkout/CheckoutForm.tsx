@@ -391,6 +391,7 @@ export function CheckoutForm({
       discountLabel={told.discount?.label}
       deliveryLabel={deliveryLabel}
       freeDeliveryProgress
+      freeDeliveryEnds={told.freeDeliveryEnds}
       offerProgress={told.nextOffer}
       note={told.discount?.ends}
       footer={<DiscountCode id={id} code={told.code} codes={told.codes} />}

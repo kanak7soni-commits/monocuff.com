@@ -514,14 +514,14 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       break
     }
     case 'return.received': {
-      // `restocked` was yes or no before each item was counted.
+      // `restocked` was yes or no before each item was counted. Of an old return, `accepted` says that an item was refused, without the reason (src/server/old-data.ts).
       const lines = Array.isArray(detail.lines)
-        ? (detail.lines as { name?: string; received?: number; booked?: number; restocked?: boolean | number; refusal?: string | null; note?: string | null }[])
+        ? (detail.lines as { name?: string; received?: number; booked?: number; restocked?: boolean | number; accepted?: false; refusal?: string | null; note?: string | null }[])
         : []
       for (const line of lines) {
         const counted = line.received !== undefined && line.booked !== undefined && line.received < line.booked ? `${line.received} of ${line.booked} received, ` : ''
         const stock =
-          line.refusal ? 'not accepted' : typeof line.restocked === 'number' && line.restocked > 0 && line.restocked < (line.received ?? 1) ? `${line.restocked} returned to stock` : line.restocked ? 'returned to stock' : 'not returned to stock'
+          line.refusal || line.accepted === false ? 'not accepted' : typeof line.restocked === 'number' && line.restocked > 0 && line.restocked < (line.received ?? 1) ? `${line.restocked} returned to stock` : line.restocked ? 'returned to stock' : 'not returned to stock'
         parts.push(`${line.name ?? 'Item'}: ${counted}${stock}.`)
         parts.push(ended(line.refusal), ended(line.note))
       }

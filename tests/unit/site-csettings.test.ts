@@ -182,6 +182,17 @@ describe('the seller’s GST state follows the GSTIN', () => {
     // Written for it already, or starting with a name: as typed.
     for (const pickupHours of ['between 10 a.m. and 6 p.m.', 'Monday to Friday, 10 am to 6 pm']) expect(promisesFrom({ pickupHours })).toMatchObject({ pickupHours })
     expect(promisesFrom({})).toEqual(startingSettings.policies.promises)
+    // One working day, several working days, whichever was typed.
+    const days = (fastRefundWindow: string) => promisesFrom({ fastRefundWindow }).fastRefundWindow
+    for (const [as, read] of [
+      ['1 working days', '1 working day'],
+      ['Within 1 working days', '1 working day'],
+      ['1 working day', '1 working day'],
+      ['3 working day', '3 working days'],
+      ['1 to 2 working day', '1 to 2 working days'],
+      ['0 to 1 working days', '0 to 1 working days'],
+      ['11 working days', '11 working days'],
+    ] as const) expect(days(as), as).toBe(read)
   })
 
   it('charges CGST and SGST within the seller’s state, IGST elsewhere', () => {
@@ -255,6 +266,19 @@ describe('the refund times written pages state', () => {
     })
     const same = settingsWith({ policies: { promises: { ...promises, fastRefundWindow: '5 working days', refundWindow: '5 working days' } } })
     expect(factValues(same)).toMatchObject({ refundTimes: 'within 5 working days', codRefundTimes: 'Within 5 working days' })
+  })
+
+  it('names an account in place of the original payment method while cash on delivery is the only one', () => {
+    const only = (...on: string[]) => settingsWith({ policies: { payMethods: startingSettings.policies.payMethods.map((way) => ({ ...way, on: on.includes(way.method) })) } })
+    expect(factValues(only('cod'))).toMatchObject({
+      refundPlace: 'a UPI ID or bank account in your name',
+      refundTimes: 'within 3 working days for UPI and within 5 to 7 working days for bank accounts',
+    })
+    for (const settings of [startingSettings, only('upi', 'cod')]) {
+      expect(factValues(settings)).toMatchObject({ refundPlace: 'your original payment method', refundTimes: 'within 3 working days for UPI and within 5 to 7 working days for cards and net banking' })
+    }
+    // Whichever are on now, the screen names the pages that a change to them reaches.
+    for (const settings of [startingSettings, only('cod'), only('upi')]) expect(factsFollowing('policies', 'payMethods', settings)).toEqual(expect.arrayContaining(['paymentMethods', 'refundPlace', 'refundTimes']))
   })
 })
 
@@ -488,7 +512,7 @@ describe('the money rules in a Policies document (STITCHFORD.md §5)', () => {
   })
 })
 
-describe('policies that contradict each other', () => {
+describe('policies that contradict each other or themselves', () => {
   const problems = ({ promises = {}, ...change }: Partial<Omit<SiteSettings['policies'], 'promises'>> & { promises?: Partial<SiteSettings['policies']['promises']> } = {}) => {
     const { policies } = startingSettings
     return policiesProblems({ ...policies, ...change, promises: { ...policies.promises, ...promises } })
@@ -507,6 +531,22 @@ describe('policies that contradict each other', () => {
     expect(problems({ promises: { returnCheckDays: 9, refundWindow: '5 to 7 working days', fastRefundWindow: '8 working days' } })).toEqual({
       'promises.returnCheckDays': 'Refunds to cards and banks are promised within 5 to 7 working days of receiving the item, and this includes checking it. Enter 7 or fewer, or increase the refund time.',
     })
+  })
+
+  it('are a refund time of no days, or one that does not run from the shorter time to the longer', () => {
+    const [bank, upi] = ['the refund time to cards and banks', 'the refund time to UPI']
+    const noDays = (what: string) => `Enter at least 1 working day for ${what}.`
+    const backwards = (what: string) => `Enter ${what} from the shorter time to the longer, for example 5 to 7 working days.`
+    // The days to check a return are not set against a time that is refused.
+    for (const none of ['0 working days', '0 to 2 working days']) {
+      expect(problems({ promises: { fastRefundWindow: none } }), none).toEqual({ 'promises.fastRefundWindow': noDays(upi) })
+      expect(problems({ promises: { refundWindow: none } }), none).toEqual({ 'promises.refundWindow': noDays(bank) })
+    }
+    for (const range of ['10 to 7 working days', '10–7 working days', '7 to 7 working days']) {
+      expect(problems({ promises: { refundWindow: range } }), range).toEqual({ 'promises.refundWindow': backwards(bank) })
+    }
+    expect(problems({ promises: { fastRefundWindow: '3 to 2 working days', refundWindow: '0 working days' } })).toEqual({ 'promises.fastRefundWindow': backwards(upi), 'promises.refundWindow': noDays(bank) })
+    for (const time of ['2 to 3 working days', '9 to 10 working days', '24 hours to 3 working days']) expect(problems({ promises: { fastRefundWindow: time } }), time).toEqual({})
   })
 
   it('are a minimum order above the most a payment method takes, while that method is offered', () => {

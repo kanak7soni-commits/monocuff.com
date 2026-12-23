@@ -10,7 +10,7 @@
 
 import { formatINR, sum, withoutSeparators, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
-import { listed } from './pay-methods'
+import { listed, onlyCash, type PayMethod } from './pay-methods'
 import type { Promises } from './site/settings'
 import { addWorkingDays, MONDAY_TO_SATURDAY, type WorkingCalendar } from './working-days'
 
@@ -143,11 +143,16 @@ export function timingTogether(timings: readonly RefundTiming[]): RefundTiming |
   return timings.every((t) => t === timings[0]) ? (timings[0] ?? null) : 'either'
 }
 
+/** The days a window names, as it names them: "3 working days" → [3], "5 to 7 working days" → [5, 7]. */
+export function windowRange(phrase: string): number[] {
+  const found = /(?:(\d+)\s*(?:to|or|[-–—])\s*)?(\d+) working days?$/.exec(phrase.trim())
+  if (!found) throw new Error(`Not a window in working days: "${phrase}"`)
+  return found.slice(1).filter(Boolean).map(Number)
+}
+
 /** The longest a window can take, in working days: "5 to 7 working days" → 7. */
 export function windowDays(phrase: string): number {
-  const days = /(\d+) working days?$/.exec(phrase.trim())?.[1]
-  if (!days) throw new Error(`Not a window in working days: "${phrase}"`)
-  return Number(days)
+  return windowRange(phrase).at(-1)!
 }
 
 /** The banks' working days, Monday to Saturday: a refund on its way does not wait for the shop's dispatch days or holidays. */
@@ -159,6 +164,11 @@ export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: Refund
 }
 
 /* ───────────────────────── Where it goes, in words ───────────────────────── */
+
+/** To complete "Refunds are made to …" where the ways to pay are told: cash cannot go back the way it came, so while it is the only one the customer gives an account. */
+export function refundPlace(offered: readonly PayMethod[]): string {
+  return onlyCash(offered) ? 'a UPI ID or bank account in your name' : 'your original payment method'
+}
 
 /** Paid in cash and refunded in cash: staff hand the money to the customer, so it goes to no account, and none of it is on its way once the refund is recorded. */
 export function refundedInCash(method: RefundMethod, paidBy: PaymentMethod | null | undefined): boolean {

@@ -451,6 +451,9 @@ describe('the office’s words', () => {
       '₹12,800 to bank account •••• 9012, HDFC0000123. Goodwill gesture.',
     )
     expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: false, note: 'Pulled thread' }] })).toBe('The Denim Shirt: not returned to stock. Pulled thread.')
+    expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: 0, refusal: 'The item has been worn', note: null }] })).toBe('The Denim Shirt: not accepted. The item has been worn.')
+    // Of an old return, without the reason.
+    expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: 0, accepted: false }] })).toBe('The Denim Shirt: not accepted.')
     expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M delivered at pickup.')
     expect(auditDetail('return.picked_up', { collectedOn: '2026-10-29', handedOver: ['M', 'L'] })).toBe('Collected on Thursday 29 October. Size M and size L delivered at pickup.')
     // An item that comes in one size has none to name.

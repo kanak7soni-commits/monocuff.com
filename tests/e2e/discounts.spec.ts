@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
+import { addDays, formatDate, istDay } from '@/lib/dates'
 import { closeDb, expectNoOverflow, expectProfessionalCopy, restorePolicies, setPolicies } from './helpers'
 
 /*
@@ -300,6 +301,34 @@ test.describe('in the office', () => {
     await removeDiscount(manager)
     await page.goto('/bag')
     await expect(total).toContainText('Total₹928')
+    await manager.context().close()
+  })
+
+  test('an offer of free delivery says how much more brings it and until when, wherever the bag is shown', async ({ page, browser }) => {
+    const lastDay = addDays(new Date(), 3)
+    const manager = await office(browser, page, 'arjun@stitchford.com')
+    await addDiscount(
+      manager,
+      async (form) => {
+        await tick(form.getByRole('radio', { name: 'Automatic offer' }))
+        await form.getByLabel('Type').selectOption('delivery')
+        await form.getByLabel(/^Minimum order value/).fill('799')
+        await form.getByLabel(/^End date/).fill(istDay(lastDay))
+      },
+      'Free delivery on orders of ₹799 or more',
+    )
+    // The Cuban Collar Shirt at ₹699.
+    const line = `Add ₹100 more for free delivery. Offer valid until ${formatDate(lastDay)}.`
+    const drawer = await addToBag(page, 'the-cuban-collar-shirt', 'M')
+    await expect(drawer.getByText(line)).toBeVisible()
+    await page.goto('/bag')
+    await expect(main(page).getByText(line)).toBeVisible()
+    await check(page)
+    await page.goto('/checkout')
+    const folded = main(page).getByRole('button', { name: 'Show order summary' })
+    if (await folded.isVisible()) await folded.click()
+    await expect(main(page).getByText(line).filter({ visible: true })).toBeVisible()
+    await removeDiscount(manager)
     await manager.context().close()
   })
 

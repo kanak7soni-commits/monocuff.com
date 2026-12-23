@@ -14,7 +14,8 @@ import { subjectsOf, type AuditSubject } from './audit-subjects'
  * Settings, History (owners, history.view): every change made in the office and every sign-in and
  * download, by everyone, newest first, each named and linked to what it was made to. Read-only: the
  * audit log is written with each change. What goes from it is the sign-ins and downloads after their
- * year (../old-data.ts), and the details of a customer who is erased (../customer-data.ts).
+ * year, what was written about a return three years after it was completed (../old-data.ts), and the
+ * details of a customer who is erased (../customer-data.ts).
  */
 
 export const HISTORY_PAGE_SIZE = 50

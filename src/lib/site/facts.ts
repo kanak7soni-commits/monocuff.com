@@ -14,10 +14,10 @@ import { hourLabel } from '@/content/facts'
 import { formatFullDate } from '@/lib/dates'
 import { clothingRatesPhrase, type ClothingGst } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
-import { cardsListed, listed, payByPhrase } from '@/lib/pay-methods'
+import { cardsListed, listed, offeredMethods, onlyCash, payByPhrase } from '@/lib/pay-methods'
 import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryListed, cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
-import { refundTimes } from '@/lib/refunds'
+import { refundPlace, refundWithin } from '@/lib/refunds'
 import { courierChargePolicy, packingFor, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { dispatchPhrase, standardTimesPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
@@ -118,6 +118,14 @@ function saleReturns(s: SiteSettings): { sentence: string; phrase: string } {
     }
   }
   return { sentence: 'Sale items cannot be returned or exchanged, unless they are faulty, delivered late or not what you ordered.', phrase: 'delivery across India' }
+}
+
+/** To complete "If no one is available to receive the parcel, …". */
+function missedDelivery({ policies: { promises } }: SiteSettings): string {
+  const attempts = promises.deliveryAttempts
+  return attempts === 1
+    ? 'it will be returned to us'
+    : `the courier will call you and attempt delivery again on the next working day. After ${attempts} unsuccessful attempts, the parcel will be returned to us`
 }
 
 function codRefundTimes({ policies: { promises } }: SiteSettings): string {
@@ -264,7 +272,8 @@ export const FACTS = [
   { name: 'returnCheckDays', label: 'Days to check a return', description: 'The number of working days to check a returned item after we receive it.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
   { name: 'refundWindow', label: 'Refund time to cards and banks', description: 'How long a refund to a card or bank account takes, for example 5 to 7 working days.', group: 'Service promises', compute: (s) => s.policies.promises.refundWindow },
   { name: 'fastRefundWindow', label: 'Refund time to UPI', description: 'How long a refund by UPI takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
-  { name: 'refundTimes', label: 'Refund times by payment method', description: 'Both refund times, to complete “The refund reaches you …”, for example “within 3 working days for UPI and within 5 to 7 working days for cards and net banking”. When both are the same, the time is given once.', group: 'Service promises', phrase: true, compute: (s) => refundTimes(s.policies.promises).join(' and ') },
+  { name: 'refundPlace', label: 'Where refunds are made', description: 'To complete “Refunds are made to …”: “your original payment method”, or “a UPI ID or bank account in your name” while cash on delivery is the only payment method.', group: 'Service promises', phrase: true, compute: (s) => refundPlace(offeredMethods(s.policies)) },
+  { name: 'refundTimes', label: 'Refund times by payment method', description: 'Both refund times, to complete “The refund reaches you …”, for example “within 3 working days for UPI and within 5 to 7 working days for cards and net banking”. When both are the same, the time is given once.', group: 'Service promises', phrase: true, compute: (s) => refundWithin(onlyCash(offeredMethods(s.policies)) ? 'account' : 'either', s.policies.promises) },
   { name: 'codRefundTimes', label: 'Refund times for cash on delivery', description: 'How soon a refund for a cash on delivery order arrives, to start a sentence, for example “Within 3 working days to a UPI ID, or within 5 to 7 working days to a bank account”.', group: 'Service promises', compute: codRefundTimes },
   { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', whatsapp: true, phrase: true, compute: (s) => s.policies.promises.whatsappReply },
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', phrase: true, compute: (s) => s.policies.promises.emailReply },
@@ -276,6 +285,7 @@ export const FACTS = [
   { name: 'faultMonths', label: 'Months defects are covered', description: 'The number of months after delivery during which an item with a manufacturing defect is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
 
   { name: 'deliveryAttempts', label: 'Delivery attempts', description: 'The number of times the courier attempts delivery before the parcel is returned to us.', group: 'Service promises', compute: (s) => String(s.policies.promises.deliveryAttempts) },
+  { name: 'missedDelivery', label: 'If no one is available', description: 'To complete “If no one is available to receive the parcel, …”: when the courier attempts delivery again, and after how many attempts the parcel is returned to us, or “it will be returned to us” when there is only one attempt.', group: 'Service promises', compute: missedDelivery },
   { name: 'accessibilityReplyDays', label: 'Days to reply about accessibility', description: 'The number of working days to reply to an accessibility report.', group: 'Service promises', compute: (s) => String(s.policies.promises.accessibilityReplyDays) },
   { name: 'inactiveAccountYears', label: 'Years before an inactive account is deleted', description: 'The number of years without a sign-in or an order after which an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
 

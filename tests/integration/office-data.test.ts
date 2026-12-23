@@ -196,12 +196,13 @@ describe('what is written about the order of an erased customer', () => {
     expect(await refundReturn(owner, { number, amount: String(sentBack!.paid / 100), method: 'original' })).toMatchObject({ ok: true })
     await closeUnusedAccounts()
     expect(await written()).toEqual(['account-closed', 'return-received', 'return-refunded', 'return-scheduled'])
-    expect((await retOf()).refundAccount).toMatchObject({ upiId: 'meera@okicici' })
+    const { refundAccount, updatedAt } = await retOf()
+    expect(refundAccount).toMatchObject({ upiId: 'meera@okicici' })
 
     await twoDaysPass()
     expect(await written()).toEqual(['account-closed'])
-    // The order, its return and refund stay, as the law asks.
-    expect(await retOf()).toMatchObject({ status: 'refunded', refundAccount: null })
+    // The order, its return and refund stay, as the law asks, and the return is as old as it was.
+    expect(await retOf()).toMatchObject({ status: 'refunded', refundAccount: null, updatedAt: new Date(updatedAt.getTime() - 49 * 3_600_000) })
     expect(await orderOf(order.number)).toMatchObject({ email: order.email, mobile: order.mobile })
   })
 })

@@ -139,7 +139,9 @@ delivery on orders of ₹999 or more", and `{{deliveryCharges}}`, "free on order
 the cash on delivery terms, `{{cashOnDelivery}}`, "Cash on delivery is available on orders up to ₹3,000,
 for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a limit of ₹0, with
 `{{cashOnDeliveryListed}}` for a list of payment methods, and beside it `{{cardsListed}}`, "Credit and
-debit cards: RuPay, Visa, Mastercard and American Express"), so
+debit cards: RuPay, Visa, Mastercard and American Express"; and `{{missedDelivery}}`, what happens when no one
+receives the parcel, which speaks of another attempt only while the courier makes one; and `{{refundPlace}}`, "your
+original payment method", or "a UPI ID or bank account in your name" while cash on delivery is the only way to pay), so
 words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". A number is a
 fact by itself, and the words after it give its unit in the plural ("{{returnCheckDays}} working
 days"): `withFacts` reads the unit in the singular while the number is 1. A fact written for the middle of a
@@ -651,13 +653,15 @@ facts menu leaves the express facts out, and the copy checks refuse words that u
 (the checks are given `expressOn`), so no page can be saved, published or restored promising
 express (STITCHFORD.md §5).
 
-Two policies that contradict each other in what customers read are refused on saving and on restoring, beside
-the field to change (`policiesProblems`, src/lib/site/settings.ts, asked by `documentRefusal`): more days to check
-a return than its refund is promised in (both are counted from the day the item is received), and a minimum
+Policies that contradict themselves or each other in what customers read are refused on saving and on restoring,
+beside the field to change (`policiesProblems`, src/lib/site/settings.ts, asked by `documentRefusal`): a refund
+time of no days, or one that does not run from the shorter time to the longer; more days to check
+a return than its refund is promised in (both are counted from the day the item is received); and a minimum
 order above the most a payment method on offer takes. So are two delivery settings (`deliveryProblems`): a PIN
 code both with express delivery and in a remote area, and a courier's tracking address without `{number}`. They
 are not part of the schema, which falls back to the starting content for a whole document: a shop that
-stored one before keeps its settings until they are saved again.
+stored one before keeps its settings until they are saved again. The schema puts right what it can: "1 working
+days", typed or stored, is read as "1 working day".
 
 **The forms.** `SettingsForm` (settings/_form) holds every value as text named by its path in the
 document (`returnDays`, `promises.refundWindow`, `standardDays.metro`), so a problem the schema
@@ -1068,7 +1072,7 @@ the tags and path lists):
 | `addFabric`, `updateFabric(…, version)`, `moveFabric`, `removeFabric(…, version)` | content.edit | `fabricSchema` (name, origin, weight, description, used for, swatch with its description, wording for one side) and the copy checks; the address checked (`fabricAddressProblem`); removal refused while a product is made in it (naming them) or a page links to it; expires `catalog` and the proxy's `editorial`. A change of its name, origin or weight answers with `productsToCheck`, as products state their own fabric line and fabric details |
 | `photographUsage()` (usage.ts) | | Counts each fabric's swatch ("Oxford cotton (fabric swatch)"), so the library says where and refuses to remove it |
 | `listSubscribers(filter)`, `subscriberCounts()`, `exportSubscribers(filter)` | newsletter.manage (the screen and route check) | Search by part of the address and by the day they signed up (India), who receives it, who left, everyone; counts (receive it, last 30 days, left) |
-| `addSubscriber(actor, input)`, `recordLeavers(actor, text)` | newsletter.manage | Adds a person with how they agreed (`CONSENT_WAYS`); marks one address, or a pasted list, as unsubscribed and keeps the date. A subscriber leaves by the signed link in the download too (`/unsubscribe/<link>`, src/server/newsletter.ts): one button, no sign-in. Joining again clears the date, and only its owner can ask for that: at checkout, in an account that signs in with the address, or through Add a subscriber (`subscribe`, `theirs`); the footer's form and an account where the address was only typed leave it unsubscribed |
+| `addSubscriber(actor, input)`, `recordLeavers(actor, text)` | newsletter.manage | Adds a person with how they agreed (`CONSENT_WAYS`); marks one address, or a pasted list, as unsubscribed and keeps the date. A subscriber leaves by the signed link in the download too (`/unsubscribe/<link>`, src/server/newsletter.ts): one button, no sign-in. Joining again clears the date, and only its owner can ask for that: at checkout, in an account that signs in with the address, or through Add a subscriber (`subscribe`, `theirs`); the footer's form and an account where the address was only typed leave it unsubscribed. What an account does to the list (its switch, the tick at checkout, a changed address, also by staff) is one function, `setAccountNewsletter` |
 | `removeSubscriber(actor, email)` | newsletter.manage | Deletes the address, audited masked ("pr•••@example.in") |
 
 **Actions** (each checks the permission, then the function checks again; results are `SiteResult`

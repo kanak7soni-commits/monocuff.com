@@ -101,6 +101,7 @@ function emptyView(rules: ShopRules): CartView {
     code: null,
     codes: [],
     nextOffer: null,
+    freeDeliveryEnds: null,
     remote: null,
     refusal: null,
     savedPin: null,
@@ -234,7 +235,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   }
 }
 
-const asShown = ({ totals, discount, code, codes, nextOffer }: BagFigures): CartFigures => ({ totals, discount, code, codes, nextOffer })
+const asShown = ({ totals, discount, code, codes, nextOffer, freeDeliveryEnds }: BagFigures): CartFigures => ({ totals, discount, code, codes, nextOffer, freeDeliveryEnds })
 
 /** A refusal brings the bag as well when it is no longer what the page shows. */
 export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string; cart?: CartView }

@@ -105,6 +105,8 @@ async function ReturnOffice({ params }: { params: Params }) {
   const kind = exchanges.length === detail.lines.length ? 'exchange' : 'return'
   const waiting = canCancelReturn(ret.status)
   const ended = returnEnded(ret.status)
+  // An old return has no address left, nor anything written about it (src/server/old-data.ts).
+  const cleared = !ret.pickupAddress.fullName
   const facts = { ...ret, lines: detail.lines }
   // An item changed to a refund after the others were refunded: only its amount is still due.
   const refundedBefore = !ended && detail.refunds.some((r) => r.status === 'processed')
@@ -347,8 +349,9 @@ async function ReturnOffice({ params }: { params: Params }) {
                 { label: 'Courier', value: <Parcel carrier={ret.carrier} awb={ret.awb} couriers={settings.delivery.couriers} empty={ended ? 'Not recorded' : 'Not yet available'} /> },
                 {
                   label: 'From',
-                  // An old return has none left (src/server/old-data.ts).
-                  value: ret.pickupAddress.fullName ? (
+                  value: cleared ? (
+                    'No longer kept'
+                  ) : (
                     <span className={styles.addressLines}>
                       <span>{ret.pickupAddress.fullName}</span>
                       {/* An order handed over at a stall has no address, unless one was given with its return. */}
@@ -365,10 +368,8 @@ async function ReturnOffice({ params }: { params: Params }) {
                         Mobile <span className="num">{formatMobile(ret.pickupAddress.mobile)}</span>
                       </span>
                     </span>
-                  ) : (
-                    'No longer kept'
                   ),
-                  hint: ret.pickupAddress.fullName ? undefined : `Personal details are deleted ${keptFor('returns')} after a return is completed.`,
+                  hint: cleared ? `Personal details are deleted ${keptFor('returns')} after a return is completed.` : undefined,
                 },
                 // The customer's own courier: what they were told is paid back, then what was.
                 ...(ret.courierPaidAt
@@ -452,8 +453,8 @@ async function ReturnOffice({ params }: { params: Params }) {
             />
           </AdminSection>
           <AdminSection title="Internal notes" description="Never shown to the customer. Also listed on the order.">
-            <NoteList notes={detail.notes} now={now} empty="No notes yet." />
-            {can(staff.role, 'orders.note') ? <NoteForm number={ret.number} action={addReturnNoteAction} /> : null}
+            <NoteList notes={detail.notes} now={now} empty={cleared ? `Notes are deleted ${keptFor('returns')} after a return is completed. New notes can be added to the order.` : 'No notes yet.'} />
+            {can(staff.role, 'orders.note') && !cleared ? <NoteForm number={ret.number} action={addReturnNoteAction} /> : null}
           </AdminSection>
         </aside>
       </div>

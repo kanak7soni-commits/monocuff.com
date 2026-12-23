@@ -203,6 +203,7 @@ function DrawerContents({ cart, setCart }: { cart: CartView | null; setCart: (ca
             discountLabel={shown.discount?.label}
             deliveryLabel={delivery.label}
             freeDeliveryProgress
+            freeDeliveryEnds={shown.freeDeliveryEnds}
             offerProgress={shown.nextOffer}
             note={shown.discount?.ends}
             editable

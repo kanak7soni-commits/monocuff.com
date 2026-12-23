@@ -425,7 +425,7 @@ category's page off and keep its products on sale, move them to another category
 | Cash on delivery | Orders up to **₹3,000**; a COD fee of **₹49** |
 | UPI limit | ₹1,00,000 a transaction (unchanged) |
 | Returns | **15 days** from delivery; free doorstep pickup, or, when the owner chooses it, the customer sends the parcel by tracked courier; free size exchanges; no return fee. The way an item comes back, the window, the fee, exchanges, the reasons and the rule for Sale items are settings (§13.6), and an order keeps what it was placed with |
-| Refunds | To the original payment; for an order paid in cash, to the UPI ID or bank account the customer enters with the return, or later in the account until the refund is paid, or gives by phone (§13.6) |
+| Refunds | To the original payment; for an order paid in cash, to the UPI ID or bank account the customer enters with the return, or later in the account until the refund is paid, or gives by phone (§13.6). While cash on delivery is the only way to pay, the product, returns and FAQs pages promise the refund to such an account, not to the original payment method |
 | EMI | Not offered (removed from the bag, product page, checkout, payment and footer) |
 | Gift wrap and gift notes | Not offered (removed from checkout, order and invoice) |
 | Gift cards | Not offered (page and links removed) |
@@ -515,8 +515,9 @@ category's page off and keep its products on sale, move them to another category
   before it is used: under it on the product page and among the codes in the bag, and once a code is
   entered and applies, after what it gives ("10% off your first order, up to ₹200. Valid until Saturday
   26 December. One use per customer."). An end within a day
-  says its time. While an offer applies, its end is under the total. Messages, the order and the invoice
-  keep the short label.
+  says its time. While an offer applies, its end is under the total; the lines that say what more in the bag
+  would bring, free delivery included, end with it ("Add ₹100 more for free delivery. Offer valid until
+  Friday 25 December."). Messages, the order and the invoice keep the short label.
 
 **Rules**
 - One discount per order: the larger saving of the best eligible offer and the entered code, being what
@@ -659,8 +660,8 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     2025 (from May 2027: personal data, traffic data and logs are kept for at least a year after they are
     processed) asks for these, and for the data of a customer who is erased, to be kept longer. A return
     keeps, with its order, its items, reasons, amounts and the account a refund was paid to, and History
-    keeps what staff did to it, including why an item was not accepted. No job deletes orders and
-    invoices after their eight years yet.
+    keeps who did what to it and when, without what was written or the parcels' numbers. No job deletes
+    orders and invoices after their eight years yet.
   - Who makes the shirts: every product page declares the seller as "Manufactured and marketed
     by" at its registered office. If a contract maker makes them, enter its name and address in
     Settings, Contact and legal, Manufacturer: the pages then name it (Legal Metrology rule 6), and the
@@ -1031,16 +1032,24 @@ rules below are the ones a builder must keep; the screens' own words say the res
   with a guest's bag and wishlist, old sign-in codes, messages after two years, answered complaints after
   three, sign-ins and downloads in History after one, and Notify me requests 90 days after the answer. A
   return completed three years ago keeps what belongs to its order's accounts and loses what identifies the
-  customer. Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
+  customer and what was written about it: the notes on it, and the words and parcel numbers in its History.
+  Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
 - **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
   grievance policy gives. When no message can reach the customer, the office asks staff to give the number by
   phone and to send the answer in writing themselves.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is
   closed.
-- **An address that has unsubscribed** stays so until its owner asks again: with the tick at checkout, beside
-  an order that goes to it; in an account that signs in with it; or through staff (Newsletter, Add a
+- **An address has unsubscribed** only when its owner asked for it: with the link in an email, in an account
+  that signs in with it, or through staff. It stays so until its owner asks again: with the tick at checkout,
+  beside an order that goes to it; in an account that signs in with it; or through staff (Newsletter, Add a
   subscriber). The form in the footer leaves it as it is and answers every address alike, so it never shows
   who is or was on the list. An account where the address was only typed says to sign in with it.
+- **The newsletter of an account** goes to a new email address with the consent as it was given, whether the
+  customer or staff change it. The old address leaves the list unmarked, so it can join again. A new address
+  that has unsubscribed ends the newsletter, and the answer says so. An address that was only typed may be
+  somebody else's: the account ends only what was joined there, never what was joined, before or after, in the
+  footer, with an order placed without signing in or through staff, and says how to stop a newsletter that
+  still comes.
 - **Staff.** An owner can hold ten recovery codes, each of which sets a new password once. Owners see
   every change in History, and can sign a device out.
 - **Office notices** email the addresses the owner lists about new orders, returns, refunds and sizes that

@@ -327,7 +327,8 @@ interface ReceivedLine {
   /** How many went back into stock; yes or no for a return received before they were counted. */
   restocked: number | boolean
   refusal?: string | null
-  note: string | null
+  /** Gone, with the refusal, from a return completed years ago (../old-data.ts). */
+  note?: string | null
 }
 
 /** Everything the return's page shows, or null for an unknown number. */
@@ -421,7 +422,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
               quantity: line.receivedQuantity ?? line.quantity,
               restocked: line.restockedQuantity ?? (got.restocked ? line.quantity : 0),
               refusal: line.refusal,
-              note: got.note,
+              note: got.note ?? null,
             }
           : null,
       }

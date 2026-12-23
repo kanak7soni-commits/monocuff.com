@@ -162,7 +162,7 @@ export async function getDeliveryTotals(cart: Pick<CartView, 'lines'> & Partial<
   const both = (delivery: 'standard' | 'express', remote = false): PaymentTotals => {
     const paid = (payment: 'upi' | 'cod') => bagFigures(lines, { ...choices, shown }, rules, { delivery, remote, payment, now })
     const [online, cod] = [paid('upi'), paid('cod')]
-    const wordsOf = ({ discount, code, codes, nextOffer }: DiscountWords): DiscountWords => ({ discount, code, codes, nextOffer })
+    const wordsOf = ({ discount, code, codes, nextOffer, freeDeliveryEnds }: DiscountWords): DiscountWords => ({ discount, code, codes, nextOffer, freeDeliveryEnds })
     return { online: online.totals, cod: cod.totals, words: { online: wordsOf(online), cod: wordsOf(cod) }, leftOutInCash: online.leftOutInCash }
   }
   return { standard: both('standard'), remote: rules.remoteFee === null ? null : both('standard', true), express: rules.expressOn ? both('express') : null }

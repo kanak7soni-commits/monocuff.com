@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
+import { getAccountDetails, updateDetails } from '@/server/account'
 import { db } from '@/server/db/client'
-import { addresses, orders, outbox, payments, products, rateLimitHits, refunds, users, variants } from '@/server/db/schema'
+import { addresses, newsletterSubscribers, orders, outbox, payments, products, rateLimitHits, refunds, users, variants } from '@/server/db/schema'
 import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction } from '@/app/actions/payments'
 import { addToBag, getCart } from '@/server/cart'
@@ -385,6 +386,23 @@ describe('creating an account after a guest order', () => {
     await signInAs(tara!.id)
     expect((await db.select().from(users).where(eq(users.id, tara!.id)))[0]).toMatchObject({ name: 'Tara Rao', email: null })
     expect(await db.select().from(addresses).where(eq(addresses.userId, tara!.id))).toMatchObject([{ line1: '4 Hill Road' }])
+  })
+
+  it('leaves the newsletter joined with one of them as it was given, whatever is chosen or changed in the account', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    const email = 'noor.rao@example.in'
+    await addToBag(shirt.id)
+    expect(await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56784', email, newsletter: true }))).toMatchObject({ ok: true })
+    const onList = async () => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)))[0]
+    const given = await onList()
+    expect(given).toMatchObject({ source: 'checkout', unsubscribedAt: null })
+    const [noor] = await db.insert(users).values({ mobile: '+919123456784' }).returning()
+    await signInAs(noor!.id)
+    // No code has confirmed the address, so the account does not show whether it receives the newsletter.
+    expect(await getAccountDetails()).toMatchObject({ email, newsletter: false })
+    for (const newsletter of [true, false, true]) expect(await updateDetails({ newsletter })).toMatchObject({ ok: true, details: { newsletter } })
+    expect(await updateDetails({ email: 'noor@example.in' })).toMatchObject({ ok: true, details: { newsletter: true } })
+    expect(await onList()).toEqual(given)
   })
 
   it('does not hand a guest order to someone else who signs in on the same browser', async () => {

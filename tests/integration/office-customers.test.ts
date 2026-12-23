@@ -22,7 +22,7 @@ import { addToBag } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
 import { db } from '@/server/db/client'
 import { addresses, carts, codBlocks, customerNotes, newsletterSubscribers, notifyRequests, orderLines, orders, otpChallenges, outbox, productColours, products, rateLimitHits, reviews, sessions, users, wishlistItems } from '@/server/db/schema'
-import { subscribe } from '@/server/newsletter'
+import { leaveNewsletter, subscribe } from '@/server/newsletter'
 import { placeOrder } from '@/server/orders'
 import { recountReviews } from '@/server/reviews'
 import { signInAs } from '@/server/session'
@@ -258,9 +258,7 @@ describe('editing a customer', () => {
     expect(await sent(now.email, 'email-changed')).toHaveLength(1)
     expect(await codBlocked([now.mobile])).toBe(true)
     expect(await codBlocked([customer.mobile])).toBe(false)
-    const list = await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))
-    expect(list.find((s) => s.email === customer.email)?.unsubscribedAt).toBeInstanceOf(Date)
-    expect(list.find((s) => s.email === now.email)).toMatchObject({ unsubscribedAt: null, source: 'footer' })
+    expect(await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))).toMatchObject([{ email: now.email, unsubscribedAt: null, source: 'footer' }])
     const [entry] = await listActions({ entity: 'customer', entityId: customer.id })
     expect(JSON.stringify(entry!.detail)).not.toContain(now.mobile.slice(3))
     expect(entry!.detail).toMatchObject({ changed: ['mobile', 'email'], reason: 'New number and address' })
@@ -305,6 +303,60 @@ describe('an email address on an account', () => {
     // Told where they sign in as well as at the address they typed.
     expect(await sent(customer.mobile, 'account-closed')).toHaveLength(1)
     expect((await orderOf(guest.number)).customerErasedAt).toBeNull()
+  })
+})
+
+describe('the newsletter of a customer whose email address staff change', () => {
+  const [MAY, JUNE] = [new Date('2026-05-04T09:00:00Z'), new Date('2026-06-04T09:00:00Z')]
+  const onList = async (email: string) => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)))[0]
+  const since = async (id: string) => (await db.select().from(users).where(eq(users.id, id)))[0]!.marketingEmailConsentAt
+  const change = async (customer: Awaited<ReturnType<typeof account>>, email: string) =>
+    editCustomer(await actor('manager'), { customer: customer.id, name: 'Meera Iyer', mobile: customer.typed, email, reason: 'New address' })
+
+  it('goes along as it was given, and the address they had is not marked as unsubscribed', async () => {
+    // Joined in the footer by a customer who signs in with the address, and in the account by one who only typed it.
+    const signsIn = await account()
+    await subscribe(db, signsIn.email, 'footer', { now: MAY })
+    const typed = await account({ emailVerifiedAt: null })
+    expect(await asBrowser(typed.browser, () => updateDetails({ newsletter: true }, MAY))).toMatchObject({ ok: true })
+    for (const [customer, source] of [[signsIn, 'footer'], [typed, 'account']] as const) {
+      const { email } = contact()
+      expect(await change(customer, email)).toMatchObject({ ok: true, message: expect.not.stringContaining('newsletter') })
+      expect(await onList(customer.email)).toBeUndefined()
+      expect(await onList(email)).toMatchObject({ source, consentAt: MAY, unsubscribedAt: null })
+      expect(await since(customer.id)).toEqual(MAY)
+      expect((await getCustomer(customer.id))!.consents.newsletter).toEqual({ subscribed: true, since: MAY, source })
+    }
+  })
+
+  it('never touches that of an address that joined by itself and was only typed in their account', async () => {
+    const [without, joined] = [await account({ emailVerifiedAt: null }), await account({ emailVerifiedAt: null })]
+    for (const customer of [without, joined]) await subscribe(db, customer.email, 'footer', { now: MAY })
+    expect(await asBrowser(joined.browser, () => updateDetails({ newsletter: true }, JUNE))).toMatchObject({ ok: true })
+    for (const [customer, agreed] of [[without, null], [joined, JUNE]] as const) {
+      const { email } = contact()
+      expect(await change(customer, email)).toMatchObject({ ok: true, message: 'Customer updated.' })
+      expect(await onList(customer.email)).toMatchObject({ source: 'footer', consentAt: MAY, unsubscribedAt: null })
+      expect((await onList(email)) ?? null).toEqual(agreed && { email, source: 'account', consentAt: agreed, unsubscribedAt: null })
+      expect(await since(customer.id)).toEqual(agreed)
+    }
+  })
+
+  it('goes off when the new address has unsubscribed, which staff are told', async () => {
+    const [signsIn, typed] = [await account(), await account({ emailVerifiedAt: null })]
+    for (const customer of [signsIn, typed]) {
+      expect(await asBrowser(customer.browser, () => updateDetails({ newsletter: true }, MAY))).toMatchObject({ ok: true })
+      const { email } = contact()
+      await subscribe(db, email, 'footer', { now: MAY })
+      await leaveNewsletter(db, email, JUNE)
+      expect(await change(customer, email)).toMatchObject({
+        ok: true,
+        message: `Customer updated${customer === signsIn ? ' and signed out on all devices' : ''}. The new email address has been unsubscribed from the newsletter, so the customer no longer receives it. To subscribe it again at their request, use Newsletter, Add a subscriber.`,
+      })
+      expect(await onList(customer.email)).toBeUndefined()
+      expect(await onList(email)).toMatchObject({ consentAt: MAY, unsubscribedAt: JUNE })
+      expect(await since(customer.id)).toBeNull()
+    }
   })
 })
 
@@ -736,11 +788,12 @@ describe('a number or address an account had before', () => {
   it('is kept as well when the customer changes the address in their account', async () => {
     const customer = await account({ emailVerifiedAt: null })
     const now = contact()
+    await subscribe(db, customer.email, 'footer')
     await asBrowser(customer.browser, async () => {
       expect(await updateDetails({ newsletter: true })).toMatchObject({ ok: true })
       expect(await updateDetails({ email: now.email })).toMatchObject({ ok: true })
     })
-    expect(await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, customer.email))).toHaveLength(1)
+    expect(await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))).toHaveLength(2)
     expect(await eraseByStaff(await actor('manager'), { customer: customer.id })).toMatchObject({ ok: true })
     expect(await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))).toHaveLength(0)
   })

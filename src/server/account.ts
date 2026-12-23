@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { inReturn, itemsOfRefund, itemsRefunded, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import { namesApart, type PaymentMethod } from '@/lib/order-summary'
@@ -15,8 +15,8 @@ import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
 import { guestOrdersOf } from './customer-data'
 import { db } from './db/client'
-import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
-import { leaveNewsletter, subscribe } from './newsletter'
+import { addresses, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
+import { accountNewsletter, setAccountNewsletter } from './newsletter'
 import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, typedLine } from './orders'
 import { lookupPinCode } from './pincode'
 import { reaches } from './senders'
@@ -36,10 +36,12 @@ import { normaliseOrderNumber, NUMBER_PROBLEM, searchLimit } from './track'
 type Failure = { ok: false; message: string; fieldErrors?: Record<string, string> }
 
 const NOT_SIGNED_IN = { ok: false, message: 'Please sign in again to make changes to your account.' } as const satisfies Failure
-const HAS_UNSUBSCRIBED = {
-  ok: false,
-  message: 'This email address has been unsubscribed from our newsletter. To subscribe again, please sign in with this email address.',
-} as const satisfies Failure
+const SUBSCRIBE_AGAIN = 'To subscribe again, please sign in with this email address.'
+const HAS_UNSUBSCRIBED = { ok: false, message: `This email address has been unsubscribed from our newsletter. ${SUBSCRIBE_AGAIN}` } as const satisfies Failure
+/** The newsletter does not go along to a new address that has unsubscribed. */
+const NEWSLETTER_ENDED = `You will no longer receive our newsletter, as this email address has been unsubscribed from it. ${SUBSCRIBE_AGAIN}`
+/** Turned off for an address that was only typed. It may have joined by itself as well, which the account does not show, so everybody is told what ends that. */
+const NEWSLETTER_OFF_HERE = 'You have unsubscribed from our newsletter. If you still receive it, please use the unsubscribe link in the email.'
 
 function fieldErrorsOf(issues: readonly { path: readonly PropertyKey[]; message: string }[]): Record<string, string> {
   const out: Record<string, string> = {}
@@ -62,21 +64,6 @@ export interface AccountDetails {
   newsletter: boolean
 }
 
-/**
- * Whether this account receives the newsletter. An address that is only typed in the details may be
- * someone else's, so its subscription is shown, and can be ended, only once the customer signs in with
- * the address or has joined the newsletter from this account.
- */
-async function subscribed({ email, emailVerifiedAt, marketingEmailConsentAt }: typeof users.$inferSelect): Promise<boolean> {
-  if (!email || !(emailVerifiedAt || marketingEmailConsentAt)) return false
-  const [row] = await db
-    .select({ email: newsletterSubscribers.email })
-    .from(newsletterSubscribers)
-    .where(and(eq(newsletterSubscribers.email, email.toLowerCase()), isNull(newsletterSubscribers.unsubscribedAt)))
-    .limit(1)
-  return Boolean(row)
-}
-
 async function detailsOf(user: typeof users.$inferSelect): Promise<AccountDetails> {
   return {
     name: user.name ?? '',
@@ -84,7 +71,7 @@ async function detailsOf(user: typeof users.$inferSelect): Promise<AccountDetail
     emailSignsIn: Boolean(user.email && user.emailVerifiedAt),
     mobile: user.mobile,
     whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
-    newsletter: await subscribed(user),
+    newsletter: (await accountNewsletter(db, user)) !== null,
   }
 }
 
@@ -108,7 +95,8 @@ const detailsSchema = z.object({
 })
 
 export type DetailsInput = z.input<typeof detailsSchema>
-export type DetailsResult = { ok: true; details: AccountDetails } | Failure
+/** `notice` says what the change has done to the newsletter, when the switch does not show it all. */
+export type DetailsResult = { ok: true; details: AccountDetails; notice?: string } | Failure
 
 /**
  * Changes any of the name, email address, WhatsApp updates and the newsletter. Fields left out are
@@ -125,7 +113,7 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   if (input.whatsappUpdates && !sendsOnWhatsapp(settings)) return { ok: false, message: whatsappUnavailable(settings) }
 
   const email = input.email === undefined ? user.email : input.email || null
-  const wasSubscribed = await subscribed(user)
+  const wasSubscribed = (await accountNewsletter(db, user)) !== null
   // The same for the newsletter (Site, Menus and footer): a subscriber keeps it or leaves it.
   if (input.newsletter && !wasSubscribed && !settings.menus.footer.newsletter.on) return { ok: false, message: NEWSLETTER_OFF }
   const newsletter = input.newsletter ?? wasSubscribed
@@ -140,17 +128,15 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
     return { ok: false, message: 'Please add your email address to receive our newsletter.', fieldErrors: { email: 'Enter an email address to receive our newsletter.' } }
   }
 
-  const saved = await db.transaction(async (tx): Promise<{ ok: true; user: typeof users.$inferSelect } | Failure> => {
+  const saved = await db.transaction(async (tx): Promise<{ ok: true; user: typeof users.$inferSelect; notice?: string } | Failure> => {
     // Read again under a lock: staff may have changed them in this very moment, which stays, and signs the customer out when they sign in with it.
     const [kept] = await tx.select().from(users).where(eq(users.id, user.id)).for('update')
     if (!kept || kept.mobile !== user.mobile || (kept.emailVerifiedAt && kept.email !== user.email)) return NOT_SIGNED_IN
     const address = input.email === undefined ? kept.email : email
 
-    // The newsletter list is kept by email address: a new address joins it as the old one leaves.
-    const theirs = input.newsletter === true && Boolean(kept.emailVerifiedAt)
-    const joined = newsletter && email ? await subscribe(tx, email, 'account', { theirs, now }) : null
-    if (input.newsletter && !joined) return HAS_UNSUBSCRIBED
-    if (user.email && wasSubscribed && (!newsletter || email !== user.email)) await leaveNewsletter(tx, user.email, now)
+    const { had, has } = await setAccountNewsletter(tx, kept, { email: address, on: input.newsletter, now })
+    if (input.newsletter && !has) return HAS_UNSUBSCRIBED
+    const ended = input.newsletter === undefined ? NEWSLETTER_ENDED : kept.emailVerifiedAt ? undefined : NEWSLETTER_OFF_HERE
 
     const [row] = await tx
       .update(users)
@@ -160,13 +146,12 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
         formerContacts: formerContactsAfter(kept, { mobile: kept.mobile, email: address }, now),
         marketingWhatsappConsentAt:
           input.whatsappUpdates === undefined ? user.marketingWhatsappConsentAt : input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
-        marketingEmailConsentAt: joined,
       })
       .where(eq(users.id, user.id))
       .returning()
-    return { ok: true, user: row! }
+    return { ok: true, user: row!, notice: had && !has ? ended : undefined }
   })
-  return saved.ok ? { ok: true, details: await detailsOf(saved.user) } : saved
+  return saved.ok ? { ok: true, details: await detailsOf(saved.user), notice: saved.notice } : saved
 }
 
 /* ───────────────────────── Saved addresses ───────────────────────── */

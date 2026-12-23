@@ -23,6 +23,7 @@ import {
 } from './discounts'
 import type { GstRule } from './gst'
 import { rupees, type Paise } from './money'
+import { onlyCash } from './pay-methods'
 import { deliveryFeeFor, totals, type PricedLineInput, type PricingRules, type Totals, type TotalsOptions } from './pricing'
 import type { ShopRules } from './shop-rules'
 
@@ -46,7 +47,7 @@ export function orderTerms(rules: Rules, options: Pick<TotalsOptions, 'delivery'
   return {
     deliveryFee: (goods) => deliveryFeeFor(delivery, goods, rules, options.remote),
     express: delivery === 'express',
-    inCash: options.payment ? options.payment === 'cod' || options.payment === 'cash' : !rules.payMethods.some((method) => method !== 'cod'),
+    inCash: options.payment ? options.payment === 'cod' || options.payment === 'cash' : onlyCash(rules.payMethods),
   }
 }
 
@@ -75,6 +76,8 @@ export interface DiscountWords {
   codes: ShownCode[]
   /** "Add 1 more to get any 2 shirts for ₹1,799." while one or two more items would save more. */
   nextOffer: string | null
+  /** "Offer valid until Saturday 26 December.", after "Add ₹150 more for free delivery." when an offer with an end would bring it; null otherwise. */
+  freeDeliveryEnds: string | null
 }
 
 /** What a discount's row says ("Any 2 shirts for ₹1,799", "Code WELCOME10") and what it takes off the goods: nothing, for free delivery. */
@@ -97,20 +100,24 @@ export interface BagFigures extends DiscountWords {
 
 const wholeRupees = (amount: Paise): Paise => Math.ceil(amount / rupees(1)) * rupees(1)
 
+/** The bag with one more item of a price: one the discounts cover as they do the dearest item there, and one they do not. */
+function withOneMore(price: Paise, lines: readonly BagPricingLine[]): BagPricingLine[][] {
+  const dearest = lines.reduce((top, line) => (line.unitPrice > top.unitPrice ? line : top))
+  return [dearest, { ...dearest, productId: -1, categoryId: -1, onSale: true }].map((item) => [...lines, { ...item, key: -1, unitPrice: price, quantity: 1 }])
+}
+
 /**
  * How much more really brings free delivery, from the `short` that the goods lack now. A discount is
  * worked out again with what is added: at 10% off, a bag ₹99 short needs ₹110 more. So the bag is priced
- * with one more item of that price, both one the discounts cover as they do the dearest item there and
- * one they do not, and the least whole rupees are found from which on either of them is delivered free.
+ * with one more item of that price (`withOneMore`), and the least whole rupees are found from which on
+ * it is delivered free with either.
  * 0, and the bag says nothing, when nothing near it would be.
  */
 function enoughForFree(short: Paise, lines: readonly BagPricingLine[], choices: DiscountChoices, rules: Rules, options: Options): Paise {
   const least = wholeRupees(short)
   const discounts = choices.entered?.standing ? [...choices.offers, choices.entered.standing.discount] : choices.offers
   if (!discounts.length) return least
-  const dearest = lines.reduce((top, line) => (line.unitPrice > top.unitPrice ? line : top))
-  const either = [dearest, { ...dearest, productId: -1, categoryId: -1, onSale: true }]
-  const isFree = (price: Paise) => either.every((item) => priceBag([...lines, { ...item, key: -1, unitPrice: price, quantity: 1 }], choices, rules, options).totals.deliveryFee === 0)
+  const isFree = (price: Paise) => withOneMore(price, lines).every((bag) => priceBag(bag, choices, rules, options).totals.deliveryFee === 0)
 
   /** The least that is delivered free, not less than `from`; null when nothing up to eight times as much is. */
   function leastFrom(from: Paise): Paise | null {
@@ -145,6 +152,12 @@ function enoughForFree(short: Paise, lines: readonly BagPricingLine[], choices: 
   return enough
 }
 
+/** Until when the offer that delivers the bag free with `more` in it is valid; null when the shop's own threshold does, or an offer without an end. */
+function freeDeliveryEnd(more: Paise, lines: readonly BagPricingLine[], choices: DiscountChoices, rules: Rules, options: Options): string | null {
+  const applied = withOneMore(more, lines).map((bag) => priceBag(bag, choices, rules, options).applied)
+  return offerEnds(applied.find((one) => one?.delivery && one.endsAt) ?? null, options.now)
+}
+
 /** `priceBag()` in the words of the bag and checkout. `shown` are the codes shown in the shop. */
 export function bagFigures(lines: readonly BagPricingLine[], choices: DiscountChoices & { shown: readonly CodeStanding[] }, rules: Rules, options: Options): BagFigures {
   const { applied, code, totals: priced } = priceBag(lines, choices, rules, options)
@@ -153,13 +166,15 @@ export function bagFigures(lines: readonly BagPricingLine[], choices: DiscountCh
   // Free delivery by an offer may be nearer than the shop's own threshold: the line names the smaller amount.
   const offered = priced.deliveryFee > 0 ? freeDeliveryShort(choices.offers, lines, options.now, saves, terms) : null
   const nearest = offered === null ? priced.freeDeliveryShortfall : Math.min(offered, priced.freeDeliveryShortfall || offered)
+  const more = nearest > 0 ? enoughForFree(nearest, lines, choices, rules, options) : 0
   return {
-    totals: { ...priced, freeDeliveryShortfall: nearest > 0 ? enoughForFree(nearest, lines, choices, rules, options) : 0 },
+    totals: { ...priced, freeDeliveryShortfall: more },
     shares: applied?.byLine ?? new Map(),
     discount: applied ? { code: applied.code, label: discountRowLabel(applied), amount: applied.amount, ends: offerEnds(applied, options.now) } : null,
     code,
     codes: codesInBag(choices.shown, lines, options.now, { code: code?.code ?? null, saves }, terms),
     nextOffer: nextOffer(choices.offers, lines, options.now, saves, terms),
+    freeDeliveryEnds: more > 0 ? freeDeliveryEnd(more, lines, choices, rules, options) : null,
     leftOutInCash: leftOutInCash(applied),
   }
 }

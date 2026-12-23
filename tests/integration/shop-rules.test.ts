@@ -447,18 +447,41 @@ describe('checkout’s optional parts', () => {
     expect(await placeOrder(checkout({ email: 'joins.at.checkout@example.in', newsletter: true }))).toMatchObject({ ok: true })
     expect(await getAccountDetails()).toMatchObject({ newsletter: true })
     expect(await updateDetails({ newsletter: false })).toMatchObject({ ok: true, details: { newsletter: false } })
+    const onList = async (email: string) => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)))[0]
+    expect(await onList('joins.at.checkout@example.in')).toBeUndefined()
     // Another address, typed for this order alone, joins without changing the account's own choice.
     await bagOf()
     expect(await placeOrder(checkout({ email: 'a.relative@example.in', newsletter: true }))).toMatchObject({ ok: true })
     expect(await getAccountDetails()).toMatchObject({ email: 'joins.at.checkout@example.in', newsletter: false })
-    expect(await db.select({ left: newsletterSubscribers.unsubscribedAt }).from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'a.relative@example.in'))).toEqual([{ left: null }])
+    expect(await onList('a.relative@example.in')).toMatchObject({ unsubscribedAt: null })
     // Ticked again beside an order that goes to the address, it is joined again, from the same moment on the list as in the account.
     await bagOf()
     expect(await placeOrder(checkout({ email: 'joins.at.checkout@example.in', newsletter: true }))).toMatchObject({ ok: true })
     expect(await getAccountDetails()).toMatchObject({ newsletter: true })
-    const [list] = await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'joins.at.checkout@example.in'))
-    const [account] = await db.select().from(users).where(eq(users.id, customer!.id))
-    expect(account!.marketingEmailConsentAt).toEqual(list!.consentAt)
+    const list = await onList('joins.at.checkout@example.in')
+    const accountSince = async () => (await db.select().from(users).where(eq(users.id, customer!.id)))[0]!.marketingEmailConsentAt
+    expect(await accountSince()).toEqual(list!.consentAt)
+    // Ticked once more it changes nothing, and it goes to a new address as it was given.
+    await bagOf()
+    expect(await placeOrder(checkout({ email: 'joins.at.checkout@example.in', newsletter: true }))).toMatchObject({ ok: true })
+    expect(await onList('joins.at.checkout@example.in')).toEqual(list)
+    expect(await accountSince()).toEqual(list!.consentAt)
+    expect(await updateDetails({ email: 'joined.at.checkout@example.in' })).toMatchObject({ ok: true, details: { newsletter: true } })
+    expect(await onList('joined.at.checkout@example.in')).toEqual({ ...list, email: 'joined.at.checkout@example.in' })
+    expect(await onList('joins.at.checkout@example.in')).toBeUndefined()
+  })
+
+  it('the newsletter of an address that had joined by itself is not ended by an account that ticks it at checkout', async () => {
+    const theirs = { email: 'joined.before@example.in', source: 'footer', consentAt: new Date('2026-05-04T09:00:00Z'), unsubscribedAt: null }
+    await db.insert(newsletterSubscribers).values(theirs)
+    // An account without an email address takes the order's.
+    const [customer] = await db.insert(users).values({ mobile: '+919810000078', name: 'Leela Menon' }).returning()
+    await signInAs(customer!.id)
+    await bagOf()
+    expect(await placeOrder(checkout({ email: theirs.email, newsletter: true }))).toMatchObject({ ok: true })
+    expect(await getAccountDetails()).toMatchObject({ email: theirs.email, newsletter: true })
+    expect(await updateDetails({ newsletter: false })).toMatchObject({ ok: true, details: { newsletter: false } })
+    expect(await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, theirs.email))).toEqual([theirs])
   })
 
   it('keep delivery instructions with the order only while they are offered', async () => {

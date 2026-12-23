@@ -72,8 +72,10 @@ reviews: the terms' section about them; the privacy policy always speaks of them
 whether exchanges are offered and how items are returned. ", with doorstep pickup" may be written by hand after them:
 while customers send their returns, the shop leaves it out, as it leaves out any other sentence about doorstep pickup
 (src/lib/site/pickup.ts). What a customer pays the courier, and what is reimbursed, is `f.courierCharge`.
-How soon a refund arrives is `f.refundTimes` ("within 3 working days for UPI and within 5 to 7 working days for cards and
-net banking"; one time while both are the same) and, for cash on delivery, `f.codRefundTimes`.
+Where a refund is made is `f.refundPlace` ("your original payment method"; "a UPI ID or bank account in your name" while
+cash on delivery is the only way to pay). How soon it arrives is `f.refundTimes` ("within 3 working days for UPI and
+within 5 to 7 working days for cards and net banking"; "for bank accounts" in their place with cash alone; one time while
+both are the same) and, for cash on delivery, `f.codRefundTimes`.
 
 Every page has `title` (the H1, and the document title before " | Stitchford"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 18 December 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 

@@ -229,6 +229,9 @@ describe('OrderSummary', () => {
     const one = totals([{ unitPrice: 699_00, quantity: 1, gstRule: { kind: 'apparel' } }], STARTING_RULES)
     const short = renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: one, deliveryLabel: 'Delivery', freeDeliveryProgress: true }))
     expect(short).toMatch(/<p class="[^"]*" aria-live="polite" aria-atomic="true">Add (<span[^>]*>)+₹300(<\/span>)+ more for free delivery\.<\/p>/)
+    // Brought by an offer that ends, with its end in the same line.
+    const offered = renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: { ...one, freeDeliveryShortfall: 100_00 }, freeDeliveryProgress: true, freeDeliveryEnds: 'Offer valid until Saturday 26 December.' }))
+    expect(offered).toMatch(/₹100(<\/span>)+ more for free delivery\. Offer valid until Saturday 26 December\.<\/p>/)
     // Once free, a screen reader hears it (the row shows Free): the region was once simply emptied.
     const two = totals([{ unitPrice: 699_00, quantity: 2, gstRule: { kind: 'apparel' } }], STARTING_RULES)
     const free = renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: two, deliveryLabel: 'Delivery', freeDeliveryProgress: true }))

@@ -151,6 +151,24 @@ describe('what the bag says', () => {
     expect(figures([shirt(1, 849)], { offers: [freeDelivery(799)] }).totals.freeDeliveryShortfall).toBe(0)
   })
 
+  it('says until when the offer that would bring free delivery is valid, and nothing of the shop’s own threshold', () => {
+    const told = (offers: Discount[], price = 699) => {
+      const { totals, freeDeliveryEnds } = figures([shirt(1, price)], { offers })
+      return [totals.freeDeliveryShortfall, freeDeliveryEnds]
+    }
+    const until = (minimum: number, endsAt = '2026-12-27T00:00:00+05:30') => ({ ...freeDelivery(minimum), endsAt: new Date(endsAt) })
+    expect(told([until(799)])).toEqual([rupees(100), 'Offer valid until Saturday 26 December.'])
+    expect(told([until(799, '2026-12-21T18:00:00+05:30')])).toEqual([rupees(100), 'Offer valid until Monday 21 December at 6 pm.'])
+    expect(told([freeDelivery(799)])).toEqual([rupees(100), null])
+    // From ₹999 every order is delivered free, whatever is on offer.
+    expect(told([])).toEqual([rupees(300), null])
+    for (const minimum of [999, 1_499]) expect(told([until(minimum)])).toEqual([rupees(300), null])
+    // A discount that would take the offer's place leaves the shop's threshold to bring it.
+    expect(told([until(799), percent(5, 11)])[1]).toBeNull()
+    // Once the offer applies, its end is said under the total.
+    expect(told([until(799)], 849)).toEqual([0, null])
+  })
+
   it('names an amount that really brings free delivery, with the discount worked out again', () => {
     const more = (lines: BagPricingLine[], given: Parameters<typeof figures>[1]) => figures(lines, given).totals.freeDeliveryShortfall
     const deliveredWith = (lines: BagPricingLine[], price: number, given: Parameters<typeof figures>[1]) => figures([...lines, shirt(99, price)], given).totals.deliveryFee === 0

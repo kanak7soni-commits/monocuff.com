@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { jar } from './setup'
+import { asBrowser, jar, newBrowser } from './setup'
 import { db } from '@/server/db/client'
 import { addresses, newsletterSubscribers, orders, outbox, returns, users } from '@/server/db/schema'
 import {
@@ -14,12 +14,14 @@ import {
   saveAddress,
   setDefaultAddress,
   updateDetails,
+  type AccountDetails,
 } from '@/server/account'
 import { listOrdersForUser } from '@/server/orders'
 import { privatePathVerdict } from '@/server/private-paths'
 import { formatWeekdayDate } from '@/lib/dates'
 import { MAX_ADDRESSES } from '@/lib/order-limits'
 import { getBookable } from '@/server/admin/return-changes'
+import { subscribe } from '@/server/newsletter'
 import { getReturnable, requestReturn, returnsCloseOn } from '@/server/returns'
 import { requireViewer, signInAs } from '@/server/session'
 import { NOT_FOUND_MESSAGE, normaliseOrderNumber, TRACK_LIMIT, trackOrder } from '@/server/track'
@@ -85,10 +87,9 @@ describe('account details', () => {
 
     // A new address moves the newsletter with it.
     const moved = await updateDetails({ email: 'Ananya.Rao@Outlook.in' })
-    expect(moved.ok && moved.details.email).toBe('ananya.rao@outlook.in')
+    expect(moved).toMatchObject({ ok: true, details: { email: 'ananya.rao@outlook.in', newsletter: true } })
     const subs = await db.select().from(newsletterSubscribers)
-    expect(subs.find((s) => s.email === 'ananya.rao@gmail.com')?.unsubscribedAt).toBeInstanceOf(Date)
-    expect(subs.find((s) => s.email === 'ananya.rao@outlook.in')?.unsubscribedAt).toBeNull()
+    expect(subs.filter((s) => s.email.startsWith('ananya.rao@'))).toMatchObject([{ email: 'ananya.rao@outlook.in', unsubscribedAt: null }])
 
     const off = await updateDetails({ whatsappUpdates: false, newsletter: false })
     expect(off.ok && off.details).toMatchObject({ whatsappUpdates: false, newsletter: false })
@@ -114,7 +115,7 @@ describe('account details', () => {
   })
 
   describe('the newsletter', () => {
-    const [MAY, JUNE] = [new Date('2026-05-04T09:00:00Z'), new Date('2026-06-04T09:00:00Z')]
+    const [MAY, JUNE, JULY] = [new Date('2026-05-04T09:00:00Z'), new Date('2026-06-04T09:00:00Z'), new Date('2026-07-04T09:00:00Z')]
     const onList = async (email: string) => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)))[0]
     /** A signed-in customer with this email address, only typed unless `confirmed`; answers when their account joined the newsletter. */
     async function customer(mobile: string, email: string, confirmed = false) {
@@ -123,6 +124,8 @@ describe('account details', () => {
       await signInAs(user!.id)
       return async () => (await db.select().from(users).where(eq(users.id, user!.id)))[0]!.marketingEmailConsentAt
     }
+    const saved = (details: Partial<AccountDetails>, notice?: string) => ({ ok: true, details: expect.objectContaining(details), ...(notice ? { notice } : {}) })
+    const TURNED_OFF = 'You have unsubscribed from our newsletter. If you still receive it, please use the unsubscribe link in the email.'
 
     it('keeps the day it was joined when other details are saved, on the list as in the account', async () => {
       const email = 'vikram.shah@example.in'
@@ -138,6 +141,105 @@ describe('account details', () => {
       expect(await updateDetails({ name: 'Leela R. Shah' }, JUNE)).toMatchObject({ ok: true, details: { newsletter: true } })
       expect(await onList(footer)).toMatchObject({ source: 'footer', consentAt: MAY })
       expect(await joinedToo()).toEqual(MAY)
+    })
+
+    it('goes to a new address and back as it was given, a typing mistake corrected, and leaves nothing behind', async () => {
+      const [right, wrong] = ['rohan.mehta@example.in', 'rohan.metha@example.in']
+      const joined = await customer('+919833010006', right)
+      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
+      const given = { source: 'account', consentAt: MAY, unsubscribedAt: null }
+      for (const [from, to] of [[right, wrong], [wrong, right]] as const) {
+        expect(await updateDetails({ email: to }, JUNE)).toEqual(saved({ email: to, newsletter: true }))
+        expect(await onList(from)).toBeUndefined()
+        expect(await onList(to)).toMatchObject(given)
+        expect(await joined()).toEqual(MAY)
+      }
+    })
+
+    it('goes off when the new address has unsubscribed, which the customer is told, and leaves nothing behind', async () => {
+      const [before, after] = ['imran.shah@example.in', 'imran.ali.shah@example.in']
+      await db.insert(newsletterSubscribers).values({ email: after, source: 'checkout', consentAt: MAY, unsubscribedAt: MAY })
+      const joined = await customer('+919833010005', before)
+      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
+      expect(await updateDetails({ email: after }, JUNE)).toEqual(
+        saved(
+          { email: after, newsletter: false },
+          'You will no longer receive our newsletter, as this email address has been unsubscribed from it. To subscribe again, please sign in with this email address.',
+        ),
+      )
+      expect(await onList(before)).toBeUndefined()
+      expect(await onList(after)).toMatchObject({ source: 'checkout', unsubscribedAt: MAY })
+      expect(await joined()).toBeNull()
+      // Without the newsletter there is nothing to tell.
+      expect(await updateDetails({ email: before }, JUNE)).toEqual(saved({ email: before, newsletter: false }))
+      expect(await updateDetails({ email: after }, JUNE)).toEqual(saved({ email: after, newsletter: false }))
+    })
+
+    it('is turned off for a typed address by taking it off the list, so it can join again, and for one that signs in by marking it', async () => {
+      const [typed, signsIn] = ['om.shah@example.in', 'uma.shah@example.in']
+      const joined = await customer('+919833010007', typed)
+      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
+      expect(await updateDetails({ newsletter: false }, JUNE)).toEqual(saved({ newsletter: false }, TURNED_OFF))
+      expect(await onList(typed)).toBeUndefined()
+      expect(await joined()).toBeNull()
+      expect(await updateDetails({ newsletter: true }, JULY)).toEqual(saved({ newsletter: true }))
+      expect(await onList(typed)).toMatchObject({ source: 'account', consentAt: JULY, unsubscribedAt: null })
+
+      await customer('+919833010008', signsIn, true)
+      await db.insert(newsletterSubscribers).values({ email: signsIn, source: 'footer', consentAt: MAY })
+      expect(await updateDetails({ newsletter: false }, JUNE)).toEqual(saved({ newsletter: false }))
+      expect(await onList(signsIn)).toMatchObject({ source: 'footer', consentAt: MAY, unsubscribedAt: JUNE })
+    })
+
+    it('never ends that of an address that joined by itself and is only typed here', async () => {
+      for (const [i, source] of ['footer', 'checkout'].entries()) {
+        const [email, next] = [`nisha.${source}@example.in`, `nisha.new.${source}@example.in`]
+        const theirs = { source, consentAt: MAY, unsubscribedAt: null }
+        await db.insert(newsletterSubscribers).values({ email, ...theirs })
+        const joined = await customer(`+91983301002${i}`, email)
+        expect(await updateDetails({ newsletter: true }, JUNE)).toEqual(saved({ newsletter: true }))
+        expect(await joined()).toEqual(JUNE)
+        expect(await updateDetails({ newsletter: false }, JULY)).toEqual(saved({ newsletter: false }, TURNED_OFF))
+        expect(await onList(email)).toMatchObject(theirs)
+
+        expect(await updateDetails({ newsletter: true }, JULY)).toMatchObject({ ok: true })
+        expect(await updateDetails({ email: next })).toEqual(saved({ email: next, newsletter: true }))
+        expect(await onList(email)).toMatchObject(theirs)
+        expect(await onList(next)).toMatchObject({ source: 'account', consentAt: JULY, unsubscribedAt: null })
+      }
+    })
+
+    it('never ends that of an address that joins by itself after it was joined here', async () => {
+      for (const [i, [here, source]] of ([['account', 'footer'], ['account', 'checkout'], ['checkout', 'footer']] as const).entries()) {
+        const email = `pooja.${here}.${source}@example.in`
+        const joined = await customer(`+91983301004${i}`, email)
+        // From the account, or beside an order placed while signed in to it.
+        await db.insert(newsletterSubscribers).values({ email, source: here, consentAt: MAY })
+        await db.update(users).set({ marketingEmailConsentAt: MAY }).where(eq(users.email, email))
+        await subscribe(db, email, source, { theirs: source === 'checkout', now: JUNE })
+        expect(await getAccountDetails()).toMatchObject({ newsletter: true })
+        expect(await joined()).toEqual(MAY)
+        expect(await updateDetails({ newsletter: false }, JULY)).toEqual(saved({ newsletter: false }, TURNED_OFF))
+        expect(await onList(email)).toMatchObject({ source, consentAt: JUNE, unsubscribedAt: null })
+      }
+      // An address that signs in was joined by its owner already, whose day stays.
+      const signsIn = 'pooja.nair@example.in'
+      await customer('+919833010049', signsIn, true)
+      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
+      await subscribe(db, signsIn, 'footer', { now: JUNE })
+      expect(await onList(signsIn)).toMatchObject({ source: 'account', consentAt: MAY, unsubscribedAt: null })
+    })
+
+    it('stays for another account that joined with the same address, until that one ends it too', async () => {
+      const email = 'the.shahs@example.in'
+      const [first, second] = [newBrowser(), newBrowser()]
+      await asBrowser(first, () => customer('+919833010030', email))
+      await asBrowser(second, () => customer('+919833010031', email))
+      for (const browser of [first, second]) expect(await asBrowser(browser, () => updateDetails({ newsletter: true }, MAY))).toMatchObject({ ok: true })
+      expect(await asBrowser(first, () => updateDetails({ newsletter: false }, JUNE))).toMatchObject({ ok: true, details: { newsletter: false } })
+      expect(await asBrowser(second, getAccountDetails)).toMatchObject({ newsletter: true })
+      expect(await asBrowser(second, () => updateDetails({ newsletter: false }, JUNE))).toMatchObject({ ok: true, details: { newsletter: false } })
+      expect(await onList(email)).toBeUndefined()
     })
 
     it('takes back an address that has unsubscribed only from the customer who signs in with it', async () => {
@@ -157,17 +259,6 @@ describe('account details', () => {
       expect(await updateDetails({ newsletter: true }, now)).toMatchObject({ ok: true, details: { newsletter: true } })
       expect(await onList(email)).toMatchObject({ source: 'account', consentAt: now, unsubscribedAt: null })
       expect(await confirmed()).toEqual(now)
-    })
-
-    it('stays off when a subscriber changes to an address that has unsubscribed', async () => {
-      const [before, after] = ['imran.shah@example.in', 'imran.ali.shah@example.in']
-      await db.insert(newsletterSubscribers).values({ email: after, source: 'checkout', consentAt: MAY, unsubscribedAt: MAY })
-      const joined = await customer('+919833010005', before)
-      expect(await updateDetails({ newsletter: true }, MAY)).toMatchObject({ ok: true })
-      expect(await updateDetails({ email: after }, JUNE)).toMatchObject({ ok: true, details: { email: after, newsletter: false } })
-      expect(await onList(before)).toMatchObject({ unsubscribedAt: JUNE })
-      expect(await onList(after)).toMatchObject({ source: 'checkout', unsubscribedAt: MAY })
-      expect(await joined()).toBeNull()
     })
   })
 

@@ -272,6 +272,11 @@ describe('deliveryParagraphs', () => {
     expect(refund(only('upi'))).toBe('Refunds are made to your original payment method within 3 working days after we receive the shirt.')
     expect(refund(only('upi', 'card'))).toContain('within 3 working days for UPI, and within 5 to 7 working days for cards.')
     expect(refund(only('upi', 'cod'))).toContain('within 3 working days for UPI, and within 5 to 7 working days for bank accounts.')
+    // Cash alone has no payment method to go back to.
+    expect(refund(only('cod'))).toBe('Refunds are made to a UPI ID or bank account in your name after we receive the shirt: within 3 working days for UPI, and within 5 to 7 working days for bank accounts.')
+    expect(refund({ ...only('cod'), promises: { ...promises, fastRefundWindow: promises.refundWindow } })).toBe('Refunds are made to a UPI ID or bank account in your name within 5 to 7 working days after we receive the shirt.')
+    // Switched on with a maximum of ₹0, a way is off all the same.
+    expect(refund({ ...only('upi', 'cod'), upiMaxPerTransaction: 0 })).toMatch(/^Refunds are made to a UPI ID or bank account in your name /)
   })
 
   it('gives the delivery time once when it is the same everywhere, and the shorter one first', () => {

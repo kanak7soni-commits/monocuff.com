@@ -47,6 +47,11 @@ export function offeredMethods(policies: PayPolicies): PayMethod[] {
   return policies.payMethods.filter((m) => m.on && limits[m.method] !== 0).map((m) => m.method)
 }
 
+/** Whether cash on delivery is the only way to pay. */
+export function onlyCash(offered: readonly PayMethod[]): boolean {
+  return offered.every((m) => m === 'cod')
+}
+
 /**
  * The ways offered to a customer who is not given cash on delivery (the customer's page in the office):
  * every other one. While cash on delivery is the only way to pay, it stays, or nothing could be ordered.

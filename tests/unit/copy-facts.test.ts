@@ -202,6 +202,22 @@ describe('cash on delivery in the starting pages', () => {
   })
 })
 
+describe('refunds in the starting pages while cash on delivery is the only way to pay', () => {
+  const { policies } = startingSettings
+  const settings: SiteSettings = { ...startingSettings, policies: { ...policies, payMethods: policies.payMethods.map((way) => ({ ...way, on: way.method === 'cod' })) } }
+  const words = (pages: ReturnType<typeof helpPagesWith>) => wordsOnShop(pages, settings).flatMap(pageStrings).map(plainText).join('\n')
+
+  it('are promised to an account of the customer’s, not to the payment method of an order paid in cash', () => {
+    const help = words(helpPagesWith(tokenFacts))
+    expect(help).not.toMatch(/original payment method/)
+    expect(help).toContain('with doorstep pickup. Refunds are made to a UPI ID or bank account in your name.')
+    expect(help).toContain('Refunds are made to a UPI ID or bank account in your name. We check returned items')
+    expect(help.match(/Refunds are made to a UPI ID or bank account in your name once we receive the item, within 3 working days for UPI and within 5 to 7 working days for bank accounts\./g)).toHaveLength(2)
+    // The terms hold for the orders placed before too: the rule, then what is done for cash.
+    expect(words(legalPagesWith(tokenFacts))).toContain('Refunds for cash on delivery orders are made to a UPI ID or bank account in your name.')
+  })
+})
+
 describe('a number from Settings in words, when it is 1 and when it is more', () => {
   const { policies, delivery } = startingSettings
   /** The settings with every number a text counts something by set to `n`. */
@@ -225,7 +241,6 @@ describe('a number from Settings in words, when it is 1 and when it is more', ()
       'please contact us within 1 hour of delivery',
       'please notify us within 1 hour of delivery',
       'If a manufacturing defect appears within 1 month of delivery',
-      'After 1 unsuccessful attempt, the parcel will be returned to us',
       'We will send you a full reply within 1 working day, explaining',
       'placed an order for 1 year, we delete the account',
       'Up to 1 working day',
@@ -234,8 +249,15 @@ describe('a number from Settings in words, when it is 1 and when it is more', ()
       expect(one).toContain(words)
     const two = pages(counting(2))
     expect(two.match(/\b2 (?:[a-z]+ )?(?:day|hour|month|year|attempt)\b.{0,30}/g)).toBeNull()
-    expect(two).toContain('After 2 unsuccessful attempts, the parcel will be returned to us')
     expect(two).toContain('takes 2 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 2 to the rest of India, and up to 2 working days to the North East')
+  })
+
+  it('speaks of another delivery attempt only while there is one', () => {
+    expect(pages(counting(1))).toContain('If no one is available to receive the parcel, it will be returned to us, and we will contact you to arrange another delivery or a full refund.')
+    expect(pages(counting(1))).not.toMatch(/attempt/i)
+    expect(pages(counting(2))).toContain(
+      'If no one is available to receive the parcel, the courier will call you and attempt delivery again on the next working day. After 2 unsuccessful attempts, the parcel will be returned to us, and we will contact you to arrange another delivery or a full refund.',
+    )
   })
 
   it('agrees with it in the owner’s own words too, where the unit follows the fact', () => {

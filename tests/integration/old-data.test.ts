@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { prerender } from 'react-dom/static'
@@ -10,19 +10,23 @@ import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock
 import ReturnPage from '@/app/(admin)/admin/(office)/returns/[number]/page'
 import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { POST } from '@/app/api/cron/expire-orders/route'
+import { guestRef } from '@/lib/admin-customers'
 import { istDateTimeValue } from '@/lib/admin-orders'
+import { addDays } from '@/lib/dates'
 import { listAccountReturns } from '@/server/account'
 import { recordAction } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
 import { addComplaintNote, answerComplaint, getComplaint, recordComplaint } from '@/server/admin/complaints'
+import { eraseByStaff } from '@/server/admin/customer-changes'
 import { customerFile } from '@/server/admin/customer-file'
 import { listHistory } from '@/server/admin/history'
 import { exportReturns } from '@/server/admin/order-export'
-import { bookReturn, sendBackRefused } from '@/server/admin/return-changes'
-import { listReturns, markReceived, refundReturn } from '@/server/admin/returns'
+import { addOrderNote } from '@/server/admin/orders'
+import { addReturnNote, bookReturn, changePickup, customerSends, getBookable, saveRefundAccount, sendBackRefused } from '@/server/admin/return-changes'
+import { cancelReturn, listReturns, markReceived, refundReturn } from '@/server/admin/returns'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { cartLines, carts, complaintNotes, creditNotes, notifyRequests, orderLines, otpChallenges, outbox, products, rateLimitHits, refunds, returnLines, returns, sentForms, sessions, staffActions, users, wishlistItems } from '@/server/db/schema'
+import { cartLines, carts, complaintNotes, creditNotes, notifyRequests, orderLines, orderNotes, otpChallenges, outbox, products, rateLimitHits, refunds, returnLines, returns, sentForms, sessions, staffActions, stockMovements, users, wishlistItems } from '@/server/db/schema'
 import { signInAs } from '@/server/session'
 import { countUnusedAccounts } from '@/server/unused-accounts'
 import { addToWishlist } from '@/server/wishlist'
@@ -194,7 +198,10 @@ describe('complaints', () => {
 })
 
 describe('returns', () => {
-  /** A return of two shirts completed three years ago, one accepted and refunded, the other refused and sent back, with everything a return can hold about the person. */
+  /**
+   * A return of two shirts completed three years ago, accepted after its window had closed: one shirt accepted and refunded, the
+   * other refused and sent back, with everything a return can hold about the person, in its columns, its notes and its history.
+   */
   async function completed(extra: Partial<typeof returns.$inferInsert> = {}, at = over('3 years')): Promise<{ order: Placed; number: string }> {
     const [neha, arjun] = [await actor('assistant'), await actor('manager')]
     const order = await place([{ id: oxford }, { id: linen }])
@@ -202,21 +209,33 @@ describe('returns', () => {
     await deliver(order.number)
     const bought = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id))
     const lines = bought.map((line) => ({ orderLineId: line.id, quantity: 1, reason: 'Too big', outcome: 'refund', comment: 'I am between two sizes since my operation' }))
-    const booked = await bookReturn(arjun, { number: order.number, lines, sentBy: 'customer', carrier: 'India Post', awb: 'EM123456789IN' })
+    const booked = await bookReturn(arjun, { number: order.number, lines, sentBy: 'customer', lateReason: 'Meera was in hospital during the window' }, addDays(new Date(), 40))
     if (!booked.ok) throw new Error(booked.message)
     const number = booked.returnNumber!
+    expect(await customerSends(neha, { number, carrier: 'India Post', awb: 'EM123456789IN' })).toMatchObject({ ok: true })
+    expect(await saveRefundAccount(neha, { number, method: 'upi', upiId: 'meera@okicici' })).toMatchObject({ ok: true })
+    expect(await addReturnNote(neha, { number, body: 'Call Meera on 99001 01001 after her operation.' })).toMatchObject({ ok: true })
     const [first, second] = await linesOf(number)
-    expect(await markReceived(neha, { number, lines: [{ id: first!.id, restock: true }, { id: second!.id, restock: '0', accepted: false, refusal: 'The item has been worn by Meera' }] })).toMatchObject({ ok: true })
+    const received = [
+      { id: first!.id, restock: true, note: 'Smells of a hospital' },
+      { id: second!.id, restock: '0', accepted: false, refusal: 'The item has been worn by Meera', note: 'Worn at the hospital' },
+    ]
+    expect(await markReceived(neha, { number, lines: received })).toMatchObject({ ok: true })
     expect(await refundReturn(arjun, { number, amount: String(first!.paid / 100), method: 'upi', upiId: 'meera@okicici', reference: '412345678901' })).toMatchObject({ ok: true })
     expect(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: nextAwb() })).toMatchObject({ ok: true })
     await db
       .update(returns)
-      .set({ sentBy: 'pickup', lateReason: 'In hospital during the window', refundAccount: { kind: 'upi', upiId: 'meera@okicici' }, exchangeCarrier: 'Blue Dart', exchangeAwb: '77312045881', ...extra, updatedAt: at })
+      .set({ sentBy: 'pickup', exchangeCarrier: 'Blue Dart', exchangeAwb: '77312045881', ...extra, updatedAt: at })
       .where(eq(returns.number, number))
     return { order, number }
   }
   const retOf = async (number: string) => (await db.select().from(returns).where(eq(returns.number, number)))[0]!
   const linesOf = async (number: string) => db.select().from(returnLines).where(eq(returnLines.returnId, (await retOf(number)).id)).orderBy(asc(returnLines.id))
+  /** Its entries in History, the first first. */
+  const historyOf = (number: string) => db.select().from(staffActions).where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, number))).orderBy(asc(staffActions.id))
+  const notesOf = (order: Placed) => db.select().from(orderNotes).where(eq(orderNotes.orderId, order.id)).orderBy(asc(orderNotes.id))
+  /** What went back into stock from it. */
+  const restockedOf = async (number: string) => db.select().from(stockMovements).where(eq(stockMovements.returnId, (await retOf(number)).id)).orderBy(asc(stockMovements.id))
   const paidOf = async (order: Placed) => [await db.select().from(refunds).where(eq(refunds.orderId, order.id)), await db.select().from(creditNotes).where(eq(creditNotes.orderId, order.id)), await orderOf(order.number)]
 
   it('are left without what identifies the person three years after they were completed, and keep what came back and what was paid', async () => {
@@ -243,8 +262,93 @@ describe('returns', () => {
     expect(await job()).toEqual(NOTHING)
   })
 
+  it('keep in their history who did what and when, without what was written, the parcels’ numbers or the refund account', async () => {
+    const { order, number } = await completed()
+    expect(await addOrderNote(await actor('assistant'), { number: order.number, body: 'A gift for a wedding.' })).toMatchObject({ ok: true })
+    const [before, restocked] = [await historyOf(number), await restockedOf(number)]
+    expect(before.map((entry) => entry.action)).toEqual(['return.booked', 'return.sent_by_customer', 'return.account_saved', 'return.note_added', 'return.received', 'return.refunded', 'return.sent_back'])
+    expect(JSON.stringify(before)).toMatch(/Meera was in hospital.*EM123456789IN.*me••••@okicici.*Smells of a hospital.*worn by Meera.*7741/)
+    expect(restocked).toMatchObject([{ reason: 'returned', note: 'Smells of a hospital' }])
+
+    expect(await job()).toEqual({ ...NOTHING, returns: 1 })
+    const [first, second] = await linesOf(number)
+    const item = (line: typeof first) => ({ id: line!.id, booked: 1, received: 1 })
+    const kept: Record<string, object> = {
+      'return.booked': { order: order.number, sentBy: 'customer' },
+      'return.sent_by_customer': { order: order.number, carrier: 'India Post' },
+      'return.account_saved': { order: order.number },
+      'return.note_added': {},
+      'return.received': { order: order.number, lines: [{ ...item(first), name: 'The Oxford Shirt', restocked: 1 }, { ...item(second), name: 'The Linen Shirt', restocked: 0, accepted: false }], restocked: 1 },
+      'return.sent_back': { order: order.number, carrier: 'Delhivery' },
+    }
+    expect(await historyOf(number)).toEqual(before.map((entry) => ({ ...entry, detail: kept[entry.action] ?? entry.detail })))
+    expect(await restockedOf(number)).toEqual(restocked.map((moved) => ({ ...moved, note: null })))
+    // The notes written on the return go; one written on its order stays with the order.
+    expect((await notesOf(order)).map((note) => note.body)).toEqual(['A gift for a wedding.'])
+    expect(await job()).toEqual(NOTHING)
+  })
+
+  it('that were cancelled keep the reason chosen, and neither the note beside it nor the tracking number of the pickup', async () => {
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await place([{ id: oxford }])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    const [line] = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id))
+    const page = (await getBookable(order.number))!
+    const booked = await bookReturn(neha, { number: order.number, lines: [{ orderLineId: line!.id, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'pickup', pickupDate: page.firstPickup })
+    if (!booked.ok) throw new Error(booked.message)
+    const number = booked.returnNumber!
+    const { pickupAddress: at } = await retOf(number)
+    const pickup = { number, ...at, landmark: at.landmark ?? '', pickupDate: page.firstPickup, carrier: 'Delhivery', awb: nextAwb() }
+    expect(await changePickup(neha, pickup)).toMatchObject({ ok: true })
+    expect(await cancelReturn(arjun, { number, reason: 'other', note: 'Meera is in hospital.' })).toMatchObject({ ok: true })
+    await db.update(returns).set({ updatedAt: over('3 years') }).where(eq(returns.number, number))
+    expect(await job()).toEqual({ ...NOTHING, returns: 1 })
+    expect((await historyOf(number)).map((entry) => entry.detail)).toEqual([
+      { order: order.number, sentBy: 'pickup', pickup: page.firstPickup },
+      { order: order.number, pickup: page.firstPickup, carrier: 'Delhivery' },
+      { order: order.number, reason: 'other' },
+    ])
+    expect(await job()).toEqual(NOTHING)
+  })
+
+  it('lose what is written about them also when the return itself was cleared before', async () => {
+    const { order, number } = await completed()
+    await job()
+    const cleared = await retOf(number)
+    // As a run that knew only the columns of a return had left it.
+    const [entry] = await historyOf(number)
+    await db.update(staffActions).set({ detail: { ...entry!.detail, lateReason: 'Meera was in hospital during the window' } }).where(eq(staffActions.id, entry!.id))
+    expect(await job()).toEqual({ ...NOTHING, returns: 1 })
+    expect((await historyOf(number))[0]).toEqual(entry)
+
+    await db.insert(orderNotes).values({ orderId: order.id, returnId: cleared.id, staffId: entry!.staffId!, body: 'Call Meera on 99001 01001 after her operation.', createdAt: over('3 years') })
+    expect(await job()).toEqual({ ...NOTHING, returns: 1 })
+    expect(await notesOf(order)).toEqual([])
+
+    await db.update(stockMovements).set({ note: 'Smells of a hospital' }).where(eq(stockMovements.returnId, cleared.id))
+    expect(await job()).toEqual({ ...NOTHING, returns: 1 })
+    expect(await restockedOf(number)).toMatchObject([{ note: null }])
+
+    expect(await retOf(number)).toEqual(cleared)
+    expect(await job()).toEqual(NOTHING)
+  })
+
+  it('are cleared by the day they were completed, not by the day their customer was erased', async () => {
+    const { order, number } = await completed({}, within('3 years'))
+    const { updatedAt, refundAccount } = await retOf(number)
+    expect(refundAccount).toMatchObject({ upiId: 'meera@okicici' })
+    expect(await eraseByStaff(await actor('owner'), { customer: guestRef(order.mobile) })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ refundAccount: null, updatedAt, pickupAddress: { fullName: 'Meera Iyer' } })
+    expect(await job()).toEqual(NOTHING)
+    await db.update(returns).set({ updatedAt: sql`${returns.updatedAt} - interval '2 hours'` }).where(eq(returns.number, number))
+    expect(await job()).toEqual({ ...NOTHING, returns: 1 })
+    expect((await retOf(number)).pickupAddress.fullName).toBe('')
+  })
+
   it('still read well in the office, in the customer’s file and on the customer’s own page', async () => {
     const { order, number } = await completed()
+    await db.update(outbox).set({ createdAt: over('3 years') }).where(inArray(outbox.recipient, [order.email, order.mobile]))
     await job()
     expect((await listReturns({ q: number })).rows).toMatchObject([{ number }])
     expect(await exportReturns({ q: number })).toMatchObject([{ number }])
@@ -260,6 +364,11 @@ describe('returns', () => {
     expect(office).toContain('From No longer kept Personal details are deleted 3 years after a return is completed.')
     expect(office).toMatch(/Oxford Shirt .* Accepted Returned to stock .* Linen Shirt .* Not accepted(?! (Not r|R)eturned to stock)/)
     expect(office).toContain('Courier India Post')
+    // Its history and notes say what was done, and nothing of what was written then.
+    expect(office).toMatch(/Marked as received .*The Oxford Shirt: returned to stock\. The Linen Shirt: not accepted\./)
+    expect(office).toMatch(/Return booked for the customer .*The customer sends the parcel\./)
+    expect(office).toContain('Notes are deleted 3 years after a return is completed.')
+    expect(office).not.toMatch(/outside the policy|hospital|operation|worn by|AWB|EM123|7741|No notes yet|Add note/)
 
     const file = (await customerFile(order.mobile.slice(1)))!
     expect(file).toContain(number)
@@ -281,7 +390,7 @@ describe('returns', () => {
     const unpaid = await completed()
     await db.update(refunds).set({ status: 'pending', processedAt: null }).where(eq(refunds.orderId, unpaid.order.id))
     const all = [recent, toSend, open, unpaid]
-    const read = () => Promise.all(all.map(async ({ number }) => [await retOf(number), await linesOf(number)]))
+    const read = () => Promise.all(all.map(async ({ order, number }) => [await retOf(number), await linesOf(number), await historyOf(number), await notesOf(order), await restockedOf(number)]))
     const before = await read()
     expect(await job()).toEqual(NOTHING)
     expect(await read()).toEqual(before)
