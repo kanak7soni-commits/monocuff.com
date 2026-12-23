@@ -59,6 +59,11 @@
   color: var(--ink);
 }
 
+/* With no fabric shown: the button under the sentence. */
+.wayOn {
+  margin-top: 8px;
+}
+
 @media (min-width: 768px) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

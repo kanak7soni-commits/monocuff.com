@@ -35,6 +35,7 @@ Visual reference: `design/boards/Components.dc.html` (and `Details.dc.html`) plu
 | `TapeMeasure` | `{ shown: number; total: number; label: string }` | Progress for "Showing 6 of 18 items": a tape scale with ticks every 10 % and a filled length. |
 | `SwingTag` | `{ children }` | The cuff ticket: a sky tag with clipped corners and punched hole; for sale prices and price changes. |
 | `PatternPaper` | `{ children?; className? }` | Marker paper (a dot every centimetre) behind drawings only. |
+| `EmptyView` | `{ id: string; title: string; text: string; children?; className? }` | A page with nothing to list (an empty collection, filters no item matches, the Fabrics page without a fabric): an `h2` with this `id`, its sentence and the way on (`children`) on poplin, beside a paper pattern piece on marker paper. `className` for the space above and below. |
 | `LayPlan` | `{ className? }` | The making band's drawing: a shirt's pieces nested on the cloth between its selvedges, no two meeting (geometry in `src/lib/drawings/lay-plan.ts`, checked by `tests/unit/lay-plan.test.ts`), in pencil with grain lines and notches, for marker paper; lines keep one weight at any size. |
 | `Skeleton` | `{ width?; height?; lines? }` | Quiet chambray-deep blocks, no shimmer when reduced motion. |
 | `Notice` | `{ tone: 'info' \| 'success' \| 'error'; title?: string; children }` | Hairline panel with an icon; success in madras green, error in bengal red. |

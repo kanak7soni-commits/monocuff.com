@@ -81,7 +81,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
               <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the page." value={value.title} onChange={(title) => set({ title })} error={form.errors.title} max={60} />
             </div>
             <div className={styles.group}>
-              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} />
+              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title, shown while a fabric is in the shop." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} />
             </div>
             <div className={styles.group}>
               <WordsField

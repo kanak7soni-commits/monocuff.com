@@ -7,14 +7,19 @@ import { leadsSomewhere } from '@/lib/site/links'
 import { getFabrics } from '@/server/catalog'
 import { openAddresses } from '@/server/open-addresses'
 import { getDocument, getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
+import { shopLink } from '@/server/standing-collections'
+import { Button } from '@/ui/Button'
 import { InlineText } from '@/ui/ContentPage/InlineText'
+import { EmptyView } from '@/ui/EmptyView'
 import { FabricCard } from '@/ui/FabricCard'
 import { Typeset } from '@/ui/Typeset'
 import styles from './fabrics.module.css'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [index, settings] = await Promise.all([getDocument('fabrics.index'), getSettings()])
-  return pageMetadata({ title: index.title, description: index.description, path: '/fabrics', store: settings.store })
+  const [index, fabrics, settings] = await Promise.all([getDocument('fabrics.index'), getFabrics(), getSettings()])
+  // With no fabric shown it has nothing to offer a search engine yet, like an empty collection.
+  return pageMetadata({ title: index.title, description: index.description, path: '/fabrics', noIndex: fabrics.length === 0, store: settings.store })
 }
 
 /*
@@ -28,6 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function FabricsPage() {
   const [index, fabrics, open] = await Promise.all([getDocument('fabrics.index'), getFabrics(), openAddresses()])
   if (!index.shown) notFound()
+  if (!fabrics.length) return <NoFabrics title={index.title} />
   // A closing line that points to a story or page not on the shop waits until it is.
   const closing = index.closing && linksIn(index.closing).every((link) => leadsSomewhere(link.href, open)) ? index.closing : null
   const form = fabricIndexForm(fabrics.length)
@@ -57,6 +63,26 @@ export default async function FabricsPage() {
           </p>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+/** Before the first fabric is added, or while each is hidden: nothing to introduce, so the page says so as an empty collection does and leads to what the shop sells. */
+async function NoFabrics({ title }: { title: string }) {
+  const scope = await getShopScope()
+  const shop = await shopLink(scope.only ?? 'men', scope)
+  return (
+    <div className={`page-width ${styles.page}`}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>
+          <Typeset text={title} />
+        </h1>
+      </header>
+      <EmptyView id="no-fabrics" title="No fabrics available" text="There are currently no fabrics available. Please check back soon, or explore our collections.">
+        <Button href={shop.href} className={styles.wayOn}>
+          {shop.label}
+        </Button>
+      </EmptyView>
     </div>
   )
 }

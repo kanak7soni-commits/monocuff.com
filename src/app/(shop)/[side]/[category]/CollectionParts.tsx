@@ -22,7 +22,7 @@ import { getLookPieces } from '@/server/editorial'
 import { getListingItems, getListingPage, type Collection } from '@/server/listing'
 import { shownProductSlugs } from '@/server/site/shown'
 import type { Side } from '@/theme/store'
-import { PatternPaper } from '@/ui/PatternPaper'
+import { EmptyView } from '@/ui/EmptyView'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid, ProductGridRow } from '@/ui/ProductGrid'
@@ -158,77 +158,45 @@ function withLook(cards: ReactNode[], look: RenderLook | null, row: LookRowConte
 
 function NoMatches({ query, collectionTotal }: { query: ListingQuery; collectionTotal: number }) {
   return (
-    <section className={styles.empty} aria-labelledby="no-matches">
-      <div className={styles.emptyText}>
-        <h2 id="no-matches" className={styles.emptyTitle}>
-          No items match these filters
-        </h2>
-        <p className={styles.emptyLede}>
-          Remove a filter, or clear all filters to see the {itemCount(collectionTotal)} in this collection.
-        </p>
-        <FilterLink query={withoutFilters(query)} className={styles.emptyAction}>
-          Clear all filters
-        </FilterLink>
-      </div>
-      <EmptyFigure />
-    </section>
+    <EmptyView
+      id="no-matches"
+      title="No items match these filters"
+      text={`Remove a filter, or clear all filters to see the ${itemCount(collectionTotal)} in this collection.`}
+      className={styles.empty}
+    >
+      <FilterLink query={withoutFilters(query)} className={styles.emptyAction}>
+        Clear all filters
+      </FilterLink>
+    </EmptyView>
   )
 }
 
 /** A collection with nothing in it yet (a new category, New in between arrivals, or the Sale between seasons): the words of Site, Collections. */
 export async function EmptyCollection({ collection, words, scope }: { collection: Collection; words: CollectionWords; scope: ShopScope }) {
   const categories = (await getCategories(collection.side)).filter((c) => c.count > 0 && c.slug !== collection.slug)
-  const { title, text } = emptyCollection(collection, words, scope)
   return (
-    <section className={styles.empty} aria-labelledby="empty-collection">
-      <div className={styles.emptyText}>
-        <h2 id="empty-collection" className={styles.emptyTitle}>
-          <Typeset text={title} />
-        </h2>
-        <p className={styles.emptyLede}>
-          <Typeset text={text} />
-        </p>
-        {categories.length ? (
-          <nav aria-labelledby="empty-categories" className={styles.emptyNav}>
-            <h3 id="empty-categories" className={styles.emptyNavTitle}>
-              Shop by category
-            </h3>
-            <ul className={styles.emptyLinks}>
-              {categories.map((c) => (
-                <li key={c.slug}>
-                  <Link href={`/${collection.side}/${c.slug}`} className={styles.emptyLink}>
-                    <span>{c.name}</span>
-                    <span className={`num ${styles.emptyCount}`}>
-                      {c.count}
-                      <span className="visually-hidden">{c.count === 1 ? ' item' : ' items'}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ) : null}
-      </div>
-      <EmptyFigure />
-    </section>
-  )
-}
-
-/** A paper pattern piece on pattern paper: the illustration for an empty view (no text on the paper). */
-function EmptyFigure() {
-  return (
-    <div className={styles.emptyFigure} aria-hidden="true">
-      <PatternPaper className={styles.emptyPaper}>
-        <svg viewBox="0 0 200 240" className={styles.emptyDrawing} fill="none" stroke="currentColor">
-          <path d="M52 24h56l10 28 34 14-8 150H58L46 66l-12-6z" strokeWidth="1.4" />
-          <path d="M60 34h44l8 22 30 12-7 136H66L56 70l-10-5z" strokeWidth="1" strokeDasharray="4 4" />
-          <path d="M100 96v86M94 108l6-12 6 12M94 170l6 12 6-12" strokeWidth="1" />
-          <path d="M70 120l12 0M76 114l0 12" strokeWidth="1.4" className={styles.chalk} />
-          <circle cx="84" cy="150" r="2.5" strokeWidth="1" />
-          <circle cx="84" cy="172" r="2.5" strokeWidth="1" />
-        </svg>
-      </PatternPaper>
-    </div>
+    <EmptyView id="empty-collection" {...emptyCollection(collection, words, scope)} className={styles.empty}>
+      {categories.length ? (
+        <nav aria-labelledby="empty-categories" className={styles.emptyNav}>
+          <h3 id="empty-categories" className={styles.emptyNavTitle}>
+            Shop by category
+          </h3>
+          <ul className={styles.emptyLinks}>
+            {categories.map((c) => (
+              <li key={c.slug}>
+                <Link href={`/${collection.side}/${c.slug}`} className={styles.emptyLink}>
+                  <span>{c.name}</span>
+                  <span className={`num ${styles.emptyCount}`}>
+                    {c.count}
+                    <span className="visually-hidden">{c.count === 1 ? ' item' : ' items'}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+    </EmptyView>
   )
 }
 

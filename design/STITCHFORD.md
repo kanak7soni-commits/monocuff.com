@@ -1077,7 +1077,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   knitted fabric is "made in" a place, a woven one "woven in" it. One kept off the shop by the hidden
   section, or by the hidden categories of its products, reads Hidden in the office, and showing it says
   when customers will see it. After its name, origin or weight changes, the office asks to check its
-  products, which state their own fabric line and fabric details.
+  products, which state their own fabric line and fabric details. While no fabric is shown, the Fabrics
+  page says so and leads to the new arrivals, as an empty collection leads to the others, and the
+  sitemap leaves it out.
 - **Names and links.** Renaming a category or a collection renames the links that read its old name; "In
   a sentence" holds how a proper name reads after other words. Where the new name would take a text past
   its length, that text keeps the old one and the answer names the page. A link to anything not in the
