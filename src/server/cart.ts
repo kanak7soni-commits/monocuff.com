@@ -22,6 +22,7 @@ import { discountChoices, shownCodes, standingOf } from './discounts'
 import { coloursOffered, variantOffered } from './off-shop'
 import { settleSales } from './sale-dates'
 import { getViewer, requireViewer, type Viewer } from './session'
+import { savedPinOf } from './shopper'
 import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 import { heldByUnpaidOrders, releaseOverdueQuietly } from './unpaid-orders'
@@ -78,6 +79,8 @@ export interface CartView extends CartFigures {
   remote: CartFigures | null
   /** What must change before this bag can be ordered (src/lib/order-limits.ts), or null. */
   refusal: string | null
+  /** The PIN code of the signed-in customer's saved address, which dates the delivery until one is checked in the browser. */
+  savedPin: string | null
 }
 
 /** An empty bag, with what the store's rules say of a total of nothing. */
@@ -93,6 +96,7 @@ function emptyView(rules: ShopRules): CartView {
     nextOffer: null,
     remote: null,
     refusal: null,
+    savedPin: null,
   }
 }
 
@@ -135,7 +139,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   await releaseOverdueQuietly()
   // A sale that has started or ended meanwhile changes what the lines cost.
   await settleSales()
-  const [rows, live, charts] = await Promise.all([db
+  const [rows, live, charts, savedPin] = await Promise.all([db
     .select({
       line: cartLines,
       variant: variants,
@@ -152,7 +156,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(cartLines.cartId, cart.id))
-    .orderBy(asc(cartLines.addedAt)), scope ?? getShopScope(), getSizeCharts()])
+    .orderBy(asc(cartLines.addedAt)), scope ?? getShopScope(), getSizeCharts(), viewer.userId ? savedPinOf(viewer.userId) : null])
   const productIds = [...new Set(rows.map((r) => r.product.id))]
   const images = productIds.length
     ? await db
@@ -218,6 +222,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
     remote: rules.remoteFee === null ? null : asShown(priced(true)),
     // The smallest order counts the items at their prices: a discount never takes a bag below it.
     refusal: lines.length ? overLimits({ lines, goods: figures.totals.subtotal }, rules) : null,
+    savedPin,
   }
 }
 

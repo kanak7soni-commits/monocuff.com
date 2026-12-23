@@ -84,6 +84,10 @@ test.describe('commerce components', () => {
     const pin = section.getByLabel('PIN code')
     const check = section.getByRole('button', { name: 'Check' })
 
+    // Until one is checked, the PIN code of a saved address is looked up as the page opens.
+    const known = page.locator('#pin-known')
+    await expect(known.getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
+
     await pin.fill('12345')
     await check.click()
     await expect(section.getByRole('alert')).toHaveText('Enter a 6-digit PIN code, for example 400050.')
@@ -114,8 +118,8 @@ test.describe('commerce components', () => {
     await expect(section.getByText('Delivering to 403001, Panaji', { exact: true })).toBeVisible()
     await expect(section.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
 
-    // A PIN code from a saved address is checked as the page opens.
-    await expect(page.locator('#pin-known').getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
+    // The one checked last is used everywhere, before that of a saved address.
+    await expect(known.getByText('Delivering to 403001, Panaji', { exact: true })).toBeVisible()
   })
 
   test('changing the PIN code can be abandoned with Esc or Cancel, back on Change', async ({ page }) => {

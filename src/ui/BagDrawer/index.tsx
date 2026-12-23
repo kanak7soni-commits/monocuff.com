@@ -188,7 +188,7 @@ export function BagDrawer() {
 /** The drawer's body for one opening: notices and the editable summary, or the empty bag. */
 function DrawerContents({ cart, setCart }: { cart: CartView | null; setCart: (cart: CartView) => void }) {
   const editor = useBagEditor(cart, setCart)
-  const delivery = useBagDelivery(true)
+  const delivery = useBagDelivery(cart?.savedPin)
   const shown = (delivery.remote && cart?.remote) || cart
   return (
     <div className={styles.stack}>

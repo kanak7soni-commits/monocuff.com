@@ -9,7 +9,7 @@ import { db } from '@/server/db/client'
 import { productColours, products, users, variants, wishlistItems } from '@/server/db/schema'
 import { readProductSlugs } from '@/server/product-paths'
 import { getCompleteTheLook, getYouMayAlsoLike, sideOf } from '@/server/related'
-import { addToBag, moveLineToWishlist } from '@/server/cart'
+import { addToBag, getCart, moveLineToWishlist } from '@/server/cart'
 import { getViewer, signInAs } from '@/server/session'
 import { getSavedPin, getWishlistView } from '@/server/shopper'
 import BagPage from '@/app/(shop)/bag/page'
@@ -180,11 +180,14 @@ describe('a product’s photographs', () => {
 })
 
 describe('getSavedPin', () => {
-  it('is null for a visitor and the saved address’s PIN code once signed in', async () => {
-    expect(await getSavedPin()).toBeNull()
+  it('is null for a visitor and the saved address’s PIN code once signed in, on the product page and in the bag', async () => {
     const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
+    expect(await getSavedPin()).toBeNull()
+    const { variants: sizes } = (await getProduct('the-oxford-shirt'))!
+    expect(await addToBag(sizes.find((v) => v.size === 'M')!.id)).toMatchObject({ ok: true, cart: { savedPin: null } })
     await signInAs(ananya!.id)
     expect(await getSavedPin()).toBe('400050')
+    expect((await getCart()).savedPin).toBe('400050')
   })
 
   it('never offers another customer’s PIN code', async () => {

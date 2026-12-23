@@ -780,6 +780,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   customers read in the delivery check, at checkout and in the address book; the server refuses an
   order there. A billing address may be anywhere in India. PIN codes the shop does not know can be
   added, and wrong towns corrected.
+- **One PIN code everywhere.** Product pages, the bag and its drawer give the delivery date, and a remote
+  area's fee, for the PIN code the customer checked last in that browser (one given at checkout counts);
+  until there is one, for the default address of a signed-in customer. Checkout goes by the address there.
 - **Delivery fees.** Remote areas may have a fee of their own in place of the standard one, which the bag
   and checkout use once the PIN code is known; the order value for free delivery is the same everywhere.
   Express delivery may be free from an amount.

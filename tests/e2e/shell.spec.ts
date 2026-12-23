@@ -26,12 +26,12 @@ async function axe(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
-/** A browser session holding the Linen Shirt (Sand, S) and the Oxford Shirt (Sky, S) in its bag. */
-async function sessionWithBag(page: Page) {
+/** A browser session holding the Linen Shirt (Sand, S) and the Oxford Shirt (Sky, S) in its bag, signed in where a customer is given. */
+async function sessionWithBag(page: Page, customer: string | null = null) {
   const token = randomBytes(24).toString('base64url')
   const id = createHash('sha256').update(token).digest('hex')
-  await db`insert into sessions (id, expires_at) values (${id}, now() + interval '1 day')`
-  const [cart] = await db<{ id: string }[]>`insert into carts (session_id) values (${id}) returning id`
+  await db`insert into sessions (id, user_id, expires_at) values (${id}, ${customer}, now() + interval '1 day')`
+  const [cart] = await db<{ id: string }[]>`insert into carts (session_id, user_id) values (${customer ? null : id}, ${customer}) returning id`
   const variants = await db<{ id: number }[]>`
     select v.id from variants v
     join products p on p.id = v.product_id
@@ -322,6 +322,33 @@ test.describe('bag', () => {
       await expect(wishlist).toHaveCount(0)
       await expect(items.getByRole('listitem')).toHaveCount(2)
     }
+  })
+
+  test('delivery is dated for one PIN code everywhere: the one checked last, else the saved address’s', async ({ page }) => {
+    const mobile = `+9197${String(Date.now()).slice(-8)}`
+    const [customer] = await db<{ id: string }[]>`insert into users (name, mobile) values ('Meera Iyer', ${mobile}) returning id`
+    await db`insert into addresses (user_id, full_name, mobile, pin, line1, line2, city, state_code, is_default)
+      values (${customer!.id}, 'Meera Iyer', ${mobile}, '400050', '14 Hill Road', 'Bandra West', 'Mumbai', '27', true)`
+    await sessionWithBag(page, customer!.id)
+    const check = page.getByRole('region', { name: 'Delivery and returns' })
+    /** The bag gives the date of the product page open. */
+    const bagAgrees = async () => {
+      const promise = (await check.getByText(/^Arrives .*\.$/).first().textContent())!
+      await page.goto('/bag')
+      await expect(page.getByRole('main').getByText(promise.replace(/^A(.*)\.$/, 'Delivery, a$1'), { exact: true })).toBeVisible()
+    }
+    await page.goto('/products/the-oxford-shirt')
+    await expect(check.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
+    await bagAgrees()
+
+    await page.goto('/products/the-oxford-shirt')
+    await check.getByRole('button', { name: 'Change the PIN code' }).click()
+    await check.getByLabel('PIN code').fill('781001')
+    await check.getByRole('button', { name: 'Check' }).click()
+    await expect(check.getByText('Delivering to 781001, Guwahati', { exact: true })).toBeVisible()
+    await page.goto('/products/the-poplin-shirt')
+    await expect(check.getByText('Delivering to 781001, Guwahati', { exact: true })).toBeVisible()
+    await bagAgrees()
   })
 
   test('a size bought by others while the bag is open is shown as sold out, without a reload', async ({ page }) => {

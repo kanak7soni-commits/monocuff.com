@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type RefObject } from 'react'
 import { addToBagAction, removeLineAction } from '@/app/actions/bag'
-import { checkPinAction } from '@/app/actions/checkout'
+import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
 import { payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
 import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
@@ -17,7 +17,7 @@ import { Icon } from '@/ui/Icon'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { Notice } from '@/ui/Notice'
 import { lineDetail } from '@/ui/OrderSummary'
-import { readRememberedPin } from '@/ui/PinCheck'
+import { useDeliveryPin } from '@/ui/PinCheck/remembered'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
@@ -177,29 +177,29 @@ export interface BagDelivery {
 const NOT_CHECKED: BagDelivery = { label: 'Delivery', remote: false }
 
 /**
- * "Delivery, arrives Thursday 29 October" once the shopper has checked a PIN code (remembered by
- * the product page's delivery check), and whether its delivery fee is the remote one; plain
- * "Delivery" until then, rather than a date we cannot promise.
+ * "Delivery, arrives Thursday 29 October" and whether its delivery fee is the remote one, for the PIN code
+ * the product page's delivery check goes by too: the one checked last, else the one of a signed-in
+ * customer's saved address (`cart.savedPin`). Plain "Delivery" without either, rather than a date we
+ * cannot promise.
  */
-export function useBagDelivery(active: boolean): BagDelivery {
-  const [delivery, setDelivery] = useState(NOT_CHECKED)
+export function useBagDelivery(savedPin: string | null | undefined): BagDelivery {
+  const pin = useDeliveryPin(savedPin)
+  const [found, setFound] = useState<PinCheckResult | null>(null)
   useEffect(() => {
-    if (!active) return
-    const pin = readRememberedPin()
     if (!pin) return
     let current = true
     checkPinAction(pin).then(
       (result) => {
-        if (!current || !result.ok || result.notServed) return
-        setDelivery({ label: result.standardArrives ? `Delivery, arrives ${result.standardArrives}` : NOT_CHECKED.label, remote: Boolean(result.remote) })
+        if (current) setFound(result)
       },
       () => {},
     )
     return () => {
       current = false
     }
-  }, [active])
-  return delivery
+  }, [pin])
+  if (!found?.ok || found.pin !== pin || found.notServed) return NOT_CHECKED
+  return { label: found.standardArrives ? `Delivery, arrives ${found.standardArrives}` : NOT_CHECKED.label, remote: Boolean(found.remote) }
 }
 
 export function BagNotice({ editor }: { editor: BagEditor }) {

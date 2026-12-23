@@ -355,11 +355,11 @@ async function ShownCodes({ productId }: { productId: number }) {
 
 /** Request-time: the delivery check starts from a signed-in customer's saved PIN code (or none, if it cannot be read). */
 async function SavedPinCheck({ delivery }: { delivery: PinCheckDelivery }) {
-  const pin = await getSavedPin().catch((error: unknown) => {
+  const savedPin = await getSavedPin().catch((error: unknown) => {
     unstable_rethrow(error)
     return null
   })
-  return <PinCheck initialPin={pin} delivery={delivery} />
+  return <PinCheck savedPin={savedPin} delivery={delivery} />
 }
 
 /** The size whose measurements are shown until one is chosen: the one the model wears while it is offered, otherwise the middle one. */

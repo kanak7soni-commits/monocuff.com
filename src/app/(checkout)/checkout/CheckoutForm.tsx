@@ -24,7 +24,7 @@ import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
-import { PIN_STORAGE_KEY, readRememberedPin } from '@/ui/PinCheck'
+import { rememberedPin, rememberPin } from '@/ui/PinCheck/remembered'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { Textarea } from '@/ui/Textarea'
@@ -121,14 +121,6 @@ function expressDescription({ arrives, sameDay }: { arrives: string; sameDay: bo
   return `Arrives ${arrives}, when you order by ${cutoff}`
 }
 
-function rememberPin(pin: string) {
-  try {
-    window.localStorage.setItem(PIN_STORAGE_KEY, pin)
-  } catch {
-    // Storage blocked: nothing to remember.
-  }
-}
-
 /**
  * The checkout form (Checkout and MCheckout boards). Contact, delivery and payment in one form;
  * the order is placed with placeOrderAction, whose field errors are shown by the fields they
@@ -200,7 +192,7 @@ export function CheckoutForm({
   // A PIN code checked on a product page (remembered in this browser) fills in the address.
   useEffect(() => {
     if (defaults.address?.pin) return
-    const remembered = readRememberedPin()
+    const remembered = rememberedPin()
     if (!remembered) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser storage after hydration
     setAddress((a) => (a.pin ? a : { ...a, pin: remembered }))

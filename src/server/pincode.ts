@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { isPinCode } from '@/lib/pin-code'
 import { stateByCode, type IndianState } from '@/lib/states'
 import { getSettings } from './site'
 // PIN code data: GeoNames (www.geonames.org), CC BY 4.0. Credited on the site's credits page. It gives
@@ -13,10 +14,6 @@ export interface PinCodeInfo {
   pin: string
   city: string
   state: IndianState
-}
-
-export function isPinCode(value: string): boolean {
-  return /^[1-9]\d{5}$/.test(value)
 }
 
 /** The town and state of a PIN code: the store's own list first (Settings, Delivery), then the table. */

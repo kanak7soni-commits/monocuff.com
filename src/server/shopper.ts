@@ -11,7 +11,7 @@ import { getProduct, type ImageData, type ProductData } from './catalog'
 import { db } from './db/client'
 import { addresses, productColours, productImages, products, variants } from './db/schema'
 import { photographOffered } from './off-shop'
-import { getSignedInUser } from './session'
+import { getSignedInUser, getViewer } from './session'
 import { getSizeCharts } from './site'
 import { getWishlistEntries } from './wishlist'
 
@@ -21,17 +21,21 @@ import { getWishlistEntries } from './wishlist'
  * cookie, so render whatever uses them inside a Suspense boundary.
  */
 
-/** The PIN code of the signed-in customer's default (else most recent) address, or null. */
-export async function getSavedPin(): Promise<string | null> {
-  const user = await getSignedInUser()
-  if (!user) return null
+/** The PIN code of a customer's default (else most recent) address, or null. */
+export async function savedPinOf(userId: string): Promise<string | null> {
   const [row] = await db
     .select({ pin: addresses.pin })
     .from(addresses)
-    .where(eq(addresses.userId, user.id))
+    .where(eq(addresses.userId, userId))
     .orderBy(desc(addresses.isDefault), desc(addresses.createdAt))
     .limit(1)
   return row?.pin ?? null
+}
+
+/** The same of the signed-in customer; null for anyone else. */
+export async function getSavedPin(): Promise<string | null> {
+  const viewer = await getViewer()
+  return viewer?.userId ? savedPinOf(viewer.userId) : null
 }
 
 export interface WishlistSize {

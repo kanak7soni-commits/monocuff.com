@@ -282,9 +282,9 @@ export default async function CommerceStyleguidePage() {
                 <PinCheck delivery={DELIVERY} />
               </div>
             </Demo>
-            <Demo caption="A PIN code from a saved address, checked as the page opens">
+            <Demo caption="A PIN code from a saved address, checked as the page opens until another has been">
               <div className={styles.rows} id="pin-known">
-                <PinCheck initialPin="110017" delivery={DELIVERY} />
+                <PinCheck savedPin="110017" delivery={DELIVERY} />
               </div>
             </Demo>
             <Demo caption="Notify me for a sold-out size, on its own">

@@ -45,7 +45,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
     setCart(initialCart)
   }
   const editor = useBagEditor(cart, setCart)
-  const delivery = useBagDelivery(true)
+  const delivery = useBagDelivery(cart.savedPin)
   const hasItems = cart.lines.length > 0
   const count = cart.totals.itemCount
   const shown = (delivery.remote && cart.remote) || cart
