@@ -7,7 +7,7 @@ import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { MOST_AT_ONCE, numbersFrom } from '@/lib/office-orders'
 import { typedSearch } from '@/lib/search-words'
 import { createOrder, findCustomer, type FoundCustomer, type NewOrderResult } from '@/server/admin/new-order'
-import { searchItems, type OfficeItem } from '@/server/admin/order-items'
+import { searchItems, type ItemsFound } from '@/server/admin/order-items'
 import { addOrderNote, addTrackingEvent, cancelOrder, markDelivered, markPacked, releaseUnpaidOrder, shipOrder } from '@/server/admin/orders'
 import { dispatchMany, markManyPacked, type DispatchResult, type DispatchRow, type TogetherResult } from '@/server/admin/orders-together'
 import { recordCourierPayment, removeCourierPayment } from '@/server/admin/courier-money'
@@ -254,11 +254,11 @@ export async function findCustomerAction(mobile: string): Promise<{ ok: true; cu
 }
 
 /** The sizes on sale that match what staff type (orders.edit). */
-export async function searchItemsAction(typed: string): Promise<{ ok: true; items: OfficeItem[] } | { ok: false; message: string }> {
+export async function searchItemsAction(typed: string): Promise<({ ok: true } & ItemsFound) | { ok: false; message: string }> {
   const access = await authorizeStaff('orders.edit')
   if (!access.ok) return access
   try {
-    return { ok: true, items: await searchItems(typedSearch(typed)) }
+    return { ok: true, ...(await searchItems(typedSearch(typed))) }
   } catch (error) {
     console.error('[admin/orders] searching items failed', error)
     return { ok: false, message: NOT_ANSWERED }

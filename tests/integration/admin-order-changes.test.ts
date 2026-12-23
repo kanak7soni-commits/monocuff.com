@@ -373,9 +373,17 @@ describe('New order', () => {
     const arjun = await actor()
     expect(await findCustomer(arjun, before.typed)).toMatchObject({ ok: true, customer: { hasAccount: false, orders: 1, name: 'Meera Iyer', email: before.email, address: { pin: '560001' } } })
     expect(await findCustomer(arjun, '90000 00001')).toEqual({ ok: true, customer: null })
-    const found = await searchItems('poplin white')
+    const { items: found, more } = await searchItems('poplin white')
     expect(found.some((i) => i.variantId === m.id)).toBe(true)
     expect(found.every((i) => i.sellable)).toBe(true)
+    expect(more).toBe(false)
+    // It says so when it leaves some out: every colour of the shop has the word "shirt".
+    const colours = (items: { productId: number; colourId: number }[]) => new Set(items.map((i) => `${i.productId}:${i.colourId}`)).size
+    const many = await searchItems('shirt')
+    expect([colours(many.items), many.more]).toEqual([8, true])
+    const all = await searchItems('shirt', 500)
+    expect(all.more).toBe(false)
+    expect((await searchItems('shirt', colours(all.items))).more).toBe(false)
     expect(await createOrder(await actor('assistant'), {})).toEqual({ ok: false, message: MANAGERS_ONLY })
     // The actions ask who is signed in.
     expect(await searchItemsAction('poplin')).toMatchObject({ ok: false })

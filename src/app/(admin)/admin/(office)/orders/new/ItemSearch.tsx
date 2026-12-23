@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useEffect, useState, useTransition } from 'react'
 import { searchItemsAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
-import type { OfficeItem } from '@/server/admin/order-items'
+import type { ItemsFound, OfficeItem } from '@/server/admin/order-items'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Field } from '@/ui/Field'
@@ -17,7 +17,7 @@ import styles from './new-order.module.css'
 export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the order already has. */ inOrder: ReadonlyMap<number, number>; onAdd: (item: OfficeItem) => void }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const [items, setItems] = useState<OfficeItem[] | null>(null)
+  const [answered, setAnswered] = useState<ItemsFound | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [, startSearch] = useTransition()
   const added = [...inOrder.values()].reduce((n, quantity) => n + quantity, 0)
@@ -29,7 +29,7 @@ export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the o
       startSearch(async () => {
         const answer = await searchItemsAction(q).catch(() => ({ ok: false as const, message: 'The items could not be loaded. Please try again.' }))
         if (!current) return
-        setItems(answer.ok ? answer.items : null)
+        setAnswered(answer.ok ? answer : null)
         setProblem(answer.ok ? null : answer.message)
       })
     }, 250)
@@ -39,8 +39,9 @@ export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the o
     }
   }, [open, q])
 
-  const found = q.trim() ? items : null
-  const groups = [...new Set((found ?? []).map((i) => `${i.productId}:${i.colourId}`))].map((key) => (found ?? []).filter((i) => `${i.productId}:${i.colourId}` === key))
+  const found = q.trim() ? answered : null
+  const items = found?.items ?? []
+  const groups = [...new Set(items.map((i) => `${i.productId}:${i.colourId}`))].map((key) => items.filter((i) => `${i.productId}:${i.colourId}` === key))
 
   return (
     <>
@@ -75,7 +76,13 @@ export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the o
           )}
         </Field>
         <p className={styles.count} aria-live="polite">
-          {found ? (groups.length ? countLabel(groups.length, 'result') : 'No items in the shop match this search.') : ''}
+          {!found
+            ? ''
+            : !groups.length
+              ? 'No items in the shop match this search.'
+              : found.more
+                ? `The first ${countLabel(groups.length, 'result')}. To find another item, enter more of its name, its colour or its SKU.`
+                : countLabel(groups.length, 'result')}
         </p>
         {problem ? (
           <p role="alert" className={styles.problem}>

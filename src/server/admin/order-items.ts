@@ -119,18 +119,24 @@ export async function otherSizes(item: { productId: number; colourId: number }):
   return rows.filter((r) => r.sellable)
 }
 
-/** The sizes on sale whose product, colour or SKU matches what staff type, for the New order search: up to `limit` products' worth. */
-export async function searchItems(typed: string, limit = 8): Promise<OfficeItem[]> {
+/** What the New order search finds, and whether more matches than it shows. */
+export interface ItemsFound {
+  items: OfficeItem[]
+  more: boolean
+}
+
+/** The sizes on sale whose product, colour or SKU matches what staff type, for the New order search: up to `limit` colours of products, each with all its sizes. */
+export async function searchItems(typed: string, limit = 8): Promise<ItemsFound> {
   const words = typed.trim().split(/\s+/).filter(Boolean).slice(0, 6)
-  if (!words.length) return []
+  if (!words.length) return { items: [], more: false }
   await settleSales()
   const matches = words.map((word) => {
     const pattern = likePattern(word)
     return or(ilike(products.name, pattern), ilike(products.fabricLine, pattern), ilike(productColours.name, pattern), ilike(variants.sku, pattern))!
   })
   const rows = (await readItems(db, and(eq(products.status, 'active'), ...matches))).filter((r) => r.sellable)
-  const kept = [...new Set(rows.map((r) => `${r.productId}:${r.colourId}`))].slice(0, limit)
+  const found = [...new Set(rows.map((r) => `${r.productId}:${r.colourId}`))]
   // Every size of each product and colour found, so an SKU search still offers the other sizes.
-  const groups = await Promise.all(kept.map((key) => otherSizes({ productId: Number(key.split(':')[0]), colourId: Number(key.split(':')[1]) })))
-  return groups.flat()
+  const groups = await Promise.all(found.slice(0, limit).map((key) => otherSizes({ productId: Number(key.split(':')[0]), colourId: Number(key.split(':')[1]) })))
+  return { items: groups.flat(), more: found.length > limit }
 }
