@@ -106,6 +106,10 @@ describe('the starting words of the shop’s pages, settings, catalogue and mess
     expect(EXCLAMATION.test('Free delivery!')).toBe(true)
   })
 
+  it('hold no line break, which the shop would show; a message keeps its own', () => {
+    expect(WORDS.filter((w) => !w.where.startsWith('message') && /[\r\n]/.test(w.text))).toEqual([])
+  })
+
   it('never say complimentary: Free is the word for anything without a charge', () => {
     expect(WORDS.filter((w) => COMPLIMENTARY.test(w.text))).toEqual([])
   })

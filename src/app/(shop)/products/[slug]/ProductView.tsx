@@ -471,7 +471,11 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       content: (
         <>
           {model ? <p>{[modelNote(model), model.note].filter(Boolean).join(' ')}</p> : null}
-          {d.fit ? <p>{d.fit}</p> : null}
+          {d.fit ? (
+            <p>
+              <Typeset text={d.fit} />
+            </p>
+          ) : null}
           {measured.length && measuredSize ? (
             <dl className={styles.measures}>
               {measured.map((m) => (

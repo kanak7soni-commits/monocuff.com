@@ -45,6 +45,14 @@ describe('an amount', () => {
   })
 })
 
+describe('a line break', () => {
+  it('is one in the shop, and a blank line an empty one, as typed or as a form sends it', () => {
+    expect(markup('14, Marine Drive\nMumbai 400020')).toBe('14, Marine Drive<br/>Mumbai 400020')
+    expect(markup('Line one\r\nLine two\r\n\r\nNew paragraph')).toBe('Line one<br/>Line two<br/><br/>New paragraph')
+    expect(markup('T-shirts from ₹599.\nOpen 10 am to 7 pm')).toBe('<span class="unbroken">T-shirts</span> from <span class="price">₹599</span>.<br/>Open 10\u00a0am to 7\u00a0pm')
+  })
+})
+
 describe('a measurement', () => {
   it('has tabular digits and a proportional point, fraction and dash', () => {
     const measure = (value: number | string) => renderToStaticMarkup(createElement(Measure, { value }))

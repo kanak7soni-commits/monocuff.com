@@ -50,7 +50,6 @@
   max-width: 68ch;
   line-height: var(--lh-body);
   overflow-wrap: anywhere;
-  white-space: pre-line;
 }
 
 .decide {

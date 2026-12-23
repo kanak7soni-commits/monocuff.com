@@ -4,6 +4,7 @@
  * them as customers read them; an address written as a fact names the fact and its value.
  */
 import { describe, expect, it } from 'vitest'
+import { plainText } from '@/content/text'
 import { factOptions, startingFacts } from '@/lib/site/facts'
 import { addressReading, onTheShop, readsDifferently, shopReading } from '@/ui/admin/FactsMenu/reading'
 
@@ -30,6 +31,10 @@ describe('words that hold a fact or a link', () => {
     expect(onTheShop('Read about [Madras](https://en.wikipedia.org/wiki/Madras_(cloth)).', startingFacts)).toBe('Shown as: Read about Madras.')
     // A fact written as a link (the telephone) reads as the number.
     expect(onTheShop('Call us on {{phoneLink}}.', startingFacts)).not.toMatch(/\[|\]\(|tel:/)
+  })
+
+  it('keeps the lines, as the shop does', () => {
+    expect(onTheShop('Call {{phoneLink}}\nor write to  [us](/help/contact)\r\n\r\nWe reply within a day', startingFacts)).toBe(`Shown as: Call ${plainText(startingFacts.phoneLink)}\nor write to us\n\nWe reply within a day`)
   })
 
   it('in longer words, gives only the sentences that hold a fact or a link, marking what is left out', () => {

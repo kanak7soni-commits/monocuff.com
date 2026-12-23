@@ -126,7 +126,6 @@
   max-width: 68ch;
   overflow-wrap: anywhere;
   line-height: var(--lh-body);
-  white-space: pre-line;
 }
 
 .failed {

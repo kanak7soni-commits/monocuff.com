@@ -146,12 +146,12 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** Addresses a product cannot take: pages of the office's own under /admin/products. */
 export const RESERVED_SLUGS: readonly string[] = ['new', 'sale', 'price', 'spreadsheet']
 
-/** Paragraphs typed in one box, separated by an empty line. */
+/** Paragraphs typed in one box, separated by an empty line; a line break inside one stays. */
 export function paragraphs(text: string): string[] {
   return text
     .replace(/\r\n?/g, '\n')
     .split(/\n\s*\n/)
-    .map((p) => p.replace(/\s*\n\s*/g, ' ').trim())
+    .map((p) => p.replace(/\s*\n\s*/g, '\n').trim())
     .filter(Boolean)
 }
 

@@ -273,7 +273,8 @@ export interface PageMetadataInput {
 export function pageMetadata(input: PageMetadataInput): Metadata {
   const url = canonicalUrl(input.path)
   const image = openGraphImage(input.image ?? storeShareImage(input.store))
-  const shared = { title: input.title, description: input.description }
+  // A text the owner typed in lines is one line in a search result and under a shared link.
+  const shared = { title: input.title, description: input.description.replace(/\s+/g, ' ') }
   const siteName = input.store.name
   const openGraph: Metadata['openGraph'] =
     input.type === 'article'

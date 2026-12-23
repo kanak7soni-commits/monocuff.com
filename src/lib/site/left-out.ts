@@ -16,12 +16,12 @@ export interface LeftOut {
   opens?: RegExp
 }
 
-/** Running text, sentence by sentence: one of which nothing is left goes, with the question it answered ("Need help? WhatsApp us."). */
+/** Running text, sentence by sentence and line by line: one of which nothing is left goes, with the question it answered ("Need help? WhatsApp us."). */
 export function eachSentence(text: string, without: (sentence: string) => string): string {
   return text
-    .split(/(?<=[.!?][”’)]?)(\s+)/)
+    .split(/(\s*[\r\n]\s*|(?<=[.!?][”’)]?)\s+)/)
     .reduce<string[]>((out, part, index) => {
-      // Sentences at even places, the space between two at odd ones: a sentence left out takes its space with it.
+      // Sentences at even places, the space or line break between two at odd ones: a sentence left out takes the one before it along.
       if (index % 2) return [...out, part]
       const left = without(part)
       if (left || !part) return [...out, left]

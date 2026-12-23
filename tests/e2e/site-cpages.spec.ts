@@ -184,7 +184,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
 
   // The blank page's first section: an empty paragraph, open and ready for its words.
   await expect(section(page, 1).getByRole('button', { name: /^Paragraph Empty/ })).toHaveAttribute('aria-expanded', 'true')
-  await section(page, 1).getByLabel('Text', { exact: true }).fill('At 30 °C with similar colours. [Read the size guide](/help/size-guide) to see how each shirt is measured.')
+  await section(page, 1).getByLabel('Text', { exact: true }).fill('At 30 °C with similar colours.\n[Read the size guide](/help/size-guide) to see how each shirt is measured.')
   await expectNoOverflow(page)
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(toast(page, `Page ${href} added and published.`)).toBeVisible()
@@ -199,6 +199,8 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await expect(shop.getByRole('heading', { level: 1, name: 'Shirt care' })).toBeVisible()
   await expect(shop.getByText(`Return any shirt unworn within ${days} days of delivery.`)).toBeVisible()
   await expect(shop.locator('#main').getByRole('link', { name: 'Read the size guide' })).toHaveAttribute('href', '/help/size-guide')
+  // In the lines it was typed in.
+  await expect(shop.locator('#main p').filter({ hasText: 'Read the size guide' })).toHaveText(/similar colours\.\nRead the size guide/, { useInnerText: true })
 
   // Linked from the footer's first column, chosen by its name in Menus and footer.
   await page.goto('/admin/site/menus')

@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from 'react'
 import { plainText } from '@/content/text'
 import { factToken, type FactGroup, type FactOption } from '@/lib/site/facts'
 import { InsertMenu } from '@/ui/admin/InsertMenu'
+import { Typeset } from '@/ui/Typeset'
 import styles from './FactsMenu.module.css'
 
 export { insertAtCursor } from '@/ui/admin/InsertMenu'
@@ -19,7 +20,9 @@ export function hintWithReading(hint: ReactNode, reading: string | null): ReactN
   return (
     <>
       {hint ? <span>{hint}</span> : null}
-      <span className={styles.reading}>{reading}</span>
+      <span className={styles.reading}>
+        <Typeset text={reading} />
+      </span>
     </>
   )
 }

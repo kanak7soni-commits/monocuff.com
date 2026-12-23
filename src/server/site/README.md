@@ -271,9 +271,11 @@ at the same moment. Restoring an
 old version saves it again as a new version (published at once for documents without drafts, as the
 draft otherwise), after checking it again (a page it links to may have gone).
 
-**Amounts in words.** Any field may state an amount, written ("Shirts from ₹699") or as a fact: the shop
+**Amounts and lines in words.** Any field may state an amount, written ("Shirts from ₹699") or as a fact: the shop
 sets it in the shop face whatever face the words around it are in, by drawing the owner's words with
-`<Typeset text>` (src/ui/Typeset; `InlineText` does so too). A new place that shows stored words does the same.
+`<Typeset text>` (src/ui/Typeset; `InlineText` does so too). It draws a line break typed in a field of several
+lines as one, so an address or opening hours keep their lines; `pageMetadata` puts a description on one line. A
+new place that shows stored words does the same.
 
 **Checks before saving** (`src/lib/site/checks.ts`, `copy-checks.ts`): problems block saving, each by
 its field path (`blocks.3.text`, `link.href`): a link that is not a site address, https, tel or mailto (`linkKind`; a backslash never

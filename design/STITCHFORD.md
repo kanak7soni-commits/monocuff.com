@@ -1103,6 +1103,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   address without a page is refused; one already published is noted and never stops a save, so the owner
   of a shop that starts empty can change every screen before its first product. Words written like a link
   that the shop cannot open are refused with how to add one, so no page shows a link's brackets.
+- **Lines.** A line break typed in a text of several lines (a paragraph, a caption, an introduction, the
+  description of a product or a fabric) is a line break in the shop, as in a message, so an address or
+  opening hours keep their lines.
 - **Taking something off the shop** says first what links to it. A page still linked to can be
   unpublished, not removed. About and Credits can be unpublished once nothing links to them; the other
   fixed pages can be neither unpublished, removed nor moved.
