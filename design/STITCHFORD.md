@@ -907,6 +907,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   recorded on the order. Meanwhile customers read "Delivery not completed", with no delivery code.
 - **The latest tracking update says where a parcel is.** One recorded late, with its earlier time, takes its
   place in the tracking and changes nothing else, and only a parcel out for delivery today is announced.
+  A failed attempt recorded late changes neither the status nor the delivery date, and no message is sent,
+  unless its parcel is being returned to us: that is what happens next, whatever the time.
 - **Steps can be undone:** back to To pack, the latest tracking update, a wrong courier or AWB, and
   Delivered, for one day and not after a refund recorded since the delivery, a return or the courier's
   payment; the order's page says why. Removing an update puts back the delivery date it had moved. A

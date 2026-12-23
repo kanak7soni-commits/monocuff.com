@@ -13,9 +13,11 @@ import {
   attemptLabel,
   BACK_LABEL,
   COMING_BACK_LABEL,
+  currentScans,
   dateToPutBack,
   deliveryStays,
   dispatchScan,
+  isLateScan,
   LOST_LABEL,
   removableScan,
   stateAfter,
@@ -48,6 +50,7 @@ import {
   recipientOf,
   seenField,
   stampFrom,
+  stillStands,
   tickField,
   toldAfter,
   toldWhenAsked,
@@ -98,8 +101,10 @@ const attemptSchema = z.object({
 
 /**
  * Delivery attempt failed: a tracking line with the reason, and what happens next: the courier tries
- * again (perhaps on a new day), or the parcel is on its way back to us. The customer is told. Needs
- * orders.fulfil.
+ * again (perhaps on a new day), or the parcel is on its way back to us. The customer is told. An attempt
+ * made before an update already on record, after which the courier tries again, only joins the tracking:
+ * the order stays where the latest update says it is, with its delivery date, and there is nothing to
+ * tell. Needs orders.fulfil.
  */
 export async function recordAttempt(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
@@ -116,15 +121,21 @@ export async function recordAttempt(actor: Actor, raw: unknown, now = new Date()
     if (wrong) return wrong
     const stamp = stampFrom(input.at, now, handedOver(shipment), 'at')
     if (!stamp.ok) return stamp.result
-    const moved = !comingBack && input.arrives && input.arrives !== order.estimatedDelivery ? input.arrives : null
-    const attempt: TrackingEvent = { ...scan(stamp.at, attemptLabel(input.reason), order.shippingAddress.city), ...(moved ? { moved: { from: order.estimatedDelivery, to: moved } } : {}) }
-    await tx
-      .update(shipments)
-      .set({ events: [...shipment.events, attempt, ...(comingBack ? [scan(stamp.at, COMING_BACK_LABEL)] : [])], state: comingBack ? 'coming_back' : 'with_courier' })
-      .where(eq(shipments.id, shipment.id))
+    const attempt = scan(stamp.at, attemptLabel(input.reason), order.shippingAddress.city)
+    const late = isLateScan(currentScans([...shipment.events, attempt]))
+    const newDay = !comingBack && input.arrives && input.arrives !== order.estimatedDelivery ? input.arrives : null
+    const moved = late ? null : newDay
+    const events: TrackingEvent[] = [
+      ...shipment.events,
+      { ...attempt, ...(moved ? { moved: { from: order.estimatedDelivery, to: moved } } : {}) },
+      // The parcel turned back after the latest update, whenever the attempt was.
+      ...(comingBack ? [scan(late ? now : stamp.at, COMING_BACK_LABEL)] : []),
+    ]
+    const after = stateAfter(events)
+    await tx.update(shipments).set({ events, state: after.parcel }).where(eq(shipments.id, shipment.id))
     await tx
       .update(orders)
-      .set({ status: 'shipped', ...(moved ? { estimatedDelivery: moved } : {}) })
+      .set({ status: after.status, ...(moved ? { estimatedDelivery: moved } : {}) })
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivery_attempted', 'order', order.number, {
       reason: input.reason,
@@ -132,15 +143,16 @@ export async function recordAttempt(actor: Actor, raw: unknown, now = new Date()
       ...(comingBack ? { comingBack } : {}),
       ...(moved ? { arrives: moved, estimateWas: order.estimatedDelivery } : {}),
     })
+    const recorded = `Delivery attempt recorded for order ${order.number}.`
+    if (late && !comingBack) {
+      return { ok: true, message: `${recorded} ${stillStands(after)}${newDay ? ', and its delivery date has not changed' : ''}. No message is sent to the customer.` }
+    }
     const to = await recipientOf(order, tx)
     await sendDeliveryAttempted(
       { ...to, because: ATTEMPT_REASONS.find((r) => r.value === input.reason)!.line, comingBack, arrives: moved ? arrivalLabel(moved) : null },
       tx,
     )
-    return {
-      ok: true,
-      message: `Delivery attempt recorded for order ${order.number}.${comingBack ? ' Its parcel is being returned to us.' : ''} ${await toldAfter(to)}`,
-    }
+    return { ok: true, message: `${recorded}${comingBack ? ' Its parcel is being returned to us.' : ''} ${await toldAfter(to)}` }
   })
 }
 

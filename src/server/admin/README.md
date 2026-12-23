@@ -372,7 +372,7 @@ Track an order read the order at request time and show the new state on their ne
 | Cancel item | `cancelItem` (all of it, or a quantity) | `orders.cancel` | packed → confirmed; a paid order leaves a pending refund | back when ticked, Notify me | `order-items-changed` |
 | Put on hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released, and on the Overview under Orders on hold. A cash on delivery order placed online starts on hold (`CONFIRM_FIRST`) while Settings, Policies asks for it (`codCheck`): releasing it is the confirmation | | |
 | Mark as paid | `markPaidAnotherWay` (UPI, bank transfer or cash, reference) | `orders.edit` | pending_payment → confirmed | | `order-confirmed` |
-| Record failed delivery | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | | | `delivery-attempted` |
+| Record failed delivery | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | → shipped; one recorded late only joins the tracking, unless the parcel is coming back | | `delivery-attempted`, unless it only joins the tracking |
 | Mark as returned to us | `markReturnedToUs` | `orders.fulfil` | shipped → packed, parcel `back` | | |
 | Send again | `shipOrder` with a new AWB | `orders.fulfil` | packed → shipped | | `order-dispatched` |
 | Record parcel as lost | `reportLost` (send the same items again, or cancel) | `orders.cancel` | → confirmed, or cancelled | the items again; never back | `order-sent-again` or `order-cancelled` |

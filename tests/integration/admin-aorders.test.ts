@@ -19,7 +19,7 @@ import { trackingSteps } from '@/lib/tracking'
 import { listActions } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
 import { listMessages, messagesAbout } from '@/server/admin/messages'
-import { removeTrackingUpdate } from '@/server/admin/order-parcels'
+import { recordAttempt, removeTrackingUpdate } from '@/server/admin/order-parcels'
 import {
   addOrderNote,
   addTrackingEvent,
@@ -422,19 +422,20 @@ describe('packing, sending and delivering an order', () => {
     expect(moved!.body).toMatch(/will arrive earlier than expected, on \w+day \d+ \w+ instead of \w+day \d+ \w+\./)
   })
 
+  const typed = (time: string, daysAgo = 0) => `${istDateValue(addDays(new Date(), -daysAgo))}T${time}`
+  const at = (time: string, daysAgo = 0) => new Date(`${typed(time, daysAgo)}:00+05:30`)
+  /** Placed two days ago, and collected by the courier yesterday morning. */
+  async function onItsWay() {
+    const neha = await actor('assistant')
+    const order = await place([{ id: (await variant('the-poplin-shirt', 'White', 'XXL')).id }])
+    await db.update(orders).set({ placedAt: at('18:00', 2) }).where(eq(orders.id, order.id))
+    await markPacked(neha, { number: order.number })
+    expect(await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: nextAwb(), arrives: in3Days() }, at('06:00', 1))).toMatchObject({ ok: true })
+    return order
+  }
+
   it('adds a scan recorded late to the tracking in its place, and leaves the order where the latest one says it is', async () => {
     const neha = await actor('assistant')
-    const xxl = (await variant('the-poplin-shirt', 'White', 'XXL')).id
-    const typed = (time: string, daysAgo = 0) => `${istDateValue(addDays(new Date(), -daysAgo))}T${time}`
-    const at = (time: string, daysAgo = 0) => new Date(`${typed(time, daysAgo)}:00+05:30`)
-    /** Placed two days ago, and collected by the courier yesterday morning. */
-    const onItsWay = async () => {
-      const order = await place([{ id: xxl }])
-      await db.update(orders).set({ placedAt: at('18:00', 2) }).where(eq(orders.id, order.id))
-      await markPacked(neha, { number: order.number })
-      expect(await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: nextAwb(), arrives: in3Days() }, at('06:00', 1))).toMatchObject({ ok: true })
-      return order
-    }
     const order = await onItsWay()
     const track = (input: Record<string, string>, now: string) => addTrackingEvent(neha, { number: order.number, ...input }, at(now))
     const stands = async () => (await orderOf(order.number)).status
@@ -475,6 +476,48 @@ describe('packing, sending and delivering an order', () => {
     expect(await addTrackingEvent(neha, { number: other.number, kind: 'out_for_delivery', at: typed('09:00', 1) }, at('08:00'))).toEqual({ ok: true, message: `Tracking update “Out for delivery” added to order ${other.number}.` })
     expect((await orderOf(other.number)).status).toBe('out_for_delivery')
     expect(await sent(other.email, 'out-for-delivery')).toEqual([])
+  })
+
+  it('adds a failed attempt recorded late in the same way, with no message of it, unless its parcel is being returned to us', async () => {
+    const neha = await actor('assistant')
+    const order = await onItsWay()
+    const { number } = order
+    const parcel = async () => (await db.select().from(shipments).where(eq(shipments.orderId, order.id)))[0]!
+    const stands = async () => ({ status: (await orderOf(number)).status, arrives: (await orderOf(number)).estimatedDelivery, parcel: (await parcel()).state })
+    const told = async () => (await sent(order.email, 'delivery-attempted')).map((m) => m.body)
+    const tracked = async () => {
+      const found = await asBrowser(newBrowser(), () => trackOrder(number, order.mobile))
+      return found.ok ? { headline: found.order.headline, latest: trackingSteps(found.order.events, { upcoming: found.order.upcoming ?? undefined }).slice(-4).map((s) => [s.label, s.state]) } : found
+    }
+    expect(await addTrackingEvent(neha, { number, kind: 'out_for_delivery' }, at('09:30'))).toMatchObject({ ok: true })
+    const before = await stands()
+    expect(before).toEqual({ status: 'out_for_delivery', arrives: in3Days(), parcel: 'with_courier' })
+
+    // Yesterday's, recorded today with the day the courier gave for the next one: it went out again this morning.
+    const yesterdays = { number, reason: 'no_one', at: typed('16:45', 1) }
+    const nextDay = istDateValue(addDays(new Date(), 5))
+    expect(await recordAttempt(neha, { ...yesterdays, next: 'again', arrives: nextDay }, at('10:00'))).toEqual({
+      ok: true,
+      message: `Delivery attempt recorded for order ${number}. A later update is already recorded, so the order is still out for delivery, and its delivery date has not changed. No message is sent to the customer.`,
+    })
+    expect(await stands()).toEqual(before)
+    expect(await told()).toEqual([])
+    expect(await tracked()).toEqual({
+      headline: 'Arrives today',
+      latest: [['Dispatched with Delhivery', 'done'], ['Delivery attempted: no one was available to receive the parcel', 'done'], ['Out for delivery', 'current'], ['Delivered', 'upcoming']],
+    })
+    const last = (await parcel()).events.at(-1)!
+    expect(await removeTrackingUpdate(neha, { number, at: last.at, label: last.label, reason: 'Wrong order' })).toEqual({ ok: true, message: `Tracking update “${last.label}” removed from order ${number}.` })
+    expect(await stands()).toEqual(before)
+
+    // On its way back to the shop: that is what happens next, whenever the attempt was.
+    expect(await recordAttempt(neha, { ...yesterdays, next: 'back' }, at('10:05'))).toEqual({ ok: true, message: `Delivery attempt recorded for order ${number}. Its parcel is being returned to us. A message is queued for the customer.` })
+    expect(await stands()).toEqual({ ...before, status: 'shipped', parcel: 'coming_back' })
+    expect(await told()).toEqual([expect.stringContaining('The parcel is being returned to us')])
+    expect(await tracked()).toEqual({
+      headline: 'Delivery not completed',
+      latest: [['Dispatched with Delhivery', 'done'], ['Delivery attempted: no one was available to receive the parcel', 'done'], ['Out for delivery', 'done'], ['Returning to us', 'current']],
+    })
   })
 
   it('collects cash on delivery when a cash order is delivered', async () => {

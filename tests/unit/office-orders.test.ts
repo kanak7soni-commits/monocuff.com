@@ -221,7 +221,10 @@ describe('a parcel that does not arrive the first time', () => {
     expect(stateAfter([...out, at(21, 'In transit'), at(21, 'In transit')])).toEqual(still)
     expect(stateAfter([out[0]!, at(23, 'In transit'), at(22, 'Out for delivery')])).toEqual({ status: 'shipped', parcel: 'with_courier' })
     expect(stateAfter([...first.slice(0, 3), at(21, 'Out for delivery')])).toEqual({ status: 'shipped', parcel: 'coming_back' })
-    // A failed attempt says what happens next, whatever time staff gave it.
+    expect(stateAfter([...out, at(21, attemptLabel('no_one'))])).toEqual(still)
+    expect(stateAfter([...first.slice(0, 3), at(21, attemptLabel('no_one'))])).toEqual({ status: 'shipped', parcel: 'coming_back' })
+    // That the parcel has turned back is what happens next, whatever time it has.
+    expect(stateAfter([...out, at(21, attemptLabel('no_one')), at(21, COMING_BACK_LABEL)])).toEqual({ status: 'shipped', parcel: 'coming_back' })
     expect(stateAfter([...out, at(21, attemptLabel('no_one')), at(21, COMING_BACK_LABEL), at(23, 'In transit')])).toEqual({ status: 'shipped', parcel: 'coming_back' })
     expect(isLateScan([...out, at(21, 'Out for delivery')])).toBe(true)
     expect(isLateScan([...out, at(22, 'In transit')])).toBe(false)

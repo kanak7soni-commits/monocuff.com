@@ -30,7 +30,7 @@ import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { cashToCollect, collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, returnsFromAccount, type CollectedAs, type OrderSource } from '@/lib/office-orders'
 import { itemsSeen } from '@/lib/order-changes'
-import { isRunningLate, statusName } from '@/lib/order-status'
+import { isRunningLate } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
 import { currentScans, isCurrentParcel, isLateScan, stateAfter, type ParcelState } from '@/lib/parcels'
 import { parseRupees, refundRoutes, refundSummary, type RefundDestinationInput, type RefundSummary } from '@/lib/refunds'
@@ -89,6 +89,7 @@ import {
   recipientOf,
   seenField,
   stampFrom,
+  stillStands,
   toldAfter,
   type OrderRow,
   type OrderStatus,
@@ -766,7 +767,7 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
       await sendDeliveryDateChanged({ ...to, arrives: arrivalLabel(moved), was: arrivalLabel(order.estimatedDelivery), later: daysBetween(order.estimatedDelivery, moved) > 0 }, tx)
     }
     const told = [announced && code ? 'the delivery code' : null, moved ? 'the new delivery date' : null].filter((part) => part !== null)
-    const still = late ? ` A later update is already recorded, so the order is still ${after.parcel === 'coming_back' ? 'being returned to us' : statusName(after.status).toLowerCase()}.` : ''
+    const still = late ? ` ${stillStands(after)}.` : ''
     return { ok: true, message: `Tracking update “${event.label}” added to order ${order.number}.${still}${announced || moved ? ` ${await toldAfter(to, told)}` : ''}` }
   })
 }

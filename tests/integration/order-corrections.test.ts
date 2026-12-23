@@ -319,6 +319,15 @@ describe('an update or a step recorded by mistake', () => {
     expect((await parcelOf(order.id)).state).toBe('coming_back')
   })
 
+  it('says, once there is an update, that an attempt made before it only joins the tracking', async () => {
+    const order = await onItsWay([{ id: (await shirt('M')).id }])
+    const dialogs = async () => wordsOf(await DeliverySteps({ detail: (await getOrderDetail(order.number))!, role: 'assistant', now: new Date() }))
+    const told = 'The attempt and its reason appear in the customer’s order tracking. A message is queued for the customer.'
+    expect(await dialogs()).toContain(`${told}\n`)
+    await addTrackingEvent(await actor('assistant'), { number: order.number, kind: 'in_transit', place: 'Pune hub' })
+    expect(await dialogs()).toContain(`${told} If the attempt was made before the latest update and the courier will try again, the status and the delivery date do not change and no message is sent.\n`)
+  })
+
   it('puts back the delivery date the update moved, unless it has been changed since', async () => {
     const order = await onItsWay([{ id: (await shirt('M')).id }])
     const neha = await actor('assistant')
