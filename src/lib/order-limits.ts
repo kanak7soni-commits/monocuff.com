@@ -28,9 +28,9 @@ export function itemsLimit(maxItems: number): string {
  * place of the checkout buttons, and what an order past a limit is refused with. A bag filled before
  * a limit was lowered is told here.
  */
-export function overLimits(bag: { lines: readonly { name: string; quantity: number }[]; goods: number }, rules: OrderLimits): string | null {
+export function overLimits(bag: { lines: readonly { title: string; quantity: number }[]; goods: number }, rules: OrderLimits): string | null {
   const over = bag.lines.find((line) => line.quantity > rules.maxPerItem)
-  if (over) return `You can order up to ${rules.maxPerItem} of each item. Please reduce the quantity of ${inSentence(over.name)} to continue.`
+  if (over) return `You can order up to ${rules.maxPerItem} of each item. Please reduce the quantity of ${inSentence(over.title)} to continue.`
   const count = bag.lines.reduce((sum, line) => sum + line.quantity, 0)
   if (rules.maxItems !== null && count > rules.maxItems) return `You can order up to ${items(rules.maxItems)} at a time. Please remove ${items(count - rules.maxItems)} to continue.`
   if (bag.goods < rules.minOrder) return `The minimum order value is ${formatINR(rules.minOrder)}. Please add items worth ${formatINR(rules.minOrder - bag.goods)} or more to continue.`

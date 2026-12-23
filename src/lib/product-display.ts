@@ -110,16 +110,19 @@ export function bagStockNote(line: { size: string; stock: number; quantity: numb
 /**
  * What an order is refused with when an item in it has sold out, or fewer are left than are wanted, or null: said in
  * place of the checkout buttons while the bag holds such an item, and by the order itself when the last ones are bought
- * by others meanwhile.
+ * by others meanwhile. The item is named with its colour (`title`): another colour of it may be in the bag too.
  */
-export function stockRefusal(lines: readonly { name: string; size: string; sizeLabel: string; stock: number; quantity: number }[]): string | null {
+export function stockRefusal(lines: readonly { name: string; title: string; size: string; sizeLabel: string; stock: number; quantity: number }[]): string | null {
   const line = lines.find((l) => l.stock < l.quantity)
   if (!line) return null
   // "Size M (40)" reads in lower case inside the sentence; an item in one size needs none.
-  const size = line.size === ONE_SIZE ? '' : ` in ${line.sizeLabel.replace(/^Size /, 'size ')}`
+  const size = line.size === ONE_SIZE ? null : line.sizeLabel.replace(/^Size /, 'size ')
+  // "The Oxford Shirt in size M (40) is", and with a colour "The Oxford Shirt in Sky, size M (40), is".
+  const inColour = line.title !== line.name
+  const item = !size ? line.title : inColour ? `${line.title}, ${size}` : `${line.name} in ${size}`
   return line.stock <= 0
-    ? `${line.name}${size} is now sold out. Please remove it from your bag.`
-    : `Only ${line.stock} left of ${inSentence(line.name)}${size}. Please reduce the quantity in your bag.`
+    ? `${item}${size && inColour ? ',' : ''} is now sold out. Please remove it from your bag.`
+    : `Only ${line.stock} left of ${inSentence(item)}. Please reduce the quantity in your bag.`
 }
 
 /** "S", "S and M", "XS, S and M" */

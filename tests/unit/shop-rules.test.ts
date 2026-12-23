@@ -89,9 +89,9 @@ describe('fees for remote areas and free express', () => {
 describe('the limits of an order', () => {
   const limits = { maxPerItem: 3, maxItems: 5, minOrder: 1_000_00 }
   it('say what to change, one thing at a time', () => {
-    const oxford = { name: 'The Oxford Shirt', quantity: 4 }
-    expect(overLimits({ lines: [oxford], goods: 5_000_00 }, limits)).toBe('You can order up to 3 of each item. Please reduce the quantity of the Oxford Shirt to continue.')
-    expect(overLimits({ lines: [{ ...oxford, quantity: 3 }, { name: 'B', quantity: 3 }], goods: 5_000_00 }, limits)).toBe('You can order up to 5 items at a time. Please remove 1 item to continue.')
+    const oxford = { title: 'The Oxford Shirt in Sky', quantity: 4 }
+    expect(overLimits({ lines: [oxford], goods: 5_000_00 }, limits)).toBe('You can order up to 3 of each item. Please reduce the quantity of the Oxford Shirt in Sky to continue.')
+    expect(overLimits({ lines: [{ ...oxford, quantity: 3 }, { title: 'B', quantity: 3 }], goods: 5_000_00 }, limits)).toBe('You can order up to 5 items at a time. Please remove 1 item to continue.')
     expect(overLimits({ lines: [{ ...oxford, quantity: 1 }], goods: 699_00 }, limits)).toBe('The minimum order value is ₹1,000. Please add items worth ₹301 or more to continue.')
     expect(overLimits({ lines: [{ ...oxford, quantity: 3 }], goods: 3_000_00 }, limits)).toBeNull()
     expect(overLimits({ lines: [{ ...oxford, quantity: 5 }], goods: 1_00 }, STARTING_RULES)).toBeNull()

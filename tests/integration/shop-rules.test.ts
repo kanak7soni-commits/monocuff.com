@@ -313,7 +313,7 @@ describe('the limits of an order', () => {
   it('hold in the bag, and a bag past a limit lowered since cannot be ordered', async () => {
     const variant = await bagOf('M', 4)
     await setPolicies({ maxPerItem: 2, maxItems: 3 })
-    const refusal = 'You can order up to 2 of each item. Please reduce the quantity of the Oxford Shirt to continue.'
+    const refusal = 'You can order up to 2 of each item. Please reduce the quantity of the Oxford Shirt in White to continue.'
     expect((await getCart()).refusal).toBe(refusal)
     expect(await placeOrder(checkout())).toEqual({ ok: false, message: refusal, overLimit: true })
     expect(await addToBag(variant)).toMatchObject({ ok: false, message: expect.stringContaining('up to 2 of each item') })
@@ -367,7 +367,7 @@ describe('the limits of an order', () => {
       expect(await setLineQuantity(id, 2)).toMatchObject({
         ok: false,
         message: 'Size M is sold out. Please remove this item to continue.',
-        cart: { lines: [{ id, quantity: 1, stock: 0 }], refusal: 'The Oxford Shirt in size M (40) is now sold out. Please remove it from your bag.' },
+        cart: { lines: [{ id, quantity: 1, stock: 0 }], refusal: 'The Oxford Shirt in White, size M (40), is now sold out. Please remove it from your bag.' },
       })
       // The bag does not lead on to checkout with it, and an order from a page drawn before is refused in the same words.
       const refused = await placeOrder(checkout())

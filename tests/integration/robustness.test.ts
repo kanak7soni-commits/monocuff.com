@@ -75,7 +75,7 @@ describe('the last piece', () => {
     const placed = results.filter((r): r is Extract<PlaceOrderResult, { ok: true }> => r.ok)
     const refused = results.filter((r) => !r.ok)
     expect(placed).toHaveLength(1)
-    expect(refused).toEqual([{ ok: false, message: 'The Oxford Shirt in size M (40) is now sold out. Please remove it from your bag.' }])
+    expect(refused).toEqual([{ ok: false, message: 'The Oxford Shirt in White, size M (40), is now sold out. Please remove it from your bag.' }])
     expect(await stockOf(oxford.id)).toBe(0)
     // The shopper who missed out keeps the piece in the bag to see it is sold out; no order was made for them.
     const [made] = await db.select({ n: count() }).from(orders).where(sql`${orders.shippingAddress}->>'fullName' in ('Meera Iyer', 'Rhea Kapoor')`)

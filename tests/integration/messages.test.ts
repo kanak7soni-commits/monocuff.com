@@ -296,6 +296,6 @@ describe('checkout messages', () => {
     expect((await addToBag(shirt, 2)).ok).toBe(true)
     await db.update(variants).set({ stock: 1 }).where(eq(variants.id, shirt))
     const result = await placeOrder(order({ method: 'card' }))
-    expect(result).toEqual({ ok: false, message: 'Only 1 left of the Poplin Shirt in size L (42). Please reduce the quantity in your bag.' })
+    expect(result).toEqual({ ok: false, message: 'Only 1 left of the Poplin Shirt in Grey, size L (42). Please reduce the quantity in your bag.' })
   })
 })

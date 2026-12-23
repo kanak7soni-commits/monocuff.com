@@ -369,7 +369,7 @@ test.describe('bag', () => {
       await expect(page.getByRole('main').getByRole('alert')).toHaveText('Size S is sold out. Please remove this item to continue.')
       await expect(more).toHaveAttribute('aria-disabled', 'true')
       // The way to checkout gives way to what must change first, there as here.
-      const sentence = 'The Oxford Shirt in size S (38) is now sold out. Please remove it from your bag.'
+      const sentence = 'The Oxford Shirt in Sky, size S (38), is now sold out. Please remove it from your bag.'
       await expect(page.getByRole('main').getByText(sentence)).toBeVisible()
       await expect(checkout).toHaveCount(0)
       await page.goto('/checkout')
