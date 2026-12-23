@@ -174,7 +174,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `If no one is available to receive the parcel, the courier will call you and attempt delivery again on the next working day. After ${f.deliveryAttempts} unsuccessful attempts, the parcel will be returned to us, and we will contact you to arrange another delivery or a full refund.`,
+        text: `If no one is available to receive the parcel, ${f.missedDelivery}, and we will contact you to arrange another delivery or a full refund.`,
       },
       { type: 'h2', text: 'Where we deliver', id: 'where' },
       {

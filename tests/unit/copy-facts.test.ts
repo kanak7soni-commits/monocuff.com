@@ -225,7 +225,6 @@ describe('a number from Settings in words, when it is 1 and when it is more', ()
       'please contact us within 1 hour of delivery',
       'please notify us within 1 hour of delivery',
       'If a manufacturing defect appears within 1 month of delivery',
-      'After 1 unsuccessful attempt, the parcel will be returned to us',
       'We will send you a full reply within 1 working day, explaining',
       'placed an order for 1 year, we delete the account',
       'Up to 1 working day',
@@ -234,8 +233,15 @@ describe('a number from Settings in words, when it is 1 and when it is more', ()
       expect(one).toContain(words)
     const two = pages(counting(2))
     expect(two.match(/\b2 (?:[a-z]+ )?(?:day|hour|month|year|attempt)\b.{0,30}/g)).toBeNull()
-    expect(two).toContain('After 2 unsuccessful attempts, the parcel will be returned to us')
     expect(two).toContain('takes 2 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 2 to the rest of India, and up to 2 working days to the North East')
+  })
+
+  it('speaks of another delivery attempt only while there is one', () => {
+    expect(pages(counting(1))).toContain('If no one is available to receive the parcel, it will be returned to us, and we will contact you to arrange another delivery or a full refund.')
+    expect(pages(counting(1))).not.toMatch(/attempt/i)
+    expect(pages(counting(2))).toContain(
+      'If no one is available to receive the parcel, the courier will call you and attempt delivery again on the next working day. After 2 unsuccessful attempts, the parcel will be returned to us, and we will contact you to arrange another delivery or a full refund.',
+    )
   })
 
   it('agrees with it in the owner’s own words too, where the unit follows the fact', () => {

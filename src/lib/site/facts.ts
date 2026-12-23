@@ -120,6 +120,14 @@ function saleReturns(s: SiteSettings): { sentence: string; phrase: string } {
   return { sentence: 'Sale items cannot be returned or exchanged, unless they are faulty, delivered late or not what you ordered.', phrase: 'delivery across India' }
 }
 
+/** To complete "If no one is available to receive the parcel, …". */
+function missedDelivery({ policies: { promises } }: SiteSettings): string {
+  const attempts = promises.deliveryAttempts
+  return attempts === 1
+    ? 'it will be returned to us'
+    : `the courier will call you and attempt delivery again on the next working day. After ${attempts} unsuccessful attempts, the parcel will be returned to us`
+}
+
 function codRefundTimes({ policies: { promises } }: SiteSettings): string {
   const { fastRefundWindow: upi, refundWindow: bank } = promises
   return upi === bank ? `Within ${upi}` : `Within ${upi} to a UPI ID, or within ${bank} to a bank account`
@@ -276,6 +284,7 @@ export const FACTS = [
   { name: 'faultMonths', label: 'Months defects are covered', description: 'The number of months after delivery during which an item with a manufacturing defect is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
 
   { name: 'deliveryAttempts', label: 'Delivery attempts', description: 'The number of times the courier attempts delivery before the parcel is returned to us.', group: 'Service promises', compute: (s) => String(s.policies.promises.deliveryAttempts) },
+  { name: 'missedDelivery', label: 'If no one is available', description: 'To complete “If no one is available to receive the parcel, …”: when the courier attempts delivery again, and after how many attempts the parcel is returned to us, or “it will be returned to us” when there is only one attempt.', group: 'Service promises', compute: missedDelivery },
   { name: 'accessibilityReplyDays', label: 'Days to reply about accessibility', description: 'The number of working days to reply to an accessibility report.', group: 'Service promises', compute: (s) => String(s.policies.promises.accessibilityReplyDays) },
   { name: 'inactiveAccountYears', label: 'Years before an inactive account is deleted', description: 'The number of years without a sign-in or an order after which an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
 
