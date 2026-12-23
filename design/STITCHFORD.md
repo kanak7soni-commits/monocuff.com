@@ -406,7 +406,12 @@ another category.
   tries are limited as in Track an order.
 - A customer without orders, whose number or address is on orders of another account, is told that they are
   there and how that account signs in; while no code can be sent to it, to contact customer care.
-- Signing in ends every code sent to that number or address before it.
+- A code works for 10 minutes, for five guesses, and only in the browser that asked for it: any code that
+  browser asked for will do, and signing in ends every code sent to that number or address. What somebody
+  else asks for or guesses is therefore never counted against its owner's browser.
+- Codes sent to one number or address: from one browser one every 30 seconds and five an hour, from one
+  network address six an hour and twelve a day, from everywhere twelve an hour and forty a day. To any
+  number or address: ten an hour from one browser, thirty from one network address.
 - The number or address that signs in is shown in the account's details and changed by customer care.
 
 ## 5. Money rules (defaults; all editable in the office)

@@ -15,10 +15,9 @@ export async function latestCode(recipient: string): Promise<string> {
 }
 
 /**
- * Forgets how many sign-in codes have been asked for from each browser and network address
- * (src/server/rate-limit.ts). Every test browser shares this machine's address, so a full run
- * asks for more codes in an hour than a household could; each test starts from a clean count.
- * The limits for each mobile number are kept in otp_challenges and still apply.
+ * Forgets how many sign-in codes have been asked for: from each browser and network address, and to
+ * each number and email address (src/server/auth.ts). Every test browser shares this machine's address,
+ * so a full run asks for more codes in an hour than a household could; each test starts from a clean count.
  */
 export async function forgetSignInCodeLimits() {
   await sql`delete from rate_limit_hits where bucket like 'sign-in-code:%'`

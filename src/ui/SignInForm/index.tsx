@@ -88,6 +88,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
   const focusNext = useRef<{ target: FocusTarget; select?: boolean } | null>(null)
 
   const loading = (kind: Busy) => isPending && busy === kind
+  const working = isPending && busy !== null
   const other: Way = way === 'mobile' ? 'email' : 'mobile'
   const otherOffered = other === 'mobile' ? sends.sms : sends.email
 
@@ -151,6 +152,9 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
       } catch {
         onFailure(offline(brand.name))
       }
+      // The form is ready again, though the page may still be drawing itself for the session that the first
+      // request gives a browser. Once signed in, it stays busy until the page has moved on.
+      if (kind !== 'verify') setBusy(null)
     })
   }
 
@@ -222,7 +226,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
    * address and lose `?next=`); React keeps the press and replays it once the page is ready.
    */
   function onAddressAction(formData: FormData) {
-    if (isPending) return
+    if (working) return
     const address = String(formData.get(way) ?? typed[way])
     setTyped((current) => ({ ...current, [way]: address }))
     sendCode('send', way, address)
@@ -244,7 +248,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
   function onCodeSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     // Enter in the field submits the form even while the button is busy: send only once.
-    if (!sentTo || isPending) return
+    if (!sentTo || working) return
     setCodeMessage(null)
     if (code.length !== 6) {
       setCodeError('Please enter all 6 digits of the code.')
