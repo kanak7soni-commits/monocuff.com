@@ -466,6 +466,20 @@ test.describe('wishlist', () => {
     await expect(drawer).toBeHidden()
     await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=sky$/)
     await expect(page.getByText('Colour: Sky')).toBeVisible()
+
+    // So it does while the bag is still answering a change: the address then goes from Sky to White and back unseen.
+    await mainAdd(page).click()
+    await expect(drawer).toBeVisible()
+    await page.route('**/*', async (route) => {
+      if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.continue()
+    })
+    await drawer.getByRole('button', { name: 'Increase quantity of the Oxford Shirt' }).click()
+    await page.getByRole('button', { name: 'White', exact: true }).evaluate((button: HTMLElement) => button.click())
+    await expect(page.getByText('Colour: White')).toBeVisible()
+    await drawer.getByRole('link', { name: 'The Oxford Shirt' }).last().click()
+    await expect(page).toHaveURL(/\/products\/the-oxford-shirt\?colour=sky$/)
+    await expect(page.getByText('Colour: Sky')).toBeVisible()
   })
 
   test('moved from the bag, a piece keeps its colour, its photograph and its size', async ({ page }) => {

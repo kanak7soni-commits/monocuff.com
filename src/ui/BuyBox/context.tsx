@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { createContext, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
 import { COLOUR_PARAM, colourAsked, colourWord } from '@/lib/product-address'
 
 /**
@@ -50,10 +50,12 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
   useLayoutEffect(() => {
     latest.current = colours
   })
+  // Until the router has caught up with a colour named in the address.
+  const [naming, startNaming] = useTransition()
   const setColourId = useCallback(
     (id: number) => {
       setColour(id)
-      if (inAddress) nameInAddress(latest.current, id)
+      if (inAddress) startNaming(() => nameInAddress(latest.current, id))
     },
     [inAddress],
   )
@@ -67,7 +69,7 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
       {inAddress ? (
         // Apart, inside Suspense: what reads the address is not part of the page as it is first sent.
         <Suspense fallback={null}>
-          <AddressColour onChange={followAddress} />
+          <AddressColour naming={naming} onChange={followAddress} />
         </Suspense>
       ) : null}
       {children}
@@ -78,11 +80,15 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
 /**
  * Follows the colour in the address, before the page is painted: on opening it, and when a link, Back or Forward changes it.
  * The word read here only says that it changed. The colour is read from the address itself, which is up to date at once
- * when two colours are pressed one after the other; what the router reports follows a moment later.
+ * when two colours are pressed one after the other; what the router reports follows a moment later, once a change to the
+ * bag under way has been answered. A link pressed in that moment can lead back to the word the router reported last, which
+ * then never changes: the address is therefore read again when the router has caught up.
  */
-function AddressColour({ onChange }: { onChange: () => void }) {
+function AddressColour({ naming, onChange }: { naming: boolean; onChange: () => void }) {
   const word = useSearchParams().get(COLOUR_PARAM)
-  useLayoutEffect(onChange, [word, onChange])
+  useLayoutEffect(() => {
+    if (!naming) onChange()
+  }, [word, naming, onChange])
   return null
 }
 
