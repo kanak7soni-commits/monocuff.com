@@ -43,12 +43,15 @@ import {
 } from '@/server/admin/products'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 import { expireCatalogue } from '@/server/admin/shop-cache'
+import { dateChangedPages } from '@/server/admin/site/page-dates'
+import { wordsOfDatedPages } from '@/server/site'
 
 /*
  * The products section's Server Actions (ADMIN.md, screen 5). Each checks the staff member's
  * permission (and the server function checks it again), validates the form with zod, and on
  * success expires the shop's catalogue so collections, the product page, search and the home page
- * show the change at once (src/server/admin/shop-cache.ts), then refreshes the office page.
+ * show the change at once (src/server/admin/shop-cache.ts), then refreshes the office page. The Terms
+ * say whether any item is sold on other return terms, so a change that alters them dates them too.
  * Photographs are uploaded through a route handler (products/[slug]/photographs/route.ts), since
  * a photograph is larger than a Server Action takes.
  */
@@ -70,9 +73,11 @@ function seenIn(form: FormData): string | undefined {
 async function change<Result extends AdminResult<object>>(permission: Permission, run: (staff: StaffViewer) => Promise<Result>): Promise<Result | AdminFailure> {
   const access = await authorizeStaff(permission)
   if (!access.ok) return refused(access.message)
+  const words = await wordsOfDatedPages()
   const result = await run(access.staff)
   if (result.ok) {
     expireCatalogue()
+    await dateChangedPages(words)
     refresh()
   }
   return result

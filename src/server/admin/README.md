@@ -592,9 +592,9 @@ be read. Writing one, and what the shop shows, is `src/server/reviews.ts`.
 ## The site: settings, pages, journal, photographs (src/server/admin/site)
 
 The office's engine for everything customers read besides the catalogue (documents with drafts,
-versions, the conflict refusal, restore, the photographs library, previews) and how its screens are
-built is in **src/server/site/README.md**, with the Announcement (`/admin/site/announcement`) as the
-worked example. Its audit entities are `document` (the key), `page` (the address), `story` (the
+versions, the conflict refusal, restore, the photographs library, previews, the date a written page
+shows) and how its screens are built is in **src/server/site/README.md**, with the Announcement
+(`/admin/site/announcement`) as the worked example. Its audit entities are `document` (the key), `page` (the address), `story` (the
 address) and `media` (the photograph's id); `category`, `fabric` and `subscriber` are reserved for the
 catalogue lists and the newsletter.
 

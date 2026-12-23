@@ -263,6 +263,9 @@ export const pageDocumentSchema = z.object({
 })
 export type PageDocument = z.output<typeof pageDocumentSchema>
 
+/** The day each page's words last changed without the page being edited, by the page's id (src/server/admin/site/page-dates.ts). */
+export const pageDatesSchema = z.record(z.string(), isoDateSchema)
+
 /** A stored page with its row's address: the shape the shop's ContentPage renders. */
 export function toContentPage(row: { href: string; section: ContentSection; slug: string }, document: PageDocument): ContentPage {
   return { slug: row.slug, href: row.href as ContentPage['href'], section: row.section, ...document } as ContentPage

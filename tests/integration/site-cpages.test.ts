@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import { and, eq, sql } from 'drizzle-orm'
 import type { ReactElement } from 'react'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import PagePreview from '@/app/(admin)/admin/(preview)/preview/pages/[id]/page'
 import StoryPreview from '@/app/(admin)/admin/(preview)/preview/stories/[id]/page'
 import JournalStoryPage from '@/app/(shop)/journal/[slug]/page'
+import { changeProductsAction } from '@/app/actions/admin/bulk'
+import { setCategoryHiddenAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { setCollectionHiddenAction } from '@/app/actions/admin/site/collections'
-import { saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { publishDocumentAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { discardPageDraftAction, duplicatePageAction, linkPageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
 import { duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
 import { bringBackAction, olderVersionsAction } from '@/app/actions/admin/site/versions'
@@ -15,20 +17,21 @@ import { plainText, rowCells } from '@/content/text'
 import type { Block, ContentPage } from '@/content/types'
 import { pageDocumentOf } from '@/lib/site/content'
 import { startingFacts } from '@/lib/site/facts'
+import type { PoliciesSettings } from '@/lib/site/settings'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
-import { readDocument } from '@/server/admin/site/documents'
-import { listOfficePages, pageHistory } from '@/server/admin/site/pages'
+import { documentHistory, readDocument } from '@/server/admin/site/documents'
+import { listOfficePages, pageHistory, readPage } from '@/server/admin/site/pages'
 import { linkChoices } from '@/server/admin/site/paths'
 import { removedItems } from '@/server/admin/site/removed'
 import { listOfficeStories, storyHistory } from '@/server/admin/site/stories'
 import { editorTitle, loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
 import { listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, journalStories, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import { categories, contentPages, contentRevisions, journalStories, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
 import { istDay } from '@/lib/dates'
-import { getDocument, getPage, getSettings, getStory, listPages, listStories } from '@/server/site'
+import { getDocument, getPage, getSettings, getStory, listPages, listStories, pageAsShown } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { startingPages, startingStories } from '@/server/site/starting-content'
 import type { PreviewFrameProps } from '@/ui/admin/PreviewFrame'
@@ -781,6 +784,119 @@ describe('a staff preview shows what customers get', () => {
       const shop = (await JournalStoryPage({ params: Promise.resolve({ slug }) })) as Drawn
       expect({ story, next }, slug).toEqual({ story: shop.props.story, next: shop.props.next })
     }
+  })
+})
+
+describe('Last updated follows a change made elsewhere in the office that alters a page’s words', () => {
+  const TYPED = '2026-01-02'
+  const legal = ['/legal/terms', '/legal/privacy', '/legal/cookies', '/legal/accessibility', '/legal/grievance']
+  let asLoaded: { id: number; published: unknown }[] = []
+  const store = async (change: (published: { updated?: string }) => object) => {
+    for (const { id, published } of asLoaded) await db.update(contentPages).set({ published: change(published as object) }).where(eq(contentPages.id, id))
+  }
+  /** No day kept for any page. */
+  const forget = () => db.delete(siteDocuments).where(eq(siteDocuments.key, 'page-dates'))
+
+  beforeAll(async () => {
+    asLoaded = await db.select({ id: contentPages.id, published: contentPages.published }).from(contentPages).where(eq(contentPages.status, 'published'))
+  })
+  beforeEach(async () => {
+    await store((published) => (published.updated ? { ...published, updated: TYPED } : published))
+    await forget()
+  })
+  afterAll(async () => {
+    await store((published) => published)
+    await forget()
+  })
+
+  /** The pages dated today; every other page with a date still shows the one typed for it. */
+  const datedToday = async () => {
+    const dated = (await listPages()).filter((page) => page.updated)
+    expect(dated.map((page) => page.href)).toEqual(expect.arrayContaining(legal))
+    expect(dated.filter((page) => page.updated !== istDay()).every((page) => page.updated === TYPED)).toBe(true)
+    return dated.filter((page) => page.updated === istDay()).map((page) => page.href)
+  }
+  const savePolicies = async (change: (now: PoliciesSettings) => Partial<PoliciesSettings>) => {
+    const { value, info } = await readDocument('settings.policies')
+    expect(await as('manager', () => saveDocumentAction(null, form({ key: 'settings.policies', version: info.version, value: JSON.stringify({ ...value, ...change(value) }) })))).toMatchObject({ ok: true })
+  }
+
+  it('dates the terms the day a policy they state is saved or restored, and leaves the pages that read as they did', async () => {
+    await savePolicies((now) => ({ maxItems: (now.maxItems ?? 20) + 1 }))
+    expect(await datedToday()).toEqual([])
+    cache.tags = []
+    await savePolicies((now) => ({ returnDays: now.returnDays + 5 }))
+    expect(await datedToday()).toEqual(['/legal/terms'])
+    expect(tagsExpired()).toContain('site:pages')
+    // The office's preview shows the same date.
+    const terms = (await readPage((await pageRow('/legal/terms')).id))!
+    expect((await pageAsShown(terms, terms.value)).updated).toBe(istDay())
+
+    await forget()
+    const { info } = await readDocument('settings.policies')
+    const before = (await documentHistory('settings.policies')).find((version) => version.version === info.version - 1)!
+    expect(await as('manager', () => restoreDocumentAction(null, form({ key: 'settings.policies', version: info.version, revision: before.id })))).toMatchObject({ ok: true })
+    expect(await datedToday()).toEqual(['/legal/terms'])
+  })
+
+  it('dates the terms, which list the cards of the footer, the day other cards are published, not while they are a draft', async () => {
+    const { value: menus, info } = await readDocument('settings.menus')
+    const save = (value: object, version: number, intent: string) => as('manager', () => saveDocumentAction(null, form({ key: 'settings.menus', version, value: JSON.stringify(value), intent })))
+    const without = { ...menus, footer: { ...menus.footer, acceptedPayments: menus.footer.acceptedPayments.filter((mark) => mark !== 'Visa') } }
+    expect(await save(without, info.version, 'draft')).toMatchObject({ ok: true })
+    expect(await datedToday()).toEqual([])
+    expect(await as('manager', () => publishDocumentAction(null, form({ key: 'settings.menus', version: info.version + 1 })))).toMatchObject({ ok: true })
+    expect(await datedToday()).toEqual(['/legal/terms'])
+    expect(await save(menus, info.version + 2, 'publish')).toMatchObject({ ok: true })
+  })
+
+  it('shows the later of that day and the date typed on the page, and none on a page without one', async () => {
+    await savePolicies((now) => ({ returnDays: now.returnDays + 1 }))
+    const terms = await pageRow('/legal/terms')
+    const publish = async (version: number, updated: string | undefined) => {
+      expect(await as('manager', () => savePageAction(null, form({ id: terms.id, version, value: JSON.stringify({ ...(terms.published as object), updated }), intent: 'publish' })))).toMatchObject({ ok: true })
+      return (await getPage('/legal/terms'))?.updated
+    }
+    expect(await publish(terms.version, '2026-02-03')).toBe(istDay())
+    expect(await publish(terms.version + 1, '2030-03-04')).toBe('2030-03-04')
+    expect(await publish(terms.version + 2, undefined)).toBeUndefined()
+    await savePolicies((now) => ({ returnDays: now.returnDays - 1 }))
+    expect((await getPage('/legal/terms'))?.updated).toBeUndefined()
+  })
+
+  it('dates the terms when the first item is sold on other return terms, and when the last leaves the shop', async () => {
+    const sold = async (slug: string, returns: string) => expect(await as('manager', () => changeProductsAction(null, form({ products: slug, change: 'returns', returns })))).toMatchObject({ ok: true })
+    const [linen] = await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, 'linen-shirts'))
+    const hide = async (hidden: boolean) => expect(await as('manager', () => setCategoryHiddenAction(null, form({ id: linen!.id, hidden: String(hidden) })))).toMatchObject({ ok: true })
+    const limits = async () => textOf((await getPage('/legal/terms'))!).includes('Some items cannot be returned')
+
+    expect(await limits()).toBe(false)
+    await sold('the-linen-shirt', 'none')
+    expect([await limits(), await datedToday()]).toEqual([true, ['/legal/terms']])
+    await forget()
+    await sold('the-band-collar-linen', 'exchange')
+    expect([await limits(), await datedToday()]).toEqual([true, []])
+    await hide(true)
+    expect([await limits(), await datedToday()]).toEqual([false, ['/legal/terms']])
+    await forget()
+    await hide(false)
+    expect([await limits(), await datedToday()]).toEqual([true, ['/legal/terms']])
+    await forget()
+    await sold('the-linen-shirt,the-band-collar-linen', 'policy')
+    expect([await limits(), await datedToday()]).toEqual([false, ['/legal/terms']])
+  })
+
+  it('dates a page whose link is renamed with the category it opens', async () => {
+    const [oxford] = await db.select().from(categories).where(eq(categories.slug, 'oxford-shirts'))
+    const cookies = await pageRow('/legal/cookies')
+    const { blocks } = cookies.published as { blocks: Block[] }
+    const linked = { ...(cookies.published as object), blocks: [...blocks, { type: 'p', text: `[${oxford!.name}](/men/oxford-shirts)` }] }
+    expect(await as('manager', () => savePageAction(null, form({ id: cookies.id, version: cookies.version, value: JSON.stringify(linked), intent: 'publish' })))).toMatchObject({ ok: true })
+    expect(await datedToday()).toEqual([])
+    const rename = (name: string, version: number) => as('manager', () => updateCategoryAction(null, form({ id: oxford!.id, version, name, inSentence: oxford!.inSentence ?? '', description: oxford!.description ?? '', searchWords: oxford!.searchWords ?? '', itemName: oxford!.itemName ?? '' })))
+    expect(await rename('Oxfords', oxford!.version)).toMatchObject({ ok: true })
+    expect(await datedToday()).toEqual(['/legal/cookies'])
+    expect(await rename(oxford!.name, oxford!.version + 1)).toMatchObject({ ok: true })
   })
 })
 

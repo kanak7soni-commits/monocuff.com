@@ -125,12 +125,17 @@
 .dateRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--s-2);
 }
 
 .dateRow > :first-child {
   flex: 1 1 14rem;
+}
+
+/* Beside the field's box, not its hint: down by the label's line and the gap under it (Field). */
+.dateRow > button {
+  margin-top: calc(var(--fs-ui) * 1.4 + 6px);
 }
 
 .pair {

@@ -12,7 +12,9 @@ import type { Permission } from '@/server/admin/permissions'
 import { clearSaleDates, endSale, setSale } from '@/server/admin/sales'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 import { expireCatalogue } from '@/server/admin/shop-cache'
+import { dateChangedPages } from '@/server/admin/site/page-dates'
 import { addToPickedCollection } from '@/server/admin/site/picked-collections'
+import { wordsOfDatedPages } from '@/server/site'
 
 /*
  * One change to several products (Catalogue, Products; Set a sale; Change price; the Sale and New in
@@ -38,9 +40,11 @@ async function run(permission: Permission, form: FormData, change: (staff: Staff
   if (!slugs.success) return refused(RELOAD)
   const access = await authorizeStaff(permission)
   if (!access.ok) return refused(access.message)
+  const words = await wordsOfDatedPages()
   const result = await change(access.staff, slugs.data)
   if (!result.ok) return result
   expireCatalogue()
+  await dateChangedPages(words)
   refresh()
   const { outcomes, done, already } = result
   // One product says exactly what happened; several are counted, the ones that were so already apart.

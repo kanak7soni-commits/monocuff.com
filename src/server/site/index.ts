@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
-import { pageFor, pageOnShop, storyFor, storyOnShop, type OffShop } from '@/content/text'
+import { pageFor, pageOnShop, pageStrings, plainText, storyFor, storyOnShop, type OffShop } from '@/content/text'
 import type { ContentPage, ContentSection, JournalStory, OfferedKey } from '@/content/types'
 import { toContentPage, toJournalStory, type PageDocument } from '@/lib/site/content'
 import { announcementLeading, menusLeading, wordingLeading } from '@/lib/site/catalogue'
@@ -27,7 +27,7 @@ import { categoryShown } from '../off-shop'
 import { readOpenAddresses } from '../open-addresses'
 import { contentLife } from './rows'
 import { getSidesChanges } from './sides'
-import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from './stored'
+import { readPageDates, readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from './stored'
 
 /*
  * The site's content as the shop reads it (CONTENT.md, Principle 3): cached with 'use cache' and
@@ -160,18 +160,33 @@ export async function pageAsShown(row: PageAddress, document: PageDocument): Pro
   return (await readShownPage())(row, document)
 }
 
-type PageAddress = Parameters<typeof toContentPage>[0]
+/**
+ * What each page with a "Last updated" date says now, as the shop shows it, by the page's id: read
+ * before and after a change in the office (src/server/admin/site/page-dates.ts), without 'use cache'.
+ */
+export async function wordsOfDatedPages(): Promise<Map<number, string>> {
+  const [rows, shown] = await Promise.all([readPublishedPages(), readShownPage()])
+  const words = new Map<number, string>()
+  for (const row of rows) {
+    if (!row.id || !row.document.updated) continue
+    // Without the marks of links: one that comes or goes with the page it opens leaves the words as they were.
+    words.set(row.id, pageStrings(shown(row, row.document)).map(plainText).join('\n'))
+  }
+  return words
+}
 
-/** Reads what the pages follow (the settings, what is off the shop, the size charts), and answers how the shop shows a page's stored words. */
+type PageAddress = Parameters<typeof toContentPage>[0] & { id?: number }
+
+/** Reads what the pages follow (the settings, what is off the shop, the size charts, the days kept for them), and answers how the shop shows a page's stored words. */
 async function readShownPage(): Promise<(row: PageAddress, document: PageDocument) => ContentPage> {
-  const [settings, sides, charts, systems] = await Promise.all([readStoredSettings(), getSidesChanges(), readStoredDocument('size-charts'), systemsOnShop()])
+  const [settings, sides, dates, charts, systems] = await Promise.all([readStoredSettings(), getSidesChanges(), readPageDates(), readStoredDocument('size-charts'), systemsOnShop()])
   const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope, settings)
-  const sidesChanged = sides.changedAt ? istDay(sides.changedAt) : null
+  const sidesChanged = sides.changedAt ? istDay(sides.changedAt) : undefined
   return (row, document) => {
     const written = toContentPage(row, wordsOnShop(document, settings, facts))
-    const page = withSidesDate(pageOnShop(pageFor(written, scope.state), off), sidesChanged)
+    const page = withLatestDate(pageOnShop(pageFor(written, scope.state), off), [row.id ? dates[row.id] : undefined, SIDE_DATED_PAGES.has(row.href) ? sidesChanged : undefined])
     return page.href === SIZE_GUIDE_PAGE ? { ...page, blocks: withChartsInUse(page.blocks, written.blocks, charts, systems) } : page
   }
 }
@@ -245,10 +260,11 @@ export async function offShop(scope: ShopScope, { policies, delivery }: Pick<Sit
 /** The pages that say what the shop keeps about a visitor, whose words follow the sides open (SIDES.md §12.4). */
 const SIDE_DATED_PAGES = new Set(['/legal/privacy', '/legal/cookies'])
 
-/** "Last updated" on the privacy and cookie pages: the later of the page's own date and the day the sides last changed. */
-function withSidesDate(page: ContentPage, sidesChanged: string | null): ContentPage {
-  if (!sidesChanged || !SIDE_DATED_PAGES.has(page.href) || !page.updated || page.updated >= sidesChanged) return page
-  return { ...page, updated: sidesChanged as ContentPage['updated'] }
+/** "Last updated" on a page that has a date: the latest of its own and of the days its words changed without its being edited. */
+function withLatestDate(page: ContentPage, changed: readonly (string | undefined)[]): ContentPage {
+  if (!page.updated) return page
+  const updated = changed.reduce<string>((latest, day) => (day && day > latest ? day : latest), page.updated)
+  return { ...page, updated: updated as ContentPage['updated'] }
 }
 
 /** A written page on the shop by its address ("/help/returns", "/about"), facts filled in and shown as the shop sells now; or null. */
