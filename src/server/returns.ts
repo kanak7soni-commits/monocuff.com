@@ -55,6 +55,12 @@ export const parcelToSend = or(
   and(inArray(returns.status, ['received', 'refunded']), isNull(returns.sentBackAt), isNull(returns.notWantedAt), someItem('l.accepted is false')),
 )!
 
+/** A return under way whose new sizes have not left the shop, at the pickup or in a parcel of their own: `newSizeGone` (src/lib/admin-orders.ts), for a query. */
+export const newSizeToCome = and(
+  notInArray(returns.status, ['exchanged', 'closed', 'cancelled']),
+  or(and(eq(returns.exchangeAt, 'pickup'), inArray(returns.status, ['requested', 'pickup_scheduled'])), and(eq(returns.exchangeAt, 'after'), isNull(returns.exchangeSentOn))),
+)!
+
 /** A return with something still to be done for the customer: not completed, or completed but for a parcel to send. */
 export const returnOpen = or(notInArray(returns.status, ['refunded', 'exchanged', 'closed', 'cancelled']), parcelToSend)!
 
