@@ -196,7 +196,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/returns',
     section: 'help',
     title: 'Returns & exchanges',
-    description: `${f.returnsAndExchanges}, with doorstep pickup. Refunds are made to your original payment method.`,
+    description: `${f.returnsAndExchanges}, with doorstep pickup. Refunds are made to ${f.refundPlace}.`,
     intro: `${f.returnPolicy}`,
     blocks: [
       { type: 'h2', text: 'Returning or exchanging an item', id: 'how' },
@@ -256,7 +256,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Refunds', id: 'refunds' },
       {
         type: 'p',
-        text: `Refunds are made to your original payment method. We check returned items within ${f.returnCheckDays} working days of receiving them, and will email you when your refund has been issued. Refund times depend on your payment method and are counted from the day we receive the item:`,
+        text: `Refunds are made to ${f.refundPlace}. We check returned items within ${f.returnCheckDays} working days of receiving them, and will email you when your refund has been issued. Refund times depend on your payment method and are counted from the day we receive the item:`,
       },
       {
         type: 'table',
@@ -309,7 +309,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Returning a gift', id: 'gifts', offered: 'exchanges' },
       {
         type: 'p',
-        text: `If you received an item as a gift and would like another size, please call or message customer care with the order number within ${f.returnDays} days of delivery, and we will arrange the exchange. Refunds are made to the original payment method of the person who placed the order.`,
+        text: `If you received an item as a gift and would like another size, please call or message customer care with the order number within ${f.returnDays} days of delivery, and we will arrange the exchange. Refunds are made to the person who placed the order.`,
         offered: 'exchanges',
       },
     ],
@@ -406,12 +406,12 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'How do I return an item?',
-            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for ${f.doorstepPickup}. Refunds are made to your original payment method once we receive the item, ${f.refundTimes}. See [Returns & exchanges](/help/returns) for details.`,
+            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for ${f.doorstepPickup}. Refunds are made to ${f.refundPlace} once we receive the item, ${f.refundTimes}. See [Returns & exchanges](/help/returns) for details.`,
             offered: 'pickup',
           },
           {
             question: 'How do I return an item?',
-            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, then send us the item by tracked courier with your return number inside the parcel. Refunds are made to your original payment method once we receive the item, ${f.refundTimes}. See [Returns & exchanges](/help/returns) for details.`,
+            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, then send us the item by tracked courier with your return number inside the parcel. Refunds are made to ${f.refundPlace} once we receive the item, ${f.refundTimes}. See [Returns & exchanges](/help/returns) for details.`,
             offered: 'customerSends',
           },
           {

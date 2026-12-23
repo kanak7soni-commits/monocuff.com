@@ -267,6 +267,19 @@ describe('the refund times written pages state', () => {
     const same = settingsWith({ policies: { promises: { ...promises, fastRefundWindow: '5 working days', refundWindow: '5 working days' } } })
     expect(factValues(same)).toMatchObject({ refundTimes: 'within 5 working days', codRefundTimes: 'Within 5 working days' })
   })
+
+  it('names an account in place of the original payment method while cash on delivery is the only one', () => {
+    const only = (...on: string[]) => settingsWith({ policies: { payMethods: startingSettings.policies.payMethods.map((way) => ({ ...way, on: on.includes(way.method) })) } })
+    expect(factValues(only('cod'))).toMatchObject({
+      refundPlace: 'a UPI ID or bank account in your name',
+      refundTimes: 'within 3 working days for UPI and within 5 to 7 working days for bank accounts',
+    })
+    for (const settings of [startingSettings, only('upi', 'cod')]) {
+      expect(factValues(settings)).toMatchObject({ refundPlace: 'your original payment method', refundTimes: 'within 3 working days for UPI and within 5 to 7 working days for cards and net banking' })
+    }
+    // Whichever are on now, the screen names the pages that a change to them reaches.
+    for (const settings of [startingSettings, only('cod'), only('upi')]) expect(factsFollowing('policies', 'payMethods', settings)).toEqual(expect.arrayContaining(['paymentMethods', 'refundPlace', 'refundTimes']))
+  })
 })
 
 describe('the store’s details everywhere', () => {

@@ -23,6 +23,7 @@ import {
 } from './discounts'
 import type { GstRule } from './gst'
 import { rupees, type Paise } from './money'
+import { onlyCash } from './pay-methods'
 import { deliveryFeeFor, totals, type PricedLineInput, type PricingRules, type Totals, type TotalsOptions } from './pricing'
 import type { ShopRules } from './shop-rules'
 
@@ -46,7 +47,7 @@ export function orderTerms(rules: Rules, options: Pick<TotalsOptions, 'delivery'
   return {
     deliveryFee: (goods) => deliveryFeeFor(delivery, goods, rules, options.remote),
     express: delivery === 'express',
-    inCash: options.payment ? options.payment === 'cod' || options.payment === 'cash' : !rules.payMethods.some((method) => method !== 'cod'),
+    inCash: options.payment ? options.payment === 'cod' || options.payment === 'cash' : onlyCash(rules.payMethods),
   }
 }
 

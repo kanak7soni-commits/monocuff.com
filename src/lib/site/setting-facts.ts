@@ -10,6 +10,7 @@
  * covered without touching this file. Pure.
  */
 
+import type { PayMethodSetting } from '@/lib/pay-methods'
 import { getIn, setIn } from './edit'
 import { FACT_NAMES, factDefinition, factValues, type FactName } from './facts'
 import { DELIVERY_CODES, RETURN_WAYS, type SettingsGroup, type SiteSettings } from './settings'
@@ -62,12 +63,15 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
         ? RETURN_WAYS.filter((way) => way !== current)
         : path === 'clothingGst.next'
           ? [current ? null : { from: '2027-04-01', limit: 1_000_00, lowRate: 6, highRate: 12 }]
-          : current === null
-            ? // An amount left empty: any amount.
-              [12_345_00]
-            : typeof current === 'number' && current !== 0
-              ? [nudged(current), 0]
-              : [nudged(current)]
+          : path === 'payMethods'
+            ? // Also cash on delivery alone: refunds are then made elsewhere.
+              [nudged(current), (current as PayMethodSetting[]).map((way) => ({ ...way, on: way.method === 'cod' }))]
+            : current === null
+              ? // An amount left empty: any amount.
+                [12_345_00]
+              : typeof current === 'number' && current !== 0
+                ? [nudged(current), 0]
+                : [nudged(current)]
   const after = changes.map((value) => factValues({ ...settings, [group]: setIn(settings[group], path, value) } as SiteSettings))
   const about = SERVICES[`${group}.${path}`]
   return FACT_NAMES.filter((name) => after.some((values) => values[name] !== before[name]) || (about && factDefinition(name)?.[about]))

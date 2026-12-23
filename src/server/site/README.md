@@ -140,7 +140,8 @@ the cash on delivery terms, `{{cashOnDelivery}}`, "Cash on delivery is available
 for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a limit of ₹0, with
 `{{cashOnDeliveryListed}}` for a list of payment methods, and beside it `{{cardsListed}}`, "Credit and
 debit cards: RuPay, Visa, Mastercard and American Express"; and `{{missedDelivery}}`, what happens when no one
-receives the parcel, which speaks of another attempt only while the courier makes one), so
+receives the parcel, which speaks of another attempt only while the courier makes one; and `{{refundPlace}}`, "your
+original payment method", or "a UPI ID or bank account in your name" while cash on delivery is the only way to pay), so
 words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". A number is a
 fact by itself, and the words after it give its unit in the plural ("{{returnCheckDays}} working
 days"): `withFacts` reads the unit in the singular while the number is 1. A fact written for the middle of a

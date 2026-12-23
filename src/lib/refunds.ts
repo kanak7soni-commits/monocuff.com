@@ -10,7 +10,7 @@
 
 import { formatINR, sum, withoutSeparators, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
-import { listed } from './pay-methods'
+import { listed, onlyCash, type PayMethod } from './pay-methods'
 import type { Promises } from './site/settings'
 import { addWorkingDays, MONDAY_TO_SATURDAY, type WorkingCalendar } from './working-days'
 
@@ -164,6 +164,11 @@ export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: Refund
 }
 
 /* ───────────────────────── Where it goes, in words ───────────────────────── */
+
+/** To complete "Refunds are made to …" where the ways to pay are told: cash cannot go back the way it came, so while it is the only one the customer gives an account. */
+export function refundPlace(offered: readonly PayMethod[]): string {
+  return onlyCash(offered) ? 'a UPI ID or bank account in your name' : 'your original payment method'
+}
 
 /** Paid in cash and refunded in cash: staff hand the money to the customer, so it goes to no account, and none of it is on its way once the refund is recorded. */
 export function refundedInCash(method: RefundMethod, paidBy: PaymentMethod | null | undefined): boolean {

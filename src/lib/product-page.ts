@@ -11,11 +11,11 @@ import { hourLabel } from './dates'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { deliveryFeeFor } from './pricing'
-import { listed, offeredMethods } from './pay-methods'
+import { listed, offeredMethods, onlyCash } from './pay-methods'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase } from './product-display'
 import { itemReturnsSentence, returnsSentence, returnTerms, sendingSentences, type ItemReturns } from './return-terms'
 import { shopRules } from './shop-rules'
-import { refundTimes, refundWithin } from './refunds'
+import { refundPlace, refundTimes, refundWithin } from './refunds'
 import type { PoliciesSettings, SiteSettings } from './site/settings'
 import { indianSize, type BodyCharts } from './size-chart'
 import type { SizeSystem } from './sizes'
@@ -151,14 +151,15 @@ export function sizesDeclaration(system: SizeSystem, sizes: readonly string[], c
   return numbers.some(Boolean) ? `${list}. The number in brackets is the chest size in inches.` : list
 }
 
-/** When the refund arrives, for each payment method offered: "Refunds are made to your original payment method after we receive the shirt: within 3 working days for UPI, and within 5 to 7 working days for cards and net banking." */
+/** Where the refund is made and when it arrives, for the payment methods offered: "Refunds are made to your original payment method after we receive the shirt: within 3 working days for UPI, and within 5 to 7 working days for cards and net banking." */
 function refundSentence(policies: PoliciesSettings, piece: string): string {
   const offered = offeredMethods(policies)
   const online = offered.flatMap((m) => (m === 'card' ? ['cards'] : m === 'netbanking' ? ['net banking'] : []))
   // Cash on delivery is refunded to a UPI ID or a bank account.
   const banks = listed(online, 'and') || (offered.includes('cod') ? 'bank accounts' : '')
-  const times = !offered.includes('upi') ? [refundWithin('slow', policies.promises)] : banks ? refundTimes(policies.promises, banks) : [refundWithin('fast', policies.promises)]
-  return `Refunds are made to your original payment method ${times.length > 1 ? `after we receive ${piece}: ${times.join(', and ')}` : `${times[0]} after we receive ${piece}`}.`
+  const byUpi = offered.includes('upi') || onlyCash(offered)
+  const times = !byUpi ? [refundWithin('slow', policies.promises)] : banks ? refundTimes(policies.promises, banks) : [refundWithin('fast', policies.promises)]
+  return `Refunds are made to ${refundPlace(offered)} ${times.length > 1 ? `after we receive ${piece}: ${times.join(', and ')}` : `${times[0]} after we receive ${piece}`}.`
 }
 
 /**

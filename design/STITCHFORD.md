@@ -425,7 +425,7 @@ category's page off and keep its products on sale, move them to another category
 | Cash on delivery | Orders up to **₹3,000**; a COD fee of **₹49** |
 | UPI limit | ₹1,00,000 a transaction (unchanged) |
 | Returns | **15 days** from delivery; free doorstep pickup, or, when the owner chooses it, the customer sends the parcel by tracked courier; free size exchanges; no return fee. The way an item comes back, the window, the fee, exchanges, the reasons and the rule for Sale items are settings (§13.6), and an order keeps what it was placed with |
-| Refunds | To the original payment; for an order paid in cash, to the UPI ID or bank account the customer enters with the return, or later in the account until the refund is paid, or gives by phone (§13.6) |
+| Refunds | To the original payment; for an order paid in cash, to the UPI ID or bank account the customer enters with the return, or later in the account until the refund is paid, or gives by phone (§13.6). While cash on delivery is the only way to pay, the product, returns and FAQs pages promise the refund to such an account, not to the original payment method |
 | EMI | Not offered (removed from the bag, product page, checkout, payment and footer) |
 | Gift wrap and gift notes | Not offered (removed from checkout, order and invoice) |
 | Gift cards | Not offered (page and links removed) |
