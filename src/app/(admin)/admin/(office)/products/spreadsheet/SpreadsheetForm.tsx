@@ -14,6 +14,7 @@ import { Field } from '@/ui/Field'
 import { Notice } from '@/ui/Notice'
 import { Price } from '@/ui/Price'
 import { toast } from '@/ui/Toast'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import catalogue from '../../_catalogue/catalogue.module.css'
 import { NotChanged } from '../NotChanged'
 import styles from '../products.module.css'
@@ -25,6 +26,7 @@ export function SpreadsheetForm() {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
+  const focus = useFocusOnceDrawn()
   const [pending, start] = useTransition()
   const [text, setText] = useState('')
   const [plan, setPlan] = useState<SheetPlan | null>(null)
@@ -39,7 +41,7 @@ export function SpreadsheetForm() {
     } else if (answer.step === 'plan') {
       setPlan(answer.plan)
       setAgain(answer.message ?? null)
-      requestAnimationFrame(() => results.current?.focus())
+      focus(() => results.current)
     } else {
       clear()
       setRefused(answer.refused)

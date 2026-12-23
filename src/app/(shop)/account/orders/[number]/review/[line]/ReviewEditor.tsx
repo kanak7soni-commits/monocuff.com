@@ -18,6 +18,7 @@ import { Star } from '@/ui/Stars'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './review.module.css'
 
@@ -43,6 +44,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
   const [sent, setSent] = useState<{ title: string; text: string } | null>(null)
   const element = useRef<HTMLFormElement>(null)
   const thanks = useRef<HTMLHeadingElement>(null)
+  const focus = useFocusOnceDrawn()
 
   useEffect(() => {
     if (sent) thanks.current?.focus()
@@ -64,7 +66,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
       setErrors(result.fieldErrors ?? {})
       if (!result.fieldErrors) setMessage(result.message)
       const first = (['rating', 'title', 'body'] as const).find((field) => result.fieldErrors?.[field])
-      if (first) requestAnimationFrame(() => element.current?.querySelector<HTMLElement>(first === 'rating' ? 'input[name="rating"]' : `#review-${first}`)?.focus())
+      if (first) focus(() => element.current?.querySelector<HTMLElement>(first === 'rating' ? 'input[name="rating"]' : `#review-${first}`))
     } catch {
       setMessage(FAILED)
     } finally {

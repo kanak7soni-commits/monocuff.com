@@ -20,6 +20,7 @@ import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { Typeset } from '@/ui/Typeset'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useFreshVisit } from '@/ui/useWhenHidden'
 import { accountToSend, firstAccountProblem, NO_ACCOUNT, RefundAccountFields, type AccountChoice } from '../../../RefundAccount'
 import styles from './return.module.css'
@@ -378,6 +379,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const [noneChosen, setNoneChosen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const focus = useFocusOnceDrawn()
   const [done, setDone] = useState<Done | null>(null)
   const doneRef = useRef<HTMLDivElement>(null)
   const refund = routeWith(props.refund, props.account?.times, account.method, done?.account ?? null)
@@ -502,10 +504,10 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   }
 
   function focusSoon(id: string) {
-    requestAnimationFrame(() => {
+    focus(() => {
       const el = document.getElementById(id)
-      el?.focus()
-      el?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      requestAnimationFrame(() => el?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }))
+      return el
     })
   }
 

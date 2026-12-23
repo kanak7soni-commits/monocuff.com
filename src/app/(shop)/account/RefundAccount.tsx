@@ -7,6 +7,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { TextInput } from '@/ui/TextInput'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import forms from './forms.module.css'
 import styles from './RefundAccount.module.css'
 
@@ -96,6 +97,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
   const change = useRef<HTMLButtonElement>(null)
   /** Cancel was chosen: the keyboard goes back to the button that opened the form. */
   const cancelled = useRef(false)
+  const focus = useFocusOnceDrawn()
 
   // The button gives way to the form and the form to the button, so the keyboard is moved each time.
   useEffect(() => {
@@ -124,7 +126,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
       const found = result.fieldErrors ?? {}
       setErrors(found)
       const first = firstAccountProblem(id, value.method, found)
-      if (first) requestAnimationFrame(() => document.getElementById(first)?.focus())
+      if (first) focus(() => document.getElementById(first))
       else setProblem(result.message)
     } catch {
       setProblem('We could not save the account. Please try again.')

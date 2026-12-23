@@ -11,6 +11,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from '../forms.module.css'
 
@@ -72,6 +73,7 @@ export function AddressBook({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const addRef = useRef<HTMLButtonElement>(null)
+  const focus = useFocusOnceDrawn()
 
   // The page is kept between visits: it takes up addresses saved elsewhere since (at checkout, say).
   const [fromServer, setFromServer] = useState(initial)
@@ -87,7 +89,7 @@ export function AddressBook({
   })
 
   function focusLater(selector: string) {
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())
+    focus(() => document.querySelector<HTMLElement>(selector))
   }
 
   async function run(id: string, kind: 'delete' | 'default') {
@@ -336,6 +338,7 @@ function AddressForm({
   const [place, setPlace] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const latest = useRef(0)
+  const focus = useFocusOnceDrawn()
 
   function patch(change: Partial<FormValue>) {
     setValue((v) => ({ ...v, ...change }))
@@ -392,7 +395,7 @@ function AddressForm({
       const fieldErrors = result.fieldErrors ?? {}
       setErrors(fieldErrors)
       const first = FIELD_ORDER.find((k) => fieldErrors[k])
-      if (first) document.getElementById(`${prefix}-${first === 'fullName' ? 'name' : first === 'stateCode' ? 'state' : first}`)?.focus()
+      if (first) focus(() => document.getElementById(`${prefix}-${first === 'fullName' ? 'name' : first === 'stateCode' ? 'state' : first}`))
       else setFormError(result.message)
     } catch {
       setFormError('We could not save your address. Please try again.')

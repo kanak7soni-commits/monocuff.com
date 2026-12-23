@@ -22,6 +22,7 @@ import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Typeset } from '@/ui/Typeset'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './wishlist.module.css'
 
@@ -110,19 +111,25 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
   const [leaving, leave] = useOptimistic<string[], string>([], (keys, key) => [...keys, key])
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeRef = useRef<HTMLParagraphElement>(null)
+  const focus = useFocusOnceDrawn()
   useWhenHidden(() => setNotice(null))
   const shown = pieces.filter((p) => !leaving.includes(keyOf(p)))
   const unavailableRows: UnavailableRow[] = unavailable.map((p) => ({ key: wishlistKey(p), name: p.name, title: p.title, fabricLine: p.fabricLine, detail: p.colourName, image: p.image }))
   // Anything saved here, on sale or not: a guest's sign-in line then keeps its "saved" wording (§14).
   const anythingSaved = shown.length + unavailable.length > 0
 
+  /** Says what was done, and keeps the shopper's place there: the card, or the Undo, that was pressed has gone. */
+  function say(done: Notice) {
+    setNotice(done)
+    focus(() => noticeRef.current)
+  }
+
   /** Removes a piece of the "No longer available" group. It cannot be saved again while it is off the shop, so there is no Undo. */
   async function removeUnavailable(row: UnavailableRow): Promise<string | null> {
     const piece = unavailable.find((p) => wishlistKey(p) === row.key)
     if (!piece) return null
     await setWishlistAction(piece.productId, { colourId: piece.colourId }, false)
-    setNotice({ kind: 'info', text: `${hasOrHave(piece)} been removed from your wishlist.` })
-    requestAnimationFrame(() => noticeRef.current?.focus())
+    say({ kind: 'info', text: `${hasOrHave(piece)} been removed from your wishlist.` })
     return null
   }
 
@@ -131,12 +138,10 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
       leave(keyOf(piece))
       try {
         await setWishlistAction(piece.productId, { colourId: piece.colour.id }, false)
-        setNotice({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
+        say({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
       } catch {
-        setNotice({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+        say({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
       }
-      // The card has gone; keep the shopper's place on the message that says so.
-      requestAnimationFrame(() => noticeRef.current?.focus())
     })
   }
 
@@ -144,9 +149,9 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
     try {
       // Back with its colour and size in one step, so the redrawn wishlist shows the size chosen.
       const result = await setWishlistAction(piece.productId, { colourId: piece.colour.id, size }, true)
-      setNotice({ kind: 'info', text: result.ok ? `${hasOrHave(piece)} been added back to your wishlist.` : result.message })
+      say({ kind: 'info', text: result.ok ? `${hasOrHave(piece)} been added back to your wishlist.` : result.message })
     } catch {
-      setNotice({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+      say({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
     }
   }
 
