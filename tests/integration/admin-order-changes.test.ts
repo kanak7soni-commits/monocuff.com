@@ -21,10 +21,12 @@ import { issueRefund, payRefund, withdrawRefund, type Actor } from '@/server/adm
 import { bookReturn, closeReturn, getBookable } from '@/server/admin/return-changes'
 import { getReturnDetail, markReceived } from '@/server/admin/returns'
 import { addToBag } from '@/server/cart'
+import { getCheckoutDefaults } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
-import { orderLines, orders, outbox, payments, productColours, products, rateLimitHits, refunds, shipments, staff, stockMovements, variants } from '@/server/db/schema'
+import { orderLines, orders, outbox, payments, productColours, products, rateLimitHits, refunds, shipments, staff, stockMovements, users, variants } from '@/server/db/schema'
 import { applyPaymentOutcome, placeOrder } from '@/server/orders'
 import { returnsCloseOn } from '@/server/returns'
+import { signInAs } from '@/server/session'
 import { moveStock } from '@/server/stock-movements'
 import { trackOrder } from '@/server/track'
 
@@ -273,6 +275,18 @@ describe('New order', () => {
     // It is not waiting to be packed, and Track an order says it was handed over.
     expect((await listOrders({ status: 'confirmed', q: row.number })).total).toBe(0)
     expect(await asBrowser(newBrowser(), () => trackOrder(row.number, row.mobile))).toMatchObject({ ok: true })
+  })
+
+  it('leaves the customer’s next checkout the address and email address of an order before a sale at a stall, which has none', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    await setStock(m.id, 5)
+    const [who, browser, arjun] = [contact(), newBrowser(), await actor()]
+    const [user] = await db.insert(users).values({ mobile: who.mobile }).returning()
+    await asBrowser(browser, () => signInAs(user!.id))
+    const order = { lines: [{ variantId: m.id, quantity: 1 }], mobile: who.typed, payment: 'cash', waiveFees: true, expectedTotal: m.price }
+    expect(await createOrder(arjun, input({ ...order, email: who.email }))).toMatchObject({ ok: true })
+    expect(await createOrder(arjun, input({ ...order, source: 'stall', handedOver: true, address: {}, fullName: 'Meera Iyer', email: '' }))).toMatchObject({ ok: true })
+    expect(await asBrowser(browser, getCheckoutDefaults)).toMatchObject({ mobile: who.typed, email: who.email, address: { fullName: 'Meera Iyer', line1: '22 Lavelle Road', pin: '560001', stateCode: '29' } })
   })
 
   it('sends a replacement free of charge: ₹0, from stock, linked to the first order, with no payment or invoice', async () => {

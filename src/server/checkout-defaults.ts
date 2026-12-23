@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm'
 import { bagFigures, type DiscountWords } from '@/lib/bag-pricing'
 import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
@@ -12,9 +12,9 @@ import { getViewer } from './session'
 
 /**
  * What the checkout form starts with: a signed-in customer's saved details and default address
- * (or, without one, the address of their last order), or, for a guest, the details from the last
- * order placed in this browser (a payment that did not go through, say). Request-time: render
- * inside Suspense.
+ * (or, without one, the address of their last order that has one), or, for a guest, the details from
+ * the last order placed in this browser (a payment that did not go through, say). Request-time:
+ * render inside Suspense.
  */
 
 export interface CheckoutAddress {
@@ -77,23 +77,19 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
       .where(eq(addresses.userId, user.id))
       .orderBy(desc(addresses.isDefault), desc(addresses.createdAt))
       .limit(1)
-    // An account made with a mobile number alone has no email or address yet; the last order
-    // (one placed as a guest before the account was made, say) may hold them.
-    const [lastOrder] =
-      user.email && saved
-        ? []
-        : await db
-            .select({ email: orders.email, address: orders.shippingAddress })
-            .from(orders)
-            .where(eq(orders.userId, user.id))
-            .orderBy(desc(orders.createdAt))
-            .limit(1)
-    const address = saved ?? lastOrder?.address ?? null
+    // An account made with a mobile number alone has no email or address yet; its orders (one placed as a guest
+    // before the account was made, say) may hold them. One handed over at a stall has no address, and may have no email.
+    const lastOrder = async (given: SQL) => {
+      const [order] = await db.select({ email: orders.email, address: orders.shippingAddress }).from(orders).where(and(eq(orders.userId, user.id), given)).orderBy(desc(orders.createdAt)).limit(1)
+      return order
+    }
+    const address = saved ?? (await lastOrder(sql`${orders.shippingAddress}->>'line1' <> ''`))?.address ?? null
+    const email = user.email ?? (await lastOrder(ne(orders.email, '')))?.email ?? ''
     return {
       userId: user.id,
       firstName: firstNameOf(user.name) ?? firstNameOf(address?.fullName),
       mobile: typedMobile(user.mobile ?? saved?.mobile),
-      email: user.email ?? lastOrder?.email ?? '',
+      email,
       whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
       address: address
         ? {
