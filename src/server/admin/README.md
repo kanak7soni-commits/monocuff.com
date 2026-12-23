@@ -495,6 +495,8 @@ Track an order read the order at request time and show the new state on their ne
   `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
   oldest first (for the Overview); `refundOwedCondition()` is the same test in SQL (the orders
   list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
+  Such a payment came for an order already placed, which may still stand, or after its order was
+  cancelled: `whyRefundDue` (src/lib/refunds.ts) says which wherever the office names it.
 - **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome and
   Edit customer send back what their page showed (`seen`: `pickupSeen`, `asSeen`), which is compared under the
   lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest

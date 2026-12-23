@@ -52,6 +52,7 @@ import {
   refundWithin,
   refundSummary,
   rupeesInput,
+  whyRefundDue,
   windowDays,
 } from '@/lib/refunds'
 import { formatWeekdayDate } from '@/lib/dates'
@@ -278,6 +279,12 @@ describe('why a refund is given', () => {
     expect(offered('cancelled')).toEqual(['goodwill', 'late_express', 'faulty', 'wrong_item', 'duplicate_payment', 'cancelled', 'other'])
     // The stored value is the one it always had, for the refunds already given.
     expect(refundReasonLabel('late_express')).toBe('Delivery arrived late')
+  })
+
+  it('says of money that came for an order that did not wait for it what became of the order', () => {
+    expect([whyRefundDue(true), whyRefundDue(false)]).toEqual(['for an order already placed', 'after the order was cancelled'])
+    // Recorded with an order as it is cancelled, which had been placed.
+    expect(refundReasonLabel('refund_due')).toBe('Payment received for an order already placed')
   })
 })
 

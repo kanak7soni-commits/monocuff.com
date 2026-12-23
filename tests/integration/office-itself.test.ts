@@ -6,9 +6,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { prerender } from 'react-dom/static'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { contact, place, setStock, variant } from './office-orders'
+import { checkOut, contact, place, setStock, variant, type Placed } from './office-orders'
+import { wordsOf } from './page-words'
 import CustomersPage from '@/app/(admin)/admin/(office)/customers/page'
 import CustomerPage from '@/app/(admin)/admin/(office)/customers/[id]/page'
+import OrderPage from '@/app/(admin)/admin/(office)/orders/[number]/page'
+import { PaymentSection } from '@/app/(admin)/admin/(office)/orders/[number]/parts'
 import OverviewPage from '@/app/(admin)/admin/(office)/page'
 import ReviewScreen from '@/app/(admin)/admin/(office)/reviews/[id]/page'
 import ContactPage from '@/app/(admin)/admin/(office)/settings/contact/page'
@@ -31,6 +34,7 @@ import { customerFile } from '@/server/admin/customer-file'
 import { setDiscountActive } from '@/server/admin/discounts'
 import { updateImage } from '@/server/admin/images'
 import { createOrder } from '@/server/admin/new-order'
+import { cancelOrder, getOrderDetail, releaseUnpaidOrder } from '@/server/admin/orders'
 import type { StaffRole } from '@/server/admin/permissions'
 import { setProductStatus, updateProductPrice } from '@/server/admin/products'
 import { createRecoveryCodes } from '@/server/admin/recovery'
@@ -40,7 +44,8 @@ import { clearSampleData } from '@/server/admin/sample-data'
 import { saveDocument } from '@/server/admin/site/documents'
 import { deactivateStaff } from '@/server/admin/staff'
 import { db } from '@/server/db/client'
-import { discounts, openingChecks, orderLines, orders, productImages, products, rateLimitHits, reviews, siteDocuments, staff, users } from '@/server/db/schema'
+import { discounts, openingChecks, orderLines, orders, payments, productImages, products, rateLimitHits, reviews, siteDocuments, staff, users } from '@/server/db/schema'
+import { applyPaymentOutcome } from '@/server/orders'
 import { getReviewForm, submitReview } from '@/server/reviews'
 import { signInAs } from '@/server/session'
 
@@ -147,6 +152,50 @@ describe('what needs attention', () => {
     expect(await pageFor('assistant', () => ReviewScreen({ params: Promise.resolve({ id: String(review!.id) }) }))).toContain('Signed Rohan M. Customer Rohan Mehta')
     const file = (await customerFile(rohan!.id))!
     for (const written of ['Rohan Mehta\nMaharashtra\nMobile', 'Rohan M.</td>']) expect(file).toContain(written)
+  })
+
+  it('says why money received is due back: its order had been placed already, or had been cancelled unpaid', async () => {
+    const order = (number: string) => pageFor('manager', () => OrderPage({ params: Promise.resolve({ number }) }))
+    const dialogs = async (number: string) => wordsOf(await PaymentSection({ detail: (await getOrderDetail(number))!, role: 'manager', now: new Date() }))
+    /** A UPI request the customer approves only after the order has been placed another way. */
+    const upiAfter = async ({ id, total }: Placed) => {
+      const [request] = await db
+        .insert(payments)
+        .values({ orderId: id, provider: 'test', method: 'upi', amount: total, status: 'cancelled', upiId: 'meera@okicici', events: [{ at: new Date().toISOString(), type: 'created' }] })
+        .returning()
+      await applyPaymentOutcome(request!.id, { kind: 'captured' })
+    }
+
+    const twice = await place([{ id: await poplin() }])
+    await upiAfter(twice)
+    const inCash = await place([{ id: await poplin() }], { method: 'cod' })
+    await upiAfter(inCash)
+    const cancelledSince = await place([{ id: await poplin() }], { method: 'cod' })
+    expect(await cancelOrder(actor.manager, { number: cancelledSince.number, reason: 'customer' })).toMatchObject({ ok: true })
+    await upiAfter(cancelledSince)
+    const neverPlaced = await checkOut([{ id: await poplin() }])
+    expect(await releaseUnpaidOrder(actor.manager, { number: neverPlaced.number })).toMatchObject({ ok: true })
+    await applyPaymentOutcome(neverPlaced.paymentId, { kind: 'captured' })
+
+    const overview = await pageFor('manager', OverviewPage)
+    for (const [paid, why] of [
+      [twice, 'for an order already placed'],
+      [inCash, 'for an order already placed'],
+      [cancelledSince, 'for an order already placed'],
+      [neverPlaced, 'after the order was cancelled'],
+    ] as const) {
+      expect(overview).toContain(`Order ${paid.number} Payment received ${why}. Refund due since`)
+      expect(await order(paid.number)).toContain(`This payment was received ${why}. ${formatINR(paid.total)} is due to the customer.`)
+      expect(await dialogs(paid.number)).toContain(`Refund this payment\nReceived ${why}.\n`)
+    }
+    // "Order cancelled" is a reason once it is.
+    expect(await dialogs(twice.number)).not.toContain('Order cancelled')
+    expect(await dialogs(neverPlaced.number)).toContain('Order cancelled')
+
+    // Cancelling the order records both refunds, each with its own reason.
+    expect(await cancelOrder(actor.manager, { number: twice.number, reason: 'customer' })).toMatchObject({ ok: true })
+    const page = await order(twice.number)
+    for (const why of ['order cancelled', 'payment received for an order already placed']) expect(page).toContain(`by Arjun Shah (${why}). Not yet paid.`)
   })
 })
 

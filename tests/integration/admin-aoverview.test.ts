@@ -4,13 +4,14 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { addStaffAction, changeStaffRoleAction, deactivateStaffAction, reactivateStaffAction, resetStaffPasswordAction } from '@/app/actions/admin/staff'
 import { hashPassword } from '@/lib/password'
+import { REFUND_DUE } from '@/lib/refunds'
 import { listActions } from '@/server/admin/audit'
 import { STAFF_SIGN_IN_FAILED, signInStaff } from '@/server/admin/auth'
 import { getCustomer, listCustomers } from '@/server/admin/customers'
 import { listOrders } from '@/server/admin/orders'
 import { overviewFigures, overviewWork } from '@/server/admin/overview'
 import { permissionForPath, type StaffRole } from '@/server/admin/permissions'
-import type { Actor } from '@/server/admin/refunds'
+import { listRefundsOwed, type Actor } from '@/server/admin/refunds'
 import { STAFF_COOKIE, authorizeStaff, requireStaff, staffForToken } from '@/server/admin/session'
 import { addStaff, changeStaffRole, deactivateStaff, getStaffMember, listStaff, reactivateStaff, resetStaffPassword } from '@/server/admin/staff'
 import { db } from '@/server/db/client'
@@ -18,6 +19,7 @@ import {
   newsletterSubscribers,
   notifyRequests,
   orders,
+  payments,
   products,
   rateLimitHits,
   refunds,
@@ -295,6 +297,19 @@ describe('the overview’s work waiting', () => {
     const few = await overviewWork(1)
     expect(few.toPack.rows).toHaveLength(1)
     expect(few.toPack.total).toBe(work.toPack.total)
+  })
+
+  it('finds money still to be refunded behind that refunded since, however much there is of it', async () => {
+    const priya = await actor('owner')
+    const order = await insertOrder({ placedAt: ist('2019-12-01T10:00:00'), total: 1_000_00 })
+    /** A payment that came after the order had been paid. */
+    const tooMany = (day: string) => {
+      const at = ist(`${day}T11:00:00`)
+      return { orderId: order.id, provider: 'razorpay', method: 'upi' as const, amount: 1_000_00, status: 'cancelled' as const, createdAt: at, events: [{ at: at.toISOString(), type: 'captured' }, { at: at.toISOString(), type: REFUND_DUE }] }
+    }
+    const [refunded, owed] = await db.insert(payments).values([tooMany('2019-12-01'), tooMany('2019-12-02')]).returning()
+    await db.insert(refunds).values({ orderId: order.id, paymentId: refunded!.id, amount: 1_000_00, method: 'original', reason: 'duplicate_payment', status: 'processed', staffId: priya.id })
+    expect((await listRefundsOwed(1)).map((r) => [r.orderNumber, r.paymentId, r.amount])).toEqual([[order.number, owed!.id, 1_000_00]])
   })
 })
 

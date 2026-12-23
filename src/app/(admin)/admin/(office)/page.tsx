@@ -11,6 +11,7 @@ import { variantTitle } from '@/lib/admin-products'
 import { formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { arrivalDate } from '@/lib/order-summary'
+import { whyRefundDue } from '@/lib/refunds'
 import { FIGURES_COUNT, excludedLine, nearestRupee, type Figures } from '@/lib/sales-figures'
 import { addWorkingDays, workingDaysLeft, type WorkingCalendar } from '@/lib/working-days'
 import { openingList } from '@/server/admin/before-opening'
@@ -410,7 +411,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
             meta={
               r.kind === 'pending'
                 ? `Refund recorded ${stamp(r.since)}, not yet paid.`
-                : `Payment received after the order was closed. Refund due since ${stamp(r.since)}.`
+                : `Payment received ${whyRefundDue(r.placed)}. Refund due since ${stamp(r.since)}.`
             }
             end={<span className="price">{formatINR(r.amount)}</span>}
           />

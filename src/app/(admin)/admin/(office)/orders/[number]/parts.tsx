@@ -6,7 +6,7 @@ import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { templateLabel, CHANNEL_LABELS, messageName, recipientLabel } from '@/lib/admin-messages'
-import { REFUND_REASONS, auditDetail, canCancelOrder, inSentence, nextOrderStep, refundReasonLabel } from '@/lib/admin-orders'
+import { auditDetail, canCancelOrder, inSentence, nextOrderStep, refundReasonLabel, refundReasonsFor } from '@/lib/admin-orders'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { shownCodeLine } from '@/lib/discounts'
 import { isInterState, orderSeller } from '@/lib/invoice'
@@ -16,7 +16,7 @@ import { billingShown, detailsSeen } from '@/lib/order-changes'
 import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, isInTransit, packedOn, timelineFor } from '@/lib/order-status'
 import { outForDeliveryOn } from '@/lib/parcels'
-import { refundRouteForStaff } from '@/lib/refunds'
+import { refundRouteForStaff, whyRefundDue } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { isReached } from '@/lib/updates'
 import type { CustomerNote } from '@/server/admin/customers'
@@ -343,6 +343,7 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
   const manager = can(role, 'refunds.issue')
   const pending = refunds.filter((r) => r.status === 'pending')
   const told = await refundTold(order)
+  const why = whyRefundDue(order.placedAt !== null)
   // One primary button per view: paying a refund leads only when the order has no next step.
   const payVariant = nextOrderStep(order.status) ? 'secondary' : 'primary'
   return (
@@ -413,21 +414,21 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
               {due && owed > 0 ? (
                 <div className={styles.dueNote}>
                   <p>
-                    This payment was received after the order was closed. <Amount value={owed} /> is due to the customer.
+                    This payment was received {why}. <Amount value={owed} /> is due to the customer.
                   </p>
                   {manager ? (
                     <RefundDialog
-                      title="Refund late payment"
+                      title="Refund this payment"
                       confirmLabel={`Refund ${formatINR(owed)}`}
                       trigger={{ label: `Refund ${formatINR(owed)}`, variant: 'secondary' }}
                       hidden={{ number: order.number, paymentId: payment.id }}
                       action={issueRefundAction}
                       amount={owed}
                       max={owed}
-                      maxNote="Received after the order was closed."
+                      maxNote={`Received ${why}.`}
                       paidBy={payment.method}
                       {...refundsBack(payment)}
-                      reasons={REFUND_REASONS.filter((r) => r.value === 'duplicate_payment' || r.value === 'cancelled' || r.value === 'other')}
+                      reasons={refundReasonsFor(order).filter((r) => r.value === 'duplicate_payment' || r.value === 'cancelled' || r.value === 'other')}
                     />
                   ) : (
                     <p className={styles.muted}>A manager or owner can refund it.</p>

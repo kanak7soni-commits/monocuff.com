@@ -20,6 +20,7 @@ import { collectedPhrase, orderSourceLabel, type CollectedAs } from './office-or
 import type { OrderStatus } from './order-status'
 import { paidBy, type PaymentMethod } from './order-summary'
 import { ATTEMPT_REASONS, type ParcelState } from './parcels'
+import { whyRefundDue } from './refunds'
 import { ONE_SIZE } from './sizes'
 import { OWN_DELIVERY, type Courier } from './courier'
 
@@ -88,10 +89,10 @@ export function refundReasonsFor(order: { status: string }) {
   return REFUND_REASONS.filter((r) => r.value !== 'cancelled' || order.status === 'cancelled')
 }
 
-/** Reasons the office records for itself: a return refunded, and a payment taken after its order had closed. */
+/** Reasons the office records for itself: a return refunded, items cancelled, and with an order cancelled, a payment it had been placed without. */
 const RECORDED_REASONS: Record<string, string> = {
   returned: 'Items returned',
-  refund_due: 'Payment received after the order was closed',
+  refund_due: `Payment received ${whyRefundDue(true)}`,
   items_cancelled: 'Items cancelled',
 }
 
