@@ -334,7 +334,7 @@ export const collectionProducts = pgTable(
       .references(() => products.id, { onDelete: 'cascade' }),
     sort: integer('sort').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.collectionId, t.productId] })],
+  (t) => [primaryKey({ columns: [t.collectionId, t.productId] }), index('collection_products_product_idx').on(t.productId)],
 )
 
 /**
@@ -371,37 +371,45 @@ export const productPrices = pgTable(
   ],
 )
 
-export const productColours = pgTable('product_colours', {
-  id: serial('id').primaryKey(),
-  productId: integer('product_id')
-    .notNull()
-    .references(() => products.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  hex: text('hex').notNull(),
-  /** The colour family the shop's colour filter lists it under ("Blue"); null lists its own name. */
-  family: text('family'),
-  /** Not offered in the shop: nowhere on it, and kept for orders and history. */
-  hidden: boolean('hidden').notNull().default(false),
-  sort: integer('sort').notNull().default(0),
-})
+export const productColours = pgTable(
+  'product_colours',
+  {
+    id: serial('id').primaryKey(),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    hex: text('hex').notNull(),
+    /** The colour family the shop's colour filter lists it under ("Blue"); null lists its own name. */
+    family: text('family'),
+    /** Not offered in the shop: nowhere on it, and kept for orders and history. */
+    hidden: boolean('hidden').notNull().default(false),
+    sort: integer('sort').notNull().default(0),
+  },
+  (t) => [index('product_colours_product_idx').on(t.productId)],
+)
 
-export const productImages = pgTable('product_images', {
-  id: serial('id').primaryKey(),
-  productId: integer('product_id')
-    .notNull()
-    .references(() => products.id, { onDelete: 'cascade' }),
-  colourId: integer('colour_id').references(() => productColours.id, { onDelete: 'set null' }),
-  role: imageRoleEnum('role').notNull(),
-  src: text('src').notNull(),
-  width: integer('width').notNull(),
-  height: integer('height').notNull(),
-  alt: text('alt').notNull(),
-  caption: text('caption'),
-  credit: text('credit'),
-  /** The point kept in view in a 4:5 frame, as a CSS position ("50% 20%"); null is the centre. */
-  position: text('position'),
-  sort: integer('sort').notNull().default(0),
-})
+export const productImages = pgTable(
+  'product_images',
+  {
+    id: serial('id').primaryKey(),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    colourId: integer('colour_id').references(() => productColours.id, { onDelete: 'set null' }),
+    role: imageRoleEnum('role').notNull(),
+    src: text('src').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    alt: text('alt').notNull(),
+    caption: text('caption'),
+    credit: text('credit'),
+    /** The point kept in view in a 4:5 frame, as a CSS position ("50% 20%"); null is the centre. */
+    position: text('position'),
+    sort: integer('sort').notNull().default(0),
+  },
+  (t) => [index('product_images_product_idx').on(t.productId), index('product_images_colour_idx').on(t.colourId)],
+)
 
 export const variants = pgTable(
   'variants',
@@ -422,7 +430,7 @@ export const variants = pgTable(
     sizeHidden: boolean('size_hidden').notNull().default(false),
     sort: integer('sort').notNull().default(0),
   },
-  (t) => [uniqueIndex('variants_product_colour_size').on(t.productId, t.colourId, t.size)],
+  (t) => [uniqueIndex('variants_product_colour_size').on(t.productId, t.colourId, t.size), index('variants_colour_idx').on(t.colourId)],
 )
 
 /* ───────────────────────── Customers and sessions ───────────────────────── */
@@ -499,26 +507,31 @@ export const otpChallenges = pgTable(
   (t) => [
     index('otp_mobile_idx').on(t.mobile, t.createdAt),
     index('otp_email_idx').on(t.email, t.createdAt),
+    index('otp_session_idx').on(t.sessionId),
     check('otp_one_address', sql`num_nonnulls(${t.mobile}, ${t.email}) = 1`),
   ],
 )
 
-export const addresses = pgTable('addresses', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  fullName: text('full_name').notNull(),
-  mobile: text('mobile').notNull(),
-  pin: text('pin').notNull(),
-  line1: text('line1').notNull(),
-  line2: text('line2').notNull(),
-  landmark: text('landmark'),
-  city: text('city').notNull(),
-  stateCode: text('state_code').notNull(),
-  isDefault: boolean('is_default').notNull().default(false),
-  createdAt: createdAt(),
-})
+export const addresses = pgTable(
+  'addresses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    fullName: text('full_name').notNull(),
+    mobile: text('mobile').notNull(),
+    pin: text('pin').notNull(),
+    line1: text('line1').notNull(),
+    line2: text('line2').notNull(),
+    landmark: text('landmark'),
+    city: text('city').notNull(),
+    stateCode: text('state_code').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index('addresses_user_idx').on(t.userId)],
+)
 
 /* ───────────────────────── Discounts ───────────────────────── */
 
@@ -608,7 +621,7 @@ export const cartLines = pgTable(
     quantity: integer('quantity').notNull(),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('cart_lines_cart_variant').on(t.cartId, t.variantId)],
+  (t) => [uniqueIndex('cart_lines_cart_variant').on(t.cartId, t.variantId), index('cart_lines_variant_idx').on(t.variantId)],
 )
 
 export const wishlistItems = pgTable(
@@ -629,6 +642,7 @@ export const wishlistItems = pgTable(
   (t) => [
     uniqueIndex('wishlist_user_product_colour').on(t.userId, t.productId, t.colourId),
     uniqueIndex('wishlist_session_product_colour').on(t.sessionId, t.productId, t.colourId),
+    index('wishlist_product_idx').on(t.productId),
   ],
 )
 
@@ -875,6 +889,8 @@ export const orderLines = pgTable(
   },
   (t) => [
     index('order_lines_order_idx').on(t.orderId),
+    index('order_lines_product_idx').on(t.productId),
+    index('order_lines_variant_idx').on(t.variantId),
     check('order_lines_discount_within_line', sql`${t.discount} >= 0 and ${t.discount} <= ${t.unitPrice} * ${t.quantity}`),
   ],
 )
@@ -1083,7 +1099,7 @@ export const returnLines = pgTable(
     /** The refund that paid for the item, kept when another item of the return is to be refunded after it: nothing more is due for this one. */
     refundId: uuid('refund_id').references((): AnyPgColumn => refunds.id, { onDelete: 'set null' }),
   },
-  (t) => [index('return_lines_return_idx').on(t.returnId)],
+  (t) => [index('return_lines_return_idx').on(t.returnId), index('return_lines_order_line_idx').on(t.orderLineId)],
 )
 
 /* ───────────────────────── Reviews ───────────────────────── */
@@ -1137,6 +1153,7 @@ export const reviews = pgTable(
     index('reviews_product_idx').on(t.productId, t.status, t.writtenAt),
     index('reviews_status_idx').on(t.status, t.writtenAt),
     index('reviews_order_line_idx').on(t.orderLineId),
+    index('reviews_user_idx').on(t.userId),
     check('reviews_rating', sql`${t.rating} between 1 and 5`),
     check('reviews_fit', sql`${t.fit} in ('small', 'true', 'large')`),
     check('reviews_rejected_with_reason', sql`(${t.status} = 'rejected') = (${t.rejection} is not null)`),
@@ -1493,6 +1510,7 @@ export const complaints = pgTable(
   },
   (t) => [
     index('complaints_received_idx').on(t.receivedAt),
+    index('complaints_order_idx').on(t.orderId),
     check('complaints_contact', sql`${t.mobile} is not null or ${t.email} is not null`),
     check('complaints_answered', sql`(${t.answeredAt} is null) = (${t.answer} is null)`),
   ],
@@ -1611,6 +1629,7 @@ export const creditNotes = pgTable(
   },
   (t) => [
     index('credit_notes_order_idx').on(t.orderId),
+    index('credit_notes_return_idx').on(t.returnId),
     index('credit_notes_issued_idx').on(t.issuedAt),
     // One credit note for each refund.
     uniqueIndex('credit_notes_refund_unique').on(t.refundId),

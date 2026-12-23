@@ -257,3 +257,17 @@ describe('a double click on Request return', () => {
     expect(made!.n).toBe(1)
   })
 })
+
+describe('a shop with a large catalogue and years of orders', () => {
+  it('has an index for every reference between its tables, so that no page or deletion reads a whole table to follow one', async () => {
+    const rows = await db.execute<{ reference: string }>(sql`
+      select c.conrelid::regclass || '.' || a.attname as reference
+      from pg_constraint c
+      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+      where c.contype = 'f' and c.connamespace = 'public'::regnamespace and c.confrelid <> 'staff'::regclass
+        and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])
+      order by 1`)
+    // Tables of a few rows, and references followed from the other side alone. People of the office are never deleted.
+    expect(rows.map((row) => row.reference)).toEqual(['discounts.collection_id', 'order_notes.return_id', 'products.fabric_id', 'return_lines.refund_id', 'wishlist_items.colour_id'])
+  })
+})
