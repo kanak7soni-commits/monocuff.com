@@ -101,6 +101,16 @@ describe('uploading prices and stock', () => {
     expect(await stockOf(a!.id)).toBe(50)
   })
 
+  it('answers the requests waiting for a size it leaves in stock, though with fewer than before', async () => {
+    const [a, b] = await sizes()
+    expect(a!.stock).toBeGreaterThan(1)
+    await db.insert(notifyRequests).values([a!, b!].map(({ id }) => ({ variantId: id, contact: `lowered.${id}@example.in` })))
+    const text = `SKU,Stock\n${a!.sku},${a!.stock - 1}\n${b!.sku},0`
+    expect(await apply(text, planOf(await check(text)).key)).toMatchObject({ step: 'done' })
+    const answered = async (id: number) => (await db.select().from(notifyRequests).where(eq(notifyRequests.contact, `lowered.${id}@example.in`)))[0]!.notifiedAt !== null
+    expect([await answered(a!.id), await answered(b!.id)]).toEqual([true, false])
+  })
+
   it('refuses a price that a sale to come would be above, and anyone who may not change prices', async () => {
     const [a] = await sizes()
     const { id } = await oxford()

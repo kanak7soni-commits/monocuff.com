@@ -318,8 +318,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   from which the pieces sold and still to
   be packed are taken off; refused when the stock, or what is still to be packed, moved since the form
   was opened; any adjustment that leaves the size in
-  stock answers its waiting Notify me requests), `adjustProductStock` (one reason and note for every
-  size of a product, all or nothing) and `listMovements` (every change, filtered). **`notifyBackInStock(tx, variantIds)`**
+  stock answers its waiting Notify me requests), `adjustProductStock` (the same for every size of a
+  product, with one reason and note, all or nothing) and `listMovements` (every change, filtered). **`notifyBackInStock(tx, variantIds)`**
   (src/server/back-in-stock.ts, re-exported by stock.ts) sends the back-in-stock message
   (`sendBackInStock` in src/server/messages.ts) once per customer and size to the waiting Notify me
   requests of those sizes that are in stock now and in the shop, and marks them notified, in the
