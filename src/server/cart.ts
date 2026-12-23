@@ -9,7 +9,7 @@ import { itemReturns } from '@/lib/return-terms'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { productHref } from '@/lib/product-address'
-import { nameInColour } from '@/lib/product-display'
+import { bagStockNote, nameInColour, onlyLeft, sizeSoldOut } from '@/lib/product-display'
 import { leadPhotographs } from '@/lib/product-page'
 import type { ShopScope } from '@/lib/sides'
 import { isProductShown } from '@/lib/site/shown'
@@ -223,7 +223,8 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
 
 const asShown = ({ totals, discount, code, codes, nextOffer }: BagFigures): CartFigures => ({ totals, discount, code, codes, nextOffer })
 
-export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
+/** A refusal brings the bag as well when what is left of a size is no longer what the page shows. */
+export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string; cart?: CartView }
 
 export async function addToBag(variantId: number, quantity = 1): Promise<BagResult> {
   const rules = await getShopRules()
@@ -238,7 +239,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .where(and(eq(variants.id, variantId), variantOffered, sellableWhere(scope)))
     .limit(1)
   if (!variant) return { ok: false, message: NO_LONGER_AVAILABLE }
-  if (variant.stock < 1) return { ok: false, message: variant.size === 'One size' ? 'This item is sold out.' : `Size ${variant.size} is sold out.` }
+  if (variant.stock < 1) return { ok: false, message: sizeSoldOut(variant.size) }
 
   const viewer = await requireViewer()
   const cart = await findOrCreateCart(viewer)
@@ -253,7 +254,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     message:
       allowed === rules.maxPerItem
         ? perItemLimit(rules)
-        : `Only ${variant.stock} left${variant.size === 'One size' ? '' : ` in ${variant.size}`}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
+        : `${onlyLeft(variant.stock, variant.size)}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
   })
   if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)
   if (rules.maxItems !== null && (await itemsIn(cart.id, scope)) + quantity > rules.maxItems) return { ok: false, message: itemsLimit(rules.maxItems) }
@@ -295,7 +296,7 @@ async function ownedLine(lineId: number) {
   const cart = await findCart(viewer)
   if (!cart) return null
   const [line] = await db
-    .select({ line: cartLines, stock: variants.stock, status: products.status, side: products.side, categoryHidden: categories.hidden, offered: sql<boolean>`${variantOffered}` })
+    .select({ line: cartLines, size: variants.size, stock: variants.stock, status: products.status, side: products.side, categoryHidden: categories.hidden, offered: sql<boolean>`${variantOffered}` })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
@@ -305,7 +306,7 @@ async function ownedLine(lineId: number) {
   if (!line) return null
   const scope = await getShopScope()
   // A line among `unavailable` offers Remove only.
-  return { viewer, cart, line: line.line, stock: line.stock, sellable: line.offered && isProductShown(line, scope) }
+  return { viewer, cart, line: line.line, size: line.size, stock: line.stock, sellable: line.offered && isProductShown(line, scope) }
 }
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {
@@ -325,7 +326,10 @@ export async function setLineQuantity(lineId: number, quantity: number): Promise
     if (more > 0) {
       const stock = quantity > owned.stock ? owned.stock + ((await heldByUnpaidOrders(owned.viewer)).get(owned.line.variantId) ?? 0) : owned.stock
       if (quantity > Math.min(rules.maxPerItem, stock)) {
-        return { ok: false, message: stock < rules.maxPerItem ? `Only ${stock} left in this size.` : perItemLimit(rules) }
+        if (stock >= rules.maxPerItem) return { ok: false, message: perItemLimit(rules) }
+        // Bought by others since the page was drawn: the answer is the line's own note where it has one now.
+        const note = bagStockNote({ size: owned.size, stock, quantity: owned.line.quantity })
+        return { ok: false, message: note ?? `${onlyLeft(stock, owned.size)}.`, cart: await loadCart(owned.cart, owned.viewer, rules) }
       }
     }
     if (more > 0 && rules.maxItems !== null && (await itemsIn(owned.cart.id, await getShopScope())) + more > rules.maxItems) {

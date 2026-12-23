@@ -323,6 +323,23 @@ test.describe('bag', () => {
       await expect(items.getByRole('listitem')).toHaveCount(2)
     }
   })
+
+  test('a size bought by others while the bag is open is shown as sold out, without a reload', async ({ page }) => {
+    await sessionWithBag(page)
+    await page.goto('/bag', { waitUntil: 'networkidle' })
+    const [sky] = await db<{ id: number; stock: number }[]>`
+      select v.id, v.stock from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id
+      where p.slug = 'the-oxford-shirt' and c.name = 'Sky' and v.size = 'S'`
+    await db`update variants set stock = 0 where id = ${sky!.id}`
+    try {
+      const more = page.getByRole('button', { name: 'Increase quantity of the Oxford Shirt' })
+      await more.click()
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText('Size S is sold out. Please remove this item to continue.')
+      await expect(more).toHaveAttribute('aria-disabled', 'true')
+    } finally {
+      await db`update variants set stock = ${sky!.stock} where id = ${sky!.id}`
+    }
+  })
 })
 
 test.describe('without JavaScript', () => {

@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { startingSettings } from '@/lib/site/starting-settings'
 import {
+  bagStockNote,
   cardImageSizes,
   cardLabel,
   cashOnDeliveryPhrase,
@@ -83,6 +84,14 @@ describe('stock in words', () => {
     expect(sizeStockNote(3, STARTING_LOW_STOCK)).toBeNull()
   })
 
+  it('says in the bag what to do about a line with too few left', () => {
+    expect(bagStockNote({ size: 'M', stock: 0, quantity: 1 })).toBe('Size M is sold out. Please remove this item to continue.')
+    expect(bagStockNote({ size: 'M', stock: 2, quantity: 3 })).toBe('Only 2 left in M. Please reduce the quantity.')
+    expect(bagStockNote({ size: 'M', stock: 3, quantity: 3 })).toBeNull()
+    expect(bagStockNote({ size: 'One size', stock: 0, quantity: 1 })).toBe('This item is sold out. Please remove this item to continue.')
+    expect(bagStockNote({ size: 'One size', stock: 2, quantity: 3 })).toBe('Only 2 left. Please reduce the quantity.')
+  })
+
   it('adds up each size across colours', () => {
     expect(
       stockBySize([
@@ -114,7 +123,9 @@ describe('stock in words', () => {
     expect(stockLine([{ size: 'XS', stock: 1 }, { size: 'S', stock: 1 }, { size: 'M', stock: 1 }], STARTING_LOW_STOCK)).toBe(
       'Only 3 left, in XS, S and M',
     )
-    expect(stockLine([{ size: 'One size', stock: 2 }], STARTING_LOW_STOCK, { oneSize: true })).toBe('Only 2 left')
+    // An item in one size has none to name, wherever its card is.
+    expect(stockLine([{ size: 'One size', stock: 2 }], STARTING_LOW_STOCK)).toBe('Only 2 left')
+    expect(stockLine([{ size: 'One size', stock: 2 }], STARTING_LOW_STOCK, { size: 'One size' })).toBe('Only 2 left')
     expect(stockLine([{ size: 'S', stock: 0 }, { size: 'M', stock: 0 }], STARTING_LOW_STOCK)).toBe('Sold out')
     expect(stockLine([], STARTING_LOW_STOCK)).toBeNull()
   })

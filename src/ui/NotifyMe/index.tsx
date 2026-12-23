@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { notifyMeAction } from '@/app/actions/subscriptions'
+import { sizeSoldOut } from '@/lib/product-display'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -28,7 +29,7 @@ export interface NotifyMeProps {
 export function NotifyMe({ variantId, size, autoFocus = false, className }: NotifyMeProps) {
   const id = useId()
   const item = size === 'One size' ? 'this item' : `size ${size}`
-  const soldOut = size === 'One size' ? 'This item is sold out.' : `Size ${size} is sold out.`
+  const soldOut = sizeSoldOut(size)
   const inputRef = useRef<HTMLInputElement>(null)
   const doneRef = useRef<HTMLParagraphElement>(null)
   const [contact, setContact] = useState('')
