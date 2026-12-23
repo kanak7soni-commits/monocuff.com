@@ -31,9 +31,44 @@ export interface NewOrderChoices {
   /** Sold at a stall and handed over there: no delivery, so no fee. */
   handedOver: boolean
   waiveFees: boolean
-  payment: 'cod' | OfficePayment
+  /** Null while nothing is chosen: the way that was cannot be used for this order any more. */
+  payment: 'cod' | OfficePayment | null
   /** Taken off the goods by staff, in place of any offer running; null when none is. */
   amountOff: Paise | null
+}
+
+/** Who an order is for, as the form holds it: the fields that a customer found by their mobile number fills in. */
+export interface CustomerFields {
+  email: string
+  address: { fullName: string; pin: string; line1: string; line2: string; landmark: string; city: string; stateCode: string }
+}
+
+/**
+ * Those fields once the mobile number is another one. What the customer found `before` brought goes with
+ * them, wherever nobody has typed over it: the next customer is never sent somebody else's messages, or a
+ * parcel with somebody else's landmark. What the customer `found` now has is filled in where nothing was
+ * typed, their address as a whole or not at all.
+ */
+export function customerFields(typed: CustomerFields, before: CustomerFields | null, found: CustomerFields | null): CustomerFields {
+  const own = (value: string, brought: string | undefined) => (value === brought ? '' : value)
+  const { address: a } = typed
+  const b = before?.address
+  // The city and state belong to the PIN code: one typed since keeps them, though they may be the same as before.
+  const pin = own(a.pin, b?.pin)
+  const address = {
+    fullName: own(a.fullName, b?.fullName),
+    pin,
+    line1: own(a.line1, b?.line1),
+    line2: own(a.line2, b?.line2),
+    landmark: own(a.landmark, b?.landmark),
+    city: pin ? a.city : own(a.city, b?.city),
+    stateCode: pin ? a.stateCode : own(a.stateCode, b?.stateCode),
+  }
+  const email = own(typed.email, before?.email)
+  if (!found) return { email, address }
+  const { fullName, ...where } = address
+  const blank = Object.values(where).every((value) => !value.trim())
+  return { email: email.trim() ? email : found.email, address: { ...(blank ? found.address : address), fullName: fullName.trim() ? fullName : found.address.fullName } }
 }
 
 export interface NewOrderFigures {

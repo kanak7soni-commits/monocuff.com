@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { addressInline, nameAndCity } from '@/lib/address'
 import type { Discount } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
-import { newOrderFigures, pastLimits, type NewOrderChoices, type NewOrderLine } from '@/lib/new-order'
+import { customerFields, newOrderFigures, pastLimits, type CustomerFields, type NewOrderChoices, type NewOrderLine } from '@/lib/new-order'
 import { cashToCollect, collectedPhrase, handedOverAtStall, paidOnDelivery, returnsFromAccount, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { deliveryHeadline, statusSentence, timelineFor } from '@/lib/order-status'
@@ -91,6 +91,42 @@ describe('an order taken in the office', () => {
     expect(pastLimits(newOrderFigures(lines, choices(), shop()), lines, choices(), single)).toContain('Customers can order up to 1 item at a time.')
     const free = choices({ source: 'replacement', payment: 'cash' })
     expect(pastLimits(newOrderFigures(lines, free, shop()), lines, free, rules)).toEqual([])
+  })
+})
+
+describe('the customer of an order taken in the office, as the number is typed', () => {
+  const customer = (email: string, address: Partial<CustomerFields['address']> = {}): CustomerFields => ({ email, address: { fullName: '', pin: '', line1: '', line2: '', landmark: '', city: '', stateCode: '', ...address } })
+  const nobody = customer('')
+  const ananya = customer('ananya.rao@example.in', { fullName: 'Ananya Rao', pin: '400050', line1: 'Flat 12B', line2: 'Carter Road', landmark: 'Opposite the club', city: 'Mumbai', stateCode: '27' })
+  const vikram = customer('vikram@example.in', { fullName: 'Vikram Shah', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', city: 'Bengaluru', stateCode: '29' })
+
+  it('is filled in from the one the number belongs to', () => {
+    expect(customerFields(nobody, null, ananya)).toEqual(ananya)
+    // One known by name only.
+    expect(customerFields(nobody, null, customer('', { fullName: 'Ananya Rao' }))).toEqual(customer('', { fullName: 'Ananya Rao' }))
+  })
+
+  it('leaves nothing of the first customer once the number is corrected, whether the next is new or known', () => {
+    expect(customerFields(ananya, ananya, null)).toEqual(nobody)
+    expect(customerFields(ananya, ananya, vikram)).toEqual(vikram)
+    // Known without an email address or a landmark: the first customer’s do not stay in their place.
+    const plain = customer('', { ...vikram.address })
+    expect(customerFields(ananya, ananya, plain)).toEqual(plain)
+  })
+
+  it('keeps what staff typed themselves, before the customer was found and over what was filled in', () => {
+    const typed = customer('orders@example.in', { fullName: 'Rohan Mehta', pin: '110001', line1: '4 Janpath', city: 'New Delhi', stateCode: '07' })
+    expect(customerFields(typed, null, ananya)).toEqual(typed)
+    expect(customerFields(customer('', { fullName: 'Rohan' }), null, ananya)).toEqual({ ...ananya, address: { ...ananya.address, fullName: 'Rohan' } })
+    // An address is one customer’s as a whole: never half typed and half somebody else’s.
+    const corrected = { ...ananya, address: { ...ananya.address, line1: 'Flat 4A' } }
+    expect(customerFields(corrected, ananya, null)).toEqual(customer('', { line1: 'Flat 4A' }))
+    expect(customerFields(corrected, ananya, vikram)).toEqual(customer('vikram@example.in', { fullName: 'Vikram Shah', line1: 'Flat 4A' }))
+  })
+
+  it('keeps the city and state of a PIN code typed since, though they are the same as before', () => {
+    const near = { ...ananya, address: { ...ananya.address, pin: '400001' } }
+    expect(customerFields(near, ananya, null)).toEqual(customer('', { pin: '400001', city: 'Mumbai', stateCode: '27' }))
   })
 })
 

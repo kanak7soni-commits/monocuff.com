@@ -8,7 +8,7 @@ import type { PinCheckResult } from '@/app/actions/checkout'
 import { countLabel } from '@/lib/admin-format'
 import type { Discount } from '@/lib/discounts'
 import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
-import { newOrderFigures, pastLimits, type NewOrderChoices, type OfficeSource } from '@/lib/new-order'
+import { customerFields, newOrderFigures, pastLimits, type CustomerFields, type NewOrderChoices, type OfficeSource } from '@/lib/new-order'
 import { needsReference, OFFICE_PAYMENTS, ORDER_SOURCES } from '@/lib/office-orders'
 import { parseRupees } from '@/lib/refunds'
 import type { ShopRules } from '@/lib/shop-rules'
@@ -63,8 +63,11 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
   const [source, setSource] = useState<OfficeSource>(first || refused ? 'replacement' : 'phone')
   const [lines, setLines] = useState<Line[]>(first?.lines ?? [])
   const [mobile, setMobile] = useState(first?.customer.mobile ?? '')
-  const [email, setEmail] = useState(first?.customer.email ?? '')
-  const [address, setAddress] = useState<AddressValue>(first ? addressOf(first.customer.address) : EMPTY_ADDRESS)
+  const [{ email, address }, setCustomer] = useState<CustomerFields>({ email: first?.customer.email ?? '', address: first ? addressOf(first.customer.address) : EMPTY_ADDRESS })
+  // The same, read once a customer is found: staff go on typing meanwhile.
+  const latest = useRef<CustomerFields>({ email, address })
+  // What the customer found by the number last brought.
+  const brought = useRef<CustomerFields | null>(null)
   const [place, setPlace] = useState<PinCheckResult | null>(startingPlace)
   // A customer found brings an address of their own: the fields start again with what is known of its PIN code.
   const [filled, setFilled] = useState(0)
@@ -83,7 +86,8 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
   const free = source === 'replacement'
   const handedOver = source === 'stall' && atStall
   const cod = rules.payMethods.includes('cod') && !handedOver && !noCash
-  const paidBy = payment === 'cod' && !cod ? 'cash' : payment
+  // Without cash on delivery, a sale handed over starts as paid in cash. For any other order nothing is chosen in its place: a parcel must not go out as paid for that nobody has paid.
+  const paidBy = payment === 'cod' && !cod ? (handedOver ? 'cash' : null) : payment
   const express = place?.express
   const choices: NewOrderChoices = { source, delivery: express && delivery === 'express' ? 'express' : 'standard', handedOver, waiveFees, payment: paidBy, amountOff: amountOff.trim() ? (parseRupees(amountOff) ?? 0) : null }
   const priced = lines.map(({ item, quantity }) => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, productId: item.productId, categoryId: item.categoryId, onSale: item.onSale }))
@@ -128,11 +132,32 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
     )
   }
 
-  /** Fills in what is known of a customer once their number is complete, over blank fields and a customer found before. */
+  function put(next: CustomerFields) {
+    latest.current = next
+    setCustomer(next)
+  }
+  const setAddress = (patch: Partial<AddressValue>) => put({ ...latest.current, address: { ...latest.current.address, ...patch } })
+
+  /** Takes out what the customer found before brought, and fills in what this one has (`customerFields`). */
+  function take(customer: CustomerFields | null, known: PinCheckResult | null = null) {
+    const was = latest.current
+    const next = customerFields(was, brought.current, customer)
+    brought.current = customer
+    put(next)
+    if (next.address.pin !== was.address.pin) {
+      setPlace(next.address.pin ? known : null)
+      setFilled((n) => n + 1)
+    }
+    const changed = (Object.keys(EMPTY_ADDRESS) as (keyof AddressValue)[]).filter((field) => next.address[field] !== was.address[field])
+    fieldsFilled(linesField.current?.form, next.email === was.email ? changed : ['email', ...changed])
+  }
+
+  /** Fills in what is known of a customer once their number is complete. */
   async function typedMobile(value: string) {
     setMobile(value)
     setFound(null)
     setNoCash(false)
+    if (brought.current) take(null)
     const digits = value.replace(/\D/g, '')
     const request = ++looking.current
     if (free || digits.length < 10 || (digits.length > 10 && !/^(0|91)/.test(digits))) return
@@ -150,13 +175,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
         .filter(Boolean)
         .join(' '),
     )
-    if (customer.email) setEmail(customer.email)
-    if (customer.address) {
-      fieldsFilled(linesField.current?.form, Object.keys(EMPTY_ADDRESS))
-      setAddress(addressOf({ ...customer.address, fullName: customer.name }))
-      setPlace(answer.place)
-      setFilled((n) => n + 1)
-    } else if (customer.name) setAddress((a) => ({ ...a, fullName: a.fullName || customer.name }))
+    take({ email: customer.email, address: addressOf({ ...customer.address, fullName: customer.name }) }, answer.place)
   }
 
   if (free && !first) return <ReplacementFor source={source} onSource={setSource} refused={refused} />
@@ -213,11 +232,11 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
               {(p) => <TextInput {...p} name="mobile" type="tel" inputMode="tel" autoComplete="off" value={mobile} onChange={(e) => void typedMobile(e.target.value)} />}
             </Field>
             <Field id="new-order-email" label="Email address" optional error={form.errors.email} hint={`${free ? (toMobile ? 'For the confirmation.' : 'For the confirmation and delivery updates.') : toMobile ? 'For the confirmation and the GST invoice.' : 'For the confirmation, the GST invoice and delivery updates.'}${toMobile || whatsapp ? '' : ' Without it, no message can be sent to the customer.'}`}>
-              {(p) => <TextInput {...p} name="email" type="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}
+              {(p) => <TextInput {...p} name="email" type="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => put({ ...latest.current, email: e.target.value })} />}
             </Field>
             {handedOver ? (
               <Field id="new-order-name" label="Full name" error={form.errors.fullName}>
-                {(p) => <TextInput {...p} name="fullName" autoComplete="off" maxLength={80} value={address.fullName} onChange={(e) => setAddress({ ...address, fullName: e.target.value })} />}
+                {(p) => <TextInput {...p} name="fullName" autoComplete="off" maxLength={80} value={address.fullName} onChange={(e) => setAddress({ fullName: e.target.value })} />}
               </Field>
             ) : null}
           </div>
@@ -227,7 +246,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
         {handedOver ? null : (
           <AdminSection title="Delivery">
             <div className={styles.fields}>
-              <OfficeAddress key={filled} idPrefix="new-order" value={address} onChange={(patch) => setAddress((a) => ({ ...a, ...patch }))} errors={form.errors} place={place} onPlace={setPlace} />
+              <OfficeAddress key={filled} idPrefix="new-order" value={address} onChange={setAddress} errors={form.errors} place={place} onPlace={setPlace} />
             </div>
             {place && !place.notServed ? (
               <RadioCardGroup legend="Delivery method" error={form.errors.deliveryMethod} className={styles.choice}>

@@ -462,6 +462,57 @@ test.describe('more that staff do with orders', () => {
     await arjun.context().close()
   })
 
+  test('a corrected mobile number takes the other customer’s details with it, and an order without cash on delivery is never marked paid by itself', async ({ browser, viewport }) => {
+    // Nisha has ordered as a guest, and is not offered cash on delivery any more.
+    const digits = String(Date.now()).slice(-5)
+    const nisha = { typed: `98107 ${digits}`, e164: `+9198107${digits}`, email: `nisha.${digits}@example.in` }
+    const before = await makeOrder()
+    await db`update orders set user_id = null, mobile = ${nisha.e164}, email = ${nisha.email}, shipping_address = shipping_address || ${db.json({ fullName: 'Nisha Verma', mobile: nisha.e164, landmark: 'Opposite the post office' })} where id = ${before.id}`
+    await db`insert into cod_blocks (contact) values (${nisha.e164}), (${nisha.email})`
+
+    const arjun = await office(browser, 'manager', viewport)
+    await open(arjun, '/admin/orders/new')
+    const form = main(arjun)
+    await form.getByRole('button', { name: 'Add item' }).click()
+    const items = arjun.getByRole('dialog', { name: 'Add items' })
+    await items.getByLabel('Search items').fill('Poplin Shirt Grey')
+    await items.getByRole('list', { name: 'Sizes of the Poplin Shirt, Grey' }).getByRole('button', { name: /^(M|L|XL)\b.*in stock$/ }).first().click()
+    await items.getByRole('button', { name: 'Continue with 1 item' }).click()
+
+    const payment = form.getByRole('group', { name: 'How the order is paid' })
+    await expect(payment.getByRole('radio', { name: 'Cash on delivery' })).toBeChecked()
+    await form.getByLabel('Mobile number').fill(nisha.typed)
+    await expect(form.getByText('Cash on delivery has been stopped for this customer.', { exact: false })).toBeVisible()
+    await expect(form.getByLabel('Email address')).toHaveValue(nisha.email)
+    await expect(form.getByLabel('Full name')).toHaveValue('Nisha Verma')
+    await expect(form.getByLabel('Landmark')).toHaveValue('Opposite the post office')
+    await expect(form.getByLabel('PIN code')).toHaveValue('400050')
+
+    // Nothing is chosen in place of cash on delivery: whoever takes the order says how it was paid.
+    await expect(payment.getByRole('radio', { name: 'Cash on delivery' })).toHaveCount(0)
+    await expect(payment.getByRole('radio', { checked: true })).toHaveCount(0)
+    await form.getByRole('button', { name: 'Place order' }).click()
+    await expect(payment.getByText('Choose how the order is paid.')).toBeVisible()
+    await expect(arjun).toHaveURL(/\/admin\/orders\/new$/)
+
+    // The number was somebody else’s: nothing of Nisha’s stays on the order, and what is typed since does.
+    await form.getByLabel('Mobile number').fill(`98118 ${digits}`)
+    await expect(form.getByText('New customer.')).toBeVisible()
+    for (const label of ['Email address', 'Full name', 'PIN code', 'Flat, house no., building', 'Street, area, locality', 'Landmark']) await expect(form.getByLabel(label), label).toHaveValue('')
+    await expect(payment.getByRole('radio', { name: 'Cash on delivery' })).toBeChecked()
+    await form.getByLabel('Full name').fill('Rohan Mehta')
+    await form.getByLabel('PIN code').fill('560001')
+    await expect(form.getByRole('radio', { name: 'Standard delivery' })).toBeChecked()
+    await form.getByLabel('Flat, house no., building').fill('22 Lavelle Road')
+    await form.getByLabel('Street, area, locality').fill('Ashok Nagar')
+    await form.getByRole('button', { name: 'Place order' }).click()
+    await expect(arjun).toHaveURL(/\/admin\/orders\/SF-\d+$/)
+    const number = arjun.url().split('/').pop()!
+    const [placed] = await db<{ email: string; payment_status: string; landmark: string | null }[]>`select email, payment_status, shipping_address->>'landmark' as landmark from orders where number = ${number}`
+    expect(placed).toEqual({ email: '', payment_status: 'cash_on_delivery', landmark: null })
+    await arjun.context().close()
+  })
+
   test('details opened before someone else corrected them are not written over theirs, and the latest is one press away', async ({ browser, viewport }) => {
     const order = await makeOrder()
     const priya = await office(browser, 'owner', viewport)
