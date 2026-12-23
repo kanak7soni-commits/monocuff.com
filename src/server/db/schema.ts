@@ -487,6 +487,8 @@ export const otpChallenges = pgTable(
     /** Where the code went: a mobile number (E.164) or an email address (lower case). */
     mobile: text('mobile'),
     email: text('email'),
+    /** The browser that asked for the code, the only one that can use it: nobody else's requests or guesses count against its owner. Null for one asked for before it was kept. */
+    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
     codeHash: text('code_hash').notNull(),
     attempts: integer('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -617,13 +619,15 @@ export const wishlistItems = pgTable(
     productId: integer('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
+    /** Always given when it is saved; null once the colour has been deleted, which reads as the product's first. */
     colourId: integer('colour_id').references(() => productColours.id, { onDelete: 'set null' }),
     size: text('size'),
     createdAt: createdAt(),
   },
+  // Each colour of a product is saved on its own.
   (t) => [
-    uniqueIndex('wishlist_user_product').on(t.userId, t.productId),
-    uniqueIndex('wishlist_session_product').on(t.sessionId, t.productId),
+    uniqueIndex('wishlist_user_product_colour').on(t.userId, t.productId, t.colourId),
+    uniqueIndex('wishlist_session_product_colour').on(t.sessionId, t.productId, t.colourId),
   ],
 )
 

@@ -170,7 +170,7 @@ test.describe('search', () => {
     await dialog.getByRole('link', { name: /^See all/ }).click()
     await expect(page).toHaveURL(/\/search\?q=linen$/)
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('article').getByRole('heading', { name: 'The Linen Shirt' })).toBeVisible()
+    await expect(page.getByRole('article').filter({ hasText: 'The Linen Shirt' })).toBeVisible()
 
     // The Oxford Shirt in pink, then in sky, from its own page.
     await searchFor('pink oxford shirt')
