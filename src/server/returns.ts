@@ -15,7 +15,7 @@ import { EXCHANGE_ONLY_SENTENCE, itemChoices, itemReturnsSentence, returnFeeFor,
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
 import { db, type Tx } from './db/client'
-import { orderLines, orders, payments, refunds, returnLines, returns, variants } from './db/schema'
+import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from './db/schema'
 import { recordAction } from './admin/audit'
 import { sendReturnScheduled } from './messages'
 import { noticeReturnBooked } from './office-notices'
@@ -215,6 +215,8 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   const input = parsed.data
   const info = await getReturnable(input.orderNumber, now)
   if (!info) return { ok: false, message: 'We could not find this order. Please reload the page and try again.' }
+  const { closesOn } = info
+  if (!closesOn) return { ok: false, message: `Order ${input.orderNumber} has not been delivered, so a return cannot be requested.` }
   if (!info.open) return { ok: false, message: `The ${info.terms.days}-day return window for this order has closed. If an item has a manufacturing defect, please contact customer care.` }
   const pickupDate = info.terms.by === 'pickup' ? (input.pickupDate ?? '') : null
   if (pickupDate !== null && !info.pickupDates.includes(pickupDate)) return { ok: false, message: 'This pickup date is no longer available. Please reload the page and choose another date.' }
@@ -235,8 +237,8 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
 
   // Asked for only when the refund cannot go back the way the customer paid.
   const refundAccount = info.needsAccount && input.refundAccount && chosen.some((l) => !l.exchangeSize) ? payeeOf(input.refundAccount) : null
-  const ret = await db.transaction((tx) =>
-    insertReturn(tx, info.order, chosen, {
+  const booked = await db.transaction((tx) =>
+    insertReturn(tx, { ...info.order, closesOn }, chosen, {
       refundAccount,
       pickupDate,
       pickupAddress: info.order.shippingAddress,
@@ -244,7 +246,8 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
       exchangeAt: info.exchangeAt,
     }),
   )
-  if (!ret) return { ok: false, message: GONE }
+  if (!booked.ok) return booked
+  const { ret } = booked
   const pickup = pickupDate && formatWeekdayDate(new Date(`${pickupDate}T12:00:00+05:30`))
   await sendReturnScheduled({
     mobile: info.order.mobile,
@@ -362,24 +365,31 @@ export interface ReturnBooking {
   lateReason?: string | null
 }
 
-/** Books a return inside the caller's transaction, or null when an item was returned meanwhile. */
+/**
+ * Books a return inside the caller's transaction, or says why it cannot be booked after all: what the caller read of
+ * the order (`closesOn`, `returnsCloseOn`) is no longer so. Nothing is written then.
+ */
 export async function insertReturn(
   tx: Tx,
-  order: { id: string; returnFee: number; lines: readonly (typeof orderLines.$inferSelect)[] },
+  order: { id: string; returnFee: number; closesOn: Date; lines: readonly (typeof orderLines.$inferSelect)[] },
   items: readonly ReturnItem[],
   booking: ReturnBooking,
-): Promise<typeof returns.$inferSelect | null> {
-  // One return request for an order at a time. A second sent at the same moment (a double click,
+): Promise<{ ok: true; ret: typeof returns.$inferSelect } | { ok: false; message: string }> {
+  // One step on an order at a time. A second request sent at the same moment (a double click,
   // another tab) waits here, then finds the items already in this one and is refused, so the
-  // same piece is never booked for collection twice.
-  const [locked] = await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, order.id)).for('update')
+  // same piece is never booked for collection twice; and so does one sent as staff undo Delivered.
+  const [locked] = await tx.select().from(orders).where(eq(orders.id, order.id)).for('update')
+  const [shipment] = await tx.select({ events: shipments.events }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
+  if (returnsCloseOn({ ...locked!, shipment: shipment ?? null })?.getTime() !== order.closesOn.getTime()) {
+    return { ok: false, message: 'The delivery of this order has just been changed. Please reload the page and try again.' }
+  }
   const taken = await takenBack(order.id, tx)
   // What was paid for each item sent back, after the order's discount: refunded unless it is exchanged.
   const paid = new Map<number, number>()
   for (const item of items) {
     const bought = order.lines.find((l) => l.id === item.orderLineId)
     const before = inReturns(taken, item.orderLineId)
-    if (!bought || item.quantity > bought.quantity - before.quantity) return null
+    if (!bought || item.quantity > bought.quantity - before.quantity) return { ok: false, message: GONE }
     paid.set(item.orderLineId, refundFor(bought, item.quantity, before))
   }
   const refunded = items.filter((l) => !l.exchangeSize).reduce((t, l) => t + paid.get(l.orderLineId)!, 0)
@@ -423,7 +433,7 @@ export async function insertReturn(
     })),
   )
   await noticeReturnBooked(tx, { number: returnNumber, orderNumber: locked!.number, quantity: items.reduce((n, l) => n + l.quantity, 0) })
-  return ret!
+  return { ok: true, ret: ret! }
 }
 
 /** A size of the same item in the same colour, and how many are in stock now: what an exchange can send. The size bought itself only when the fault is ours. */

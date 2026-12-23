@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process'
 import { and, eq, gt, isNotNull, sql } from 'drizzle-orm'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar } from './setup'
 import { migrationNamed, statementsOf } from './migrations'
 import { actor, auditOf, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
@@ -17,6 +17,7 @@ import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { eraseByStaff } from '@/server/admin/customer-changes'
 import { exportReturns } from '@/server/admin/order-export'
+import { undoDelivered } from '@/server/admin/order-parcels'
 import { navigationCounts, overviewWork } from '@/server/admin/overview'
 import { issueRefund } from '@/server/admin/refunds'
 import {
@@ -141,6 +142,48 @@ describe('booking a return for a customer', () => {
     expect(booked).toMatchObject({ ok: true })
     const detail = await getReturnDetail((booked as { returnNumber: string }).returnNumber)
     expect(detail).toMatchObject({ bookedBy: 'Arjun Shah', ret: { lateReason: 'In hospital during the window', pickupDate: page.pickupDates[7] } })
+  })
+
+  it('is refused, for the customer and for staff, when Delivered is undone at that very moment; and once it is booked, Delivered stays', async () => {
+    const [arjun, m] = [await actor('manager'), await linen('M')]
+    await setStock(m.id, 10)
+    type Step = () => Promise<{ ok: boolean }>
+    /** Two steps begun while the order is held, so that both have read it: the first has it before the other. */
+    const together = async (order: Placed, ...steps: [Step, Step]) => {
+      const begun: ReturnType<Step>[] = []
+      await db.transaction(async (tx) => {
+        await tx.select().from(orders).where(eq(orders.id, order.id)).for('update')
+        for (const step of steps) {
+          begun.push(step())
+          await vi.waitFor(async () => {
+            const [waiting] = (await db.execute(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)) as unknown as { n: number }[]
+            expect(waiting!.n).toBe(begun.length)
+          }, 10_000)
+        }
+      })
+      return Promise.all(begun)
+    }
+    const byStaff = async (order: Placed) => {
+      const page = (await getBookable(order.number))!
+      return bookReturn(arjun, { number: order.number, lines: [{ orderLineId: page.lines[0]!.orderLineId, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'pickup', pickupDate: page.firstPickup })
+    }
+    for (const book of [asked, byStaff]) {
+      const order = await delivered([{ id: m.id }])
+      const undo = () => undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })
+      const [undone, refused] = await together(order, undo, () => book(order))
+      expect(undone).toMatchObject({ ok: true })
+      expect(refused).toEqual({ ok: false, message: 'The delivery of this order has just been changed. Please reload the page and try again.' })
+      expect(await db.select().from(returns).where(eq(returns.orderId, order.id))).toEqual([])
+      await deliver(order.number)
+      const [booked, stays] = await together(order, () => book(order), undo)
+      expect(booked).toMatchObject({ ok: true })
+      expect(stays).toMatchObject({ ok: false, message: expect.stringContaining('has been requested for order') })
+      expect((await orderOf(order.number)).status).toBe('delivered')
+    }
+    // From a page opened before it, a while later.
+    const order = await delivered([{ id: m.id }])
+    await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })
+    expect(await asked(order)).toEqual({ ok: false, message: `Order ${order.number} has not been delivered, so a return cannot be requested.` })
   })
 })
 

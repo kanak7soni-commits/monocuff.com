@@ -269,13 +269,13 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
   const input = parsed.data
   const found = await bookable(input.number, now)
   if (!found) return refused('This order could not be found. Please reload the page.')
-  const { order, settings } = found
-  if (!found.delivered || !found.closesOn) return refused(`Order ${order.number} has not been delivered, so nothing in it can be returned.`)
+  const { order, settings, closesOn } = found
+  if (!closesOn) return refused(`Order ${order.number} has not been delivered, so nothing in it can be returned.`)
   const terms = orderReturnTerms(order, settings.policies)
 
   const errors: Record<string, string> = {}
   const items: ReturnItem[] = []
-  const against: string[] = found.closesOn > now ? [] : ['the return window has closed']
+  const against: string[] = closesOn > now ? [] : ['the return window has closed']
   input.lines.forEach((line, index) => {
     const item = found.lines.find((l) => l.orderLineId === line.orderLineId)
     const reason = found.reasons.find((r) => r.words === line.reason)
@@ -306,7 +306,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
 
   return transact(async (tx): Promise<AdminResult<{ returnNumber?: string }>> => {
     const exchangeAt = input.sentBy === 'customer' ? 'after' : settings.policies.exchangeHandover
-    const ret = await insertReturn(tx, order, items, {
+    const booked = await insertReturn(tx, { ...order, closesOn }, items, {
       pickupDate: input.sentBy === 'pickup' ? input.pickupDate! : null,
       pickupAddress: address,
       exchangeAt,
@@ -316,7 +316,8 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
       bookedBy: actor.id,
       lateReason: against.length ? input.lateReason : null,
     })
-    if (!ret) return refused('One of the items has just been returned. Please reload the page.')
+    if (!booked.ok) return booked
+    const { ret } = booked
     await recordAction(tx, actor, 'return.booked', 'return', ret.number, {
       order: order.number,
       sentBy: input.sentBy,
