@@ -32,7 +32,7 @@ import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/adm
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, sum, type Paise } from '@/lib/money'
 import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
-import { feesLeft, refundRoute, refundSummary, type OrderFees, type RefundPayee, type RefundRoute, type RefundSummary } from '@/lib/refunds'
+import { feesLeft, refundDestination, refundSummary, refundTiming, type OrderFees, type RefundDestinationInput, type RefundPayee, type RefundSummary, type RefundTiming } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, type CourierCharge } from '@/lib/return-terms'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
@@ -495,13 +495,14 @@ export async function linesOf(tx: Tx, returnId: string) {
     .orderBy(asc(returnLines.id))
 }
 
-/** "your card ending 4417": where the return's refund goes and how soon, for the customer's messages: the account kept with it, or back the way they paid. */
-async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<RefundRoute> {
-  if (ret.refundAccount) return refundRoute({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null })
+/** "your card ending 4417": where the return's refund goes and how soon, for the customer's messages: the account kept with it, or asked for when they paid in cash, else back the way they paid. */
+async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<{ destination: string; timing: RefundTiming }> {
+  const to = (input: RefundDestinationInput) => ({ destination: refundDestination(input), timing: refundTiming(input.method, input.paidBy) })
+  if (ret.refundAccount) return to({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null })
   const rows = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(asc(payments.createdAt))
   const captured = rows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
   if (needsRefundAccount(captured?.method ?? order.paymentMethod)) return { destination: 'your UPI ID or bank account', timing: 'account' }
-  return refundRoute({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
+  return to({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
 }
 
 /** The refund still due for a return, as its messages tell it: how much, after which fee, where it goes and how soon. Null when none is. */

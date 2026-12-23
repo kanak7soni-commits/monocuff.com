@@ -199,7 +199,7 @@ type ByEmailAndSms = Pick<ReturnRecipient, 'email' | 'mobile'>
 
 /**
  * A refund has been issued (help: we "will email you when your refund has been issued"): the amount,
- * where it goes and the day it should arrive by. For a return, the return's number leads.
+ * where it goes and the day it should arrive by, or that it was paid in cash. For a return, the return's number leads.
  */
 export async function sendRefundIssued(input: ByEmailAndSms & say.Refunded, via: MessageWriter = db) {
   const s = await getSettings()

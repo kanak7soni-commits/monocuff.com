@@ -35,6 +35,11 @@ export function customerTold(reach: Reach, message: readonly string[] = [], byPh
   return `This order has no email address. ${givenByPhone('the customer', byPhone)}`
 }
 
+/** The same before a refund is paid. Of an order paid in cash it may be paid in cash too, and is then not on its way anywhere. */
+export function refundTold(reach: Reach, byHand: 'transfer' | 'cash' | null): string {
+  return customerTold(reach, ['the amount', ...(byHand === 'cash' ? ['how it is paid'] : ['where it will be paid', 'when to expect it'])])
+}
+
 /** The same for several orders dispatched together: `unreached`, the numbers of those no message can reach, of `count` in all. */
 export function customersTold(count: number, unreached: readonly string[], byPhone: readonly string[]): string {
   if (!unreached.length) return `A message is queued for ${count === 1 ? 'the' : 'each'} customer.`

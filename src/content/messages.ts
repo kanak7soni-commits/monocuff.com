@@ -40,9 +40,12 @@ const DATA_DELETED = 'personal data has been deleted. We keep only the records o
 /** The same within the length of one SMS. */
 const DATA_DELETED_SMS = 'personal data has been deleted. By law, we keep only order, payment, invoice, return and complaint records.'
 const COMPLAINT = 'We have received your complaint to {{storeName}}. Your reference number is {{complaintNumber}}. We will answer it by {{answerDate}}.'
-/** The rest of a refund's message, after what it is for. */
+/** A refund's message: where the money goes and by when, or that it was paid in cash, then what else there is to say of it. */
+const ORDER_REFUNDED = 'We have refunded {{refundAmount}} for your {{storeName}} order {{orderNumber}}'
+const RETURN_REFUNDED = 'We have refunded {{refundAmount}} for your {{storeName}} return {{returnNumber}} (order {{orderNumber}})'
+const TO_ACCOUNT = 'to {{refundTo}}. It should reach you by {{refundDate}}.'
 const REFUND_REST =
-  'to {{refundTo}}. It should reach you by {{refundDate}}. The refund is lower than the price of the items for this reason: {{lowerReason}}. We have also reimbursed your courier charge of {{courierCharge}} separately.'
+  'The refund is lower than the price of the items for this reason: {{lowerReason}}. We have also reimbursed your courier charge of {{courierCharge}} separately.'
 
 export const MESSAGE_WORDS = {
   'sign-in-code': {
@@ -112,7 +115,8 @@ export const MESSAGE_WORDS = {
 
   /* ───────────────────────── Returns and refunds ───────────────────────── */
 
-  'refund-issued': bothWithCare('Your refund for order {{orderNumber}} has been issued', `We have refunded {{refundAmount}} for your {{storeName}} order {{orderNumber}} ${REFUND_REST}`),
+  'refund-issued': bothWithCare('Your refund for order {{orderNumber}} has been issued', `${ORDER_REFUNDED} ${TO_ACCOUNT} ${REFUND_REST}`),
+  'refund-issued-in-cash': bothWithCare('Your refund for order {{orderNumber}} has been issued', `${ORDER_REFUNDED} in cash.`),
   'return-scheduled': both(
     'Your {{returnKind}} {{returnNumber}} is booked',
     'Your {{storeName}} {{returnKind}} {{returnNumber}} is booked. {{handoverSentence}} {{newSizeSentence}} We will check the items within {{checkTime}} of receiving them, and then issue your refund.',
@@ -159,7 +163,8 @@ export const MESSAGE_WORDS = {
     'Items from your {{returnKind}} {{returnNumber}} are on their way back to you',
     'We have sent {{item}} from your {{storeName}} {{returnKind}} {{returnNumber}} back to you with {{courier}} (AWB {{trackingNumber}}). You can track the parcel at {{courierLink}}',
   ),
-  'return-refunded': bothWithCare('Your refund for return {{returnNumber}} has been issued', `We have refunded {{refundAmount}} for your {{storeName}} return {{returnNumber}} (order {{orderNumber}}) ${REFUND_REST}`),
+  'return-refunded': bothWithCare('Your refund for return {{returnNumber}} has been issued', `${RETURN_REFUNDED} ${TO_ACCOUNT} ${REFUND_REST}`),
+  'return-refunded-in-cash': bothWithCare('Your refund for return {{returnNumber}} has been issued', `${RETURN_REFUNDED} in cash. ${REFUND_REST}`),
   'return-cancelled': bothWithCare(
     'Your {{returnKind}} {{returnNumber}} has been cancelled',
     'Your {{storeName}} {{returnKind}} {{returnNumber}} {{andPickupHave}} been cancelled at your request. {{returnWindowSentence}}',

@@ -295,7 +295,16 @@ async function ReturnOffice({ params }: { params: Params }) {
                   },
                   // Once a refund is recorded, the table below says where it went.
                   ...(ret.refundAmount && !ended && !detail.refunds.some((r) => r.status === 'pending') ? [{ label: 'Refund to', value: ret.refundAccount ? maskedAccount(ret.refundAccount) : capitalise(order.refundsTo) }] : []),
-                  { label: 'Expected by', value: ret.refundExpectedBy && ended ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `${capitalise(refundWithin(returnRefundTiming(ret.refundAccount, order.paidBy), promises))} from the day of the refund` },
+                  // A refund paid in cash is not on its way anywhere.
+                  ...(ret.status === 'refunded' && !ret.refundExpectedBy
+                    ? []
+                    : [
+                        {
+                          label: 'Expected by',
+                          value: ret.refundExpectedBy && ended ? pickupDay(ret.refundExpectedBy) : null,
+                          hint: ret.status === 'refunded' ? undefined : `${capitalise(refundWithin(returnRefundTiming(ret.refundAccount, order.paidBy), promises))} from the day of the refund`,
+                        },
+                      ]),
                 ]}
                 empty="Not yet"
               />

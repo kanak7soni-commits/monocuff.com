@@ -1,7 +1,7 @@
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { customersTold, customerTold, deliveryMobileHint, trackingNumberNote, updatesPhrase, type Reach } from '@/lib/updates'
+import { customersTold, customerTold, deliveryMobileHint, refundTold, trackingNumberNote, updatesPhrase, type Reach } from '@/lib/updates'
 import { deliveryCodeWords } from '@/ui/ParcelWords'
 
 /*
@@ -36,6 +36,11 @@ describe('what staff are told of a customer’s messages', () => {
     expect(customerTold(email)).toBe('A message is queued for the customer.')
     expect(customerTold({ email: false, mobile: 'by SMS' }, ['the reason'], ['the reason'])).toBe('A message is queued for the customer, with the reason.')
     expect(customerTold(email, ['the tracking number', 'the delivery code', 'the GST invoice'])).toBe('A message is queued for the customer, with the tracking number, the delivery code and the GST invoice.')
+  })
+
+  it('is where a refund goes and when to expect it, unless it may be handed over in cash', () => {
+    for (const byHand of [null, 'transfer'] as const) expect(refundTold(email, byHand)).toBe('A message is queued for the customer, with the amount, where it will be paid and when to expect it.')
+    expect(refundTold(email, 'cash')).toBe('A message is queued for the customer, with the amount and how it is paid.')
   })
 
   it('or to tell them by phone, and what to give them', () => {

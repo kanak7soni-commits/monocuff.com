@@ -45,6 +45,7 @@ import {
   returnFeesNote,
   parseRupees,
   refundDestination,
+  refundedTo,
   refundExpectedBy,
   refundRouteForStaff,
   refundRoutes,
@@ -270,6 +271,17 @@ describe('refunds', () => {
     expect(refundRoutes([card, card])).toEqual({ destination: 'your card ending 4417', timing: 'slow' })
     expect(refundRoutes([card, { ...card, cardLast4: '1111' }])).toEqual({ destination: 'your card ending 4417 and your card ending 1111', timing: 'slow' })
     expect(refundRoutes([upi, card])).toEqual({ destination: 'the UPI account you paid from (ananya@okicici) and your card ending 4417', timing: 'either' })
+  })
+
+  it('says of cash that it is paid in cash, as it goes to no account', () => {
+    const [cash, card] = [{ method: 'original' as const, paidBy: 'cash' as const }, { method: 'original' as const, paidBy: 'card' as const, cardLast4: '4417' }]
+    const says = (...refunds: Parameters<typeof refundRoutes>[0]) => refundedTo(refundRoutes(refunds)!)
+    expect(refundRoutes([cash])).toEqual({ destination: null, timing: 'slow' })
+    expect(says(cash)).toBe('in cash')
+    expect(says(card)).toBe('to your card ending 4417')
+    expect(says(cash, card)).toBe('to your card ending 4417 and in cash')
+    // Unless the customer gave an account for it.
+    expect(says({ method: 'upi', paidBy: 'cash', payee: { kind: 'upi', upiId: 'meera@okaxis' } })).toBe('to UPI ID me••••@okaxis')
   })
 
   it('names where the money goes, for the customer and for staff, never showing a whole account number', () => {

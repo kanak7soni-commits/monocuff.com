@@ -19,7 +19,7 @@ import { outForDeliveryOn } from '@/lib/parcels'
 import { refundRouteForStaff, whyRefundDue } from '@/lib/refunds'
 import { keptFor } from '@/lib/retention'
 import { stateByCode } from '@/lib/states'
-import { isReached } from '@/lib/updates'
+import { isReached, refundTold } from '@/lib/updates'
 import type { CustomerNote } from '@/server/admin/customers'
 import type { MessageRow } from '@/server/admin/messages'
 import { officeItems, otherSizes, type OfficeItem } from '@/server/admin/order-items'
@@ -44,7 +44,7 @@ import { Chip, ReturnChip, StatusChip } from '@/ui/admin/StatusChip'
 import { Timeline, TrackingTimeline } from '@/ui/admin/Timeline'
 import { Notice } from '@/ui/Notice'
 import { Typeset } from '@/ui/Typeset'
-import { Amount, DeliverySteps, ItemSteps, ownPayment, reachOf, refundTold } from './steps'
+import { Amount, DeliverySteps, ItemSteps, ownPayment, reachOf, refundReach } from './steps'
 import styles from './order.module.css'
 
 type Line = OrderDetail['lines'][number]
@@ -343,7 +343,8 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
   const { order, payments, refunds, creditNotes, money } = detail
   const manager = can(role, 'refunds.issue')
   const pending = refunds.filter((r) => r.status === 'pending')
-  const told = await refundTold(order)
+  const reach = await refundReach(order)
+  const goesBack = (refund: (typeof refunds)[number]) => refundsBack(payments.find((p) => p.id === refund.paymentId) ?? ownPayment(detail))
   // Of a payment to give back: how it came, and what can be recorded as the reason (a duplicate only when the order was placed without it).
   const placed = order.placedAt !== null
   const why = whyRefundDue(placed)
@@ -374,9 +375,9 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
                     refundId={refund.id}
                     amount={refund.amount}
                     variant={index === 0 ? payVariant : 'secondary'}
-                    {...refundsBack(detail.payments.find((p) => p.id === refund.paymentId) ?? ownPayment(detail))}
+                    {...goesBack(refund)}
                     cashOnDelivery={order.paymentMethod === 'cod' && !refund.paymentId}
-                    intro={told}
+                    intro={refundTold(reach, goesBack(refund).byHand)}
                   />
                   <ConfirmDialog
                     trigger={{ label: 'Withdraw refund', variant: 'text', hiddenText: ` of ${formatINR(refund.amount)}` }}

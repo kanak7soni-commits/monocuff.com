@@ -16,6 +16,7 @@ import {
   maskUpiId,
   parseRupees,
   refundDestination,
+  refundedInCash,
   refundExpectedBy,
   refundSpeed,
   refundSummary,
@@ -210,20 +211,7 @@ export function payeeForAudit(payee: RefundPayee | null): Record<string, string>
 /* ───────────────────────── Paying a refund ───────────────────────── */
 
 /** What the customer is told once a refund is paid, written to the outbox in the refund's transaction. */
-interface RefundNotice {
-  email: string
-  mobile: string
-  orderNumber: string
-  returnNumber: string | null
-  amount: Paise
-  destination: string
-  expectedBy: string
-  dependsOnBank: boolean
-  fees: string | null
-  returnFee: Paise
-  lowerBecause: string | null
-  courierPaid: Paise
-}
+type RefundNotice = Parameters<typeof sendRefundIssued>[0]
 
 type Settled = { ok: true; notice: RefundNotice } | { ok: false; message: string; fieldErrors?: Record<string, string> }
 
@@ -268,8 +256,10 @@ async function settle(
   now: Date,
 ): Promise<Settled> {
   const payment = await paymentOf(tx, refund)
+  const paidBy = payment?.method ?? order.paymentMethod
+  const inCash = refundedInCash(refund.method, paidBy)
   // Cash handed back has no reference of its own.
-  const providerRef = paidRef ?? (refund.method === 'original' && payment?.method === 'cash' ? 'Cash' : undefined)
+  const providerRef = paidRef ?? (inCash ? 'Cash' : undefined)
   if (!providerRef) {
     return {
       ok: false,
@@ -295,10 +285,9 @@ async function settle(
     await tx.update(orders).set({ paymentStatus: state.summary.paymentStatus }).where(eq(orders.id, order.id))
   }
 
-  const speed = refundSpeed(refund.method, payment?.method ?? order.paymentMethod)
-  // The refund times the store promises now (Settings, Policies).
-  const windows = (await getSettings()).policies.promises
-  const expectedBy = refundExpectedBy(now, speed, windows)
+  const speed = refundSpeed(refund.method, paidBy)
+  // By the refund times the store promises now (Settings, Policies); null for cash, which the customer already has.
+  const expectedBy = inCash ? null : refundExpectedBy(now, speed, (await getSettings()).policies.promises)
   // On an order already invoiced, a credit note takes it off the invoice.
   const creditNote = await creditRefund(tx, order.id, refund, now)
   let returnNumber: string | null = null
@@ -311,7 +300,7 @@ async function settle(
     const itemsBefore = before.reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)
     const [ret] = await tx
       .update(returns)
-      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: itemsBefore + refund.amount - fees })
+      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy?.toISOString().slice(0, 10) ?? null, refundAmount: itemsBefore + refund.amount - fees })
       .where(and(eq(returns.id, refund.returnId), eq(returns.status, 'received')))
       .returning({ number: returns.number, fee: returns.fee, courierPaid: returns.courierPaid, courierPaidAt: returns.courierPaidAt })
     returnNumber = ret?.number ?? null
@@ -343,15 +332,13 @@ async function settle(
       orderNumber: order.number,
       returnNumber,
       amount: refund.amount,
-      destination: refundDestination({
-        method: refund.method,
-        paidBy: payment?.method ?? order.paymentMethod,
-        cardLast4: payment?.cardLast4,
-        upiId: payment?.upiId,
-        payee: refund.payee,
-      }),
-      expectedBy: formatWeekdayDate(expectedBy),
-      dependsOnBank: speed === 'slow',
+      ...(expectedBy
+        ? {
+            destination: refundDestination({ method: refund.method, paidBy, cardLast4: payment?.cardLast4, upiId: payment?.upiId, payee: refund.payee }),
+            expectedBy: formatWeekdayDate(expectedBy),
+            dependsOnBank: speed === 'slow',
+          }
+        : { destination: null }),
       fees: feesInWords({ delivery: refund.deliveryFee, cod: refund.codFee }),
       returnFee,
       lowerBecause: refund.customerNote,

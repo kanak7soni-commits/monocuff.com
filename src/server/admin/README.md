@@ -363,7 +363,7 @@ Track an order read the order at request time and show the new state on their ne
 | Cancel order | `cancelOrder` (reason, note, `restock`: the lines that go back into stock) | `orders.cancel` | confirmed or packed (a parcel back with us included) → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
 | Cancel this order (the customer) | `cancelOwnOrder`, `cancelTrackedOrder` (src/server/cancel-online.ts, while Settings, Policies allows it) | none | confirmed → cancelled | all of it, `order_cancelled`, Notify me | as Cancel order; the history says by the customer |
 | Release the items | `releaseUnpaidOrder` (Overview, Unpaid orders; the order's page) | `orders.cancel` | pending_payment → cancelled | `order_expired`, Notify me | |
-| Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
+| Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by; of a refund in cash, that it was paid in cash |
 | Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
 | Withdraw refund | `withdrawRefund` (a refund not yet paid, with a reason) | `refunds.issue` | removed | | |
 | New order | `createOrder` (new-order.ts) | `orders.edit` | confirmed; a stall sale handed over: delivered | `order` | `order-confirmed`, `replacement-confirmed` or `stall-receipt` |

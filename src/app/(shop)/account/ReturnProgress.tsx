@@ -97,15 +97,17 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
     // Once the item has been picked up, the new size is with the customer: the courier delivers it at the pickup.
     return inOrder([first, { label: `${newSizeLabel(ret)} delivered`, when: 'At the time of pickup' }], collected ? 1 : 0)
   }
+  const refundedOn = ret.refundedAt ? formatShortDate(ret.refundedAt) : null
   return inOrder(
     [
       first,
       { label: 'Return received', when: null },
-      { label: 'Refund issued', when: ret.refundedAt ? formatShortDate(ret.refundedAt) : null },
-      {
-        label: 'Refund credited',
-        when: ret.refundExpectedBy ? `By ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : sentenceCase(withinOf(ret, p)),
-      },
+      ...(ret.refundedInCash
+        ? [{ label: 'Refunded in cash', when: refundedOn }]
+        : [
+            { label: 'Refund issued', when: refundedOn },
+            { label: 'Refund credited', when: ret.refundExpectedBy ? `By ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : sentenceCase(withinOf(ret, p)) },
+          ]),
     ],
     LATEST[ret.status],
   )
@@ -287,8 +289,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     case 'refunded':
       return (
         <>
-          We have refunded {refundNow} for {what}. It will reach {to}{' '}
-          {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : withinOf(ret, p)}.{before}
+          We have refunded {refundNow} for {what}
+          {ret.refundedInCash ? ' in cash' : `. It will reach ${to} ${ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : withinOf(ret, p)}`}.{before}
           <CourierPaid ret={ret} />
           <NotAccepted ret={ret} />
           <NewSize ret={ret} />
@@ -375,7 +377,7 @@ export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolea
         free ? 'closed.' : 'closed, with no refund due.'
       ) : ret.status === 'refunded' ? (
         <>
-          <Amount value={ret.refundAmount} /> refunded for {items(returned)}
+          <Amount value={ret.refundAmount} /> refunded{ret.refundedInCash && !ret.refundedBefore ? ' in cash' : ''} for {items(returned)}
           {ret.refundedAt ? ` on ${formatShortDate(ret.refundedAt)}` : ''}
           {ret.returnFee ? <Typeset text={`, ${afterReturnFee(ret.returnFee)}`} /> : null}.
         </>
