@@ -106,9 +106,10 @@ export interface SettingsFormProps {
 export function SettingsForm({ group, documentKey, fields, version, state, history, readOnly, stated = {}, facts = [], samples = {}, toForm, children }: SettingsFormProps) {
   const formId = `settings-${group}`
   const doc = useDocumentState(fields, version)
-  const form = useAdminForm<SiteResult>(saveSettingsAction, {
+  const form = useAdminForm<SiteResult<{ changed?: FlatForm }>>(saveSettingsAction, {
     onSuccess: (result) => {
-      doc.saved(result)
+      const { changed } = result
+      doc.saved(result, changed && ((current) => ({ ...current, ...changed })))
       if (result.message) toast({ message: result.message })
     },
   })

@@ -41,16 +41,21 @@ export const SHOP_OWN_SEGMENTS: ReadonlySet<string> = new Set([
 
 const OLD_ADDRESS = /^(?:\/[a-z0-9][a-z0-9._~-]*)+$/
 
+/** A website's address typed as it is printed, without https: "stitchford.com/diwali", "www.example.in". A file's name in an old address ("index.php/shirts") is not one. */
+const WEBSITE = /^(?:www\.[^/]+|[a-z0-9.-]+\.(?:com|in|co|net|org|shop|store))(?::\d+)?(?:[/?#]|$)/i
+
 /**
  * An old address as it is kept, from what the owner typed or pasted ("Diwali", "/Diwali/",
- * "https://stitchford.in/diwali?x=1" → "/diwali"), or why it cannot be one. Whether a page answers
+ * "https://stitchford.in/diwali?x=1", "stitchford.in/diwali" → "/diwali"), or why it cannot be one. Whether a page answers
  * there is the server's to check. `site` is the shop's own address ("https://stitchford.in").
  */
 export function oldAddressFrom(typed: string, site: string): { ok: true; path: string } | { ok: false; message: string } {
   let text = typed.trim()
   if (!text) return { ok: false, message: 'Enter the old address, for example /festive.' }
+  const { host } = new URL(site)
+  if (WEBSITE.test(text) || text.toLowerCase().startsWith(`${host}/`)) text = `https://${text}`
   if (/^https?:\/\//i.test(text)) {
-    if (!URL.canParse(text) || new URL(text).host.replace(/^www\./, '') !== new URL(site).host.replace(/^www\./, '')) {
+    if (!URL.canParse(text) || new URL(text).host.replace(/^www\./, '') !== host.replace(/^www\./, '')) {
       return { ok: false, message: 'This address belongs to another website. Enter an address of this shop, for example /festive.' }
     }
     text = new URL(text).pathname

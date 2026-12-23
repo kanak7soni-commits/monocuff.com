@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import type { ContentSection } from '@/content/types'
+import { istDay } from '@/lib/dates'
 import { CONTENT_SECTIONS, isFixedPage, mayUnpublish, pageDocumentSchema, SECTION_PATHS, type PageDocument } from '@/lib/site/content'
 import { pageFields } from '@/lib/site/copy-fields'
 import { CATEGORIES_TAG, PAGES_TAG, pageTag } from '@/lib/site/documents'
@@ -162,6 +163,19 @@ function expire(href: string, addresses: boolean) {
 /** Every check for what goes on the shop; a draft needs its title and safe addresses, and the rest is asked for on publishing. */
 const check = (input: unknown, publication: Publication, before?: unknown) => checkFor(publication, pageDocumentSchema, input, { copy: pageFields, factsAllowed: true, titled: true, before })
 
+/**
+ * "Last updated" of a page as it is published, now or at a time set: that day at the latest, as no page
+ * was updated on a day to come. A date that is today's, or the day the page was to be published on
+ * before its time was moved, is the day of this change, so it becomes the new one.
+ */
+function datedFor(input: unknown, published: Date, planned: Date | null): unknown {
+  const updated = (input as { updated?: unknown } | null)?.updated
+  const day = istDay(published)
+  if (typeof updated !== 'string' || !updated || updated === day) return input
+  const moves = updated > day || updated === istDay() || (planned !== null && updated === istDay(planned))
+  return moves ? { ...(input as object), updated: day } : input
+}
+
 /** The address a new page in a section would have: "/help/" + its address part. */
 export function pageHref(section: ContentSection, slug: string): string {
   return `${SECTION_PATHS[section].prefix}${slug}`
@@ -226,8 +240,8 @@ export async function duplicatePage(actor: Actor, id: number): Promise<SiteResul
   return created.ok ? { ...created, message: `Page duplicated as a draft at ${created.href}.` } : created
 }
 
-/** Saves a page's words as its draft, or (publish) puts them on the shop at once. */
-export async function savePage(actor: Actor, id: number, input: unknown, version: number, { publish, at = null }: Publication): Promise<SiteResult> {
+/** Saves a page's words as its draft, or (publish) puts them on the shop at once. The result carries the words when publishing them moved their date (`datedFor`). */
+export async function savePage(actor: Actor, id: number, input: unknown, version: number, { publish, at = null }: Publication): Promise<SiteResult<{ value?: unknown }>> {
   const no = denied(actor)
   if (no) return refused(no)
   const late = timeRefusal(at)
@@ -236,11 +250,12 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
   if (!current) return refused(GONE_MESSAGE)
   const newer = await conflictFor(db, current, version)
   if (newer) return newer
-  const verdict = await check(input, { publish, at }, current.published)
+  const document = publish || at ? datedFor(input, at ?? new Date(), current.scheduledAt) : input
+  const verdict = await check(document, { publish, at }, current.published)
   if (!verdict.ok) return verdict
   let href = ''
   let opened = false
-  const result = await db.transaction(async (tx): Promise<SiteResult> => {
+  const result = await db.transaction(async (tx): Promise<SiteResult<{ value?: unknown }>> => {
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     href = row.href
@@ -266,6 +281,7 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
       ok: true,
       version: next,
       notes: verdict.notes,
+      ...(document === input ? {} : { value: verdict.value }),
       message: publish
         ? `Page ${row.href} published.`
         : at
@@ -286,7 +302,7 @@ export async function publishPage(actor: Actor, id: number, version: number): Pr
   if (!current) return refused(NOT_FOUND)
   const newer = await conflictFor(db, current, version)
   if (newer) return newer
-  const verdict = await check(current.draft ?? current.published, { publish: true }, current.published)
+  const verdict = await check(datedFor(current.draft ?? current.published, new Date(), current.scheduledAt), { publish: true }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'The page could not be published. Please correct the highlighted fields.' }
   let href = ''
   let opened = false

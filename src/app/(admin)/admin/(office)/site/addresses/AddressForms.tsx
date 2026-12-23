@@ -37,7 +37,7 @@ export function AddOldAddress({ from: given, linkChoices }: { from: string; link
       <Field id={`${id}from`} label="Old address" hint="For example /festive. You can paste the full address." error={form.errors.from}>
         {(p) => <TextInput {...p} name="from" value={from} maxLength={300} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(e) => setFrom(e.target.value)} />}
       </Field>
-      <LinkField legend="Page that it opens" addressOnly value={{ label: '', href: to }} onChange={(next) => setTo(next.href)} linkChoices={linkChoices} errors={{ href: form.errors['to.href'] }} name="to" />
+      <LinkField legend="Page that it opens" addressOnly pagesOnly value={{ label: '', href: to }} onChange={(next) => setTo(next.href)} linkChoices={linkChoices} errors={{ href: form.errors['to.href'] }} name="to" />
       <FormAlert form={form} summary />
       <Button type="submit" loading={form.pending} loadingLabel="Adding address">
         Add address

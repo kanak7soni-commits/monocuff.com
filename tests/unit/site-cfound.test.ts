@@ -22,7 +22,7 @@ import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces, factOptions } from '@/lib/site/facts'
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, rowsMoved, setIn } from '@/lib/site/edit'
-import { hrefShapeAllowed, isPhotoAddress } from '@/lib/site/fields'
+import { hrefSchema, hrefShapeAllowed, isPhotoAddress } from '@/lib/site/fields'
 import { linkKind } from '@/lib/site/link-kind'
 import { builtInPhotos, photographCreditLine } from '@/lib/site/media'
 import { addressProblem, choiceName, choicesMatching, isKnownSitePath, missingChoice, pagePath, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
@@ -585,6 +585,12 @@ describe('the editors’ helpers', () => {
     expect(addressProblem('javascript:alert(1)', paths)).toMatch(/Enter an address in the shop/)
     expect(addressProblem('{{whatsappHref}}', paths)).toBeNull()
     expect(addressProblem('tel:+912269000418', paths)).toBeNull()
+    // As a number and a web address are written and pasted: kept as the shop can open them.
+    expect(addressProblem('tel:+91 (22) 6900 0418', paths)).toBeNull()
+    expect(addressProblem('https://wa.me/919820041873?text=Hello there', paths)).toBeNull()
+    expect(hrefSchema.parse(' tel:+91 (22) 6900 0418 ')).toBe('tel:+912269000418')
+    expect(hrefSchema.parse('https://wa.me/919820041873?text=Hello there')).toBe('https://wa.me/919820041873?text=Hello%20there')
+    expect(hrefSchema.safeParse('/help/ returns').success).toBe(false)
   })
 
   it('list what a link can open by name, with what is off the shop marked, and find it by its words', () => {

@@ -30,7 +30,7 @@ function parseValue(form: FormData): { ok: true; value: unknown } | { ok: false 
  * draft), publish (on the shop at once) or schedule (on the shop at `publishAt`). Without `id`, adds a page to `section` at `slug` as a
  * draft (and publishes it straight away with intent = publish); the result carries its id so the
  * editor can move to the page's own address. `dateToday` = on sets Last updated to the day it is
- * published; the result then carries the words as saved.
+ * published; the result then carries the words as saved, as it does when the engine moved the date.
  */
 export async function savePageAction(_previous: unknown, form: FormData): Promise<PageActionResult> {
   const access = await authorizeStaff('content.edit')

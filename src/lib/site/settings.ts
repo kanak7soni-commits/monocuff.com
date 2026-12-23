@@ -19,7 +19,7 @@ import { ALL_PAY_METHODS, methodLimits, offeredMethods, PAY_METHOD_LABELS, PAY_M
 import { windowDays } from '@/lib/refunds'
 import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
-import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
+import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkSchema, paise, photoSrcSchema, productSlugSchema, prose, tidyHref } from './fields'
 import { linkKind } from './link-kind'
 import { SHOP_MODES, STANDARD_HEADING } from './shop-status'
 import { SOCIAL_SERVICES, type SocialService } from './social'
@@ -742,6 +742,25 @@ export const deliverySettingsSchema = z.preprocess(
 )
 export type DeliverySettings = z.output<typeof deliverySettingsSchema>
 
+/**
+ * What the delivery settings say against each other, by field: a PIN code with express delivery inside a
+ * remote area, or the other way round, and a tracking address without its {number}, which would show every
+ * customer the same parcel. The office refuses them when they are saved (`documentRefusal`,
+ * src/server/admin/site/documents.ts), apart from the schema, which the shop reads with, so a shop that has
+ * already stored one keeps its settings.
+ */
+export function deliveryProblems({ expressPrefixes, remotePrefixes, couriers }: DeliverySettings): Record<string, string> {
+  const problems: Record<string, string> = {}
+  const both = expressPrefixes.flatMap((express) =>
+    remotePrefixes.filter((remote) => express.startsWith(remote) || remote.startsWith(express)).map((remote) => (express.length > remote.length ? express : remote)),
+  )
+  if (both.length) problems.remotePrefixes = `${[...new Set(both)].join(', ')} cannot be both express and remote.`
+  couriers.forEach(({ trackingUrl }, i) => {
+    if (trackingUrl && !trackingUrl.includes(TRACKING_PLACE)) problems[`couriers.${i}.trackingUrl`] = `Replace the tracking number in this address with ${TRACKING_PLACE}, so that each customer sees their own parcel.`
+  })
+  return problems
+}
+
 /* ───────────────────────── Shop status ───────────────────────── */
 
 /**
@@ -771,7 +790,7 @@ const announcementWords = {
   /** Phones: one line, which is itself the link. Empty: the full text. */
   shortText: optionalLine('the short text for phones', 60),
   /** Both parts, or neither: then the line has no link. */
-  link: z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300) }).default({ label: '', href: '' }),
+  link: z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300).transform(tidyHref) }).default({ label: '', href: '' }),
 }
 export type AnnouncementWords = z.output<z.ZodObject<typeof announcementWords>>
 

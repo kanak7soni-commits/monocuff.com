@@ -136,7 +136,7 @@ export function PageEditor(props: PageEditorProps) {
 
   const form = useAdminForm<PageActionResult>(savePageAction, {
     onSuccess: (result) => {
-      // Saved with "Set Last updated to today": the date it was given.
+      // Saved with "Set Last updated to today", or published on another day than planned: the date it was given.
       const dated = result.value as PageDocument | undefined
       doc.saved(result, dated && ((current) => ({ ...current, updated: dated.updated })))
       if (result.message) toast({ message: result.message })

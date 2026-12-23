@@ -150,7 +150,9 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
                           aria-describedby={`${id}-roles${problem ? ` ${id}-problem` : ''}`}
                           aria-invalid={problem ? true : undefined}
                         />
+                        {/* Named as the picker is, so that a problem with the colour goes as its code is corrected; the form sends `value`. */}
                         <TextInput
+                          name={`colours.${key}`}
                           aria-label={`${colourName(key)} code`}
                           className={styles.code}
                           value={typed[key] ?? current}

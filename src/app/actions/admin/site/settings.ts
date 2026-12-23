@@ -4,6 +4,7 @@ import { refused } from '@/lib/admin-result'
 import { errorsByField, isFormGroup, SETTINGS_FORMS } from '@/lib/site/settings-forms'
 import { DOCUMENTS } from '@/lib/site/documents'
 import { settingsKey } from '@/lib/site/settings'
+import { STANDARD_HEADING, STANDARD_MESSAGES } from '@/lib/site/shop-status'
 import { saveDocument } from '@/server/admin/site/documents'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { withSharePicture } from '@/server/admin/site/share-picture'
@@ -17,9 +18,9 @@ import { done, RELOAD, versionField } from './shared'
  * Each screen's own permission (src/lib/site/documents.ts): owners and managers for Policies, owners
  * for the others; the engine checks again. Publishes at once: every page, message and sum that
  * states or follows a value uses the new one from the next request. Problems come back under the
- * name of the field that shows them.
+ * name of the field that shows them, and `changed` has the fields the save itself changed.
  */
-export async function saveSettingsAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+export async function saveSettingsAction(_previous: unknown, form: FormData): Promise<SiteResult<{ changed?: Record<string, string> }>> {
   const group = form.get('group')
   const at = versionField.safeParse(form.get('version'))
   if (!isFormGroup(group) || !at.success) return refused(RELOAD)
@@ -29,7 +30,26 @@ export async function saveSettingsAction(_previous: unknown, form: FormData): Pr
   // The picture for shared links is cut from its photograph as Store details is saved.
   const prepared = group === 'store' ? await withSharePicture(value) : { ok: true as const, value }
   if (!prepared.ok) return prepared
-  const result = await saveDocument(access.staff, settingsKey(group), prepared.value, at.data, { publish: true })
-  if (!result.ok && result.fieldErrors) return done({ ...result, fieldErrors: errorsByField(result.fieldErrors) })
-  return done(result)
+  const save = (value: unknown) => saveDocument(access.staff, settingsKey(group), value, at.data, { publish: true })
+  let result = await save(prepared.value)
+  let changed: Record<string, string> = {}
+  while (group === 'status' && !result.ok) {
+    const standard = standardWords({ ...(prepared.value as object), ...changed }, result.fieldErrors)
+    if (!standard) break
+    changed = { ...changed, ...standard }
+    result = await save({ ...(prepared.value as object), ...changed })
+  }
+  if (!result.ok) return done(result.fieldErrors ? { ...result, fieldErrors: errorsByField(result.fieldErrors) } : result)
+  return done(Object.keys(changed).length ? { ...result, changed } : result)
+}
+
+/**
+ * The heading and message of an open shop that were refused, as the standard ones: nobody reads them,
+ * and their fields are not on the screen, so they never keep it from opening. Null when there is none
+ * left to replace.
+ */
+function standardWords(status: { mode?: unknown; heading?: unknown; message?: unknown }, problems: Record<string, string> = {}): Record<string, string> | null {
+  if (status.mode !== 'open') return null
+  const words = Object.entries({ heading: STANDARD_HEADING, message: STANDARD_MESSAGES.paused }).filter(([name, standard]) => name in problems && status[name as 'heading'] !== standard)
+  return words.length ? Object.fromEntries(words) : null
 }

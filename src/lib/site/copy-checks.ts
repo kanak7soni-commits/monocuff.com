@@ -20,7 +20,7 @@
 
 import { linksIn, parseInline } from '@/content/text'
 import { isBuiltInImage } from '@/lib/images'
-import { altProblem, HREF_PROBLEM } from './fields'
+import { altProblem, HREF_PROBLEM, tidyHref } from './fields'
 import { linkKind } from './link-kind'
 import { addressFactsProblem, factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
 import { isKnownSitePath, noPageProblem, pagePath, slugInWords, waitingAt, type SitePathIndex } from './links'
@@ -86,7 +86,7 @@ export const NOT_THERE = {
 } as const
 
 function hrefProblem(href: string, ctx: CopyContext): string | null {
-  const value = href.trim()
+  const value = tidyHref(href)
   const kind = linkKind(value)
   if (!kind) return HREF_PROBLEM
   if (kind === 'site' && ctx.sitePaths && leadsNowhere(value, ctx.sitePaths)) return noPageProblem(value)

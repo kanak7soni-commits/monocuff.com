@@ -10,7 +10,7 @@ import { oldAddressFrom, withAddressesMoved, type AddressMove } from '@/lib/site
 import { categoryAddressProblem, categoryPath, fabricAddressProblem } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, DOCUMENT_KEYS, documentTag, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
 import { addressPart } from '@/lib/site/fields'
-import { isKnownSitePath, pagePath, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
+import { isKnownSitePath, pagePath, PAGES_ONLY, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
 import { GONE_MESSAGE } from '@/lib/site/versions'
 import type { ContentSection } from '@/content/types'
 import { db, type Tx } from '../../db/client'
@@ -309,7 +309,7 @@ export async function addOldAddress(actor: Actor, input: { from: string; to: str
   const to = input.to.trim()
   const index = siteIndexOf(choices)
   if (!to) fieldErrors['to.href'] = 'Choose the page that visitors are sent to.'
-  else if (!to.startsWith('/') || (!isKnownSitePath(to, index) && !waitingAt(to, index))) fieldErrors['to.href'] = 'Choose a page of the shop from the list.'
+  else if (!to.startsWith('/') || (!isKnownSitePath(to, index) && !waitingAt(to, index))) fieldErrors['to.href'] = PAGES_ONLY
   else if (from.ok && pagePath(to) === from.path) fieldErrors['to.href'] = 'Choose a different page from the old address.'
   if (Object.keys(fieldErrors).length || !from.ok) return { ok: false, message: 'Please check the highlighted fields.', fieldErrors }
   const result = await db.transaction(async (tx): Promise<SiteResult> => {

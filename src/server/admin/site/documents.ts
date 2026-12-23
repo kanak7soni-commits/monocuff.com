@@ -43,7 +43,7 @@ import {
 } from './engine'
 import { dateChangedPages } from './page-dates'
 import { appearanceProblems } from '@/lib/site/appearance'
-import { policiesProblems, type AppearanceSettings, type PoliciesSettings } from '@/lib/site/settings'
+import { deliveryProblems, policiesProblems, type AppearanceSettings, type DeliverySettings, type PoliciesSettings } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ShopStatus } from '@/lib/site/shop-status'
 import { getDyeBook } from '../../site/dye-book'
@@ -139,8 +139,9 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
  * What a document must pass beyond its schema and the copy checks: a palette (Settings, Appearance)
  * whose text would be too faint to read is refused, with each pair named beside its colours
  * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css); and a time to close or to open the
- * shop again that has already passed is refused (Settings, Shop status), as are policies that contradict
- * each other (`policiesProblems`, src/lib/site/settings.ts). Null when it passes.
+ * shop again that has already passed is refused (Settings, Shop status), as are policies and delivery
+ * settings that contradict each other (`policiesProblems`, `deliveryProblems`, src/lib/site/settings.ts).
+ * Null when it passes.
  */
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
   if (key === 'settings.status') {
@@ -151,9 +152,9 @@ function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
     const message = 'Choose a date and time in the future, or leave the field blank.'
     return { ok: false, message: `This date and time has already passed. ${message}`, fieldErrors: { [past]: message } }
   }
-  if (key === 'settings.policies') {
-    const problems = policiesProblems(value as PoliciesSettings)
-    const messages = Object.values(problems)
+  if (key === 'settings.policies' || key === 'settings.delivery') {
+    const problems = key === 'settings.policies' ? policiesProblems(value as PoliciesSettings) : deliveryProblems(value as DeliverySettings)
+    const messages = [...new Set(Object.values(problems))]
     return messages.length ? { ok: false, message: `${messages.join(' ')} Your changes have not been saved.`, fieldErrors: problems } : null
   }
   if (key !== 'settings.appearance') return null
@@ -368,7 +369,12 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
     return { ...verdict, message: 'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.' }
   }
   const refusal = documentRefusal(key, verdict.value)
-  if (refusal) return { ...refusal, message: `This version cannot be restored. ${refusal.message.replace(/ Your changes have not been saved\.$/, '')} The shop has not changed.` }
+  if (refusal) {
+    if (key === 'settings.status') return refused('This version cannot be restored because its dates have already passed. Please choose another version, or enter new dates and save your changes. The shop has not changed.')
+    const message = `This version cannot be restored. ${refusal.message.replace(/ Your changes have not been saved\.$/, '')} The shop has not changed.`
+    // Each problem is listed under the message only when the message does not say it itself.
+    return Object.values(refusal.fieldErrors ?? {}).every((problem) => message.includes(problem)) ? refused(message) : { ...refusal, message }
+  }
   const note = restoredNote(revision)
   const words = live ? await wordsOfDatedPages() : null
   const result = await db.transaction(async (tx): Promise<SiteResult<{ value?: unknown }>> => {

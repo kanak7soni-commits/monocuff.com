@@ -63,6 +63,13 @@ export function paise(what: string, maxRupees: number) {
 /** Facts written {{name}} inside an address are allowed (a telephone link that follows the store's number). */
 const FACT = /\{\{\s*[a-zA-Z][a-zA-Z0-9]*\s*\}\}/
 
+/** An address as it is kept: a telephone number without the spaces, brackets and dots it is written with, and a web address with the spaces inside it written %20, as browsers write them. */
+export function tidyHref(typed: string): string {
+  const value = typed.trim()
+  if (/^tel:/i.test(value)) return `tel:${value.slice(4).replace(/[\s().]/g, '')}`
+  return /^https:\/\//i.test(value) ? value.replace(/\s+/g, '%20') : value
+}
+
 export const HREF_PROBLEM = 'Enter an address in the shop, such as /help/returns, or one that starts with https://, tel: or mailto:.'
 
 /**
@@ -72,7 +79,7 @@ export const HREF_PROBLEM = 'Enter an address in the shop, such as /help/returns
  * into a link. The copy checks then check the address with its facts filled in.
  */
 export function hrefShapeAllowed(href: string): boolean {
-  const value = href.trim()
+  const value = tidyHref(href)
   const at = value.search(FACT)
   if (at < 0) return linkKind(value) !== null
   const before = value.slice(0, at)
@@ -83,7 +90,7 @@ export function hrefShapeAllowed(href: string): boolean {
 /** An address, checked for its kind (the office also checks that a site address exists, see links.ts). */
 export const hrefSchema = z
   .string({ error: 'Enter the link address.' })
-  .trim()
+  .overwrite(tidyHref)
   .min(1, 'Enter the link address.')
   .max(300, 'Keep the link address to 300 characters.')
   .refine(hrefShapeAllowed, HREF_PROBLEM)

@@ -12,6 +12,14 @@ describe('an old address as typed', () => {
     }
   })
 
+  it('is read from the shop’s address as it is printed, without https, and a file’s name in an address stays one', () => {
+    for (const typed of ['stitchford.com/diwali', 'www.stitchford.com/diwali/', 'Stitchford.com/Diwali?x=1']) expect(oldAddressFrom(typed, SITE), typed).toEqual({ ok: true, path: '/diwali' })
+    expect(oldAddressFrom('localhost:3452/diwali', 'http://localhost:3452')).toEqual({ ok: true, path: '/diwali' })
+    expect(oldAddressFrom('index.php/shirts', SITE)).toEqual({ ok: true, path: '/index.php/shirts' })
+    expect(oldAddressFrom('stitchford.com', SITE)).toMatchObject({ ok: false, message: expect.stringContaining('home page') })
+    for (const typed of ['example.com/diwali', 'www.example.fr/diwali', 'shop.example.co.in/a']) expect(oldAddressFrom(typed, SITE), typed).toMatchObject({ ok: false, message: expect.stringContaining('another website') })
+  })
+
   it('is refused for another website, the home page, the shop’s own addresses and what no address holds', () => {
     for (const typed of ['', '/', 'https://example.com/diwali', '/bag', '/checkout/pay', '/account/orders', '/admin', '/api/x', '/images/a.jpg', '/robots.txt', '/two words', '//example.com', '/a%2fb', '/../x']) {
       expect(oldAddressFrom(typed, SITE).ok, typed).toBe(false)

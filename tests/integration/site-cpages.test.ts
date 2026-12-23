@@ -10,7 +10,7 @@ import { changeProductsAction } from '@/app/actions/admin/bulk'
 import { setCategoryHiddenAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { setCollectionHiddenAction } from '@/app/actions/admin/site/collections'
 import { publishDocumentAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { discardPageDraftAction, duplicatePageAction, linkPageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
+import { discardPageDraftAction, duplicatePageAction, linkPageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction, unschedulePageAction } from '@/app/actions/admin/site/pages'
 import { duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
 import { bringBackAction, olderVersionsAction } from '@/app/actions/admin/site/versions'
 import { plainText, rowCells } from '@/content/text'
@@ -261,6 +261,34 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     expect(await send(terms.version + 3, { intent: 'schedule', publishAt: '2030-03-04T10:00', dateToday: 'on' })).toMatchObject({ ok: true })
     expect((await pageRow('/legal/terms')).draft).toMatchObject({ updated: '2030-03-04' })
     expect(await as('manager', () => discardPageDraftAction(null, form({ id: terms.id, version: terms.version + 4 })))).toMatchObject({ ok: true })
+  })
+
+  it('never says a page was updated on a day to come: its date moves with the time it is published', async () => {
+    const at = (await pageRow('/legal/terms')).id
+    /** What the editor sends: the words as it holds them, with the date it was given. */
+    let words: { updated?: string } = (await pageRow('/legal/terms')).published as object
+    const send = async (more: Record<string, string>) => {
+      const { version } = await pageRow('/legal/terms')
+      const result = await as('manager', () => savePageAction(null, form({ id: at, version, value: JSON.stringify(words), ...more })))
+      expect(result).toMatchObject({ ok: true })
+      const { value } = result as { value?: { updated?: string } }
+      if (value) words = { ...words, updated: value.updated }
+      return value?.updated
+    }
+    words = { ...words, updated: '2026-01-02' }
+    // Scheduled with the date asked for, the time then moved, and published today after all.
+    expect(await send({ intent: 'schedule', publishAt: '2030-03-04T10:00', dateToday: 'on' })).toBe('2030-03-04')
+    expect(await send({ intent: 'schedule', publishAt: '2030-03-09T10:00' })).toBe('2030-03-09')
+    expect(await send({ intent: 'schedule', publishAt: '2030-02-20T10:00' })).toBe('2030-02-20')
+    const { version } = await pageRow('/legal/terms')
+    expect(await as('manager', () => unschedulePageAction(null, form({ id: at, version })))).toMatchObject({ ok: true })
+    expect(await send({ intent: 'publish' })).toBe(istDay())
+    expect((await getPage('/legal/terms'))?.updated).toBe(istDay())
+    // A page dated today, to be published later: that day. One left at an older date keeps it.
+    expect(await send({ intent: 'schedule', publishAt: '2030-03-04T10:00' })).toBe('2030-03-04')
+    words = { ...words, updated: '2026-01-02' }
+    expect(await send({ intent: 'schedule', publishAt: '2030-03-05T10:00' })).toBeUndefined()
+    expect((await pageRow('/legal/terms')).draft).toMatchObject({ updated: '2026-01-02' })
   })
 
   it('refuses words the shop cannot show, each beside its section, and saves nothing', async () => {
@@ -857,8 +885,10 @@ describe('Last updated follows a change made elsewhere in the office that alters
       expect(await as('manager', () => savePageAction(null, form({ id: terms.id, version, value: JSON.stringify({ ...(terms.published as object), updated }), intent: 'publish' })))).toMatchObject({ ok: true })
       return (await getPage('/legal/terms'))?.updated
     }
-    expect(await publish(terms.version, '2026-02-03')).toBe(istDay())
-    expect(await publish(terms.version + 1, '2030-03-04')).toBe('2030-03-04')
+    // The change was made on 20 February.
+    await db.update(siteDocuments).set({ published: { [terms.id]: '2026-02-20' } }).where(eq(siteDocuments.key, 'page-dates'))
+    expect(await publish(terms.version, '2026-02-03')).toBe('2026-02-20')
+    expect(await publish(terms.version + 1, '2026-03-04')).toBe('2026-03-04')
     expect(await publish(terms.version + 2, undefined)).toBeUndefined()
     await savePolicies((now) => ({ returnDays: now.returnDays - 1 }))
     expect((await getPage('/legal/terms'))?.updated).toBeUndefined()

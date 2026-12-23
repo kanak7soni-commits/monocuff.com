@@ -7,7 +7,7 @@
  */
 
 import { addressFactsProblem } from './facts'
-import { HREF_PROBLEM } from './fields'
+import { HREF_PROBLEM, tidyHref } from './fields'
 import { linkKind } from './link-kind'
 
 export const LINK_GROUPS = ['Pages', 'Collections', 'Products', 'Fabrics', 'Journal'] as const
@@ -125,7 +125,7 @@ export function waitingAt(href: string, index: SitePathIndex): string | null {
  * values are the server's to fill in.
  */
 export function addressProblem(href: string, choices: readonly LinkChoice[]): string | null {
-  const value = href.trim()
+  const value = tidyHref(href)
   if (!value) return null
   if (value.includes('{{')) return addressFactsProblem(value)
   const kind = linkKind(value)
@@ -134,6 +134,9 @@ export function addressProblem(href: string, choices: readonly LinkChoice[]): st
   if (kind === 'site' && !isKnownSitePath(value, index) && !waitingAt(value, index) && !index.missing?.has(pagePath(value))) return noPageProblem(value)
   return null
 }
+
+/** Where only a page of the shop will do (an old address, Site, Old addresses), and the address typed or sent is not one. */
+export const PAGES_ONLY = 'Choose a page of the shop from the list.'
 
 export const noPageProblem = (href: string) => `There is no page at ${pagePath(href)}. Check the address, or choose a page from the list.`
 

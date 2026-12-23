@@ -419,7 +419,9 @@ setting they state, or with the first item sold on other return terms. So the sh
 three days: the page's own, typed in the editor (or "Set Last updated to today"); the day a change made
 elsewhere in the office last altered what the page says; and, on the privacy and cookie pages, the day
 the sides last changed (`readShownPage` in src/server/site/index.ts; the previews show the same). A page
-without a date of its own shows none.
+without a date of its own shows none. The page's own is never a day to come: a later one becomes the day the
+page is published, and one set to the day it was saved, or to the day it was to be published on, moves
+with the time it is published at (`datedFor`, src/server/admin/site/pages.ts).
 
 The second is kept by `dateChangedPages(before)` (src/server/admin/site/page-dates.ts): `before` is what
 `wordsOfDatedPages()` read of every page with a date, as the shop shows it, just before the change, and
@@ -597,7 +599,9 @@ is open until then: `statusAt(status, now)` answers for every reader, `changesIn
 ask again, and `plannedLine` is the sentence on the office's Overview ("The shop closes on…"). The heading is the
 title of `/closed` too. While "Opens again on" is set,
 delivery dates count from it, Retry-After gives it, and past it `statusAt` says open with nothing saved;
-with no time set, no delivery date is given.
+with no time set, no delivery date is given. The heading and the message are not on the screen while Open is
+chosen, so one of them that is refused then becomes the standard one and the shop opens (`saveSettingsAction`); a version whose
+dates have passed cannot be restored.
 
 **Working days** (src/lib/working-days.ts, pure) are counted in one place: `addWorkingDays(from, days,
 'shop' | 'courier', calendar)` with the holidays left out of both, for dispatch and delivery dates and return
@@ -650,9 +654,10 @@ express (STITCHFORD.md §5).
 Two policies that contradict each other in what customers read are refused on saving and on restoring, beside
 the field to change (`policiesProblems`, src/lib/site/settings.ts, asked by `documentRefusal`): more days to check
 a return than its refund is promised in (both are counted from the day the item is received), and a minimum
-order above the most a payment method on offer takes. They are not part of the schema, which falls
-back to the starting content for a whole document: a shop that stored one before keeps its settings
-until Policies is saved again.
+order above the most a payment method on offer takes. So are two delivery settings (`deliveryProblems`): a PIN
+code both with express delivery and in a remote area, and a courier's tracking address without `{number}`. They
+are not part of the schema, which falls back to the starting content for a whole document: a shop that
+stored one before keeps its settings until they are saved again.
 
 **The forms.** `SettingsForm` (settings/_form) holds every value as text named by its path in the
 document (`returnDays`, `promises.refundWindow`, `standardDays.metro`), so a problem the schema

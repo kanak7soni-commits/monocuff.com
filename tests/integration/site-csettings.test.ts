@@ -11,7 +11,7 @@ import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/li
 import { formatINR } from '@/lib/money'
 import { contactToForm, deliveryToForm, policiesToForm, statusToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
 import { drawableMenus } from '@/lib/site/drafts'
-import { istDateTimeValue } from '@/lib/site/shop-status'
+import { istDateTimeValue, STANDARD_HEADING, STANDARD_MESSAGES } from '@/lib/site/shop-status'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -363,6 +363,46 @@ describe('two people, versions and the history', () => {
     expect(late).toMatchObject({ ok: false, conflict: true })
     if (!late.ok) expect(late.message).toMatch(/Priya Nair saved this at .+\. Open the latest version to see their changes\./)
     expect((await getSettings()).policies.returnDays).toBe(40)
+  })
+
+  it('opens the shop whatever was typed in the message that nobody reads while it is open', async () => {
+    expect(await saveSettings('manager', 'status', { mode: 'closed', message: 'Back soon' })).toMatchObject({ ok: false, fieldErrors: { message: 'Enter the message.' } })
+    for (const message of ['Back soon', 'We are moving to a new studio.\n\nWe will be back in a week.', 'We are open {{hoours}}.', '']) {
+      expect(await saveSettings('manager', 'status', { mode: 'closed' })).toMatchObject({ ok: true })
+      expect(await saveSettings('manager', 'status', { mode: 'open', message, heading: '' }), message).toMatchObject({ ok: true, changed: { message: STANDARD_MESSAGES.paused, heading: STANDARD_HEADING } })
+      expect((await readDocument('settings.status')).value).toMatchObject({ mode: 'open', message: STANDARD_MESSAGES.paused, heading: STANDARD_HEADING })
+    }
+    // Words that can be kept stay, for the next time.
+    expect(await saveSettings('manager', 'status', { mode: 'open', message: 'We are closed for our annual stocktaking.' })).not.toHaveProperty('changed')
+    expect((await readDocument('settings.status')).value.message).toBe('We are closed for our annual stocktaking.')
+  })
+
+  it('does not restore a status whose dates have passed, and says so once', async () => {
+    const { value } = await readDocument('settings.status')
+    const { version } = (await readDocument('settings.status')).info
+    const past = { ...value, mode: 'closed', startsAt: '2026-01-05T04:30:00.000Z', opensAt: '2026-01-07T04:30:00.000Z' }
+    const [kept] = await db.insert(contentRevisions).values({ kind: 'document', ref: 'settings.status', version: version + 1, snapshot: past, state: 'published' }).returning({ id: contentRevisions.id })
+    expect(await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.status', version: String(version), revision: String(kept!.id) })))).toEqual({
+      ok: false,
+      message: 'This version cannot be restored because its dates have already passed. Please choose another version, or enter new dates and save your changes. The shop has not changed.',
+    })
+  })
+
+  it('refuses a PIN code that is both express and remote however it is written, and a tracking address of one parcel', async () => {
+    const { value } = await readDocument('settings.delivery')
+    const remotePrefixes = value.remotePrefixes.join(', ')
+    const express = value.expressPrefixes[0]!
+    const inside = `${express}001`.slice(0, 6)
+    expect(await saveSettings('owner', 'delivery', { remotePrefixes: `${remotePrefixes}, ${inside}` })).toMatchObject({ ok: false, fieldErrors: { remotePrefixes: `${inside} cannot be both express and remote.` } })
+    expect(await saveSettings('owner', 'delivery', { remotePrefixes: `${remotePrefixes}, ${express.slice(0, 2)}` })).toMatchObject({ ok: false, fieldErrors: { remotePrefixes: expect.stringMatching(new RegExp(`^${express}.* cannot be both express and remote\\.$`)) } })
+    const couriers = (trackingUrl: string) => ({ couriers: JSON.stringify(value.couriers.map((courier, i) => (i === 1 ? { ...courier, trackingUrl } : courier))) })
+    for (const url of ['https://www.example.in/track/1234567890', 'https://www.example.in/track/{NUMBER}']) {
+      expect(await saveSettings('owner', 'delivery', couriers(url)), url).toMatchObject({
+        ok: false,
+        fieldErrors: { 'couriers.1.trackingUrl': 'Replace the tracking number in this address with {number}, so that each customer sees their own parcel.' },
+      })
+    }
+    expect(await saveSettings('owner', 'delivery', couriers('https://www.example.in/track/{number}'))).toMatchObject({ ok: true })
   })
 
   it('restores an earlier version as a new one, on the shop at once', async () => {

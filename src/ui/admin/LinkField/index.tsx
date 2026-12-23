@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from 'react'
 import type { FactOption, FactValues } from '@/lib/site/facts'
-import { addressProblem, choiceName, choicesMatching, type LinkChoice } from '@/lib/site/links'
+import { addressProblem, choiceName, choicesMatching, PAGES_ONLY, type LinkChoice } from '@/lib/site/links'
 import { addressReading, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
 import { Drawer } from '@/ui/Drawer'
 import { Field } from '@/ui/Field'
@@ -36,6 +36,8 @@ export interface LinkFieldProps {
   labelHint?: string
   /** Only the address (a link whose words are fixed elsewhere). */
   addressOnly?: boolean
+  /** Only a page of the shop, or a heading on one (where an old address leads): no website, telephone number or email address. */
+  pagesOnly?: boolean
   /**
    * The facts with their values now (editorContext().facts): words or an address holding a fact
    * ("About {{name}}", "{{whatsappHref}}") then say under them what the shop shows ("On the shop:
@@ -44,7 +46,21 @@ export interface LinkFieldProps {
   facts?: readonly FactOption[]
 }
 
-const ADDRESS_HINT = 'A full address starting https://, tel: or mailto:, or a page of the shop with its heading link, such as /help/returns#refunds.'
+/** The way to type an address, beside the list: any address, or with `pagesOnly` a heading on a page of the shop. */
+const OTHER = {
+  any: {
+    name: 'Another address',
+    what: 'A website, telephone number or email address',
+    hint: 'A full address starting https://, tel: or mailto:, or a page of the shop with its heading link, such as /help/returns#refunds.',
+    none: 'Nothing found. Try another word, or use Another address.',
+  },
+  page: {
+    name: 'A heading on a page',
+    what: 'The address of the page with its heading link',
+    hint: 'A page of the shop with its heading link, such as /help/returns#refunds.',
+    none: 'Nothing found. Try another word.',
+  },
+}
 
 const OFF_HINTS: Record<NonNullable<LinkChoice['off']>, string> = {
   hidden: 'Hidden from the shop. The link does not open until it is shown again.',
@@ -58,11 +74,11 @@ const SHOWN = 40
 /**
  * A link: its words, and what it opens, chosen by name from a list of the site's pages, collections,
  * products, fabrics and stories with a search box (what is off the shop is marked), or typed as
- * another address (a website, a telephone number, an email address, a heading on a page). A site
- * address with no page, or an address the shop cannot open, is said at once; the server's own check,
+ * another address (a website, a telephone number, an email address, a heading on a page; with
+ * `pagesOnly`, a heading on a page alone). A site address with no page, or an address the shop cannot open, is said at once; the server's own check,
  * on saving, wins.
  */
-export function LinkField({ legend, optional = false, name, value, onChange, linkChoices, errors, labelMax = 60, labelHint, addressOnly = false, facts }: LinkFieldProps) {
+export function LinkField({ legend, optional = false, name, value, onChange, linkChoices, errors, labelMax = 60, labelHint, addressOnly = false, pagesOnly = false, facts }: LinkFieldProps) {
   const id = useId()
   const href = value.href.trim()
   const chosen = linkChoices.find((choice) => choice.href === href)
@@ -76,6 +92,8 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
   const values = facts ? (Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues) : null
   const labelReading = values ? onTheShop(value.label, values) : null
   const hrefReading = facts ? addressReading(value.href, facts) : null
+  const another = pagesOnly ? OTHER.page : OTHER.any
+  const problemWith = (typed: string) => (pagesOnly && typed.trim() && !typed.trim().startsWith('/') ? PAGES_ONLY : addressProblem(typed, linkChoices))
 
   /** The link chosen, or none. */
   function choose(choice: LinkChoice | null) {
@@ -124,13 +142,13 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
                 <span id={`${id}-choose-name`} className="visually-hidden">
                   Link to
                 </span>
-                <span className={typing || chosen ? styles.chosen : styles.empty}>{typing ? 'Another address' : chosen ? choiceName(chosen) : optional ? 'No link' : 'Choose a page'}</span>
+                <span className={typing || chosen ? styles.chosen : styles.empty}>{typing ? another.name : chosen ? choiceName(chosen) : optional ? 'No link' : 'Choose a page'}</span>
                 <Icon name="chevron-down" size={16} />
               </button>
             )}
           </Field>
           {typing ? (
-            <Field id={`${id}-href`} label="Link address" hint={hintWithReading(ADDRESS_HINT, hrefReading)} error={hrefProblem}>
+            <Field id={`${id}-href`} label="Link address" hint={hintWithReading(another.hint, hrefReading)} error={hrefProblem}>
               {(p) => (
                 <TextInput
                   {...p}
@@ -143,22 +161,33 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
                   onChange={(e) => {
                     setOther(true)
                     onChange({ ...value, href: e.target.value })
-                    if (checked) setChecked(addressProblem(e.target.value, linkChoices))
+                    if (checked) setChecked(problemWith(e.target.value))
                   }}
-                  onBlur={(e) => setChecked(addressProblem(e.target.value, linkChoices))}
+                  onBlur={(e) => setChecked(problemWith(e.target.value))}
                 />
               )}
             </Field>
           ) : null}
         </div>
       </div>
-      <LinkList open={open} onClose={() => setOpen(false)} choices={linkChoices} current={typing ? null : href} onChoose={choose} onOther={typeAnother} optional={optional} />
+      <LinkList open={open} onClose={() => setOpen(false)} choices={linkChoices} current={typing ? null : href} onChoose={choose} onOther={typeAnother} other={another} optional={optional} />
     </fieldset>
   )
 }
 
-/** The list a link is chosen from: grouped, searched by name or address, with Another address first. */
-function LinkList({ open, onClose, choices, current, onChoose, onOther, optional }: { open: boolean; onClose: () => void; choices: readonly LinkChoice[]; current: string | null; onChoose: (choice: LinkChoice | null) => void; onOther: () => void; optional: boolean }) {
+interface LinkListProps {
+  open: boolean
+  onClose: () => void
+  choices: readonly LinkChoice[]
+  current: string | null
+  onChoose: (choice: LinkChoice | null) => void
+  onOther: () => void
+  other: (typeof OTHER)['any']
+  optional: boolean
+}
+
+/** The list a link is chosen from: grouped, searched by name or address, with the way to type an address first. */
+function LinkList({ open, onClose, choices, current, onChoose, onOther, other, optional }: LinkListProps) {
   const id = useId()
   const [q, setQ] = useState('')
   const groups = useMemo(() => (open ? choicesMatching(choices, q) : []), [open, choices, q])
@@ -210,8 +239,8 @@ function LinkList({ open, onClose, choices, current, onChoose, onOther, optional
                 onOther()
               }}
             >
-              <span className={styles.choiceName}>Another address</span>
-              <span className={styles.choiceHref}>A website, telephone number or email address</span>
+              <span className={styles.choiceName}>{other.name}</span>
+              <span className={styles.choiceHref}>{other.what}</span>
             </button>
           </li>
         </ul>
@@ -242,7 +271,7 @@ function LinkList({ open, onClose, choices, current, onChoose, onOther, optional
           </section>
         ))}
         <p className={styles.none} role="status">
-          {open && !groups.length ? 'Nothing found. Try another word, or use Another address.' : ''}
+          {open && !groups.length ? other.none : ''}
         </p>
       </div>
     </Drawer>
