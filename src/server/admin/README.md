@@ -325,8 +325,9 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   requests of those sizes that are in stock now and in the shop, and marks them notified, in the
   caller's transaction: call it whenever a size can come back (adjustments, restocked returns,
   cancelled orders, publishing; the order engine calls it when an unpaid order's time to pay runs
-  out and its pieces go back). Checkout refuses a piece whose product was archived or moved to
-  draft after it went in the bag ("… is no longer available. Please remove it from your bag.").
+  out and its pieces go back). A product archived or moved to draft leaves every bag and wishlist for
+  the quiet "No longer available" group, as a hidden one does, and checkout refuses one archived in
+  the very moment the order is placed ("… is no longer available. Please remove it from your bag.").
 - **The shop's cache** (`shop-cache.ts`): after a product change `expireCatalogue()` expires the
   'catalog' tag at once (`{ expire: 0 }`), so the next request for a collection, product page,
   search or the home page is fresh; after a stock adjustment `revalidateStock()` revalidates the

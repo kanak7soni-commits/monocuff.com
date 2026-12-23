@@ -81,14 +81,14 @@ export interface WishlistView {
   signedIn: boolean
   /** The pieces on sale, most recently saved first: what the grid, the count and the header show. */
   pieces: WishlistPiece[]
-  /** Pieces saved that are no longer available (a side turned off, a product archived), kept until removed. */
+  /** Pieces saved that are no longer available (a product archived, a side turned off), kept until removed. */
   unavailable: UnavailablePiece[]
 }
 
 /**
  * The viewer's wishlist, one piece for each colour of a product saved, with what the Wishlist board shows
  * for it: the photograph, price, colour, and each size with its live stock, so a sold-out or low size reads
- * as such. Pieces no longer sold are left out. Read once per request, however many parts of a page ask.
+ * as such. Pieces no longer sold are listed apart. Read once per request, however many parts of a page ask.
  */
 export const getWishlistView = cache(async (): Promise<WishlistView> => {
   const [all, user] = await Promise.all([getWishlistEntries(), getSignedInUser()])

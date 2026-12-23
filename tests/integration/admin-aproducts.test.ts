@@ -37,12 +37,14 @@ import {
   updateSku,
 } from '@/server/admin/products'
 import { adjustStock, getStockVariant, listStock, notifyBackInStock, stockCounts } from '@/server/admin/stock'
-import { addToBag } from '@/server/cart'
+import { addToBag, getBagCount, getCart, removeLine, setLineQuantity } from '@/server/cart'
 import { getProduct, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, notifyRequests, orders, outbox, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
 import { expireStaleOrders, placeOrder } from '@/server/orders'
 import { readProductSlugs } from '@/server/product-paths'
+import { getWishlistView } from '@/server/shopper'
+import { addToWishlist, getWishlist } from '@/server/wishlist'
 import { catalogueChangedAt } from '@/lib/catalogue-changes'
 
 /*
@@ -878,27 +880,79 @@ describe('stock adjustments', () => {
     expect(await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'dev.anand@example.in')))).toHaveLength(1)
   })
 
-  it('does not sell a piece taken out of the shop after it went in a bag', async () => {
-    const owner = await actor('owner')
+  /** A size in stock of a product, with what a bag and an order need of it. */
+  async function sizeInStock(slug: string) {
     const [size] = await db
-      .select({ id: variants.id, stock: variants.stock, name: products.name })
+      .select({ id: variants.id, productId: products.id, stock: variants.stock, name: products.name, price: products.price })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(eq(products.slug, 'the-chambray-shirt'), sql`${variants.stock} >= 1`))
+      .where(and(eq(products.slug, slug), sql`${variants.stock} >= 2`))
       .orderBy(asc(variants.id))
       .limit(1)
-    const shopper = newBrowser()
-    await asBrowser(shopper, async () => {
-      const added = await addToBag(size!.id, 1)
-      if (!added.ok) throw new Error(added.message)
+    return size!
+  }
+  const stockNow = async (id: number) => (await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, id)))[0]!.stock
+
+  it.each(['archived', 'draft'] as const)('takes a product made %s out of every bag and wishlist, as a hidden one: kept apart, never counted, priced or ordered', async (status) => {
+    const owner = await actor('owner')
+    const [linen, oxford] = [await sizeInStock('the-linen-shirt'), await sizeInStock('the-oxford-shirt')]
+    await asBrowser(newBrowser(), async () => {
+      for (const { id } of [linen, oxford]) expect(await addToBag(id)).toMatchObject({ ok: true })
+      for (const { productId } of [linen, oxford]) expect(await addToWishlist(productId)).toBe(true)
+      expect((await getCart()).discount).toMatchObject({ label: 'Any 2 shirts for ₹1,799' })
+      expect(await setProductStatus(owner, 'the-linen-shirt', status)).toMatchObject({ ok: true })
+      try {
+        const cart = await getCart()
+        expect(cart.lines.map((l) => l.name)).toEqual(['The Oxford Shirt'])
+        expect(cart.unavailable.map((l) => l.name)).toEqual(['The Linen Shirt'])
+        // One shirt: no offer for two, and its own price.
+        expect(cart).toMatchObject({ discount: null, totals: { itemCount: 1, subtotal: oxford.price, total: oxford.price } })
+        expect(await getBagCount()).toBe(1)
+        expect(await setLineQuantity(cart.unavailable[0]!.id, 2)).toEqual({ ok: false, message: 'This item is no longer available.' })
+
+        const wishlist = await getWishlistView()
+        expect(wishlist.pieces.map((p) => p.name)).toEqual(['The Oxford Shirt'])
+        expect(wishlist.unavailable.map((p) => p.title)).toEqual(['The Linen Shirt in White'])
+        expect((await getWishlist()).map((w) => w.productId)).toEqual([oxford.productId])
+
+        // Alone in the bag, it is not ordered: nothing is reserved or charged.
+        await removeLine(cart.lines[0]!.id)
+        expect(await placeOrder(checkoutDetails())).toMatchObject({ ok: false, unavailable: { names: [], total: null } })
+        expect(await stockNow(linen.id)).toBe(linen.stock)
+      } finally {
+        expect(await setProductStatus(owner, 'the-linen-shirt', 'active')).toMatchObject({ ok: true })
+      }
+      // Back on the shop, it is an ordinary line and an ordinary entry again.
+      expect((await getCart()).lines.map((l) => l.name)).toEqual(['The Linen Shirt'])
+      expect((await getWishlistView()).pieces.map((p) => p.name).sort()).toEqual(['The Linen Shirt', 'The Oxford Shirt'])
     })
-    expect(await setProductStatus(owner, 'the-chambray-shirt', 'archived')).toMatchObject({ ok: true })
+  })
+
+  it('does not sell a product archived in the very moment its order is placed', async () => {
+    const owner = await actor('owner')
+    const linen = await sizeInStock('the-linen-shirt')
+    const shopper = newBrowser()
+    const cartId = await asBrowser(shopper, async () => {
+      const added = await addToBag(linen.id)
+      if (!added.ok) throw new Error(added.message)
+      return added.cart.id!
+    })
+    // The bag's row is held, so the order has read the bag and waits there while the product leaves the shop.
+    let letGo = () => {}
+    const holding = db.transaction(async (tx) => {
+      await tx.execute(sql`select 1 from carts where id = ${cartId} for update`)
+      await new Promise<void>((resolve) => (letGo = resolve))
+    })
+    const placing = asBrowser(shopper, () => placeOrder(checkoutDetails()))
+    await vi.waitFor(async () => expect((await db.execute(sql`select 1 from pg_locks where not granted`)).length).toBeGreaterThan(0), { timeout: 5000 })
+    expect(await setProductStatus(owner, 'the-linen-shirt', 'archived')).toMatchObject({ ok: true })
+    letGo()
+    await holding
     try {
-      const placed = await asBrowser(shopper, () => placeOrder(checkoutDetails()))
-      expect(placed).toEqual({ ok: false, message: `${size!.name} is no longer available. Please remove it from your bag.` })
-      expect((await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, size!.id)))[0]!.stock).toBe(size!.stock)
+      expect(await placing).toEqual({ ok: false, message: 'The Linen Shirt is no longer available. Please remove it from your bag.' })
+      expect(await stockNow(linen.id)).toBe(linen.stock)
     } finally {
-      expect(await setProductStatus(owner, 'the-chambray-shirt', 'active')).toMatchObject({ ok: true })
+      expect(await setProductStatus(owner, 'the-linen-shirt', 'active')).toMatchObject({ ok: true })
     }
   })
 

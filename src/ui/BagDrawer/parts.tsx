@@ -134,8 +134,8 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
 }
 
 /**
- * The sentence said once when a line of the bag shown has just become unavailable (its side turned
- * off while the bag was open, SIDES.md §13.1): "The Linen Shirt is no longer available, so it is not
+ * The sentence said once when a line of the bag shown has just become unavailable (taken off the shop
+ * while the bag was open, SIDES.md §13.1): "The Linen Shirt is no longer available, so it is not
  * included in your total." Null otherwise, and again after the next change.
  */
 export function useJustUnavailable(cart: CartView | null): string | null {

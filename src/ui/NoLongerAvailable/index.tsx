@@ -9,11 +9,11 @@ import styles from './NoLongerAvailable.module.css'
 
 /*
  * The quiet "No longer available" group (spec/SIDES.md §13.1, §14; DESIGN.md §13 glossary): pieces
- * in a bag or a wishlist whose side of the shop is turned off. They are kept until the customer
- * removes them, never counted or charged, and come back as ordinary lines when the side is turned
- * on again. Each row: a small photograph at 60%, the name and fabric in muted ink, the colour (and
- * size), and "Remove". No price, no quantity, no link to a page that is not there. Used by the bag
- * drawer, the bag page and the wishlist; with nothing in it, nothing is drawn.
+ * in a bag or a wishlist taken off the shop (archived, hidden, or their side turned off). They are
+ * kept until the customer removes them, never counted or charged, and come back as ordinary lines
+ * when they are on the shop again. Each row: a small photograph at 60%, the name and fabric in muted
+ * ink, the colour (and size), and "Remove". No price, no quantity, no link to a page that is not
+ * there. Used by the bag drawer, the bag page and the wishlist; with nothing in it, nothing is drawn.
  */
 
 export interface UnavailableRow {

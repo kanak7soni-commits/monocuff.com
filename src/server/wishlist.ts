@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
-import { isOnSale } from '@/lib/sides'
+import { isProductShown } from '@/lib/site/shown'
 import { wishlistKey } from '@/lib/wishlist'
 import { sellableWhere } from './catalog'
 import { db } from './db/client'
@@ -39,18 +39,17 @@ export interface WishlistEntry {
 }
 
 /**
- * Everything the viewer saved, most recent first, with whether it is on sale (its side open,
- * spec/SIDES.md §2.4, §14, and its category shown, STITCHFORD.md §4.6): a piece taken off the shop
- * with either is kept, apart, until the customer removes it. (An archived piece is left out of the
- * wishlist page as it always was.) `colourId` is null only when the colour saved was deleted and the
- * product is offered in no other. Request-time.
+ * Everything the viewer saved, most recent first, with whether it is on sale (active, its side open,
+ * spec/SIDES.md §2.4, §14, and its category shown, STITCHFORD.md §4.6): a piece taken off the shop is
+ * kept, apart, until the customer removes it. `colourId` is null only when the colour saved was deleted
+ * and the product is offered in no other. Request-time.
  */
 export async function getWishlistEntries(): Promise<(Omit<WishlistEntry, 'colourId'> & { colourId: number | null; sellable: boolean })[]> {
   const viewer = await getViewer()
   if (!viewer) return []
   const [rows, scope] = await Promise.all([
     db
-      .select({ productId: wishlistItems.productId, savedColourId: wishlistItems.colourId, colourId: shownColour, size: wishlistItems.size, side: products.side, categoryHidden: categories.hidden })
+      .select({ productId: wishlistItems.productId, savedColourId: wishlistItems.colourId, colourId: shownColour, size: wishlistItems.size, status: products.status, side: products.side, categoryHidden: categories.hidden })
       .from(wishlistItems)
       .innerJoin(products, eq(products.id, wishlistItems.productId))
       .innerJoin(categories, eq(categories.id, products.categoryId))
@@ -64,13 +63,13 @@ export async function getWishlistEntries(): Promise<(Omit<WishlistEntry, 'colour
     const key = wishlistKey(row)
     if (!entries.has(key) || row.savedColourId === row.colourId) entries.set(key, row)
   }
-  return [...entries.values()].map(({ productId, colourId, size, side, categoryHidden }) => ({ productId, colourId, size, sellable: isOnSale({ side, categoryHidden }, scope) }))
+  return [...entries.values()].map((entry) => ({ productId: entry.productId, colourId: entry.colourId, size: entry.size, sellable: isProductShown(entry, scope) }))
 }
 
 /**
  * The entries on sale, most recent first: what the header counts ("Wishlist (2)") and every heart
- * shows. A piece taken off the shop with its side or its category stays saved
- * (getWishlistEntries) and is listed apart on the wishlist page. Request-time.
+ * shows. A piece taken off the shop stays saved (getWishlistEntries) and is listed apart on the
+ * wishlist page. Request-time.
  */
 export async function getWishlist(): Promise<WishlistEntry[]> {
   return (await getWishlistEntries()).flatMap(({ productId, colourId, size, sellable }) => (sellable && colourId !== null ? [{ productId, colourId, size }] : []))

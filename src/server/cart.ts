@@ -11,7 +11,8 @@ import type { Paise } from '@/lib/money'
 import { productHref } from '@/lib/product-address'
 import { nameInColour } from '@/lib/product-display'
 import { leadPhotographs } from '@/lib/product-page'
-import { isOnSale, type ShopScope } from '@/lib/sides'
+import type { ShopScope } from '@/lib/sides'
+import { isProductShown } from '@/lib/site/shown'
 import { packedSizeLabel, sizeLabel } from '@/lib/size-chart'
 import { asSizeSystem } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
@@ -67,10 +68,10 @@ export interface CartView extends CartFigures {
   /** The lines that can be ordered: counted, priced and charged. */
   lines: CartLineView[]
   /**
-   * Lines of pieces taken off the shop with their side (spec/SIDES.md §13.1), their category
-   * (STITCHFORD.md §4.6), their colour or their size (Catalogue, Products): kept until the customer removes them, never counted, priced or charged;
-   * ordinary lines again when it is shown again. (A product archived or made a draft again stays
-   * among `lines`, as it always did, and checkout refuses it.)
+   * Lines of pieces taken off the shop: archived or made a draft again, or with their side
+   * (spec/SIDES.md §13.1), their category (STITCHFORD.md §4.6), their colour or their size (Catalogue,
+   * Products). Kept until the customer removes them, never counted, priced or charged; ordinary lines
+   * again when they are shown again.
    */
   unavailable: CartLineView[]
   /** The same at a remote PIN code, when delivery there has a fee of its own; null when it has none. */
@@ -195,9 +196,9 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       ...itemReturns({ details: product.details, onSale: product.priorPrice !== null }, rules),
     }
   })
-  // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of the sides open, the
-  // categories shown, and the colours and sizes offered are counted and priced.
-  const sellable = rows.map((r) => r.offered && isOnSale({ side: r.product.side, categoryHidden: r.categoryHidden }, live))
+  // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of active products, of the sides
+  // open, the categories shown, and the colours and sizes offered are counted and priced.
+  const sellable = rows.map((r) => r.offered && isProductShown({ ...r.product, categoryHidden: r.categoryHidden }, live))
   const unavailable = views.filter((_, i) => !sellable[i])
   const ordered = rows.filter((_, i) => sellable[i])
   // The one discount the bag gets now, and each line's share of it. The mobile number is not known
@@ -294,7 +295,7 @@ async function ownedLine(lineId: number) {
   const cart = await findCart(viewer)
   if (!cart) return null
   const [line] = await db
-    .select({ line: cartLines, stock: variants.stock, side: products.side, categoryHidden: categories.hidden, offered: sql<boolean>`${variantOffered}` })
+    .select({ line: cartLines, stock: variants.stock, status: products.status, side: products.side, categoryHidden: categories.hidden, offered: sql<boolean>`${variantOffered}` })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
@@ -303,9 +304,8 @@ async function ownedLine(lineId: number) {
     .limit(1)
   if (!line) return null
   const scope = await getShopScope()
-  // A line of a side that is off, or a category, colour or size that is hidden, offers Remove only; an archived
-  // piece's line is as it always was.
-  return { viewer, cart, line: line.line, stock: line.stock, sellable: line.offered && isOnSale(line, scope) }
+  // A line among `unavailable` offers Remove only.
+  return { viewer, cart, line: line.line, stock: line.stock, sellable: line.offered && isProductShown(line, scope) }
 }
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {

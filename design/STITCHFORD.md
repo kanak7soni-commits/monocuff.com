@@ -342,10 +342,10 @@ category is shown**. Hiding a category takes off the shop, at once:
 
 Nothing is deleted: showing it again brings everything back as it was, and customers waiting for a
 size that is in stock are notified then. A bag or wishlist keeps the item, marked no longer
-available. Orders, returns, exchanges and invoices carry on. Prices are recorded as offered only
-while a product is on sale (§5, Sale prices), so a price set while its category was hidden can
-never become a "was" price. To take a category's page off and keep its products on sale, move them to
-another category.
+available, as it does one whose product is archived or made a draft again. Orders, returns, exchanges
+and invoices carry on. Prices are recorded as offered only while a product is on sale (§5, Sale
+prices), so a price set while its category was hidden can never become a "was" price. To take a
+category's page off and keep its products on sale, move them to another category.
 
 **T-shirts** is the first section prepared this way: complete, and hidden until the owner sells them.
 

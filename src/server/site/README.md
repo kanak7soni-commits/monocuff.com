@@ -1241,7 +1241,7 @@ is left with an empty column:
 | Journal | the category as every kicker (`journalLabel`, `storyKicker`); the index's tiles by count (`journalGrid`, with each width's frame for the photograph's `sizes`) | src/ui/StoryCard, src/lib/journal-grid.ts, src/app/(shop)/journal |
 | Fabrics | /fabrics by count (`fabricIndexForm`: the columns that leave the last row fullest, five in one row from 768 px); "Other fabrics" four at most (`otherFabrics`), in the short form for one to three and four columns from 768 px for four (`otherFabricsForm`) | src/lib/site/catalogue.ts, src/app/(shop)/fabrics |
 | 404 | New in, the first category with items, Track an order, customer care | src/app/not-found.tsx, src/ui/NotFoundBody, `notFoundLinks` |
-| Bag, checkout, wishlist, account | a piece that cannot be sold (a women's row of an older database, or one archived) in a quiet "No longer available" group, never counted or charged; Pay refused with the new total | src/ui/NoLongerAvailable, src/ui/BagDrawer/parts.tsx, src/app/(checkout)/checkout/CheckoutForm.tsx |
+| Bag, checkout, wishlist, account | a piece that cannot be sold (archived or made a draft again, hidden with its category, colour or size, or a women's row of an older database) in a quiet "No longer available" group, never counted or charged; Pay refused with the new total | src/ui/NoLongerAvailable, src/ui/BagDrawer/parts.tsx, src/app/(checkout)/checkout/CheckoutForm.tsx |
 
 ## Tests
 

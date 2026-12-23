@@ -3,7 +3,8 @@
  * home page's look, its gifts and the photograph beside Shop by category, a collection's
  * shop-the-look row) and a journal story (the home page's journal band). Every pick goes through
  * these two functions, on the shop (src/server/site/shown.ts) and in the office (the editors mark
- * a pick that is not shown), so what counts as shown is decided here and nowhere else.
+ * a pick that is not shown), and so does what a bag or a wishlist holds (src/server/cart.ts,
+ * wishlist.ts), so what counts as shown is decided here and nowhere else.
  *
  * A product is shown while it is sellable (spec/SIDES.md §2.4, STITCHFORD.md §4.6): active (not a
  * draft, not archived), its side open (a unisex piece while either side is) and its category shown

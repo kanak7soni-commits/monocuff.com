@@ -43,7 +43,7 @@ export interface WishlistCardData {
   size: string | null
 }
 
-/** A saved piece that cannot be ordered (its side is turned off): the shape of `getWishlistView()`'s `unavailable`. */
+/** A saved piece that cannot be ordered (taken off the shop): the shape of `getWishlistView()`'s `unavailable`. */
 export interface WishlistUnavailableData {
   productId: number
   colourId: number | null
@@ -116,7 +116,7 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
   // Anything saved here, on sale or not: a guest's sign-in line then keeps its "saved" wording (§14).
   const anythingSaved = shown.length + unavailable.length > 0
 
-  /** Removes a piece of the "No longer available" group. It cannot be saved again while its side is off, so there is no Undo. */
+  /** Removes a piece of the "No longer available" group. It cannot be saved again while it is off the shop, so there is no Undo. */
   async function removeUnavailable(row: UnavailableRow): Promise<string | null> {
     const piece = unavailable.find((p) => wishlistKey(p) === row.key)
     if (!piece) return null
@@ -199,7 +199,7 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
         </ul>
       )}
 
-      {/* Below the grid and above You may also like: kept until removed, back in the grid when the side returns. */}
+      {/* Below the grid and above You may also like: kept until removed, back in the grid when it is on the shop again. */}
       <NoLongerAvailable
         id="wishlist-unavailable"
         rows={unavailableRows}
