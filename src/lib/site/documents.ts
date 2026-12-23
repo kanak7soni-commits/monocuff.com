@@ -127,7 +127,7 @@ export const DOCUMENTS = {
   'settings.words': {
     ...settings('words', {
       label: 'Standard wording',
-      changes: 'The wording of Page not found, the empty bag and wishlist, searches without results, the error page and signing in.',
+      changes: 'The wording of Page not found, the empty bag and wishlist, searches without results, the error page, signing in, the order confirmation and Track an order.',
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/wording',

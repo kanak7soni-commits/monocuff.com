@@ -42,8 +42,9 @@ describe('the places Find a setting knows', () => {
     expect(new Set(OFFICE_PLACES.map((place) => place.href)).size).toBe(OFFICE_PLACES.length)
   })
 
-  it('miss no screen of Site and Settings, and no part of a Settings screen', () => {
+  it('miss no screen of Site and Settings, and no part of a Settings screen or of the standard wording', () => {
     const listed = OFFICE_PLACES.map((place) => place.href)
+    for (const part of WORDING_PARTS) expect(listed, part.key).toContain(`/admin/site/wording#wording-${part.key}`)
     for (const group of ['site', 'settings']) {
       const pages = readdirSync(path.join(OFFICE, group), { recursive: true, encoding: 'utf8' })
         // An old address that only leads to another screen is not one of its own.
@@ -78,6 +79,8 @@ describe('findPlaces', () => {
     expect(first('instagram')).toBe('/admin/site/menus#menus-social')
     expect(first('phone number')).toBe('/admin/settings/contact#setting-clientServices-phone')
     expect(first('button label')).toBe('/admin/site/wording')
+    for (const words of ['thank you', 'order confirmation', 'what happens next']) expect(first(words), words).toBe('/admin/site/wording#wording-order')
+    for (const words of ['track an order', 'track order']) expect(first(words), words).toBe('/admin/site/wording#wording-track')
   })
 
   it('names every screen where a title for Google is edited, the home page’s first', () => {
