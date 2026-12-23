@@ -26,6 +26,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
+import { onlyLeft } from '@/lib/product-display'
 import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
@@ -44,14 +45,14 @@ import {
 import { exchangeOffered } from '../off-shop'
 import { addressSchema, snapshot } from '../orders'
 import { lookupPinCode } from '../pincode'
-import { deliveredOn, exchangeInStock, insertReturn, problemWithItems, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
+import { deliveredOn, exchangeVariant, insertReturn, problemWithItems, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { can } from './permissions'
 import { returnToldAfter } from './order-step'
 import type { Actor } from './refunds'
-import { allExchanged, denied, linesOf, lockReturn, recount, refundsPaid, refundsTo, returnIs, returnNumber, takeNewSizes } from './returns'
+import { allExchanged, denied, linesOf, lockReturn, recount, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes } from './returns'
 import { transact } from './tx'
 
 /*
@@ -130,8 +131,8 @@ const ourParcel = z
 /* ───────────────────────── Booking a return for a customer ───────────────────────── */
 
 export interface BookableLine extends ReturnableLine {
-  /** The sizes in stock in the same colour, in the product's order; the size bought is sent again only when the fault is ours. */
-  sizes: string[]
+  /** The sizes in stock in the same colour, in the product's order, and how many of each; the size bought is sent again only when the fault is ours. */
+  sizes: SizeInStock[]
 }
 
 export interface BookableReturn {
@@ -206,8 +207,13 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
   }
 }
 
+export interface SizeInStock {
+  size: string
+  stock: number
+}
+
 /** The sizes of an item bought, in its colour, that are in stock and offered, in the product's order: the size bought among them, or not (`ownToo`). */
-export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo = true): Promise<string[]> {
+export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 'productId' | 'variantId'>, ownToo = true): Promise<SizeInStock[]> {
   if (!bought.productId || !bought.variantId) return []
   const [own] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, bought.variantId)).limit(1)
   if (!own) return []
@@ -216,7 +222,7 @@ export async function sizesInStock(bought: Pick<typeof orderLines.$inferSelect, 
     .from(variants)
     .where(and(eq(variants.productId, bought.productId), eq(variants.colourId, own.colourId), exchangeOffered))
     .orderBy(variants.sort)
-  return rows.filter((r) => r.stock > 0 && (ownToo || r.id !== bought.variantId)).map((r) => r.size)
+  return rows.filter((r) => r.stock > 0 && (ownToo || r.id !== bought.variantId)).map(({ size, stock }) => ({ size, stock }))
 }
 
 const bookSchema = z.object({
@@ -263,13 +269,13 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
   const input = parsed.data
   const found = await bookable(input.number, now)
   if (!found) return refused('This order could not be found. Please reload the page.')
-  const { order, settings } = found
-  if (!found.delivered || !found.closesOn) return refused(`Order ${order.number} has not been delivered, so nothing in it can be returned.`)
+  const { order, settings, closesOn } = found
+  if (!closesOn) return refused(`Order ${order.number} has not been delivered, so nothing in it can be returned.`)
   const terms = orderReturnTerms(order, settings.policies)
 
   const errors: Record<string, string> = {}
   const items: ReturnItem[] = []
-  const against: string[] = found.closesOn > now ? [] : ['the return window has closed']
+  const against: string[] = closesOn > now ? [] : ['the return window has closed']
   input.lines.forEach((line, index) => {
     const item = found.lines.find((l) => l.orderLineId === line.orderLineId)
     const reason = found.reasons.find((r) => r.words === line.reason)
@@ -300,7 +306,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
 
   return transact(async (tx): Promise<AdminResult<{ returnNumber?: string }>> => {
     const exchangeAt = input.sentBy === 'customer' ? 'after' : settings.policies.exchangeHandover
-    const number = await insertReturn(tx, order, items, {
+    const booked = await insertReturn(tx, { ...order, closesOn }, items, {
       pickupDate: input.sentBy === 'pickup' ? input.pickupDate! : null,
       pickupAddress: address,
       exchangeAt,
@@ -310,8 +316,9 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
       bookedBy: actor.id,
       lateReason: against.length ? input.lateReason : null,
     })
-    if (!number) return refused('One of the items has just been returned. Please reload the page.')
-    await recordAction(tx, actor, 'return.booked', 'return', number, {
+    if (!booked.ok) return booked
+    const { ret } = booked
+    await recordAction(tx, actor, 'return.booked', 'return', ret.number, {
       order: order.number,
       sentBy: input.sentBy,
       ...(input.sentBy === 'pickup' ? { pickup: input.pickupDate } : {}),
@@ -321,18 +328,19 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
       {
         email: order.email,
         mobile: order.mobile,
-        returnNumber: number,
+        returnNumber: ret.number,
         pickup: input.sentBy === 'pickup' ? dayWords(input.pickupDate!) : null,
         parcel: input.sentBy === 'customer' && input.carrier ? { carrier: input.carrier, awb: input.awb } : null,
         courierCharge: { cap: terms.courierCap, fault: items.some((l) => l.reason.fault) },
         newSizes: items.flatMap((l) => l.exchangeSize ?? []),
         exchangeOnly: items.every((l) => l.exchangeSize),
         exchangeAt,
+        returnFee: ret.fee,
       },
       tx,
     )
     const byPhone = ['the return number', ...(input.sentBy === 'pickup' ? ['the pickup date'] : input.carrier ? [] : [PARCEL_ADDRESS])]
-    return { ok: true, returnNumber: number, message: `Return ${number} booked. ${await returnToldAfter(order, [], byPhone)}` }
+    return { ok: true, returnNumber: ret.number, message: `Return ${ret.number} booked. ${await returnToldAfter(order, [], byPhone)}` }
   })
 }
 
@@ -378,12 +386,15 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
     const fault = isOurFault(line)
     const units = line.receivedQuantity ?? line.quantity
-    if (size && !(await exchangeInStock(ordered, size, units, fault))) return check({ outcome: `Size ${size} is not in stock. Choose another size or a refund.` })
+    if (size) {
+      const stock = (await exchangeVariant(ordered, size, fault))?.stock ?? 0
+      if (stock < units) return check({ outcome: `${stock ? onlyLeft(stock, size) : `Size ${size} is not in stock`}. Choose another size or a refund.` })
+    }
     if (!itemChoices(ordered, fault, policies.exchangesOn)[size ? 'exchange' : 'refund'] && !can(actor.role, 'returns.cancel')) {
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
     await tx.update(returnLines).set({ exchangeSize: size }).where(eq(returnLines.id, line.id))
-    const due = ret.status === 'refunded' ? (size ? 0 : await refundOneMore(tx, ret, order, line.id)) : (await recount(tx, ret, order)).refundAmount
+    const after = ret.status !== 'refunded' ? await recount(tx, ret, order) : size ? ret : await refundOneMore(tx, ret, order, line.id)
     await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size })
     await sendReturnChanged(
       recipient(ret, order, await linesOf(tx, ret.id)),
@@ -391,7 +402,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
         item: ordered,
         exchangeSize: size,
         received: ret.status === 'received' || ret.status === 'refunded',
-        refund: due > 0 ? { amount: due, ...(await refundsTo(tx, order, ret)) } : null,
+        refund: await refundDue(tx, order, after),
       },
       tx,
     )
@@ -402,17 +413,17 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
 /**
  * One more item of a refunded return is to be refunded: the items refunded already are marked with the
  * refund that paid for them, and the return is received again with only this item's amount due. What it
- * was refunded stays when nothing is due for the item. Returns the amount due.
+ * was refunded stays when nothing is due for the item.
  */
-async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect, lineId: number): Promise<number> {
+async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect, lineId: number): Promise<ReturnRow> {
   const paid = await refundsPaid(tx, ret.id)
   await tx
     .update(returnLines)
     .set({ refundId: paid.at(-1)!.id })
     .where(and(eq(returnLines.returnId, ret.id), ne(returnLines.id, lineId), isNull(returnLines.exchangeSize), isNull(returnLines.refundId), sql`${returnLines.accepted} is distinct from false`))
   const { refundAmount } = await recount(tx, ret, order)
-  await tx.update(returns).set(refundAmount > 0 ? { status: 'received' } : { refundAmount: ret.refundAmount }).where(eq(returns.id, ret.id))
-  return refundAmount
+  const [after] = await tx.update(returns).set(refundAmount > 0 ? { status: 'received' } : { refundAmount: ret.refundAmount }).where(eq(returns.id, ret.id)).returning()
+  return after!
 }
 
 /* ───────────────────────── The pickup ───────────────────────── */

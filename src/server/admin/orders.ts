@@ -28,7 +28,7 @@ import { addDays, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
-import { cashToCollect, collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, type CollectedAs, type OrderSource } from '@/lib/office-orders'
+import { cashToCollect, collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, returnsFromAccount, type CollectedAs, type OrderSource } from '@/lib/office-orders'
 import { itemsSeen } from '@/lib/order-changes'
 import { isRunningLate } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
@@ -832,7 +832,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
         deliveredOn: formatWeekdayDate(at),
         // The window promised with the order (orderReturnDays: the starting one for an order placed before it was kept).
         returnUntil: formatWeekdayDate(addDays(at, orderReturnDays(order))),
-        hasAccount: Boolean(order.userId),
+        hasAccount: returnsFromAccount(order),
         returns: {
           limited: limitedReturnsIn(await tx.select({ noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, order.id))),
           fee: order.returnFee,

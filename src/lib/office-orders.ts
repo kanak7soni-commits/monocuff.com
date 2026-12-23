@@ -87,6 +87,11 @@ export function returnsThroughCare(order: { source: OrderSource; shippingAddress
   return isReplacement(order) || !order.shippingAddress.line1
 }
 
+/** Whether the customer can ask for a return of an order in their account, which its messages and packing slip then send them to. */
+export function returnsFromAccount(order: { userId: string | null } & Parameters<typeof returnsThroughCare>[0]): boolean {
+  return order.userId !== null && !returnsThroughCare(order)
+}
+
 /** Why an order paid in cash on delivery waits on hold when the shop confirms them first (Settings, Policies): releasing it is the confirmation. */
 export const CONFIRM_FIRST = 'Confirm the order with the customer'
 

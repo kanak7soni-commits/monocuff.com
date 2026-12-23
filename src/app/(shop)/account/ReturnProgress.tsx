@@ -1,7 +1,7 @@
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
-import { piecesInSentence } from '@/lib/order-summary'
+import { notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
-import { refundCall, refundDestination as accountDestination, refundWithin } from '@/lib/refunds'
+import { afterReturnFee, refundCall, refundDestination as accountDestination, refundInWords, refundWithin } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
 import { courierChargeSentence, sentenceCase } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
@@ -36,9 +36,11 @@ const LATEST = { requested: 0, pickup_scheduled: 0, picked_up: 0, received: 1, r
 /** How soon this return's refund arrives, by where it goes. */
 const withinOf = (ret: AccountReturn, p: Promised) => refundWithin(returnRefundTiming(ret.refundAccount, ret.paidWith?.method), p)
 
-/** Checked, with no refund due: every item is exchanged or was not accepted. */
+/** Checked, with no refund due: every item is exchanged, was not accepted or was not in the parcel. */
 const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || (ret.status === 'received' && ret.refundAmount === 0)
 const refusedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.accepted === false)
+/** The items whose new size is the customer's: sent for those that came and were accepted, or handed over at the pickup, before the parcel was opened. */
+const exchangedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.exchangeSize && (l.inReturn || ret.exchangeAt === 'pickup'))
 
 /** A stored day, "2026-10-20", as a date to write out. */
 function dayOf(date: string | null): Date | null {
@@ -55,8 +57,8 @@ const collectedBy = (status: AccountReturn['status']) => status !== 'requested' 
 
 /** "Size M", "New sizes": what an exchange sends. */
 function newSizeLabel(ret: AccountReturn): string {
-  const sizes = ret.lines.filter((l) => l.accepted !== false).map((l) => l.exchangeSize).filter(Boolean)
-  return sizes.length === 1 ? `Size ${sizes[0]}` : 'New sizes'
+  const [first, ...others] = exchangedLines(ret)
+  return first && !others.length ? `Size ${first.exchangeSize}` : 'New sizes'
 }
 
 function steps(ret: AccountReturn, p: Promised): Step[] {
@@ -79,7 +81,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
   if (noRefund(ret) && (ret.resolution === 'refund' || refused)) {
     // What is sent to the customer, the parcels already on their way first.
     const parcels = [
-      ...(ret.lines.some((l) => l.exchangeSize && l.accepted !== false) && ret.exchangeAt === 'after' ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? dayOf(ret.newSize.sentOn) : null }] : []),
+      ...(ret.exchangeAt === 'after' && exchangedLines(ret).length ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? dayOf(ret.newSize.sentOn) : null }] : []),
       ...(refused && !ret.notWanted ? [{ label: 'Sent back to you', at: ret.sentBack?.at ?? null }] : []),
     ].sort((a, b) => Number(!a.at) - Number(!b.at))
     return inOrder([first, { label: 'Return received', when: null }, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatDayMonth(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
@@ -108,9 +110,16 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
 }
 
 function heading(ret: AccountReturn): string {
-  if (ret.status === 'closed') return ret.sentBack ? 'Your items are on their way back to you' : 'Your return is closed'
+  if (ret.status === 'closed') {
+    const back = refusedLines(ret).reduce((n, l) => n + l.quantity, 0)
+    return !ret.sentBack ? 'Your return is closed' : back === 1 ? 'Your item is on its way back to you' : 'Your items are on their way back to you'
+  }
   if (ret.resolution === 'exchange' || ret.status === 'exchanged') {
-    if (ret.exchangeAt === 'after') return ret.newSize ? 'Your exchange has been dispatched' : ret.status === 'received' ? 'We have received your parcel' : 'Your exchange is booked'
+    if (ret.exchangeAt === 'after') {
+      if (ret.newSize) return 'Your exchange has been dispatched'
+      return ret.status !== 'received' ? 'Your exchange is booked' : ret.lines.some((l) => l.inReturn) ? 'We have received your parcel' : 'We have checked your return'
+    }
+    if (exchangedLines(ret).some((l) => !l.inReturn)) return 'We have received your parcel'
     return collectedBy(ret.status) ? 'Your exchange is complete' : 'Your exchange is booked'
   }
   switch (ret.status) {
@@ -147,10 +156,17 @@ function Parcel({ parcel }: { parcel: ParcelCourier }) {
   )
 }
 
+/** The new size for the middle of a sentence: "size XL", of a return with other items "the Oxford Shirt in size XL", of several items "your new sizes". */
+function newSize(ret: AccountReturn): string | null {
+  const [first, ...others] = exchangedLines(ret)
+  if (!first || others.length) return first ? 'your new sizes' : null
+  return ret.lines.length > 1 ? `${piecesInSentence([first.name])} in size ${first.exchangeSize}` : `size ${first.exchangeSize}`
+}
+
 /** The new size of an exchange that is sent on its own: on its way, or when it will be. */
 function NewSize({ ret }: { ret: AccountReturn }) {
-  if (ret.exchangeAt !== 'after' || !ret.lines.some((l) => l.exchangeSize && l.accepted !== false)) return null
-  const sizes = newSizeLabel(ret).replace(/^S/, 's').replace(/^New sizes/, 'your new sizes')
+  const sizes = ret.exchangeAt === 'after' ? newSize(ret) : null
+  if (!sizes) return null
   if (ret.newSize) {
     return (
       <>
@@ -164,12 +180,6 @@ function NewSize({ ret }: { ret: AccountReturn }) {
   return <> We will dispatch {sizes} once {ret.sentBy === 'customer' ? 'we have received your parcel' : 'the courier has collected your parcel'}.</>
 }
 
-/** The new size the courier hands over when it collects a return of which another item is refunded: "the Oxford Shirt in size XL", "your new sizes". */
-function newAtPickup(ret: AccountReturn): string | null {
-  const lines = ret.exchangeAt === 'pickup' ? ret.lines.filter((l) => l.exchangeSize && l.accepted !== false) : []
-  return lines.length > 1 ? 'your new sizes' : lines[0] ? `${piecesInSentence([lines[0].name])} in size ${lines[0].exchangeSize}` : null
-}
-
 /** The customer's own courier, paid back apart from the refund. */
 function CourierPaid({ ret }: { ret: AccountReturn }) {
   if (ret.courierPaid === null) return null
@@ -181,12 +191,15 @@ function CourierPaid({ ret }: { ret: AccountReturn }) {
   )
 }
 
-/** Items not accepted, each with the reason given to the customer, and the parcel they are sent back in. */
-function Refused({ ret }: { ret: AccountReturn }) {
+/** What did not come in the parcel, the items not accepted, each with the reason given to the customer, and the parcel they are sent back in. */
+function NotAccepted({ ret }: { ret: AccountReturn }) {
   const refused = refusedLines(ret)
-  if (!refused.length) return null
   return (
     <>
+      {ret.lines.map((l) => {
+        const missing = notInParcel(items([l]), l.quantity, l.booked)
+        return missing ? <span key={l.orderLineId}> {missing}</span> : null
+      })}
       {refused.map((l) => (
         <span key={l.orderLineId}>
           {' '}
@@ -200,7 +213,7 @@ function Refused({ ret }: { ret: AccountReturn }) {
           )}
         </span>
       ))}
-      {ret.sentBack && ret.status !== 'closed' ? (
+      {ret.sentBack ? (
         <>
           {' '}
           We dispatched {refused.length > 1 ? 'them' : 'it'} back to you on {formatDayMonth(ret.sentBack.at)}
@@ -217,32 +230,28 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const to = ret.refundAccount ? accountDestination({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null }) : refundDestination(ret.paidWith, ret.refundTo, p.storeName)
   const pickup = dayOf(ret.pickupDate)
   const collectedOn = dayOf(ret.collectedOn)
-  const accepted = ret.lines.filter((l) => l.accepted !== false)
+  const accepted = ret.lines.filter((l) => l.inReturn)
   const refunded = ret.lines.filter((l) => l.inRefund)
-  const refundNow = ret.refundAmount - ret.refundedBefore
-  const what = items(ret.status === 'received' || ret.status === 'refunded' ? (refunded.length ? refunded : ret.lines) : ret.status === 'exchanged' ? accepted : ret.lines)
+  // The return fee is taken once, from the first refund.
+  const refundNow = <Typeset text={refundInWords({ amount: ret.refundAmount - ret.refundedBefore, returnFee: ret.refundedBefore ? 0 : ret.returnFee })} />
+  const what = items((ret.status === 'received' || ret.status === 'refunded') && refunded.length ? refunded : accepted)
   const checkTime = `${p.returnCheckDays} working ${p.returnCheckDays === 1 ? 'day' : 'days'}`
   const many = ret.lines.length > 1
   if (ret.status === 'closed') {
     return (
       <>
-        {ret.sentBack ? (
-          <>
-            We dispatched {many ? 'the items' : 'the item'} back to you on {formatDayMonth(ret.sentBack.at)}
-            <Parcel parcel={ret.sentBack.parcel} />.
-          </>
-        ) : (
-          <>Your return has been completed. No further action is needed.</>
-        )}
-        <Refused ret={ret} />
+        {ret.sentBack ? null : 'Your return has been completed. No further action is needed.'}
+        <NotAccepted ret={ret} />
+        <CourierPaid ret={ret} />
       </>
     )
   }
   if (ret.resolution === 'exchange' && ret.exchangeAt === 'pickup' && !refusedLines(ret).length) {
     return collectedBy(ret.status) ? (
       <>
-        The courier collected {items(ret.lines)}
+        The courier collected {what}
         {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''} and delivered the new {many ? 'sizes' : 'size'}.
+        <NotAccepted ret={ret} />
       </>
     ) : (
       <>
@@ -255,11 +264,12 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const refund = ret.resolution === 'refund' && ret.refundAmount > 0
   // An amount for some of the items, the others being exchanged, names what it is for.
   const refundFor = refunded.length && refunded.length < ret.lines.length ? ` for ${items(refunded)}` : ''
-  const handedOver = newAtPickup(ret)
+  // The courier hands it over when it collects a return of which another item is refunded.
+  const handedOver = ret.exchangeAt === 'pickup' ? newSize(ret) : null
   const then = refund ? (
     <>
       {' '}
-      We check returns within {checkTime} of receiving them, and will then refund <Amount value={ret.refundAmount} />
+      We check returns within {checkTime} of receiving them, and will then refund {refundNow}
       {refundFor} to {to}.
     </>
   ) : null
@@ -267,17 +277,18 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const before = ret.refundedBefore ? (
     <>
       {' '}
-      We have already refunded <Amount value={ret.refundedBefore} /> for {items(accepted.filter((l) => !l.exchangeSize && !l.inRefund))}.
+      We have already refunded <Typeset text={refundInWords({ amount: ret.refundedBefore, returnFee: ret.returnFee })} /> for{' '}
+      {items(accepted.filter((l) => !l.exchangeSize && !l.inRefund))}.
     </>
   ) : null
   switch (ret.status) {
     case 'refunded':
       return (
         <>
-          We have refunded <Amount value={refundNow} /> for {what}. It will reach {to}{' '}
+          We have refunded {refundNow} for {what}. It will reach {to}{' '}
           {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : withinOf(ret, p)}.{before}
           <CourierPaid ret={ret} />
-          <Refused ret={ret} />
+          <NotAccepted ret={ret} />
           <NewSize ret={ret} />
         </>
       )
@@ -286,18 +297,18 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         <>
           {before ? (
             <>
-              We will refund <Amount value={refundNow} /> for {what} to {to}.{before}
+              We will refund {refundNow} for {what} to {to}.{before}
             </>
           ) : refund ? (
             <>
-              We are checking {what} and will issue your refund of <Amount value={ret.refundAmount} /> to {to} within {checkTime} of receiving{' '}
+              We are checking {what} and will issue your refund of {refundNow} to {to} within {checkTime} of receiving{' '}
               {refunded.length > 1 ? 'them' : 'it'}.
             </>
           ) : (
-            <>We have received your parcel.</>
+            <>We have received {accepted.length ? items(accepted) : 'your parcel'}.</>
           )}
           <CourierPaid ret={ret} />
-          <Refused ret={ret} />
+          <NotAccepted ret={ret} />
           <NewSize ret={ret} />
         </>
       )
@@ -313,9 +324,10 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     case 'exchanged':
       return (
         <>
-          We have received {what}.<NewSize ret={ret} />
+          We have received {what}.
           <CourierPaid ret={ret} />
-          <Refused ret={ret} />
+          <NotAccepted ret={ret} />
+          <NewSize ret={ret} />
         </>
       )
     default:
@@ -347,6 +359,30 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         </>
       )
   }
+}
+
+/** A return that has ended, in one line on its order's page: what became of each item. `free` for a replacement, of which nothing is ever refunded. */
+export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolean }) {
+  const refunded = ret.lines.filter((l) => l.inReturn && !l.exchangeSize)
+  const exchanged = ret.lines.filter((l) => l.inReturn && l.exchangeSize)
+  const exchange = ret.status === 'exchanged' ? 'exchange completed for' : ' Exchange completed for'
+  return (
+    <>
+      Return <span className="unbroken">{ret.number}</span>:{' '}
+      {ret.status === 'closed' ? (
+        free ? 'closed.' : 'closed, with no refund due.'
+      ) : ret.status === 'refunded' ? (
+        <>
+          <Amount value={ret.refundAmount} /> refunded for {items(refunded)}
+          {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}
+          {ret.returnFee ? <Typeset text={`, ${afterReturnFee(ret.returnFee)}`} /> : null}.
+        </>
+      ) : null}
+      {exchanged.length ? `${exchange} ${items(exchanged)}.` : null}
+      <NotAccepted ret={ret} />
+      <CourierPaid ret={ret} />
+    </>
+  )
 }
 
 const spoken = { done: 'completed', current: 'latest update', upcoming: 'to come' } as const

@@ -7,6 +7,7 @@ import {
   canCancelReturn,
   courierToReimburse,
   daysBetween,
+  inReturn,
   isReturnNumber,
   istDateValue,
   istDayStart,
@@ -29,7 +30,7 @@ import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/adm
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
-import { refundRoute, refundSummary, type OrderFees, type RefundPayee, type RefundRoute, type RefundSummary } from '@/lib/refunds'
+import { feesLeft, refundRoute, refundSummary, type OrderFees, type RefundPayee, type RefundRoute, type RefundSummary } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, returnFeeFor, type CourierCharge } from '@/lib/return-terms'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
@@ -54,8 +55,8 @@ import { Refusal, transact } from './tx'
  *
  *   pickup_scheduled → picked_up (exchange sizes handed over at the same visit leave stock)
  *     → received (each item counted, accepted or refused, and restocked or not, with its condition)
- *     → refunded (the refund is paid; src/server/admin/refunds.ts) or exchanged (nothing to refund)
- *       or closed (nothing is due, or what was not accepted has gone back)
+ *     → refunded (the refund is paid; src/server/admin/refunds.ts) or exchanged (an item was, and
+ *       nothing is to be refunded) or closed (neither: no refund is due, or what was not accepted has gone back)
  *   requested | pickup_scheduled → cancelled
  *
  * A return the customer sends themselves is received without a pickup. An exchange whose new size is
@@ -370,10 +371,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       refundsBack: refundsBack(captured),
       replaces: first?.number ?? null,
       returnUntil: returnsCloseOn(delivery),
-      fees: {
-        delivery: Math.max(0, order.deliveryFee - allRefunds.reduce((t, r) => t + r.fees.delivery, 0)),
-        cod: Math.max(0, order.codFee - allRefunds.reduce((t, r) => t + r.fees.cod, 0)),
-      },
+      fees: feesLeft({ delivery: order.deliveryFee, cod: order.codFee }, allRefunds.map((r) => r.fees)),
       promised: order.estimatedDelivery,
       delivered,
     },
@@ -426,7 +424,10 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
 
 /** What is repaid of the courier's charge for a stored return, read with its items. */
 async function courierChargeFor(returnId: string, order: Pick<typeof orders.$inferSelect, 'returnCourierCap'>, tx: Tx | typeof db = db): Promise<CourierCharge> {
-  const lines = await tx.select({ ourFault: returnLines.ourFault, reason: returnLines.reason, accepted: returnLines.accepted }).from(returnLines).where(eq(returnLines.returnId, returnId))
+  const lines = await tx
+    .select({ ourFault: returnLines.ourFault, reason: returnLines.reason, accepted: returnLines.accepted, receivedQuantity: returnLines.receivedQuantity })
+    .from(returnLines)
+    .where(eq(returnLines.returnId, returnId))
   return courierChargeOf(order.returnCourierCap, lines, (await getSettings()).policies)
 }
 
@@ -485,12 +486,20 @@ export async function linesOf(tx: Tx, returnId: string) {
 }
 
 /** "your card ending 4417": where the return's refund goes and how soon, for the customer's messages: the account kept with it, or back the way they paid. */
-export async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<RefundRoute> {
+async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<RefundRoute> {
   if (ret.refundAccount) return refundRoute({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null })
   const rows = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(asc(payments.createdAt))
   const captured = rows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
   if (needsRefundAccount(captured?.method ?? order.paymentMethod)) return { destination: 'your UPI ID or bank account', timing: 'account' }
   return refundRoute({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
+}
+
+/** The refund still due for a return, as its messages tell it: how much, after which fee, where it goes and how soon. Null when none is. */
+export async function refundDue(tx: Tx, order: typeof orders.$inferSelect, ret: ReturnRow) {
+  if (ret.refundAmount === 0 || ret.status === 'refunded') return null
+  // The fee is taken once, from the first refund of the return.
+  const returnFee = (await refundsPaid(tx, ret.id)).length ? 0 : ret.fee
+  return { amount: ret.refundAmount, returnFee, ...(await refundsTo(tx, order, ret)) }
 }
 
 /** Whether everything in the return is exchanged: the customer then reads "exchange". */
@@ -504,9 +513,9 @@ export const allExchanged = (lines: Awaited<ReturnType<typeof linesOf>>) => line
  */
 export async function recount(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect): Promise<ReturnRow> {
   const lines = await linesOf(tx, ret.id)
-  const kept = lines.filter(({ line }) => line.accepted !== false && (line.receivedQuantity ?? line.quantity) > 0)
+  const kept = lines.filter(({ line }) => inReturn(line))
   const due = kept.filter(({ line }) => !line.exchangeSize && !line.refundId).reduce((t, { line }) => t + line.paid, 0)
-  const fee = returnFeeFor(order.returnFee, kept.map(({ line }) => ({ refund: !line.exchangeSize, fault: isOurFault(line) })))
+  const fee = returnFeeFor(order.returnFee, kept.map(({ line }) => ({ refund: !line.exchangeSize && line.paid > 0, fault: isOurFault(line) })))
   const feeTaken = kept.some(({ line }) => line.refundId)
   const [updated] = await tx
     .update(returns)
@@ -526,7 +535,7 @@ export async function refundsPaid(tx: Tx, returnId: string): Promise<(typeof ref
  * each line is exchanged for. Refuses (throws, nothing kept) when one is not in stock. Returns a size for each unit.
  */
 export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: Awaited<ReturnType<typeof linesOf>>): Promise<string[]> {
-  const exchanges = lines.filter(({ line }) => line.exchangeSize && line.accepted !== false && (line.receivedQuantity ?? line.quantity) > 0)
+  const exchanges = lines.filter(({ line }) => line.exchangeSize && inReturn(line))
   const sizes = await exchangeStockFor(exchanges.map(({ line, ordered }) => ({ id: line.id, ordered, exchangeSize: line.exchangeSize })), tx)
   const taken: string[] = []
   // Sizes in variant order, as everywhere stock moves.
@@ -608,7 +617,7 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
         newSizes: ret.exchangeAt === 'pickup' ? handed : lines.flatMap(({ line }) => line.exchangeSize ?? []),
         sizesFollow: ret.exchangeAt === 'after',
         exchangeOnly: allExchanged(lines),
-        refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, ...(await refundsTo(tx, order, ret)) } : null,
+        refund: await refundDue(tx, order, ret),
       },
       tx,
     )
@@ -746,10 +755,10 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         email: order.email,
         mobile: order.mobile,
         returnNumber: ret.number,
-        newSizes: counted.filter((l) => l.line.exchangeSize && l.accepted && l.received).map((l) => l.line.exchangeSize!),
+        newSizes: counted.flatMap((l) => (l.line.exchangeSize && l.accepted && l.received ? { name: l.ordered.name, size: l.line.exchangeSize } : [])),
         sizesFollow: newSizesToSend(facts),
         exchangeOnly: allExchanged(lines),
-        refund: after.refundAmount > 0 ? { amount: after.refundAmount, ...(await refundsTo(tx, order, ret)) } : null,
+        refund: await refundDue(tx, order, after),
         missing: counted.filter((l) => l.received < l.line.quantity).map((l) => ({ ...named(l.ordered), received: l.received, booked: l.line.quantity })),
         refused: counted.filter((l) => !l.accepted).map((l) => ({ ...named(l.ordered), reason: l.refusal! })),
       },
@@ -857,12 +866,7 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
   const over = courier && overCourierCharge(courier.amount, await courierChargeFor(ref.id, order!))
   if (over) return over
   const before = await listRefunds(order!.id)
-  const fees: OrderFees = input.fees
-    ? {
-        delivery: Math.max(0, order!.deliveryFee - before.reduce((t, r) => t + r.fees.delivery, 0)),
-        cod: Math.max(0, order!.codFee - before.reduce((t, r) => t + r.fees.cod, 0)),
-      }
-    : { delivery: 0, cod: 0 }
+  const fees: OrderFees = input.fees ? feesLeft({ delivery: order!.deliveryFee, cod: order!.codFee }, before.map((r) => r.fees)) : { delivery: 0, cod: 0 }
 
   return recordAndPay(
     actor,

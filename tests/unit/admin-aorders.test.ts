@@ -32,6 +32,7 @@ import {
   refundReasonLabel,
   refundReasonsFor,
   returnNumberFromSearch,
+  returnOutcome,
   returnStands,
 } from '@/lib/admin-orders'
 import { STARTING_RULES } from '@/lib/shop-rules'
@@ -116,9 +117,23 @@ describe('the order of an order’s steps', () => {
     expect(nextReturnStep({ ...refund, status: 'refunded', lines: [line, ...refused] })).toBe('send_back')
     expect(nextReturnStep({ ...refund, status: 'refunded', lines: [line, ...refused], notWantedAt: new Date() })).toBeNull()
     // Nothing came of it: there is nothing to send back.
-    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: [{ ...line, accepted: true, receivedQuantity: 0 }] })).toBe('close')
+    const missing = { ...line, accepted: true, receivedQuantity: 0 }
+    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: [missing] })).toBe('close')
+    // An exchange is made of an item that came back and was accepted. When none did, the return is closed.
+    const [came, notAccepted, notSent] = [{ ...line, accepted: true, receivedQuantity: 1 }, refused[0]!, missing].map((l) => ({ ...l, exchangeSize: 'M' }))
+    for (const exchangeAt of ['pickup', 'after'] as const) {
+      const checked = { ...exchange, status: 'received' as const, exchangeAt }
+      expect(nextReturnStep({ ...checked, lines: [notAccepted!, notSent!] }), exchangeAt).toBe('send_back')
+      expect(nextReturnStep({ ...checked, sentBackAt: new Date(), lines: [notAccepted!, notSent!] }), exchangeAt).toBe('close')
+      expect(nextReturnStep({ ...checked, exchangeSentOn: '2026-10-30', sentBackAt: new Date(), lines: [came!, notAccepted!, notSent!] }), exchangeAt).toBe('exchange')
+    }
     expect(canCancelReturn('pickup_scheduled')).toBe(true)
     expect(canCancelReturn('picked_up')).toBe(false)
+  })
+
+  it('says what a return gave the customer: nothing when it was closed or cancelled', () => {
+    expect((['received', 'refunded', 'exchanged', 'closed', 'cancelled'] as const).map((status) => returnOutcome({ status, resolution: 'refund' }))).toEqual(['Refund', 'Refund', 'Exchange', 'None', 'None'])
+    expect((['requested', 'received', 'exchanged', 'closed'] as const).map((status) => returnOutcome({ status, resolution: 'exchange' }))).toEqual(['Exchange', 'Exchange', 'Exchange', 'None'])
   })
 
   it('lets staff reimburse the customer’s courier by itself once the parcel is here and no refund is due', () => {
@@ -346,6 +361,7 @@ describe('a return and the order’s fees', () => {
         h(ReturnRequest, {
           orderNumber: 'SF-0420',
           lines: [line],
+          nothingLeft: 'All items in this order have been returned or have a return in progress.',
           reasons: STARTING_RETURN_REASONS,
           pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],
           address: { fullName: 'Meera Iyer', lines: ['22 Hill Road'], landmark: null, mobile: '99002 10001' },
@@ -382,6 +398,14 @@ describe('a return and the order’s fees', () => {
     const cash = page({ account: { times: { upi: 'Within 3 working days after we receive the item', bank: 'Within 5 to 7 working days after we receive the item' }, call: 'We will call you on 99002 10001 for your account details before the pickup.' } })
     for (const words of ['Where should we send your refund?', 'UPI ID', 'Bank account', 'By phone', 'We will call you on 99002 10001 for your account details before the pickup.']) expect(cash).toContain(words)
     expect(cash).not.toContain('Refund to your card')
+    // Two of an item for exchange only: a size with one left is named, and cannot be chosen for both.
+    const [m, xl] = [{ size: 'M', label: 'Size M (40)', stock: 1 }, { size: 'XL', label: 'Size XL (44)', stock: 2 }]
+    const two = { ...line, available: 2, ordered: 2, refunds: [699_00, 1_398_00], sizeOrder: ['M', 'L', 'XL'], exchangeOnly: true }
+    const exchange = page({ lines: [{ ...two, exchangeSizes: [m, xl] }] })
+    expect(exchange).toContain('Size XL (44) is available. The courier will deliver it when collecting the Cuban Collar Shirt. Only 1 left in M (40).')
+    expect(exchange).toContain('<option value="M" disabled="">Size M (40), only 1 left</option><option value="XL">Size XL (44)</option>')
+    expect(page({ lines: [{ ...two, exchangeSizes: [m] }] })).toContain('Only 1 left in M (40). Please reduce the quantity.')
+    expect(page({ lines: [{ ...two, exchangeSizes: [m, { ...xl, stock: 1 }] }] })).toContain('Only 1 left in each of M (40) and XL (44). Please reduce the quantity.')
   })
 })
 

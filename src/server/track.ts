@@ -8,7 +8,7 @@ import { orderReturnTerms } from '@/lib/invoice'
 import type { RefundWindows } from '@/lib/refunds'
 import { limitedReturnsIn, type LimitedReturns, type ReturnTerms } from '@/lib/return-terms'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
-import { handedOverAtStall } from '@/lib/office-orders'
+import { handedOverAtStall, returnsThroughCare } from '@/lib/office-orders'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, packedOn, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
@@ -97,8 +97,9 @@ export interface TrackedOrder {
   mobileEnding: string
   /** Before the courier has the parcel: "We will send your tracking number as soon as Delhivery collects your parcel." */
   trackingNote: string
-  /** The return promise the order was sold with, and its items sold on other terms. */
+  /** The return promise the order was sold with, whether its returns are arranged with customer care alone, and its items sold on other terms. */
   returnTerms: ReturnTerms
+  returnsByCare: boolean
   limitedReturns?: LimitedReturns
   /** It can be cancelled here: what happens to the payment. Null when it cannot. */
   cancel: string | null
@@ -218,6 +219,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     mobileEnding: mobileEnding(order.mobile),
     trackingNote: trackingNumberNote(reach, usualCourier(settings.delivery)),
     returnTerms: orderReturnTerms(order, settings.policies),
+    returnsByCare: returnsThroughCare(order),
     limitedReturns: limitedReturnsIn(lines),
     cancel,
     cancelNote: cancelWithCare({ ...order, parcel: shipment?.state }, cancel),

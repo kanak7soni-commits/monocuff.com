@@ -923,6 +923,9 @@ describe('returns', () => {
 
     const before = await getReturnDetail(returnNumber)
     expect(before!.order.fees).toEqual({ delivery: 79_00, cod: 49_00 })
+    // What the customer's return form says can still be refunded, for another item of the order.
+    const offered = async () => (await asBrowser(order.browser, () => getReturnable(order.number)))!.fees
+    expect(await offered()).toEqual(before!.order.fees)
     expect(before!.money.refundable).toBe(827_00)
 
     // The items' amount is the shirt's; the fees have their own tick, and never swell it.
@@ -941,6 +944,7 @@ describe('returns', () => {
     expect(after!.money).toMatchObject({ paid: 827_00, refunded: 827_00, refundable: 0 })
     expect(after!.ret.refundAmount).toBe(699_00)
     expect(after!.order.fees).toEqual({ delivery: 0, cod: 0 })
+    expect(await offered()).toEqual(after!.order.fees)
   })
 
   it('hands over an exchange size at pickup, receives the old one without restocking, and closes the exchange', async () => {

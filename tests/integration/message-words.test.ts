@@ -90,6 +90,7 @@ async function textsOf(shop: Shop, cases: readonly Case[]): Promise<string> {
 
 const ANANYA = { email: 'ananya.rao@gmail.com', mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0418' }
 const REFUND = { amount: 1_598_00, destination: 'your card ending 4417', timing: 'slow' as const }
+const LESS_FEE = { ...REFUND, amount: 1_498_00, returnFee: 100_00 }
 /** What is repaid of the customer's courier charge: up to a limit, nothing, or all of it when the fault is the shop's. */
 const UP_TO_500 = { cap: 500_00, fault: false }
 const NOT_REPAID = { cap: 0, fault: false }
@@ -115,6 +116,8 @@ const LINEN = { name: 'The Linen Shirt', colourName: 'White', sizeLabel: 'Size 3
 /** Items of a return, as its order keeps them. */
 const SKY_M = { name: 'The Oxford Shirt', colourName: 'Sky', size: 'M' }
 const WHITE_M = { name: 'The Linen Shirt', colourName: 'White', size: 'M' }
+/** An item accepted for exchange, and its new size. */
+const NEW_L = { name: 'The Denim Shirt', size: 'L' }
 const confirmation = {
   ...ANANYA,
   name: 'Ananya Rao',
@@ -294,6 +297,8 @@ const refunds: Case[] = [
   ['refund for an order, by UPI, with its fees', (m) => m.sendRefundIssued({ ...ANANYA, amount: 1_677_00, destination: 'your UPI account', expectedBy: 'Friday 30 October', dependsOnBank: false, fees: 'the ₹79 delivery charge' })],
   ['refund for a return', (m) => m.sendRefundIssued({ ...ANANYA, returnNumber: 'RT-0120', amount: 799_00, destination: 'your card ending 4417', expectedBy: 'Monday 2 November', dependsOnBank: true })],
   ['refund for a return, lower, with a courier charge paid back', (m) => m.sendRefundIssued({ ...ANANYA, returnNumber: 'RT-0120', amount: 700_00, destination: 'your UPI account', expectedBy: 'Friday 30 October', dependsOnBank: false, lowerBecause: ' the shirt was washed', courierPaid: 85_00 })],
+  ['refund for a return, less the return fee', (m) => m.sendRefundIssued({ ...ANANYA, returnNumber: 'RT-0120', amount: 699_00, returnFee: 100_00, destination: 'your card ending 4417', expectedBy: 'Monday 2 November', dependsOnBank: true })],
+  ['refund for a return, less the return fee and lower, with its fees', (m) => m.sendRefundIssued({ ...ANANYA, returnNumber: 'RT-0120', amount: 650_00, returnFee: 100_00, destination: 'your UPI account', expectedBy: 'Friday 30 October', dependsOnBank: false, fees: 'the ₹49 cash on delivery fee', lowerBecause: 'the shirt was washed' })],
   ['refund for a return, lower for a sentence, with its fees', (m) => m.sendRefundIssued({ ...ANANYA, returnNumber: 'RT-0120', amount: 700_00, destination: 'your bank account', expectedBy: 'Monday 2 November', dependsOnBank: true, fees: 'the ₹79 delivery charge', lowerBecause: 'The tags were missing.' }), WHATSAPP_OFF],
 ]
 
@@ -311,8 +316,11 @@ const returnsBooked: Case[] = [
   ['return booked, already on its way', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500, parcel: { carrier: 'India Post', awb: 'EM123456789IN' } })],
   ['return and exchange booked, already on its way without a number', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: NOT_REPAID, parcel: { carrier: 'India Post', awb: null }, newSizes: ['L', 'M'] })],
   ['return booked, one day to check it', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October' }), { policies: { promises: { returnCheckDays: 1, pickupHours: 'between 9 am and 6 pm' } } }],
+  ['return booked, with the return fee', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', returnFee: 100_00 })],
+  ['return booked, sent by the customer, with the return fee', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500, newSizes: ['L'], returnFee: 100_00 })],
   ['return booked, no email address', (m) => m.sendReturnScheduled({ ...RETURN, email: '', pickup: 'Friday 30 October' })],
   ['return changed to a refund', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: REFUND })],
+  ['return changed to a refund, less the return fee', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: LESS_FEE })],
   ['return changed to a refund, already received', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: true, refund: REFUND })],
   ['return changed to another size', (m) => m.sendReturnChanged(aboutExchange, { item: SKY_M, exchangeSize: 'L', received: false, refund: null })],
   ['pickup changed', (m) => m.sendPickupChanged(aboutReturn, { pickup: 'Saturday 31 October', address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false })],
@@ -325,6 +333,7 @@ const returnsBooked: Case[] = [
 
 const returnsAfter: Case[] = [
   ['return picked up', (m) => m.sendReturnPickedUp(pickedUp)],
+  ['return picked up, less the return fee', (m) => m.sendReturnPickedUp({ ...pickedUp, refund: LESS_FEE })],
   ['return picked up, nothing to refund', (m) => m.sendReturnPickedUp({ ...pickedUp, refund: null })],
   ['return picked up, one new size handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L'] })],
   ['return picked up, two new sizes handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'] })],
@@ -333,9 +342,11 @@ const returnsAfter: Case[] = [
   ['exchange picked up, two new sizes handed over', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'], exchangeOnly: true, refund: null })],
   ['exchange picked up, the new sizes to follow', (m) => m.sendReturnPickedUp({ ...pickedUp, newSizes: ['L', 'XL'], sizesFollow: true, exchangeOnly: true, refund: null })],
   ['return received', (m) => m.sendReturnReceived(received)],
-  ['return received, a new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], sizesFollow: true })],
-  ['exchange received, the new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], sizesFollow: true, exchangeOnly: true, refund: null })],
-  ['exchange received, the new size handed over before', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], exchangeOnly: true, refund: null })],
+  ['return received, less the return fee', (m) => m.sendReturnReceived({ ...received, refund: LESS_FEE })],
+  ['return received, one item refused, less the return fee', (m) => m.sendReturnReceived({ ...received, refund: LESS_FEE, refused: [{ ...SKY_M, reason: 'the shirt has been worn' }] })],
+  ['return received, a new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: [NEW_L], sizesFollow: true })],
+  ['exchange received, the new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: [NEW_L], sizesFollow: true, exchangeOnly: true, refund: null })],
+  ['exchange received, the new size handed over before', (m) => m.sendReturnReceived({ ...received, newSizes: [NEW_L], exchangeOnly: true, refund: null })],
   ['return received, nothing to refund', (m) => m.sendReturnReceived({ ...received, refund: null })],
   ['return received, fewer of one item', (m) => m.sendReturnReceived({ ...received, missing: [{ ...SKY_M, received: 1, booked: 2 }] })],
   ['return received, one item missing', (m) => m.sendReturnReceived({ ...received, missing: [{ ...SKY_M, received: 0, booked: 1 }] })],
@@ -345,7 +356,7 @@ const returnsAfter: Case[] = [
     (m) =>
       m.sendReturnReceived({
         ...received,
-        newSizes: ['L'],
+        newSizes: [NEW_L],
         sizesFollow: true,
         missing: [{ ...WHITE_M, received: 0, booked: 1 }],
         refused: [

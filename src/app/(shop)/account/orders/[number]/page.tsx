@@ -5,14 +5,14 @@ import { connection } from 'next/server'
 import { cache, Suspense } from 'react'
 import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { courierInSentence, usualCourier } from '@/lib/courier'
-import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
+import { formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { exceptClause, limitedOrderSentence, limitedReturnsIn, pickupClause, returnsAndExchangesPhrase, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
 import { DELIVERY_DELAYED, deliveryRow, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { customerHasInvoice, handedOverAtStall, isReplacement } from '@/lib/office-orders'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { streetLines, townAndState } from '@/lib/address'
-import { arrivalLabel, orderDiscountLabel, orderTotals, piecesInSentence } from '@/lib/order-summary'
+import { arrivalLabel, orderDiscountLabel, orderTotals } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -33,11 +33,11 @@ import { Skeleton } from '@/ui/Skeleton'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { Typeset } from '@/ui/Typeset'
 import { AccountFrame } from '../../AccountFrame'
-import { accountOrder, isActiveReturn, type AccountOrder } from '../../orders-data'
+import { accountOrder, isActiveReturn, nothingToReturn, type AccountOrder } from '../../orders-data'
 import { CancelOwnOrder } from './CancelOwnOrder'
 import { PaymentFact } from './PaymentFact'
-import { ReturnProgress } from '../../ReturnProgress'
-import { Amount, helpHref, orderCodeWords, requireAccount } from '../../shared'
+import { FinishedReturn, ReturnProgress } from '../../ReturnProgress'
+import { helpHref, orderCodeWords, requireAccount } from '../../shared'
 import shared from '../../account.module.css'
 import styles from './order.module.css'
 
@@ -155,17 +155,7 @@ async function OrderContent({ params }: { params: Params }) {
             <ul className={styles.finished}>
               {finished.map((ret) => (
                 <li key={ret.id}>
-                  Return <span className="unbroken">{ret.number}</span>:{' '}
-                  {ret.status === 'closed' ? (
-                    order.replaces ? 'closed.' : 'closed, with no refund due.'
-                  ) : ret.resolution === 'exchange' ? (
-                    <>exchange completed for {piecesInSentence(ret.lines.map((l) => l.named))}.</>
-                  ) : (
-                    <>
-                      <Amount value={ret.refundAmount} /> refunded for {piecesInSentence(ret.lines.filter((l) => l.accepted !== false && !l.exchangeSize).map((l) => l.named))}
-                      {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.
-                    </>
-                  )}
+                  <FinishedReturn ret={ret} free={Boolean(order.replaces)} />
                 </li>
               ))}
             </ul>
@@ -189,17 +179,22 @@ async function OrderContent({ params }: { params: Params }) {
           </h2>
           <dl className={styles.facts}>
             <div className={styles.fact}>
-              <dt className={styles.factLabel}>Delivery address</dt>
+              {/* A sale handed over at a stall was made without an address. */}
+              <dt className={styles.factLabel}>{address.line1 ? 'Delivery address' : 'Contact details'}</dt>
               <dd className={styles.factValue}>
                 <span className={styles.addressLine}>{address.fullName}</span>
-                {streetLines(address).map((line) => (
-                  <span key={line} className={styles.addressLine}>
-                    {line}
-                  </span>
-                ))}
-                {townAndState(address)} {address.pin ? <span className="num">{address.pin}</span> : null}
-                {address.landmark ? (
-                  <span className={styles.factNote}>Landmark: {address.landmark}</span>
+                {address.line1 ? (
+                  <>
+                    {streetLines(address).map((line) => (
+                      <span key={line} className={styles.addressLine}>
+                        {line}
+                      </span>
+                    ))}
+                    {townAndState(address)} <span className="num">{address.pin}</span>
+                    {address.landmark ? (
+                      <span className={styles.factNote}>Landmark: {address.landmark}</span>
+                    ) : null}
+                  </>
                 ) : null}
                 <span className={styles.factNote}>
                   Mobile <span className="num">{mobile}</span>
@@ -262,7 +257,7 @@ async function OrderContent({ params }: { params: Params }) {
                   {order.gstin ? <span className={styles.factNote}>Business invoice for GSTIN {order.gstin}</span> : null}
                   {billing ? (
                     <span className={styles.factNote}>
-                      Billed to {billing.fullName}, {billing.city}, {billing.stateName}
+                      Billed to {billing.fullName}, {townAndState(billing)}
                     </span>
                   ) : null}
                 </dd>
@@ -377,9 +372,9 @@ async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, refund }
 /** Return or exchange while the window is open (with its closing date), and the day it closed once it has. */
 function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.status === 'cancelled') return null
-  if (view.returnsByCare) return <p className={styles.body}>To return or exchange an item from this order, please contact customer care.</p>
-  const limited = limitedReturnsIn(view.lines)
   const terms = view.returnTerms
+  if (view.returnsByCare) return <p className={styles.body}>To return {terms.exchanges ? 'or exchange ' : ''}an item from this order, please contact customer care.</p>
+  const limited = limitedReturnsIn(view.lines)
   const request = terms.exchanges ? 'a return or exchange' : 'a return'
   // Who pays the courier, when the customer sends the parcel; the promise itself says that it is collected.
   const sending = terms.by === 'customer' && (!limited?.all || limited.exchange) ? ` ${sendingSentences(terms)}` : ''
@@ -410,7 +405,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
     )
   }
   if (view.returnsOpen) {
-    return <p className={styles.body}>All items in this order have been returned or have a return in progress.</p>
+    return <p className={styles.body}>{nothingToReturn(view.returns)}</p>
   }
   return <p className={styles.body}>The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}. If an item has a manufacturing defect, please contact customer care.</p>
 }

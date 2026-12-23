@@ -26,7 +26,7 @@ import { Typeset } from '@/ui/Typeset'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { AccountFrame, Greeting } from './AccountFrame'
 import { AddOrder } from './AddOrder'
-import { accountOrder, isActiveReturn, type AccountOrder } from './orders-data'
+import { accountOrder, isActiveReturn, returnNotes, type AccountOrder } from './orders-data'
 import { ReturnProgress } from './ReturnProgress'
 import { helpHref, isSwatchImage, LineItem, orderCodeWords, placedLabel, requireAccount, shortName } from './shared'
 import shared from './account.module.css'
@@ -205,27 +205,6 @@ function OrderRow({ order }: { order: AccountOrder }) {
       </Link>
     </section>
   )
-}
-
-function returnNotes(order: AccountOrder): string[] {
-  const notes: string[] = []
-  const listed = (lines: AccountOrder['returns'][number]['lines']) => {
-    const names = [...new Set(lines.map((l) => shortName(l.name)))]
-    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
-  }
-  for (const ret of order.returns) {
-    const refused = listed(ret.lines.filter((l) => l.accepted === false))
-    const list = listed(ret.lines.filter((l) => l.accepted !== false))
-    const booked = ret.status === 'requested' || ret.status === 'pickup_scheduled'
-    const kind = ret.resolution === 'exchange' || ret.status === 'exchanged' ? 'exchange' : 'return'
-    // As the office moves it on: booked, then done once the courier has called; or called off.
-    if (ret.status === 'cancelled') notes.push(`${list} ${kind} cancelled`)
-    else if (booked) notes.push(`${list} ${kind} booked`)
-    else if (list) notes.push(`${list} ${kind === 'exchange' ? 'exchanged' : 'returned'}`)
-    if (refused) notes.push(`${refused} not accepted for return`)
-  }
-  if (order.status === 'delivered' && !order.returnsOpen && !order.returnsByCare) notes.push('Return window closed')
-  return notes
 }
 
 /** Previous orders (Account board): a table from 768 px; on phones each order reads as a short block. */

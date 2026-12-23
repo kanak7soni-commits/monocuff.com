@@ -24,6 +24,7 @@ import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
+import { nothingToReturn } from '../../../orders-data'
 import { helpHref, isSwatchImage, requireAccount, shortName } from '../../../shared'
 import { ReturnRequest, type RefundRoute, type ReturnLineOption } from './ReturnRequest'
 import styles from './return.module.css'
@@ -85,6 +86,7 @@ async function ReturnContent({ params }: { params: Params }) {
     />
   )
   const delivered = deliveredOn(order)
+  const exchange = info.terms.exchanges ? 'or exchange ' : ''
 
   if (order.status === 'cancelled' || !delivered || !info.closesOn) {
     return (
@@ -97,8 +99,15 @@ async function ReturnContent({ params }: { params: Params }) {
               ? <>Order <span className="unbroken">{order.number}</span> was cancelled, so no return is required.</>
               : (
                   <>
-                    Order <span className="unbroken">{order.number}</span> has not been delivered yet. You can return {info.terms.exchanges ? 'or exchange ' : ''}items within {info.terms.days} days of delivery
-                    {info.terms.by === 'pickup' ? `, with ${info.terms.fee ? '' : 'free '}doorstep pickup.` : <>. <Typeset text={sendingSentences(info.terms)} /></>}
+                    Order <span className="unbroken">{order.number}</span> has not been delivered yet.{' '}
+                    {returnsThroughCare(order) ? (
+                      `To return ${exchange}an item after delivery, please contact customer care.`
+                    ) : (
+                      <>
+                        You can return {exchange}items within {info.terms.days} days of delivery
+                        {info.terms.by === 'pickup' ? `, with ${info.terms.fee ? '' : 'free '}doorstep pickup.` : <>. <Typeset text={sendingSentences(info.terms)} /></>}
+                      </>
+                    )}
                   </>
                 )}
           </p>
@@ -121,7 +130,7 @@ async function ReturnContent({ params }: { params: Params }) {
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
             {returnsThroughCare(order) ? (
-              <>To return or exchange an item from order <span className="unbroken">{order.number}</span>, please contact customer care.</>
+              <>To return {exchange}an item from order <span className="unbroken">{order.number}</span>, please contact customer care.</>
             ) : (
               <>
                 Order <span className="unbroken">{order.number}</span> was delivered on {formatDayMonth(delivered)}. The {info.terms.days}-day return window closed on{' '}
@@ -164,6 +173,7 @@ async function ReturnContent({ params }: { params: Params }) {
         lines={[...lines]
           .sort((a, b) => Number(b.available > 0) - Number(a.available > 0))
           .map((line) => ({ ...line, note: noteFor(line, returns, order.number) }))}
+        nothingLeft={nothingToReturn(returns.filter((r) => r.orderNumber === order.number))}
         reasons={info.reasons}
         pickupDates={info.pickupDates.map((value) => ({ value, label: formatWeekdayDate(new Date(`${value}T12:00:00+05:30`)) }))}
         address={{
@@ -192,7 +202,7 @@ async function ReturnContent({ params }: { params: Params }) {
         carrier={usualCourier(settings.delivery)}
         helpHref={help}
         helpLabel={helpLabel}
-        fees={{ delivery: order.deliveryFee, cod: order.codFee }}
+        fees={info.fees}
       />
     </div>
   )
@@ -217,8 +227,8 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
           const inColour = product.variants.filter((v) => v.colourId === variant.colourId)
           sizeOrder = inColour.map((v) => v.size)
           exchangeSizes = inColour
-            .filter((v) => (stock[v.id] ?? 0) > 0)
-            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size, charts) }))
+            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size, charts), stock: stock[v.id] ?? 0 }))
+            .filter((s) => s.stock > 0)
           exchangeNote =
             product.sizeSystem === 'one-size'
               ? 'This item is available in one size only, so it cannot be exchanged.'

@@ -7,6 +7,7 @@ import {
   courierChargeSentence,
   doesNotFitSentence,
   exceptClause,
+  feeDeducted,
   itemChoices,
   itemReturns,
   itemReturnsNote,
@@ -83,6 +84,13 @@ describe('the promise', () => {
     expect(doesNotFitSentence(free, false)).toBe('If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.')
     expect(doesNotFitSentence({ ...sent, exchanges: false }, true)).toMatch(/^If an item does not fit, request a return from your account\. You will need to send the parcel to us by tracked courier, and /)
   })
+  it('names no pickup for an order without an address, sold at a stall', () => {
+    const stall = { ...free, noAddress: true }
+    expect(returnsSentence(stall)).toBe('Free returns within 15 days.')
+    expect(returnCostSentence(stall)).toBe('Both are free.')
+    expect(returnCostSentence({ ...stall, fee: 99_00 })).toBe('Exchanges are free, and a fee of ₹99 is deducted from the refund for a return.')
+    expect(returnCostSentence({ ...stall, fee: 99_00, exchanges: false })).toBe('A fee of ₹99 is deducted from the refund for a return.')
+  })
   it('is kept with an order as it was when placed', () => {
     const { policies } = startingSettings
     expect(promisedReturns(policies)).toEqual({ returnDays: 15, returnFee: 0, returnCourierCap: null })
@@ -103,6 +111,8 @@ describe('the courier charge of a parcel the customer sends', () => {
     expect(courierChargeOf(null, [own], policies)).toEqual({ cap: 500_00, fault: false })
     // Found on receipt not to be as the customer said.
     expect(courierChargeOf(0, [{ ...ours, accepted: false }], policies)).toEqual({ cap: 0, fault: false })
+    // Nor one that was not in the parcel.
+    expect(courierChargeOf(0, [own, { ...ours, accepted: true, receivedQuantity: 0 }], policies)).toEqual({ cap: 0, fault: false })
   })
   it('is said in a sentence, in a few words and for every return', () => {
     const [upTo, unpaid, full] = [{ cap: 500_00, fault: false }, { cap: 0, fault: false }, { cap: 0, fault: true }]
@@ -164,5 +174,13 @@ describe('the fee of one return', () => {
     expect(returnFeeFor(99_00, [{ refund: false, fault: false }])).toBe(0)
     expect(returnFeeFor(99_00, [{ refund: true, fault: false }, { refund: true, fault: true }])).toBe(0)
     expect(returnFeeFor(99_00, [])).toBe(0)
+  })
+  it('is what the refund was less by, however much of it staff gave back', () => {
+    expect(feeDeducted(99_00, 799_00, 700_00)).toBe(99_00)
+    expect(feeDeducted(99_00, 799_00, 799_00)).toBe(0)
+    expect(feeDeducted(99_00, 799_00, 750_00)).toBe(49_00)
+    // A refund lower still, for a reason staff wrote.
+    expect(feeDeducted(99_00, 799_00, 500_00)).toBe(99_00)
+    expect(feeDeducted(0, 799_00, 500_00)).toBe(0)
   })
 })

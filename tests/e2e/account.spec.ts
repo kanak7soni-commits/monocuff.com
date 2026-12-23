@@ -586,5 +586,29 @@ test.describe('Track an order', () => {
     await result.getByRole('button', { name: 'Track another order' }).click()
     await expect(form.getByRole('textbox', { name: 'Order number' })).toBeFocused()
     await expect(form.getByRole('textbox', { name: 'Order number' })).toHaveValue('')
+    await number.fill('SF-0371')
+    await form.getByRole('button', { name: 'Track order' }).click()
+    const delivered = form.getByRole('region', { name: /^Delivered/ })
+    await expect(delivered).toContainText('Delivered to Mumbai, Maharashtra')
+    await expect(delivered).toContainText('Free returns within 15 days of delivery, with doorstep pickup. To arrange a return, sign in to your account or chat with us on WhatsApp.')
+  })
+
+  test('a sale handed over at a stall names no place and no pickup, and its returns are arranged with customer care', async ({ page }, testInfo) => {
+    // The order delivered to Mumbai, as if it had been bought at a stall.
+    const [id, number] = testInfo.project.name === 'desktop' ? ['7d0c1f5e-3a86-4f0b-9b57-5f0a2c1e0980', 'SF-0980'] : ['7d0c1f5e-3a86-4f0b-9b57-5f0a2c1e0981', 'SF-0981']
+    await db`delete from orders where number = ${number}`
+    await db`insert into orders select (jsonb_populate_record(o, jsonb_build_object('id', ${id}::text, 'number', ${number}::text, 'source', 'stall', 'user_id', null, 'invoice_number', null,
+      'shipping_address', o.shipping_address || '{"line1": "", "line2": "", "city": "", "pin": ""}'))).* from orders o where number = 'SF-0371'`
+
+    await page.goto('/track')
+    const form = main(page)
+    await form.getByRole('textbox', { name: 'Order number' }).fill(number)
+    await form.getByRole('textbox', { name: 'Mobile number' }).fill(ANANYA.typed)
+    await form.getByRole('button', { name: 'Track order' }).click()
+    const result = form.getByRole('region', { name: /^Delivered/ })
+    await expect(result).toContainText('Handed over at our stall')
+    await expect(result).toContainText('Free returns within 15 days of delivery. To arrange a return, please chat with us on WhatsApp.')
+    await expect(result).not.toContainText('Maharashtra')
+    await check(page)
   })
 })

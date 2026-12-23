@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, eq, gte, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, endOfDay, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
@@ -8,13 +8,14 @@ import { returnNumberFor } from '@/lib/ids'
 import { piecesInSentence } from '@/lib/order-summary'
 import { orderReturnDays, orderReturnTerms } from '@/lib/invoice'
 import { returnsThroughCare } from '@/lib/office-orders'
+import { onlyLeft } from '@/lib/product-display'
 import { needsRefundAccount, ownRefundAccountFields, payeeOf } from '@/lib/refund-account'
-import { maskedAccount, type RefundPayee } from '@/lib/refunds'
+import { feesLeft, maskedAccount, type RefundPayee } from '@/lib/refunds'
 import { EXCHANGE_ONLY_SENTENCE, itemChoices, itemReturnsSentence, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
 import { db, type Tx } from './db/client'
-import { orderLines, orders, payments, refunds, returnLines, returns, variants } from './db/schema'
+import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from './db/schema'
 import { recordAction } from './admin/audit'
 import { sendReturnScheduled } from './messages'
 import { noticeReturnBooked } from './office-notices'
@@ -168,6 +169,8 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
     terms,
     /** When the new size of an exchange arrives (Settings, Policies): without a pickup there is no visit at which to hand it over. */
     exchangeAt: terms.by === 'customer' ? ('after' as const) : policies.exchangeHandover,
+    /** The order's fees, refunded too when the fault is ours, unless an earlier return gave them back. */
+    fees: feesLeft({ delivery: order.deliveryFee, cod: order.codFee }, order.refunds.map((r) => ({ delivery: r.deliveryFee, cod: r.codFee }))),
     /** Paid in cash: the refund needs a UPI ID or a bank account to go to. */
     needsAccount: needsRefundAccount(order.payments.find((p) => p.status === 'captured')?.method ?? order.paymentMethod),
     /** The reasons offered now (Settings, Policies). */
@@ -223,6 +226,8 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   const input = parsed.data
   const info = await getReturnable(input.orderNumber, now)
   if (!info) return { ok: false, message: 'We could not find this order. Please reload the page and try again.' }
+  const { closesOn } = info
+  if (!closesOn) return { ok: false, message: `Order ${input.orderNumber} has not been delivered, so a return cannot be requested.` }
   if (!info.open) return { ok: false, message: `The ${info.terms.days}-day return window for this order has closed. If an item has a manufacturing defect, please contact customer care.` }
   const pickupDate = info.terms.by === 'pickup' ? (input.pickupDate ?? '') : null
   if (pickupDate !== null && !info.pickupDates.includes(pickupDate)) return { ok: false, message: 'This pickup date is no longer available. Please reload the page and choose another date.' }
@@ -243,8 +248,8 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
 
   // Asked for only when the refund cannot go back the way the customer paid.
   const refundAccount = info.needsAccount && input.refundAccount && chosen.some((l) => !l.exchangeSize) ? payeeOf(input.refundAccount) : null
-  const number = await db.transaction((tx) =>
-    insertReturn(tx, info.order, chosen, {
+  const booked = await db.transaction((tx) =>
+    insertReturn(tx, { ...info.order, closesOn }, chosen, {
       refundAccount,
       pickupDate,
       pickupAddress: info.order.shippingAddress,
@@ -252,19 +257,21 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
       exchangeAt: info.exchangeAt,
     }),
   )
-  if (!number) return { ok: false, message: GONE }
+  if (!booked.ok) return booked
+  const { ret } = booked
   const pickup = pickupDate && formatWeekdayDate(new Date(`${pickupDate}T12:00:00+05:30`))
   await sendReturnScheduled({
     mobile: info.order.mobile,
     email: info.order.email,
-    returnNumber: number,
+    returnNumber: ret.number,
+    returnFee: ret.fee,
     pickup,
     courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },
     newSizes: chosen.flatMap((l) => l.exchangeSize ?? []),
     exchangeOnly: chosen.every((l) => l.exchangeSize),
     exchangeAt: info.exchangeAt,
   })
-  return { ok: true, returnNumber: number, pickup }
+  return { ok: true, returnNumber: ret.number, pickup }
 }
 
 /** Why an item sold on other terms is not taken back as asked. */
@@ -333,17 +340,22 @@ export interface ReturnItem {
   exchangeSize: string | null
 }
 
-/** What stops these items being booked, in words: one entry for each item, no more than are left, and a new size in stock. */
+/** What stops these items being booked, in words: one entry for each item, no more than are left, and enough in stock of each new size. */
 export async function problemWithItems(bought: readonly (typeof orderLines.$inferSelect)[], lines: readonly ReturnableLine[], items: readonly ReturnItem[]): Promise<string | null> {
   // One entry per item: the same item twice could otherwise return more than was bought.
   if (new Set(items.map((l) => l.orderLineId)).size !== items.length) return GONE
+  // Items exchanged for the same size of the same product take from the same stock.
+  const asked = new Map<number, number>()
   for (const item of items) {
     const left = lines.find((l) => l.orderLineId === item.orderLineId)
     if (!left || item.quantity > left.quantity) return GONE
     const line = bought.find((l) => l.id === item.orderLineId)
-    if (item.exchangeSize && !(line && (await exchangeInStock(line, item.exchangeSize, item.quantity, item.reason.fault)))) {
-      return `Size ${item.exchangeSize} is no longer in stock. Please choose another size or a refund.`
-    }
+    if (!item.exchangeSize) continue
+    const next = line && (await exchangeVariant(line, item.exchangeSize, item.reason.fault))
+    if (!next?.stock) return `Size ${item.exchangeSize} is no longer in stock. Please choose another size or a refund.`
+    const pieces = (asked.get(next.id) ?? 0) + item.quantity
+    if (next.stock < pieces) return `${onlyLeft(next.stock, item.exchangeSize)}. Please reduce the quantity, or choose another size or a refund.`
+    asked.set(next.id, pieces)
   }
   return null
 }
@@ -364,28 +376,35 @@ export interface ReturnBooking {
   lateReason?: string | null
 }
 
-/** Books a return inside the caller's transaction: its number, or null when an item was returned meanwhile. */
+/**
+ * Books a return inside the caller's transaction, or says why it cannot be booked after all: what the caller read of
+ * the order (`closesOn`, `returnsCloseOn`) is no longer so. Nothing is written then.
+ */
 export async function insertReturn(
   tx: Tx,
-  order: { id: string; returnFee: number; lines: readonly (typeof orderLines.$inferSelect)[] },
+  order: { id: string; returnFee: number; closesOn: Date; lines: readonly (typeof orderLines.$inferSelect)[] },
   items: readonly ReturnItem[],
   booking: ReturnBooking,
-): Promise<string | null> {
-  // One return request for an order at a time. A second sent at the same moment (a double click,
+): Promise<{ ok: true; ret: typeof returns.$inferSelect } | { ok: false; message: string }> {
+  // One step on an order at a time. A second request sent at the same moment (a double click,
   // another tab) waits here, then finds the items already in this one and is refused, so the
-  // same piece is never booked for collection twice.
-  const [locked] = await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, order.id)).for('update')
+  // same piece is never booked for collection twice; and so does one sent as staff undo Delivered.
+  const [locked] = await tx.select().from(orders).where(eq(orders.id, order.id)).for('update')
+  const [shipment] = await tx.select({ events: shipments.events }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
+  if (returnsCloseOn({ ...locked!, shipment: shipment ?? null })?.getTime() !== order.closesOn.getTime()) {
+    return { ok: false, message: 'The delivery of this order has just been changed. Please reload the page and try again.' }
+  }
   const taken = await takenBack(order.id, tx)
   // What was paid for each item sent back, after the order's discount: refunded unless it is exchanged.
   const paid = new Map<number, number>()
   for (const item of items) {
     const bought = order.lines.find((l) => l.id === item.orderLineId)
     const before = inReturns(taken, item.orderLineId)
-    if (!bought || item.quantity > bought.quantity - before.quantity) return null
+    if (!bought || item.quantity > bought.quantity - before.quantity) return { ok: false, message: GONE }
     paid.set(item.orderLineId, refundFor(bought, item.quantity, before))
   }
   const refunded = items.filter((l) => !l.exchangeSize).reduce((t, l) => t + paid.get(l.orderLineId)!, 0)
-  const fee = returnFeeFor(order.returnFee, items.map((l) => ({ refund: !l.exchangeSize, fault: l.reason.fault })))
+  const fee = returnFeeFor(order.returnFee, items.map((l) => ({ refund: !l.exchangeSize && paid.get(l.orderLineId)! > 0, fault: l.reason.fault })))
 
   const [{ n }] = (await tx.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
   const returnNumber = returnNumberFor(n)
@@ -425,27 +444,26 @@ export async function insertReturn(
     })),
   )
   await noticeReturnBooked(tx, { number: returnNumber, orderNumber: locked!.number, quantity: items.reduce((n, l) => n + l.quantity, 0) })
-  return returnNumber
+  return { ok: true, ret: ret! }
 }
 
-/** A size of the same piece in the same colour, in stock now: what an exchange can send. The size bought itself only when the fault is ours. */
-export async function exchangeInStock(line: typeof orderLines.$inferSelect, size: string, quantity: number, fault: boolean): Promise<boolean> {
-  if (!line.productId || !line.variantId) return false
+/** A size of the same item in the same colour, and how many are in stock now: what an exchange can send. The size bought itself only when the fault is ours. */
+export async function exchangeVariant(line: typeof orderLines.$inferSelect, size: string, fault: boolean): Promise<{ id: number; stock: number } | undefined> {
+  if (!line.productId || !line.variantId) return undefined
   const [bought] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, line.variantId)).limit(1)
-  if (!bought) return false
+  if (!bought) return undefined
   const [other] = await db
-    .select({ id: variants.id })
+    .select({ id: variants.id, stock: variants.stock })
     .from(variants)
     .where(
       and(
         eq(variants.productId, line.productId),
         eq(variants.colourId, bought.colourId),
         eq(variants.size, size),
-        gte(variants.stock, quantity),
         exchangeOffered,
         fault ? undefined : ne(variants.id, line.variantId),
       ),
     )
     .limit(1)
-  return Boolean(other)
+  return other
 }

@@ -6,6 +6,7 @@ import {
   deliveryRowLabel,
   itemNames,
   namesApart,
+  notInParcel,
   orderSummaryRows,
   orderTotals,
   paymentMethodDetail,
@@ -104,6 +105,13 @@ describe('order summary helpers', () => {
     expect(namesApart([linen, { ...linen, name: 'The Oxford Shirt' }])).toEqual(['The Linen Shirt', 'The Oxford Shirt'])
     expect(piecesInSentence(namesApart([linen, { ...linen, size: 'M' }]))).toBe('the Linen Shirt (White, size L) and the Linen Shirt (White, size M)')
     expect(namesApart([tie, linen, { ...tie, colourName: 'Green' }])).toEqual(['The Tie (Navy, one size)', 'The Linen Shirt', 'The Tie (Green, one size)'])
+  })
+
+  it('says how many of an item its return parcel held', () => {
+    expect(notInParcel('the Oxford Shirt', 0, 1)).toBe('The parcel did not contain the Oxford Shirt.')
+    expect(notInParcel('the Oxford Shirt', 1, 3)).toBe('For the Oxford Shirt, we received 1 item instead of 3.')
+    expect(notInParcel('the Oxford Shirt', 2, 3)).toBe('For the Oxford Shirt, we received 2 items instead of 3.')
+    expect(notInParcel('the Oxford Shirt', 2, 2)).toBeNull()
   })
 
   it('names the payment method', () => {

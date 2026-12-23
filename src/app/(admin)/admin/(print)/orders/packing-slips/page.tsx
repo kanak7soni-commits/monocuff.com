@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import type { SearchParamsRecord } from '@/lib/admin-query'
 import { formatFullDate } from '@/lib/dates'
-import { isReplacement, numbersFrom, returnsThroughCare } from '@/lib/office-orders'
+import { isReplacement, numbersFrom, returnsFromAccount } from '@/lib/office-orders'
 import { itemReturnsNote, limitedReturnsIn } from '@/lib/return-terms'
 import { brandOf, type SiteSettings } from '@/lib/site/settings'
 import { orderPapers, type OrderPaper } from '@/server/admin/order-papers'
@@ -77,7 +77,7 @@ function Slip({ paper: { order, lines, replaces }, settings }: { paper: OrderPap
           </dl>
         </div>
         <div>
-          <h2 className={styles.label}>Delivery address</h2>
+          <h2 className={styles.label}>{order.shippingAddress.line1 ? 'Delivery address' : 'Customer'}</h2>
           <PostalAddress address={order.shippingAddress} />
         </div>
       </header>
@@ -119,7 +119,7 @@ function Slip({ paper: { order, lines, replaces }, settings }: { paper: OrderPap
           </p>
         ) : null}
         <h2 className={styles.label}>{settings.policies.exchangesOn ? 'Returns and exchanges' : 'Returns'}</h2>
-        <p>{returnHelp(settings, { orderNumber: order.number, hasAccount: Boolean(order.userId) && !returnsThroughCare(order), returns: { limited: limitedReturnsIn(lines), fee: order.returnFee, courierCap: order.returnCourierCap } })}</p>
+        <p>{returnHelp(settings, { orderNumber: order.number, hasAccount: returnsFromAccount(order), returns: { limited: limitedReturnsIn(lines), fee: order.returnFee, courierCap: order.returnCourierCap, noAddress: !order.shippingAddress.line1 } })}</p>
         <p className={styles.small}>
           Customer care {care.phone}, {care.email}.
         </p>

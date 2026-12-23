@@ -253,6 +253,12 @@ export interface OrderFees {
   cod: Paise
 }
 
+/** What can still be given back of the fees an order was charged, after its refunds so far. */
+export function feesLeft(charged: OrderFees, refunded: readonly OrderFees[]): OrderFees {
+  const left = (fee: keyof OrderFees) => Math.max(0, charged[fee] - refunded.reduce((t, r) => t + r[fee], 0))
+  return { delivery: left('delivery'), cod: left('cod') }
+}
+
 /** "the ₹79 delivery charge and the ₹49 cash on delivery fee", with how many fees it names; null for none. */
 function feeList(fees: OrderFees): { words: string; count: number } | null {
   const named = [
@@ -270,7 +276,7 @@ function feeList(fees: OrderFees): { words: string; count: number } | null {
  * are). With none: "The ₹79 delivery charge is not refunded on a return, unless an item is damaged,
  * faulty, not as described or not what you ordered, or the order arrived late for a reason within our
  * control." With one: "We will also refund the ₹79 delivery charge once we have checked the item." Null
- * when the order was charged no fees.
+ * when the order was charged no fees, or has had them back (`feesLeft`).
  */
 export function returnFeesNote(fees: OrderFees, faulty: number): string | null {
   const list = feeList(fees)
@@ -283,6 +289,24 @@ export function returnFeesNote(fees: OrderFees, faulty: number): string | null {
 /** The order's fees in words, for the refund of a return: "the ₹79 delivery charge and the ₹49 cash on delivery fee"; null for none. */
 export function feesInWords(fees: OrderFees): string | null {
   return feeList(fees)?.words ?? null
+}
+
+/** An amount to refund or refunded, and what makes it other than the price of its items. */
+export interface RefundAmount {
+  amount: Paise
+  /** The order's fees given back inside it, in words (`feesInWords`). */
+  fees?: string | null
+  /** The return fee taken from it. */
+  returnFee?: Paise
+}
+
+/** "after deducting the ₹100 return fee": said beside every refund that is less by it. */
+export const afterReturnFee = (fee: Paise) => `after deducting the ${formatINR(fee)} return fee`
+
+/** For the middle of a sentence, ended with a comma where it says more than the amount: "₹1,099", "₹1,248, including the ₹49 cash on delivery fee,", "₹1,099, after deducting the ₹100 return fee,". */
+export function refundInWords({ amount, fees, returnFee }: RefundAmount): string {
+  const besides = [fees ? `including ${fees}` : null, returnFee ? afterReturnFee(returnFee) : null].filter(Boolean)
+  return `${formatINR(amount)}${besides.length ? `, ${besides.join(' and ')},` : ''}`
 }
 
 /* ───────────────────────── Payments that came too late ───────────────────────── */

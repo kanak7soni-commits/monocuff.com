@@ -193,6 +193,36 @@ Stitchford customer care
 
 Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 9 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 1 working day of receiving them, and then issue your refund.
 
+════ return booked, with the return fee
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. The ₹100 return fee will be deducted from your refund. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. The ₹100 return fee will be deducted from your refund. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, sent by the customer, with the return fee
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. The ₹100 return fee will be deducted from your refund. We will dispatch size L once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. The ₹100 return fee will be deducted from your refund. We will dispatch size L once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+
 ════ return booked, no email address
 
 ── return-scheduled, sms to +919820041873
@@ -213,6 +243,21 @@ Stitchford customer care
 ── return-changed, sms to +919820041873
 
 Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. Once we have received and checked your parcel, we will refund ₹1,598 to your card ending 4417. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
+════ return changed to a refund, less the return fee
+
+── return-changed, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 has been updated
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. Once we have received and checked your parcel, we will refund ₹1,498, after deducting the ₹100 return fee, to your card ending 4417.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-changed, sms to +919820041873
+
+Your Stitchford return RT-0120 has been updated. The Oxford Shirt in Sky, size M, will be refunded instead of exchanged. Once we have received and checked your parcel, we will refund ₹1,498, after deducting the ₹100 return fee, to your card ending 4417. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ return changed to a refund, already received
 

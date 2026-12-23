@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process'
 import { and, eq, gt, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar } from './setup'
 import { migrationNamed, statementsOf } from './migrations'
 import { actor, auditOf, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
@@ -17,6 +17,7 @@ import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { eraseByStaff } from '@/server/admin/customer-changes'
 import { exportReturns } from '@/server/admin/order-export'
+import { undoDelivered } from '@/server/admin/order-parcels'
 import { navigationCounts, overviewWork } from '@/server/admin/overview'
 import { renameSize } from '@/server/admin/products'
 import { issueRefund } from '@/server/admin/refunds'
@@ -144,6 +145,48 @@ describe('booking a return for a customer', () => {
     const detail = await getReturnDetail((booked as { returnNumber: string }).returnNumber)
     expect(detail).toMatchObject({ bookedBy: 'Arjun Shah', ret: { lateReason: 'In hospital during the window', pickupDate: page.pickupDates[7] } })
   })
+
+  it('is refused, for the customer and for staff, when Delivered is undone at that very moment; and once it is booked, Delivered stays', async () => {
+    const [arjun, m] = [await actor('manager'), await linen('M')]
+    await setStock(m.id, 10)
+    type Step = () => Promise<{ ok: boolean }>
+    /** Two steps begun while the order is held, so that both have read it: the first has it before the other. */
+    const together = async (order: Placed, ...steps: [Step, Step]) => {
+      const begun: ReturnType<Step>[] = []
+      await db.transaction(async (tx) => {
+        await tx.select().from(orders).where(eq(orders.id, order.id)).for('update')
+        for (const step of steps) {
+          begun.push(step())
+          await vi.waitFor(async () => {
+            const [waiting] = (await db.execute(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)) as unknown as { n: number }[]
+            expect(waiting!.n).toBe(begun.length)
+          }, 10_000)
+        }
+      })
+      return Promise.all(begun)
+    }
+    const byStaff = async (order: Placed) => {
+      const page = (await getBookable(order.number))!
+      return bookReturn(arjun, { number: order.number, lines: [{ orderLineId: page.lines[0]!.orderLineId, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'pickup', pickupDate: page.firstPickup })
+    }
+    for (const book of [asked, byStaff]) {
+      const order = await delivered([{ id: m.id }])
+      const undo = () => undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })
+      const [undone, refused] = await together(order, undo, () => book(order))
+      expect(undone).toMatchObject({ ok: true })
+      expect(refused).toEqual({ ok: false, message: 'The delivery of this order has just been changed. Please reload the page and try again.' })
+      expect(await db.select().from(returns).where(eq(returns.orderId, order.id))).toEqual([])
+      await deliver(order.number)
+      const [booked, stays] = await together(order, () => book(order), undo)
+      expect(booked).toMatchObject({ ok: true })
+      expect(stays).toMatchObject({ ok: false, message: expect.stringContaining('has been requested for order') })
+      expect((await orderOf(order.number)).status).toBe('delivered')
+    }
+    // From a page opened before it, a while later.
+    const order = await delivered([{ id: m.id }])
+    await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })
+    expect(await asked(order)).toEqual({ ok: false, message: `Order ${order.number} has not been delivered, so a return cannot be requested.` })
+  })
 })
 
 describe('receiving a return', () => {
@@ -225,6 +268,27 @@ describe('receiving a return', () => {
 })
 
 describe('changing a return', () => {
+  it('exchanges only for a size with enough left, and says how many there are', async () => {
+    const [m, l, xl] = [await linen('M'), await linen('L'), await linen('XL')]
+    const [two, both] = [await delivered([{ id: m.id, quantity: 2 }]), await delivered([{ id: m.id }, { id: l.id }])]
+    await setStock(xl.id, 1)
+    const few = { ok: false, message: 'Only 1 left in XL. Please reduce the quantity, or choose another size or a refund.' }
+    expect(await asked(two, 'Too small', 'XL')).toEqual(few)
+    // Two items of an order take from the same stock.
+    expect(await asked(both, 'Too small', 'XL')).toEqual(few)
+    const neha = await actor('assistant')
+    const [line] = await orderLinesOf(two)
+    const book = (quantity: number, outcome: string) => bookReturn(neha, { number: two.number, lines: [{ orderLineId: line!.id, quantity, reason: 'Too small', outcome }], sentBy: 'customer' })
+    expect(await book(2, 'XL')).toEqual(few)
+    expect((await getBookable(two.number))!.lines[0]!.sizes).toContainEqual({ size: 'XL', stock: 1 })
+    const number = await returned(two, 'Too small')
+    const change = async () => changeReturnItem(neha, { number, lineId: (await linesOf(number))[0]!.id, outcome: 'XL' })
+    expect(await change()).toMatchObject({ ok: false, fieldErrors: { outcome: 'Only 1 left in XL. Choose another size or a refund.' } })
+    await setStock(xl.id, 2)
+    expect(await change()).toMatchObject({ ok: true })
+    expect(await asked(both, 'Too small', 'XL')).toMatchObject({ ok: true })
+  })
+
   it('turns a refund into an exchange for a size in stock, and back, until the parcel has gone', async () => {
     const order = await delivered([{ id: (await linen('M')).id }])
     const number = await returned(order)
@@ -761,8 +825,9 @@ describe('the rules the owner sets', () => {
       const [bought] = await orderLinesOf(order)
       expect(bought!.size).toBe('L')
       expect((await getBookable(order.number))!.lines[0]!.size).toBe('Large')
-      expect(await sizesInStock(bought!, false)).toContain('L')
-      expect(await sizesInStock(bought!, false)).not.toContain('Large')
+      const others = (await sizesInStock(bought!, false)).map(({ size }) => size)
+      expect(others).toContain('L')
+      expect(others).not.toContain('Large')
       expect(await asked(order, 'Too small', 'Large')).toEqual({ ok: false, message: 'Size Large is no longer in stock. Please choose another size or a refund.' })
       const number = await returned(order, 'Too small', 'L')
       await markPickedUp(await actor('assistant'), { number })

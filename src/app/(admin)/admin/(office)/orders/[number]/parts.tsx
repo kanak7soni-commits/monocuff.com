@@ -6,7 +6,7 @@ import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { templateLabel, CHANNEL_LABELS, messageName, recipientLabel } from '@/lib/admin-messages'
-import { auditDetail, canCancelOrder, inSentence, nextOrderStep, refundReasonLabel, refundReasonsFor } from '@/lib/admin-orders'
+import { auditDetail, canCancelOrder, inSentence, nextOrderStep, refundReasonLabel, refundReasonsFor, returnOutcome } from '@/lib/admin-orders'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { shownCodeLine } from '@/lib/discounts'
 import { isInterState, orderSeller } from '@/lib/invoice'
@@ -515,7 +515,7 @@ export function ReturnsSection({ detail, now }: { detail: OrderDetail; now: Date
             ),
           },
           { key: 'status', header: 'Status', phone: 'title', cell: (r) => <ReturnChip ret={r} /> },
-          { key: 'type', header: 'Outcome', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
+          { key: 'type', header: 'Outcome', cell: returnOutcome },
           { key: 'items', header: 'Items', align: 'end', cell: (r) => <span className="num">{r.items}</span> },
           { key: 'value', header: 'Refund amount', align: 'end', cell: (r) => <Amount value={r.refundAmount} /> },
           { key: 'requested', header: 'Requested', cell: (r) => formatStamp(r.createdAt, now) },

@@ -21,6 +21,8 @@ export interface ReturnTerms {
   by: ReturnWay
   /** The most repaid of the courier's charge for a parcel the customer sends (0: none of it). All of it when the fault is ours. */
   courierCap: Paise
+  /** The order was handed over at a stall, so there is no door to collect from: no doorstep pickup is promised. */
+  noAddress?: boolean
 }
 
 type TermPolicies = Pick<PoliciesSettings, 'returnDays' | 'returnFee' | 'exchangesOn' | 'returnsBy' | 'promises'>
@@ -61,9 +63,9 @@ export function returnsAndExchangesPhrase(terms: ReturnTerms, when = `within ${t
   return terms.fee > 0 ? `${returnsPhrase(terms, when)}, and ${free}${exchanges}` : `${free}returns and ${exchanges} ${when}`
 }
 
-/** After either phrase, while the courier collects returns: ", with doorstep pickup". Nothing when the customer sends the parcel. */
-export function pickupClause(terms: Pick<ReturnTerms, 'by'>): string {
-  return terms.by === 'pickup' ? ', with doorstep pickup' : ''
+/** After either phrase, while the courier collects returns: ", with doorstep pickup". Nothing when the customer sends the parcel, or for an order without an address. */
+export function pickupClause(terms: Pick<ReturnTerms, 'by' | 'noAddress'>): string {
+  return terms.by === 'pickup' && !terms.noAddress ? ', with doorstep pickup' : ''
 }
 
 export const sentenceCase = (phrase: string) => phrase.charAt(0).toUpperCase() + phrase.slice(1)
@@ -97,8 +99,9 @@ export function sendingSentences(terms: ReturnTerms, fee = ''): string {
 export function returnCostSentence(terms: ReturnTerms): string {
   const fee = terms.fee > 0 ? `a fee of ${formatINR(terms.fee)} is deducted from the refund for a return` : ''
   if (terms.by === 'customer') return sendingSentences(terms, fee && `${sentenceCase(fee)}.`)
-  if (fee) return terms.exchanges ? `Exchanges are free, and ${fee}. Both include doorstep pickup.` : `${sentenceCase(fee)}. Doorstep pickup is included.`
-  return `${terms.exchanges ? 'Both' : 'Returns'} are free${pickupClause(terms)}.`
+  if (!fee) return `${terms.exchanges ? 'Both' : 'Returns'} are free${pickupClause(terms)}.`
+  const pickup = pickupClause(terms) && (terms.exchanges ? ' Both include doorstep pickup.' : ' Doorstep pickup is included.')
+  return `${terms.exchanges ? `Exchanges are free, and ${fee}` : sentenceCase(fee)}.${pickup}`
 }
 
 /** What to do about an item that does not fit, on the order's confirmation: from the account, or with customer care for a guest. */
@@ -129,13 +132,13 @@ export interface CourierCharge {
   fault: boolean
 }
 
-/** For a return, from what its order keeps (`orders.return_courier_cap`). An item found not to be as the customer said is no fault of ours. */
+/** For a return, from what its order keeps (`orders.return_courier_cap`). An item found not to be as the customer said, or not in the parcel, is no fault of ours. */
 export function courierChargeOf(
   courierCap: Paise | null | undefined,
-  lines: readonly { ourFault?: boolean | null; reason: string; accepted?: boolean | null }[],
+  lines: readonly { ourFault?: boolean | null; reason: string; accepted?: boolean | null; receivedQuantity?: number | null }[],
   policies: Pick<PoliciesSettings, 'promises'>,
 ): CourierCharge {
-  return { cap: promisedWay(courierCap, policies).courierCap, fault: lines.some((l) => l.accepted !== false && isOurFault(l)) }
+  return { cap: promisedWay(courierCap, policies).courierCap, fault: lines.some((l) => l.accepted !== false && l.receivedQuantity !== 0 && isOurFault(l)) }
 }
 
 /** The same in words, for one return: all of it repaid, up to the most the shop repays, or the customer's own. `email` is customer care's, for the receipt. */
@@ -287,3 +290,6 @@ export function mayBeDamaged(reason: string): boolean {
 export function returnFeeFor(fee: Paise, lines: readonly { refund: boolean; fault: boolean }[]): Paise {
   return lines.some((l) => l.fault) || !lines.some((l) => l.refund) ? 0 : fee
 }
+
+/** What a refund was less by for the return's fee: all of it, or less when staff left some out as a gesture. `paid` is the price of its items, `refunded` what was given back of it. */
+export const feeDeducted = (fee: Paise, paid: Paise, refunded: Paise): Paise => Math.min(fee, Math.max(0, paid - refunded))

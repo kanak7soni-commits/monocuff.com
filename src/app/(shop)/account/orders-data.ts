@@ -2,6 +2,7 @@ import 'server-only'
 
 import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { addDays } from '@/lib/dates'
+import { itemNames } from '@/lib/order-summary'
 import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { orderReturnTerms } from '@/lib/invoice'
 import { outForDeliveryOn } from '@/lib/parcels'
@@ -10,7 +11,7 @@ import type { ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import { trackingNumberNote, type Reach } from '@/lib/updates'
-import type { AccountReturn } from '@/server/account'
+import type { AccountReturn, AccountReturnLine } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import { customerReach } from '@/server/customer-reach'
 import { customerHasInvoice, returnsThroughCare } from '@/lib/office-orders'
@@ -18,7 +19,7 @@ import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn } from '@/server/returns'
 import { sendsMessage } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
-import type { LineItemData } from './shared'
+import { shortName, type LineItemData } from './shared'
 
 /**
  * Turns the customer's orders into what the account pages show: each line with a link while the
@@ -149,4 +150,31 @@ export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
   if (ret.status !== 'refunded') return true
   if (ret.refundExpectedBy) return new Date(`${ret.refundExpectedBy}T23:59:59+05:30`) >= now
   return Boolean(ret.refundedAt && addDays(ret.refundedAt, 14) >= now)
+}
+
+/** Under an order on the overview, what became of its items: "Oxford Shirt returned", "Linen Shirt not accepted for return", "Return window closed". */
+export function returnNotes(order: Pick<AccountOrder, 'status' | 'returns' | 'returnsOpen' | 'returnsByCare'>): string[] {
+  const notes = order.returns.flatMap((ret) => {
+    const named = (words: string, which: (line: AccountReturnLine) => unknown) => {
+      const names = [...new Set(ret.lines.filter(which).map((l) => shortName(l.name)))]
+      return names.length ? [`${itemNames(names)} ${words}`] : []
+    }
+    // As the office moves it on: booked, then done once the courier has called, and corrected by what the parcel held.
+    if (ret.status === 'requested' || ret.status === 'pickup_scheduled') return named(`${ret.resolution === 'exchange' ? 'exchange' : 'return'} booked`, () => true)
+    return [
+      ...named('returned', (l) => l.inReturn && !l.exchangeSize),
+      ...named('exchanged', (l) => l.inReturn && l.exchangeSize),
+      ...named('not accepted for return', (l) => l.accepted === false),
+      ...named('not in the return parcel', (l) => l.quantity === 0),
+    ]
+  })
+  if (order.status === 'delivered' && !order.returnsOpen && !order.returnsByCare) notes.push('Return window closed')
+  return notes
+}
+
+/** Why nothing in a delivered order can be returned while its window is open. An item not accepted goes back to the customer, so it has not been returned. */
+export function nothingToReturn(returns: readonly AccountReturn[]): string {
+  return returns.some((ret) => !ret.notWanted && ret.lines.some((l) => l.accepted === false))
+    ? 'A return has already been requested for every item in this order.'
+    : 'All items in this order have been returned or have a return in progress.'
 }

@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { addCustomerNoteAction, eraseCustomerAction, setCustomerCodAction, withdrawConsentAction } from '@/app/actions/admin/customers'
 import { countLabel, formatDay } from '@/lib/admin-format'
-import { inSentence } from '@/lib/admin-orders'
+import { inSentence, returnOutcome } from '@/lib/admin-orders'
 import { signInWays } from '@/lib/admin-customers'
 import { asSeen } from '@/lib/admin-products'
 import { hrefWith } from '@/lib/admin-query'
@@ -413,7 +413,7 @@ function ReturnsTable({ rows, now }: { rows: CustomerReturnRow[]; now: Date }) {
           key: 'value',
           header: 'Outcome',
           align: 'end',
-          cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : <Price amount={r.refundAmount} size="sm" />),
+          cell: (r) => (returnOutcome(r) === 'Refund' ? <Price amount={r.refundAmount} size="sm" /> : returnOutcome(r)),
         },
       ]}
       empty="No returns."

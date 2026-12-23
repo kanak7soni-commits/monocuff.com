@@ -127,7 +127,7 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
             {order.status === 'cancelled' ? (
               <p>This order has been cancelled. {order.refund}</p>
             ) : (
-              <p className={styles.muted}>{order.deliverTo ? `Delivering to ${order.deliverTo}` : 'Handed over at our stall'}</p>
+              <p className={styles.muted}>{order.deliverTo ? `${order.status === 'delivered' ? 'Delivered' : 'Delivering'} to ${order.deliverTo}` : 'Handed over at our stall'}</p>
             )}
           </div>
 
@@ -172,7 +172,7 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
             ) : null}
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
-                <Typeset text={order.limitedReturns?.all ? limitedOrderSentence(order.limitedReturns) : `${sentenceCase(returnsPhrase(order.returnTerms, `within ${order.returnTerms.days} days of delivery`))}${pickupClause(order.returnTerms)}${exceptClause(order.limitedReturns)}. ${sendingSentences(order.returnTerms)}`.trim()} /> To arrange a return, sign in to your account or{' '}
+                <Typeset text={order.limitedReturns?.all ? limitedOrderSentence(order.limitedReturns) : `${sentenceCase(returnsPhrase(order.returnTerms, `within ${order.returnTerms.days} days of delivery`))}${pickupClause(order.returnTerms)}${exceptClause(order.limitedReturns)}. ${sendingSentences(order.returnTerms)}`.trim()} /> To arrange a return, {order.returnsByCare ? 'please' : 'sign in to your account or'}{' '}
                 {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}>call {phone}</a>}.
               </p>
             ) : null}

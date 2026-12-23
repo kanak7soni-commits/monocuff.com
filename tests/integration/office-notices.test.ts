@@ -1,13 +1,13 @@
 import { execSync } from 'node:child_process'
 import { and, eq, like } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { actor, deliver, nextAwb, orderOf, packAndShip, place, setStock, variant } from './office-orders'
+import { actor, deliver, nextAwb, packAndShip, place, setStock, variant } from './office-orders'
 import { removeOfficeAddress, saveOfficeAddress } from '@/server/admin/office-notices'
+import { bookReturn, getBookable } from '@/server/admin/return-changes'
 import { markReceived } from '@/server/admin/returns'
 import { db } from '@/server/db/client'
-import { officeNotices, orderLines, orders, outbox, payments, returnLines, returns, staffActions } from '@/server/db/schema'
+import { officeNotices, orders, outbox, payments, returnLines, returns, staffActions } from '@/server/db/schema'
 import { applyPaymentOutcome } from '@/server/orders'
-import { insertReturn } from '@/server/returns'
 
 /* Settings, Office notices: who in the shop is emailed, and what about. */
 
@@ -60,19 +60,14 @@ describe('the notices', () => {
 
     await packAndShip(order.number, nextAwb())
     await deliver(order.number)
-    const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id))
-    const { shippingAddress: pickupAddress } = await orderOf(order.number)
-    const number = await db.transaction((tx) =>
-      insertReturn(tx, { id: order.id, returnFee: 0, lines }, [{ orderLineId: lines[0]!.id, quantity: 1, reason: { words: 'Too big', fault: false }, comment: null, exchangeSize: null } as never], {
-        pickupDate: '2026-12-31',
-        pickupAddress,
-        exchangeAt: 'pickup',
-      }),
-    )
+    const page = (await getBookable(order.number))!
+    const booked = await bookReturn(priya, { number: order.number, lines: [{ orderLineId: page.lines[0]!.orderLineId, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'pickup', pickupDate: page.firstPickup })
+    if (!booked.ok) throw new Error(booked.message)
+    const number = booked.returnNumber!
     expect((await notices('all@stitchford.com')).at(-1)).toMatchObject({ template: 'office-return', subject: `Return ${number} booked` })
 
-    await db.update(returns).set({ status: 'picked_up' }).where(eq(returns.number, number!))
-    const [ret] = await db.select().from(returns).where(eq(returns.number, number!))
+    await db.update(returns).set({ status: 'picked_up' }).where(eq(returns.number, number))
+    const [ret] = await db.select().from(returns).where(eq(returns.number, number))
     const [line] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
     expect(await markReceived(priya, { number, lines: [{ id: line!.id, restock: true }] })).toMatchObject({ ok: true })
     const due = (await notices('all@stitchford.com')).at(-1)!

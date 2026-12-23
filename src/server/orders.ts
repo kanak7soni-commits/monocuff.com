@@ -17,7 +17,7 @@ import { awaitsConfirming, CONFIRM_FIRST } from '@/lib/office-orders'
 import { codAtPin, PAY_METHOD_LABELS, withoutCash, type PayMethod } from '@/lib/pay-methods'
 import { clothingRatesOn } from '@/lib/gst'
 import { priceLine, type Totals } from '@/lib/pricing'
-import { REFUND_DUE } from '@/lib/refunds'
+import { REFUND_DUE, whyRefundDue } from '@/lib/refunds'
 import { limitedReturnsIn, promisedReturns } from '@/lib/return-terms'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
@@ -778,7 +778,7 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
       // out again), or after another attempt paid for it. Nothing is confirmed and the stock stays
       // as it is; the payment keeps its status so the shopper's pages stay consistent, and is
       // marked for a refund.
-      const unwanted = order?.placedAt ? 'Payment received for an order already placed' : 'Payment received after the order was cancelled'
+      const unwanted = `Payment received ${whyRefundDue(Boolean(order?.placedAt))}`
       const at = new Date().toISOString()
       const late: PaymentEvent[] = [
         { at, type: 'captured', detail: outcome.detail },

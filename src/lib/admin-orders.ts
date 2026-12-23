@@ -8,8 +8,8 @@
  *   shipped | out_for_delivery → packed (the parcel came back: sent again or cancelled)
  *                              → confirmed (lost by the courier and sent again) | cancelled (lost)
  *
- *   pickup_scheduled → picked_up → received → refunded (or exchanged, when nothing in it is refunded,
- *   or closed, when nothing is due); sent by the customer, it is received without a pickup
+ *   pickup_scheduled → picked_up → received → refunded (or exchanged, when an item was exchanged and
+ *   none refunded, or closed, when neither was); sent by the customer, it is received without a pickup
  *   requested | pickup_scheduled → cancelled
  */
 
@@ -173,17 +173,23 @@ export interface ReturnFacts {
   lines: readonly { exchangeSize: string | null; accepted: boolean | null; quantity: number; receivedQuantity: number | null }[]
 }
 
-const came = (line: ReturnFacts['lines'][number]) => line.receivedQuantity ?? line.quantity
+type ReturnedItem = ReturnFacts['lines'][number]
+
+/** How many of an item came back, or are booked until its parcel has been checked. */
+const came = (line: Pick<ReturnedItem, 'quantity' | 'receivedQuantity'>) => line.receivedQuantity ?? line.quantity
+
+/** An item the return refunds or exchanges: booked, or come back and accepted. Not one refused, nor one that was not in the parcel. */
+export const inReturn = (line: Omit<ReturnedItem, 'exchangeSize'>) => line.accepted !== false && came(line) > 0
 
 /** The new size of every item accepted has left stock: at the pickup, or in a parcel of its own. */
 export function newSizeGone(ret: Pick<ReturnFacts, 'status' | 'exchangeAt' | 'exchangeSentOn'>): boolean {
   return ret.exchangeAt === 'pickup' ? !canCancelReturn(ret.status) && ret.status !== 'cancelled' : ret.exchangeSentOn !== null
 }
 
-/** A new size is still to be sent: the old item has been collected or received, and is not refused. */
+/** A new size is still to be sent: the old item has been collected, or received and accepted. */
 export function newSizesToSend(ret: ReturnFacts): boolean {
   const back = ret.status === 'picked_up' || ret.status === 'received' || ret.status === 'refunded'
-  return back && ret.exchangeAt === 'after' && !ret.exchangeSentOn && ret.lines.some((l) => l.exchangeSize && l.accepted !== false && came(l) > 0)
+  return back && ret.exchangeAt === 'after' && !ret.exchangeSentOn && ret.lines.some((l) => l.exchangeSize && inReturn(l))
 }
 
 /** Items were not accepted and are still to go back to the customer. */
@@ -194,7 +200,8 @@ export function itemsToSendBack(ret: ReturnFacts): boolean {
 /**
  * The next step for a return: collect it (unless the customer sends it), receive it, then send the
  * new size, refund it, send back what was not accepted, and complete it. The new size comes first of
- * these: until it has left stock it can sell out, and its item is then refunded with the others.
+ * these: until it has left stock it can sell out, and its item is then refunded with the others. It is
+ * complete as an exchange when an item was exchanged; when none was, it is closed.
  */
 export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
   switch (ret.status) {
@@ -207,12 +214,18 @@ export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
       if (newSizesToSend(ret)) return 'send_new_size'
       if (ret.refundAmount > 0) return 'refund'
       if (itemsToSendBack(ret)) return 'send_back'
-      return ret.lines.some((l) => l.exchangeSize && l.accepted !== false) ? 'exchange' : 'close'
+      return ret.lines.some((l) => l.exchangeSize && inReturn(l)) ? 'exchange' : 'close'
     case 'refunded':
       return newSizesToSend(ret) ? 'send_new_size' : itemsToSendBack(ret) ? 'send_back' : null
     default:
       return null
   }
+}
+
+/** What a return gives the customer, for the office's lists and files. Closed or cancelled, it gave nothing. */
+export function returnOutcome({ status, resolution }: { status: ReturnStatus; resolution: 'refund' | 'exchange' }): 'Refund' | 'Exchange' | 'None' {
+  if (status === 'closed' || status === 'cancelled') return 'None'
+  return status === 'exchanged' || resolution === 'exchange' ? 'Exchange' : 'Refund'
 }
 
 /** The customer sent the parcel, and their courier charge can be paid back by itself. While a refund is due it is recorded with that instead. */
@@ -227,7 +240,7 @@ export function courierToReimburse(ret: Pick<ReturnFacts, 'status' | 'sentBy' | 
  * that did not come.
  */
 export function itemsOfRefund<L extends ReturnFacts['lines'][number] & { refundId: string | null }>(lines: readonly L[], refundId: string | null): L[] {
-  const refunded = lines.filter((l) => !l.exchangeSize && l.accepted !== false && came(l) > 0)
+  const refunded = lines.filter((l) => !l.exchangeSize && inReturn(l))
   const marked = refunded.filter((l) => l.refundId !== null && l.refundId === refundId)
   return marked.length ? marked : refunded.filter((l) => l.refundId === null)
 }

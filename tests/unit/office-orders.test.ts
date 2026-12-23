@@ -3,7 +3,7 @@ import { addressInline, nameAndCity } from '@/lib/address'
 import type { Discount } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import { newOrderFigures, pastLimits, type NewOrderChoices, type NewOrderLine } from '@/lib/new-order'
-import { cashToCollect, collectedPhrase, handedOverAtStall, paidOnDelivery, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
+import { cashToCollect, collectedPhrase, handedOverAtStall, paidOnDelivery, returnsFromAccount, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { deliveryHeadline, statusSentence, timelineFor } from '@/lib/order-status'
 import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, dateToPutBack, deliveryStays, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
@@ -226,6 +226,11 @@ describe('words for how an order was paid and handed over', () => {
     expect(returnsThroughCare({ source: 'replacement', shippingAddress: { line1: '22 Lavelle Road' } })).toBe(true)
     expect(returnsThroughCare({ source: 'stall', shippingAddress: { line1: '' } })).toBe(true)
     expect(returnsThroughCare({ source: 'phone', shippingAddress: { line1: '22 Lavelle Road' } })).toBe(false)
+    // The rest are asked for in the account, by a customer who has one.
+    const own = { userId: 'ananya', source: 'shop', shippingAddress: { line1: '22 Lavelle Road' } } as const
+    expect(returnsFromAccount(own)).toBe(true)
+    expect(returnsFromAccount({ ...own, userId: null })).toBe(false)
+    expect(returnsFromAccount({ ...own, source: 'replacement' })).toBe(false)
     expect(handedOverAtStall({ source: 'stall', status: 'delivered', shipment: null })).toBe(true)
   })
 

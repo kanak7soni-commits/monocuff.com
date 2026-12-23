@@ -838,7 +838,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Words follow the rules.** A sentence of a page may show only while a payment method, a delivery
   code, Notify me or a limited delivery area applies (`offered`), and details such as
   `{{dispatchTime}}` state the setting. Migrations 0022 and 0024 brought earlier pages to these.
-- **An exchange** suggests the next size up for "Too small" and the next down for "Too big".
+- **An exchange** suggests the next size up for "Too small" and the next down for "Too big", among the sizes with
+  enough left for the quantity returned. A size with fewer is named with how many are left, and cannot be chosen.
 - **Fixed pages** (About, credits, terms, privacy, delivery, returns, contact, the size guide) can be
   edited, never removed or unpublished, because checkout and the products link to them.
 - While payments are in test mode the Overview, Orders and Policies say so, and a test payment is
@@ -933,7 +934,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 
 - **A return fee** (₹0 to start with, at most ₹1,000) is deducted from the refund, once for each return.
   It is never charged for an exchange or when any item in the return is the shop's fault, and an order
-  keeps the fee it was placed with.
+  keeps the fee it was placed with. Customers read it beside the amount wherever the refund is told: in the
+  messages, from the day the return is booked, and on its page.
 - **The reasons** are the owner's list, each with Offered and Our fault. At least one reason marked Our
   fault stays offered, and "Delivery arrived late" is offered on every order. The law does not allow a
   shop to refuse, or charge for, the return of a faulty, incorrect or late item, so no setting can.
@@ -962,7 +964,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   was opened.
 - **Staff can book a return** for a customer, change an item or its pickup, and record a parcel the
   customer sends. Outside the policy it takes a manager and a reason. Replacements, and stall sales
-  without an address, are returned through customer care: an address is asked for when a pickup or a new
+  without an address, are returned through customer care, as their messages, the account and Track an
+  order say; a stall sale is promised no doorstep pickup. An address is asked for when a pickup or a new
   size needs one, and a replacement's refund is issued on its first order.
 - **Items not accepted** are sent back, with the reason the customer reads, before the return can be
   closed. Only when the customer has said that they do not want them does a manager or an owner record

@@ -16,6 +16,7 @@ import {
   canCancelReturn,
   carriers,
   courierToReimburse,
+  inReturn,
   inSentence,
   istDateValue,
   itemsToSendBack,
@@ -83,7 +84,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   const max = Math.min(ret.refundAmount + (refundedBefore ? 0 : ret.fee), money.refundable)
   const refundFirst = step === 'refund' ? 'primary' : 'secondary'
   const feeWords = feesInWords(order.fees)
-  const fault = lines.some((l) => l.ourFault && !l.exchangeSize && l.accepted !== false)
+  const fault = lines.some((l) => l.ourFault && !l.exchangeSize && inReturn(l))
   const { courierCharge } = detail
   const reimbursed = courierCharge.fault || courierCharge.cap > 0
   const notAccepted = lines
@@ -138,7 +139,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
         >
           <p>
             {exchanges
-              .filter((l) => l.accepted !== false)
+              .filter(inReturn)
               .map((l) => `${l.name}, size ${l.exchangeSize}`)
               .join('; ')}
             . The stock is deducted. {customerTold(reach, ['the tracking details'], ['the tracking details'])}

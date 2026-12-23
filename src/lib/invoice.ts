@@ -40,8 +40,11 @@ export function orderReturnDays(order: { returnDays?: number | null }): number {
 }
 
 /** The return promise an order was sold with: its days, its fee and how its items come back; exchanges as offered now. */
-export function orderReturnTerms(order: { returnDays?: number | null; returnFee: Paise; returnCourierCap?: Paise | null }, policies: Pick<PoliciesSettings, 'exchangesOn' | 'promises'>): ReturnTerms {
-  return { days: orderReturnDays(order), fee: order.returnFee, exchanges: policies.exchangesOn, ...promisedWay(order.returnCourierCap, policies) }
+export function orderReturnTerms(
+  order: { returnDays?: number | null; returnFee: Paise; returnCourierCap?: Paise | null; shippingAddress: { line1: string } },
+  policies: Pick<PoliciesSettings, 'exchangesOn' | 'promises'>,
+): ReturnTerms {
+  return { days: orderReturnDays(order), fee: order.returnFee, exchanges: policies.exchangesOn, ...promisedWay(order.returnCourierCap, policies), noAddress: !order.shippingAddress.line1 }
 }
 
 /**
