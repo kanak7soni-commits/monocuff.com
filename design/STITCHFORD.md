@@ -993,7 +993,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
 - **Size charts** can be added for other garments. The size guide shows an added chart only while a
   product in the shop uses it, and a chart in use cannot be removed. It opens in inches, for every size
-  system except one size.
+  system except one size. Garment measurements on a product page are the product's own: a change to a
+  chart does not change them, and the screen says so.
 - **A category's page** says what it still needs before customers find it, and adds its menu and footer
   links. A category without items is left out of the menu, and Shop by category goes when nothing is
   listed.

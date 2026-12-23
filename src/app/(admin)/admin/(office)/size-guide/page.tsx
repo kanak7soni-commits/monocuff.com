@@ -37,9 +37,13 @@ async function Editor() {
   return (
     <>
       <p className={styles.note}>
-        These charts appear on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on every product page,
+        These charts appear on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on product pages,
         where the size finder also uses them. Edit the text around the charts in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). You can add measurements, such as collar,
         below each chart.
+      </p>
+      <p className={styles.note}>
+        Garment measurements on a product page are the product’s own, so a change to these charts does not change them. Edit them in the product’s details in <Link href="/admin/products">Products</Link>,
+        under Garment measurements, or use Fill from the size chart there.
       </p>
       <SizeChartsEditor
         value={document.value}
