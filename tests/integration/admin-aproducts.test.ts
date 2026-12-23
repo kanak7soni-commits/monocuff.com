@@ -10,6 +10,8 @@ import { asBrowser, newBrowser, type Browser } from './setup'
 import {
   addColourAction,
   createProductAction,
+  duplicateProductAction,
+  previewDetailsAction,
   removeImageAction,
   setStatusAction,
   updateDetailsAction,
@@ -392,6 +394,29 @@ describe('adding a product', () => {
     expect((await productRow('the-oxford-shirt')).summary).toBe('An everyday button-down in soft Oxford cotton, cut and sewn in Bengaluru.')
     expect(cache.tags).toContainEqual(['catalog', { expire: 0 }])
     expect((await getProduct('the-oxford-shirt'))!.summary).toContain('cut and sewn in Bengaluru')
+  })
+
+  it('refuses a Fabric details that gives another composition, adding, editing, previewing and copying a product', async () => {
+    const outer = '100% cotton voile, woven in Erode, Tamil Nadu'
+    const disagree = 'Fabric details says 100% cotton voile, but Composition says 98% cotton, 2% elastane. Please correct one of them.'
+    const fields = await detailsFields({ name: 'The Lawn Shirt', styleCode: 'LA-1', composition: '98% cotton, 2% elastane', outer })
+    const add = (changes: Record<string, string>) => as('manager', () => createProductAction(null, form({ ...fields, ...changes, slug: 'the-lawn-shirt' })))
+    expect(await add({})).toMatchObject({ ok: false, fieldErrors: { outer: disagree } })
+    expect(await add({ composition: '100% cotton' })).toMatchObject({ ok: true })
+
+    const before = await productRow('the-lawn-shirt')
+    expect(await saveDetails('manager', { ...fields, product: 'the-lawn-shirt' })).toMatchObject({ ok: false, fieldErrors: { outer: disagree } })
+    expect(await as('manager', () => previewDetailsAction(form({ ...fields, product: 'the-lawn-shirt' })))).toMatchObject({ ok: false, fieldErrors: { outer: disagree } })
+    expect(await productRow('the-lawn-shirt')).toEqual(before)
+    // Corrected in either field, it is saved.
+    expect(await saveDetails('manager', { ...fields, product: 'the-lawn-shirt', outer: 'Cotton voile with a little stretch, woven in Erode' })).toMatchObject({ ok: true })
+
+    // Saved so before the two were compared: it is corrected before it is copied.
+    const { details } = await productRow('the-lawn-shirt')
+    await db.update(products).set({ details: { ...details, outer } }).where(eq(products.slug, 'the-lawn-shirt'))
+    const copy = { product: 'the-lawn-shirt', name: 'The Second Lawn Shirt', slug: 'the-second-lawn-shirt', styleCode: '' }
+    expect(await as('manager', () => duplicateProductAction(null, form(copy)))).toEqual({ ok: false, message: `The Lawn Shirt cannot be duplicated yet. ${disagree}` })
+    expect(await getOfficeProduct('the-second-lawn-shirt')).toBeNull()
   })
 
   it('lets a draft change its address, and other products’ Complete the look follow it', async () => {

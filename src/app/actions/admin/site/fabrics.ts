@@ -30,8 +30,8 @@ export async function addFabricAction(_previous: unknown, form: FormData): Promi
   return done(await addFabric(access.staff, value))
 }
 
-/** Saves a fabric (`id`, `version`, `value`). */
-export async function updateFabricAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+/** Saves a fabric (`id`, `version`, `value`). The result carries how many products to check, when what they say of it may be out of date. */
+export async function updateFabricAction(_previous: unknown, form: FormData): Promise<SiteResult<{ productsToCheck?: number }>> {
   const id = idField.safeParse(form.get('id'))
   const at = versionField.safeParse(form.get('version'))
   if (!id.success || !at.success) return refused(RELOAD)

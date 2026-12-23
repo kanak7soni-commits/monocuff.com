@@ -331,6 +331,34 @@ test.describe('what the product page says', () => {
   })
 })
 
+test.describe('the composition', () => {
+  test('is corrected with Fabric details, never against it, and is read in the shop', async ({ page }) => {
+    const slug = 'the-poplin-shirt'
+    const [seeded] = await db<{ details: Record<string, unknown> }[]>`select details from products where slug = ${slug}`
+    try {
+      await signIn(page, 'manager', `/admin/products/${slug}/details`)
+      const form = page.getByRole('form', { name: 'Product details' })
+      const outer = form.getByRole('textbox', { name: 'Fabric details' })
+      await form.getByRole('textbox', { name: 'Composition' }).fill('98% cotton, 2% elastane, 110 g per square metre')
+      await form.getByRole('button', { name: 'Save changes' }).click()
+      await expect(form.getByText('Fabric details says 100% cotton poplin, but Composition says 98% cotton, 2% elastane. Please correct one of them.')).toBeVisible()
+      await expect(outer).toBeFocused()
+      await outer.fill('Cotton poplin, woven in Coimbatore, Tamil Nadu')
+      await form.getByRole('button', { name: 'Save changes' }).click()
+      await expect(page).toHaveURL(`/admin/products/${slug}`)
+      await expect(page.getByRole('main')).toContainText('Composition and fabric details')
+
+      await page.goto(`/products/${slug}`)
+      const fabric = page.locator('details', { has: page.locator('summary', { hasText: 'Fabric & care' }) })
+      await expect(fabric).toContainText('98% cotton, 2% elastane, 110\u00a0g per square metre')
+      await expect(fabric).toContainText('Cotton poplin, woven in Coimbatore, Tamil Nadu')
+      await expect(fabric).not.toContainText('100%')
+    } finally {
+      await db`update products set details = ${db.json(seeded!.details as never)}, version = version + 1 where slug = ${slug}`
+    }
+  })
+})
+
 test.describe('the care instructions', () => {
   // The page once failed at the second or third tick: each was read after React had finished with it.
   const LABELS = ['Machine wash at 40 °C', 'Hand wash cold', 'Do not tumble dry', 'Dry flat', 'Iron at low heat', 'Dry clean only']
@@ -349,6 +377,9 @@ test.describe('the care instructions', () => {
       while (await ticked.count()) await tick(ticked.first(), false)
       for (const label of LABELS) await tick(care.getByRole('checkbox', { name: label, exact: true }))
       await expect(ticked).toHaveCount(LABELS.length)
+      // Two that cannot both be true are named, and do not stop the save.
+      await expect(care.getByText('Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.')).toBeVisible()
+      await expect(care.getByText('Dry clean only, Hand wash cold and Machine wash at 40 °C contradict each other. Please keep one of them.')).toBeVisible()
       await care.getByRole('textbox', { name: 'Instruction for Dry flat' }).fill('Dry flat, away from direct sun')
       await form.getByRole('button', { name: 'Save changes' }).click()
       await expect(page).toHaveURL(`/admin/products/${slug}`)

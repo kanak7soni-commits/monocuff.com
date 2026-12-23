@@ -814,6 +814,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
   product can be published sold out.
 - **A category sets what its new products start with** (HSN code, GST, size chart, fabric, country of
   origin, care) and what one item is called; a product may have a word of its own.
+- **Composition** is the declared fibre content, and the care label on the product page takes its fibres
+  from it alone. Fabric details, when filled in, is what customers read in Fabric & care: percentages in
+  it that do not agree with Composition are not saved, and without percentages it stands below
+  Composition.
 - **Duplicate** makes a draft with a new name, address and style code and no stock. **Delete** is only
   for a product never published or ordered; anything else is archived, and stays on its orders.
 - **Photographs** belong to the only colour a product has. When a second is added, those without a
@@ -989,7 +993,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
 - **Size charts** can be added for other garments. The size guide shows an added chart only while a
   product in the shop uses it, and a chart in use cannot be removed. It opens in inches, for every size
-  system except one size.
+  system except one size. Garment measurements on a product page are the product's own: a change to a
+  chart does not change them, and the screen says so.
 - **A category's page** says what it still needs before customers find it, and adds its menu and footer
   links. The first point is the product type, what one item is called: it is asked when a category is
   added, and marked missing while customers would read "Shirt" for something else. A category without
@@ -999,7 +1004,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Fabrics** can be hidden one by one, or the whole Fabrics section at once, with every link to them. A
   knitted fabric is "made in" a place, a woven one "woven in" it. One kept off the shop by the hidden
   section, or by the hidden categories of its products, reads Hidden in the office, and showing it says
-  when customers will see it.
+  when customers will see it. After its name, origin or weight changes, the office asks to check its
+  products, which state their own fabric line and fabric details.
 - **Names and links.** Renaming a category or a collection renames the links that read its old name; "In
   a sentence" holds how a proper name reads after other words. A link to anything not in the shop is
   left out everywhere, and its words stay.

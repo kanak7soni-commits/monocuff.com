@@ -248,6 +248,13 @@
   color: var(--ink-muted);
 }
 
+/* Composition above Fabric details, when Fabric details names no percentages. */
+.fabricLines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .care {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

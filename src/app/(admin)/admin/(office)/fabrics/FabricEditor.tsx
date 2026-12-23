@@ -69,10 +69,11 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
   const [left, setLeft] = useState(false)
   const [hidden, setHidden] = useState(false)
   const adding = id === null
-  const form = useAdminForm<SiteResult<{ id?: number; path?: string }>>(adding ? addFabricAction : updateFabricAction, {
+  const form = useAdminForm<SiteResult<{ id?: number; path?: string; productsToCheck?: number }>>(adding ? addFabricAction : updateFabricAction, {
     onSuccess: (result) => {
       doc.saved(result)
-      toast({ message: result.message ?? 'Fabric saved.' })
+      // The products to check are listed on this screen, below the form; the message stays long enough to read.
+      toast({ message: result.message ?? 'Fabric saved.', ...(result.productsToCheck ? { action: { label: 'View products', href: '#products-in-fabric' }, duration: 15_000 } : {}) })
       if (adding && result.id) router.replace(`/admin/fabrics/${result.id}`)
     },
   })

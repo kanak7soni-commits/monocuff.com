@@ -81,7 +81,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </AdminSection>
 
-      <AdminSection title="Products in this fabric">
+      <AdminSection id="products-in-fabric" title="Products in this fabric">
         {fabric.products.length ? (
           <ul className={styles.note}>
             {fabric.products.map((p) => (

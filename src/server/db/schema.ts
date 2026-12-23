@@ -185,8 +185,9 @@ export interface NewProductDefaults {
 export interface ProductDetails {
   /** What one item is called ("Kurta"), when it differs from its category's word (`categories.item_name`). */
   genericName?: string
+  /** The declared fibre content, with the weight; the care label takes its fibres from it. `outer` never gives other percentages (src/lib/composition.ts). */
   composition: string
-  /** The fabric in full, for "Fabric & care": "100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre". */
+  /** Fabric details, the fabric in full, for "Fabric & care": "100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre". */
   outer?: string
   lining?: string
   care: CareInstruction[]

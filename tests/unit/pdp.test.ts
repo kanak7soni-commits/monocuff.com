@@ -97,11 +97,16 @@ describe('the care label', () => {
   })
 
   it('prints the fibres on the satin label', () => {
-    expect(careLabelLines(oxford)).toEqual(['100% cotton Oxford'])
-    expect(careLabelLines({ composition: 'x', outer: '100% cotton', lining: '100% cotton voile' })).toEqual(['100% cotton', 'Lining 100% cotton voile'])
+    expect(careLabelLines(oxford)).toEqual(['100% cotton'])
+    expect(careLabelLines(PRODUCTS.find((p) => p.slug === 'the-linen-shirt')!.details)).toEqual(['55% linen, 45% cotton'])
+    expect(careLabelLines({ composition: '100% cotton', lining: '100% cotton voile' })).toEqual(['100% cotton', 'Lining 100% cotton voile'])
+    // Composition alone, whatever Fabric details says.
+    expect(careLabelLines({ composition: 'Outer: 98% cotton, 2% elastane, 140 g per square metre', ...{ outer: '100% cotton Oxford' } })).toEqual(['98% cotton, 2% elastane'])
+    expect(careLabelLines({ composition: 'Pure cotton, 140 g per square metre' })).toEqual(['Pure cotton'])
+    expect(careLabelLines({ composition: 'Cotton: 98%, Elastane: 2%, 140 g per square metre' })).toEqual(['98% Cotton, 2% Elastane'])
     expect(careLabelLines({ composition: '100% lambswool.' })).toEqual(['100% lambswool'])
     // A lining described in words ("Sleeves and yoke in…") stays off the narrow label.
-    expect(careLabelLines({ composition: 'x', outer: '100% linen', lining: 'Yoke lined in 100% cotton' })).toEqual(['100% linen'])
+    expect(careLabelLines({ composition: '100% linen', lining: 'Yoke lined in 100% cotton' })).toEqual(['100% linen'])
   })
 })
 

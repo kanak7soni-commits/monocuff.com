@@ -9,8 +9,10 @@
 import { z } from 'zod'
 import type { CareInstruction, NewProductDefaults } from '@/server/db/schema'
 import { COLOUR_FAMILY_NAMES } from './colours'
+import { compositionProblem } from './composition'
 import type { GstRule } from './gst'
 import { withoutSeparators, type Paise } from './money'
+import { listed } from './pay-methods'
 import { garmentWord } from './product-page'
 import type { BodyCharts } from './size-chart'
 import { isSizeSystem, LONGEST_SIZE, SIZE_PATTERN, type SizeSystem } from './sizes'
@@ -289,6 +291,30 @@ export const CARE_SYMBOLS: readonly { symbol: CareSymbolKey; label: string }[] =
   { symbol: 'dry-clean', label: 'Dry clean only' },
 ]
 
+/** Care symbols of which a label gives one at most: how to wash, tumble dry, iron and dry clean. */
+const ONE_OF_THESE: readonly (readonly CareSymbolKey[])[] = [
+  ['do-not-wash', 'hand-wash', 'machine-wash-30', 'machine-wash-30-gentle', 'machine-wash-40'],
+  ['do-not-tumble', 'tumble-dry-low'],
+  ['do-not-iron', 'iron-low', 'iron-medium'],
+  ['do-not-dry-clean', 'dry-clean'],
+  // "Dry clean only" beside washing; with "Do not wash" it says the same.
+  ['dry-clean', 'hand-wash', 'machine-wash-30', 'machine-wash-30-gentle', 'machine-wash-40'],
+]
+
+/**
+ * Care symbols that cannot both be true, a line for each contradiction: "Do not wash and Machine wash
+ * at 40 °C contradict each other. Please keep one of them." A note for staff, which stops no save.
+ */
+export function careContradictions(symbols: readonly CareSymbolKey[]): string[] {
+  const label = (key: CareSymbolKey) => CARE_SYMBOLS.find((c) => c.symbol === key)!.label
+  return ONE_OF_THESE.flatMap((group, index) => {
+    const chosen = group.filter((key) => symbols.includes(key))
+    // Several ways to wash have their own line already, the first.
+    if (chosen.length < 2 || (index === ONE_OF_THESE.length - 1 && !chosen.includes('dry-clean'))) return []
+    return [`${listed(chosen.map(label), 'and')} contradict each other. Please keep one of them.`]
+  })
+}
+
 /** The badges suggested for a product's card; staff may write their own, up to 16 letters. */
 export const PRODUCT_LABELS = ['New season', 'Bestseller'] as const
 export const LABEL_LENGTH = 16
@@ -508,6 +534,9 @@ export const productDetailsSchema = z
   })
   .superRefine((value, ctx) => {
     if (gstRateMissing(value)) ctx.addIssue({ code: 'custom', path: ['gstRate'], message: GST_RATE })
+    // The composition is a declared fact: Fabric details, which customers read in its place, never gives another.
+    const composition = compositionProblem(value)
+    if (composition) ctx.addIssue({ code: 'custom', path: ['outer'], message: composition })
     if (value.modelSize && value.modelHeight === undefined) {
       ctx.addIssue({ code: 'custom', path: ['modelHeight'], message: 'Enter the model’s height, or clear the size.' })
     }

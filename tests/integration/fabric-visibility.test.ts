@@ -119,6 +119,29 @@ describe('a fabric shown or hidden', () => {
     expect(await act(putWordBackAction, { entity: 'fabric', entityId: 'kota-doria', entry: String(entry!.id), field: 'name' })).toMatchObject({ ok: true })
     expect(await fabric('kota-doria')).toMatchObject({ name: 'Kota Doria', weight: '60 g', knitted: true })
   })
+
+  it('asks to check its products when its name, origin or weight changes, as they state their own', async () => {
+    const start = fabricFormValue(await fabric('oxford-cotton'))
+    const change = async (slug: string, changes: object) => {
+      const { id, version, ...row } = await fabric(slug)
+      return act(updateFabricAction, { id: String(id), version: String(version), value: JSON.stringify({ ...fabricFormValue({ id, version, ...row }), ...changes }) })
+    }
+    const ask = 'Each product states its own fabric line and fabric details, so please check the 2 products in this fabric.'
+    expect(await change('oxford-cotton', { name: 'Royal Oxford' })).toMatchObject({ ok: true, message: `Royal Oxford saved. ${ask}`, productsToCheck: 2 })
+    expect(await change('oxford-cotton', { origin: 'Surat, Gujarat', weight: '150 g per square metre' })).toMatchObject({ message: `Royal Oxford saved. ${ask}`, productsToCheck: 2 })
+    // Nothing its products say, or no product in it.
+    const words = await change('oxford-cotton', { description: 'A soft Oxford weave in cotton, with more body than poplin.' })
+    expect(words).toMatchObject({ ok: true, message: 'Royal Oxford saved.' })
+    expect(words).not.toHaveProperty('productsToCheck')
+    expect((await change('kota-doria', { weight: '65 g' })).message).toBe('Kota Doria saved.')
+    // Putting it back changes them too.
+    expect(await change('oxford-cotton', start)).toMatchObject({ ok: true, message: `Oxford cotton saved. ${ask}` })
+    // A fabric of one product.
+    const chambray = await fabric('chambray')
+    expect(chambray.products).toHaveLength(1)
+    expect((await change('chambray', { weight: '125 g per square metre' })).message).toBe('Chambray saved. The product in this fabric states its own fabric line and fabric details, so please check it.')
+    expect(await change('chambray', { weight: chambray.weight })).toMatchObject({ ok: true })
+  })
 })
 
 describe('the Fabrics section', () => {

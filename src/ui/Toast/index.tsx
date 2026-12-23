@@ -208,7 +208,12 @@ function ToastContent({ message, detail, image, action, tone, onDone }: ToastOpt
         </p>
         {detail ? <p className={styles.detail}>{detail}</p> : null}
       </div>
-      {action?.href ? (
+      {action?.href?.startsWith('#') ? (
+        // A part of this page, by the browser itself: a Link to the part already in the address goes nowhere.
+        <a href={action.href} className={styles.action} onClick={onDone}>
+          {action.label}
+        </a>
+      ) : action?.href ? (
         <Link href={action.href} className={styles.action} onClick={onDone}>
           {action.label}
         </Link>

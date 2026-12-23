@@ -497,6 +497,7 @@ async function DetailsSummary({ product, looks, fabrics, sizeSystems }: { produc
         { label: 'Summary', value: product.summary || null },
         { label: 'Fabric', value: fabrics.find((f) => f.id === product.fabricId)?.name ?? null },
         { label: 'Composition', value: d.composition || null },
+        ...(d.outer ? [{ label: 'Fabric details', value: d.outer }] : []),
         { label: 'Lining', value: d.lining ?? null },
         {
           label: 'Country of origin',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   altTextProblem,
+  careContradictions,
   detailsFieldName,
   detailsFromForm,
   firstColourSchema,
@@ -30,6 +31,7 @@ import {
   typedNumber,
   variantTitle,
 } from '@/lib/admin-products'
+import { PRODUCTS } from '@/server/data/catalogue'
 
 describe('prices in the office', () => {
   it('keeps the price customers pay in price, and the full price aside while on sale', () => {
@@ -280,11 +282,40 @@ describe('a product’s own badge, facts, maker, pack and sharing', () => {
     expect(parse({ piecesInPack: '3' }).data?.piecesInPack).toBe(3)
   })
 
+  it('refuses a Fabric details that gives another composition, beside it', () => {
+    expect(problem({ composition: '98% cotton, 2% elastane', outer: '100% cotton Oxford, woven in Ahmedabad' })).toEqual([['outer', 'Fabric details says 100% cotton Oxford, but Composition says 98% cotton, 2% elastane. Please correct one of them.']])
+    expect(problem({ composition: '100% cotton', outer: '100% cotton Oxford, woven in Ahmedabad' })).toBeUndefined()
+    expect(problem({ composition: '98% cotton, 2% elastane', outer: 'Woven in Ahmedabad' })).toBeUndefined()
+  })
+
   it('reads the facts and the chosen products from the form in their order', () => {
     const data = new FormData()
     for (const [name, value] of [['facts.0.label', 'Collar'], ['facts.0.text', 'Spread'], ['alsoLike', 'the-linen-shirt'], ['alsoLike', 'the-oxford-shirt'], ['returns', 'none']]) data.append(name!, value!)
     expect(detailsFromForm(data)).toMatchObject({ facts: [{ label: 'Collar', text: 'Spread' }], alsoLike: ['the-linen-shirt', 'the-oxford-shirt'], returns: 'none' })
     expect(problem({ alsoLike: ['the-linen-shirt', 'the-linen-shirt'] })).toEqual([['alsoLike', 'Choose each product only once.']])
+  })
+})
+
+describe('care symbols that contradict each other', () => {
+  it('names each contradiction in a line of its own', () => {
+    expect(careContradictions(['machine-wash-40', 'do-not-wash'])).toEqual(['Do not wash and Machine wash at 40 °C contradict each other. Please keep one of them.'])
+    expect(careContradictions(['machine-wash-40', 'do-not-wash', 'do-not-dry-clean', 'dry-clean'])).toEqual([
+      'Do not wash and Machine wash at 40 °C contradict each other. Please keep one of them.',
+      'Do not dry clean and Dry clean only contradict each other. Please keep one of them.',
+      'Dry clean only and Machine wash at 40 °C contradict each other. Please keep one of them.',
+    ])
+    expect(careContradictions(['hand-wash', 'machine-wash-30', 'machine-wash-30-gentle'])).toEqual(['Hand wash cold, Machine wash at 30 °C and Machine wash at 30 °C on a gentle cycle contradict each other. Please keep one of them.'])
+    expect(careContradictions(['do-not-tumble', 'tumble-dry-low', 'iron-low', 'iron-medium'])).toEqual([
+      'Do not tumble dry and Tumble dry low contradict each other. Please keep one of them.',
+      'Iron at low heat and Iron at medium heat contradict each other. Please keep one of them.',
+    ])
+  })
+
+  it('has nothing to say of symbols that go together', () => {
+    expect(careContradictions([])).toEqual([])
+    expect(careContradictions(['dry-clean', 'do-not-wash', 'do-not-bleach', 'do-not-tumble', 'iron-low'])).toEqual([])
+    expect(careContradictions(['do-not-dry-clean', 'hand-wash', 'line-dry-shade', 'dry-flat', 'do-not-iron'])).toEqual([])
+    for (const { slug, details } of PRODUCTS) expect(careContradictions(details.care.map((c) => c.symbol)), slug).toEqual([])
   })
 })
 

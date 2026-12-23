@@ -4,6 +4,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
+import { fabricLines } from '@/lib/composition'
 import { shownCodeLine } from '@/lib/discounts'
 import { formatINR } from '@/lib/money'
 import { itemReturns, itemReturnsSentence, returnsSentence, returnTerms } from '@/lib/return-terms'
@@ -414,7 +415,8 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
               {careLabelLines(d).map((line, index) => (
                 <span key={line} className={styles.satinLine}>
                   {index > 0 ? <br /> : null}
-                  {line}
+                  {/* A percentage stays with its fibre: "55% linen," above "45% cotton". */}
+                  {line.replaceAll('% ', '%\u00a0')}
                 </span>
               ))}
             </span>
@@ -424,7 +426,13 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
             <dl className={styles.facts}>
               {/* "Outer" only beside a lining; without one the row is simply the fabric. */}
               <dt>{d.lining ? 'Outer' : 'Fabric'}</dt>
-              <dd>{d.outer ?? d.composition}</dd>
+              <dd className={styles.fabricLines}>
+                {fabricLines(d).map((line) => (
+                  <p key={line}>
+                    <Typeset text={line.replaceAll('% ', '%\u00a0')} />
+                  </p>
+                ))}
+              </dd>
               {d.lining ? (
                 <>
                   <dt>Lining</dt>
