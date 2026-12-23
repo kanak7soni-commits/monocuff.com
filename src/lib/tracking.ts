@@ -4,7 +4,7 @@
  */
 
 import { formatDayMonth, formatTime, istParts } from './dates'
-import { currentScans } from './parcels'
+import { currentScans, oldestFirst } from './parcels'
 
 /** One scan from the carrier (the shape stored on a shipment). */
 export interface TrackingEvent {
@@ -61,9 +61,7 @@ export interface TrackingOptions {
  */
 export function trackingSteps(events: readonly TrackingEvent[], options: TrackingOptions = {}): TrackingStep[] {
   const now = options.now ?? new Date()
-  const sorted = [...events]
-    .filter((e) => !Number.isNaN(Date.parse(e.at)))
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const sorted = oldestFirst(events.filter((e) => !Number.isNaN(Date.parse(e.at))))
   const delivered = sorted.some((e) => startsWith(e.label, 'Delivered'))
 
   let currentIndex = -1

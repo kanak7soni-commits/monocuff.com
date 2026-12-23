@@ -223,13 +223,13 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             fields={[
               { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
               { name: 'place', label: 'Location', hint: `As shown in the courier’s tracking. For Out for delivery, leave blank to show ${order.shippingAddress.city}.`, maxLength: 80 },
-              { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
+              { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time. The order’s status follows the latest update.' },
               { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: `Enter only if the date has changed.${reached ? ` ${customerTold(reach)}` : ''}` },
             ]}
           >
             <p>
               The update appears in the customer’s order tracking.
-              {isMessageOn(messages, 'out-for-delivery') ? ` ${reached ? `Out for delivery also sends the customer a message${shipment?.deliveryCode ? ' with their delivery code' : ''}.` : customerTold(reach)}` : ''}
+              {isMessageOn(messages, 'out-for-delivery') ? ` ${reached ? `When the parcel is out for delivery today, the customer is also sent a message${shipment?.deliveryCode ? ' with their delivery code' : ''}.` : customerTold(reach)}` : ''}
             </p>
           </ConfirmDialog>
           <ConfirmDialog

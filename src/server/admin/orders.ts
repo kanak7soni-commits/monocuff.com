@@ -30,9 +30,9 @@ import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { cashToCollect, collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, returnsFromAccount, type CollectedAs, type OrderSource } from '@/lib/office-orders'
 import { itemsSeen } from '@/lib/order-changes'
-import { isRunningLate } from '@/lib/order-status'
+import { isRunningLate, statusName } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
-import { isCurrentParcel, type ParcelState } from '@/lib/parcels'
+import { currentScans, isCurrentParcel, isLateScan, stateAfter, type ParcelState } from '@/lib/parcels'
 import { parseRupees, refundRoutes, refundSummary, type RefundDestinationInput, type RefundSummary } from '@/lib/refunds'
 import { limitedReturnsIn } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
@@ -712,9 +712,10 @@ const trackingSchema = z
   })
 
 /**
- * Add tracking update: the parcel in transit at a place, or out for delivery today (which the
- * customer is told, with their delivery code again when one is used). A new delivery date, when the courier gives one, is
- * saved and the customer told. Needs orders.fulfil.
+ * Add tracking update: the parcel in transit at a place, or out for delivery (which the customer is
+ * told on the day, with their delivery code again when one is used). The latest update by time says
+ * where the order stands (`stateAfter`): an earlier one, recorded late, only joins the tracking. A new
+ * delivery date, when the courier gives one, is saved and the customer told. Needs orders.fulfil.
  */
 export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
@@ -740,16 +741,14 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
       ...(input.kind === 'out_for_delivery' ? { label: 'Out for delivery', location: input.place || city } : { label: 'In transit', location: input.place! }),
       ...(moved ? { moved: { from: order.estimatedDelivery, to: moved } } : {}),
     }
-    await tx
-      .update(shipments)
-      // Out for delivery again: the parcel is not coming back after all.
-      .set({ events: sql`${shipments.events} || ${JSON.stringify([event])}::jsonb`, ...(input.kind === 'out_for_delivery' ? { state: 'with_courier' as const } : {}) })
-      .where(eq(shipments.id, shipment.id))
-    // Back in transit (a missed delivery returned to the hub) is shipped again, not out for delivery.
-    const status: OrderStatus = input.kind === 'out_for_delivery' ? 'out_for_delivery' : 'shipped'
+    // Out for delivery again, the parcel is not coming back after all; back in transit, it is no longer out for delivery.
+    const events = [...shipment.events, event]
+    const after = stateAfter(events)
+    const late = isLateScan(currentScans(events))
+    await tx.update(shipments).set({ events, state: after.parcel }).where(eq(shipments.id, shipment.id))
     await tx
       .update(orders)
-      .set({ status, ...(moved ? { estimatedDelivery: moved } : {}) })
+      .set({ status: after.status, ...(moved ? { estimatedDelivery: moved } : {}) })
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, input.kind === 'out_for_delivery' ? 'order.out_for_delivery' : 'order.tracking_added', 'order', order.number, {
       label: event.label,
@@ -760,12 +759,15 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     const to = await recipientOf(order, tx)
     // The code the customer was sent when the order was dispatched, whatever Settings says since.
     const code = shipment.deliveryCode
-    const announced = input.kind === 'out_for_delivery' && (await sendOutForDelivery({ ...to, ...parcelCourier(shipment, delivery), carrier: shipment.carrier, deliveryCode: code, cash: cashToCollect(order) }, tx))
+    // The message says today.
+    const outToday = input.kind === 'out_for_delivery' && !late && istDateValue(stamp.at) === istDateValue(now)
+    const announced = outToday && (await sendOutForDelivery({ ...to, ...parcelCourier(shipment, delivery), carrier: shipment.carrier, deliveryCode: code, cash: cashToCollect(order) }, tx))
     if (moved) {
       await sendDeliveryDateChanged({ ...to, arrives: arrivalLabel(moved), was: arrivalLabel(order.estimatedDelivery), later: daysBetween(order.estimatedDelivery, moved) > 0 }, tx)
     }
     const told = [announced && code ? 'the delivery code' : null, moved ? 'the new delivery date' : null].filter((part) => part !== null)
-    return { ok: true, message: `Tracking update “${event.label}” added to order ${order.number}.${announced || moved ? ` ${await toldAfter(to, told)}` : ''}` }
+    const still = late ? ` A later update is already recorded, so the order is still ${after.parcel === 'coming_back' ? 'being returned to us' : statusName(after.status).toLowerCase()}.` : ''
+    return { ok: true, message: `Tracking update “${event.label}” added to order ${order.number}.${still}${announced || moved ? ` ${await toldAfter(to, told)}` : ''}` }
   })
 }
 
