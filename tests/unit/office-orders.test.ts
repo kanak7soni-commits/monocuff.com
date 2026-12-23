@@ -86,6 +86,8 @@ describe('an order taken in the office', () => {
     const lines = [shirt(1, 99_900, 6)]
     const said = pastLimits(newOrderFigures(lines, choices(), shop()), lines, choices(), rules)
     expect(said).toEqual(['Customers can order up to 5 of one item.', 'Cash on delivery is offered on orders up to ₹5,000.'])
+    const single = { ...rules, maxItems: 1 }
+    expect(pastLimits(newOrderFigures(lines, choices(), shop()), lines, choices(), single)).toContain('Customers can order up to 1 item at a time.')
     const free = choices({ source: 'replacement', payment: 'cash' })
     expect(pastLimits(newOrderFigures(lines, free, shop()), lines, free, rules)).toEqual([])
   })

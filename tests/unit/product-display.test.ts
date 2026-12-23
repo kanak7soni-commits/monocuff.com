@@ -150,6 +150,9 @@ describe('delivery promise', () => {
     expect(cashOnDeliveryPhrase(terms)).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49')
     expect(cashOnDeliveryPhrase({ ...terms, codFee: 0 })).toBe('Cash on delivery is available on orders up to ₹3,000, free of charge')
     expect(cashOnDeliveryPhrase({ ...terms, codMaxOrder: 0 })).toBe('Cash on delivery is currently unavailable')
+    expect(cashOnDeliveryPhrase({ ...terms, codMinOrder: 500_00 })).toBe('Cash on delivery is available on orders from ₹500 to ₹3,000, for a fee of ₹49')
+    // The least and the most the same: one amount, never "from ₹3,000 to ₹3,000".
+    expect(cashOnDeliveryPhrase({ ...terms, codMinOrder: terms.codMaxOrder })).toBe('Cash on delivery is available on orders of ₹3,000, for a fee of ₹49')
   })
   it('gives the delivery check its rules: express only while it is switched on', () => {
     expect(pinCheckDelivery(startingSettings)).toEqual({ freeDeliveryFrom: 999_00, standardFee: 79_00, remoteFee: null, express: null })

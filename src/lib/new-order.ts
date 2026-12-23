@@ -80,7 +80,7 @@ export function pastLimits(
   const t = figures.totals
   const past: string[] = []
   if (lines.some((l) => l.quantity > rules.maxPerItem)) past.push(`Customers can order up to ${rules.maxPerItem} of one item.`)
-  if (rules.maxItems !== null && t.itemCount > rules.maxItems) past.push(`Customers can order up to ${rules.maxItems} items at a time.`)
+  if (rules.maxItems !== null && t.itemCount > rules.maxItems) past.push(`Customers can order up to ${rules.maxItems === 1 ? '1 item' : `${rules.maxItems} items`} at a time.`)
   if (t.goods < rules.minOrder) past.push(`The minimum order value is ${formatINR(rules.minOrder)}.`)
   if (choices.payment === 'cod') {
     const amount = t.goods + t.deliveryFee

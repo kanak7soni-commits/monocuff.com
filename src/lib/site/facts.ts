@@ -19,7 +19,7 @@ import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryListed, cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { refundTimes } from '@/lib/refunds'
 import { courierChargePolicy, packingFor, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
-import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
+import { dispatchPhrase, standardTimesPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
 import { returnAddress } from './parcels'
@@ -64,18 +64,6 @@ export interface FactDefinition {
 }
 
 const homeState = (s: SiteSettings) => sellerStateName(s.contact.gstin) ?? 'the home state'
-
-/**
- * "3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of
- * India": one phrase when the express cities and the home state take as long, two otherwise.
- */
-function standardTimes(s: SiteSettings): string {
-  const days = s.delivery.standardDays
-  const cities = s.delivery.expressCities
-  return days.metro === days.sameState
-    ? `${days.metro} working days to ${cities.replace(' and ', ', ')} and the rest of ${homeState(s)}, ${days.rest} to the rest of India`
-    : `${days.metro} working days to ${cities}, ${days.sameState} to the rest of ${homeState(s)}, ${days.rest} to the rest of India`
-}
 
 /**
  * To complete "GST on clothing is …": the rates with the day they began, and the next change with its
@@ -319,7 +307,7 @@ export const FACTS = [
     label: 'Standard delivery times',
     description: 'The standard delivery times in one phrase, for example “3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India”.',
     group: 'Delivery',
-    compute: standardTimes,
+    compute: (s) => standardTimesPhrase(s.delivery.standardDays, s.delivery.expressCities, homeState(s)),
   },
 ] as const satisfies readonly FactDefinition[]
 
@@ -353,17 +341,28 @@ export const startingFacts: FactValues = factValues(startingSettings)
 /** A fact in text: {{returnDays}} (spaces inside the braces are allowed). */
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}\}/g
 
+/**
+ * A fact with the unit written after it, where it counts something: "{{returnCheckDays}} working
+ * days", "**{{damageReportHours}}** hours’ notice". Words are stored with the unit in the plural, as
+ * most numbers need it, and read in the singular while the number is 1.
+ */
+const COUNTING = new RegExp(
+  `${TOKEN.source}(?:([*_]*\\s+(?:(?:working|business|calendar|full|unsuccessful|failed|delivery)\\s+)*[*_]*(?:day|hour|month|year|attempt|time|item|piece))s(?![\\p{L}\\p{N}])(['’]?))?`,
+  'giu',
+)
+
 /** The facts written for the middle of a sentence, and where a text or a sentence of it begins (in bold or italics too). */
 const PHRASES = new Set<string>(FACTS.filter((f) => (f as FactDefinition).phrase).map((f) => f.name))
 const OPENS = /(?:^|[.!?]\s+|\n)[*_]*$/
 
-/** The text with each fact replaced by its value. A name that is not a fact is left as written. */
+/** The text with each fact replaced by its value, and the unit after a number that is 1 in the singular. A name that is not a fact is left as written. */
 export function withFacts(text: string, values: FactValues): string {
   if (!text.includes('{{')) return text
-  return text.replace(TOKEN, (token, name: string, at: number) => {
-    if (!isFactName(name)) return token
-    const value = values[name]
-    return PHRASES.has(name) && OPENS.test(text.slice(0, at)) ? value.charAt(0).toUpperCase() + value.slice(1) : value
+  return text.replace(COUNTING, (written, name: string, unit: string | undefined, apostrophe: string | undefined, at: number) => {
+    if (!isFactName(name)) return written
+    const value = PHRASES.has(name) && OPENS.test(text.slice(0, at)) ? sentenceCase(values[name]) : values[name]
+    if (!unit) return value
+    return value === '1' ? `${value}${unit}${apostrophe ? `${apostrophe}s` : ''}` : `${value}${unit}s${apostrophe}`
   })
 }
 

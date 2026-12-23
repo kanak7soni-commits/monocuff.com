@@ -8,9 +8,11 @@ import { housePagesWith } from '@/content/about'
 import { campaigns, services, servicesWith } from '@/content/campaign'
 import { collectionDescription, collectionWordsWith } from '@/content/collections'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
-import { pageOnShop, type OffShop } from '@/content/text'
+import { contentPagesWith } from '@/content'
+import { pageOnShop, pageStrings, plainText, type OffShop } from '@/content/text'
 import { FIXED_PAGES, JOURNAL_CATEGORIES } from '@/lib/site/content'
-import { FACTS, factValues, startingFacts } from '@/lib/site/facts'
+import { FACTS, factValues, startingFacts, tokenFacts, withFacts, wordsOnShop } from '@/lib/site/facts'
+import type { SiteSettings } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { helpPagesWith } from '@/content/help'
 import { legalPagesWith } from '@/content/legal'
@@ -197,6 +199,70 @@ describe('cash on delivery in the starting pages', () => {
     expect(free).not.toMatch(/fee of ₹0\b/)
     const off = words({ ...startingSettings, policies: { ...startingSettings.policies, codMaxOrder: 0 } })
     expect(off).not.toMatch(/up to ₹0\b/)
+  })
+})
+
+describe('a number from Settings in words, when it is 1 and when it is more', () => {
+  const { policies, delivery } = startingSettings
+  /** The settings with every number a text counts something by set to `n`. */
+  const counting = (n: number, standardDays = { metro: n, sameState: n, rest: n, remote: n }): SiteSettings => ({
+    ...startingSettings,
+    policies: {
+      ...policies,
+      maxPerItem: n,
+      promises: { ...policies.promises, returnCheckDays: n, damageReportHours: n, faultMonths: n, deliveryAttempts: n, accessibilityReplyDays: n, inactiveAccountYears: n },
+    },
+    delivery: { ...delivery, standardDays },
+  })
+  /** The written pages as the shop reads them: stored with facts, filled in from the settings. */
+  const pages = (settings: SiteSettings) => wordsOnShop(contentPagesWith(tokenFacts), settings).flatMap(pageStrings).map(plainText).join('\n')
+
+  it('agrees with what it counts in every written page', () => {
+    const one = pages(counting(1))
+    expect(one.match(/\b1 (?:[a-z]+ )?(?:days|hours|months|years|attempts)\b.{0,30}/g)).toBeNull()
+    for (const words of [
+      'We check returned items within 1 working day of receiving them, and will email you',
+      'please contact us within 1 hour of delivery',
+      'please notify us within 1 hour of delivery',
+      'If a manufacturing defect appears within 1 month of delivery',
+      'After 1 unsuccessful attempt, the parcel will be returned to us',
+      'We will send you a full reply within 1 working day, explaining',
+      'placed an order for 1 year, we delete the account',
+      'Up to 1 working day',
+      'standard delivery takes 1 working day to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 1 to the rest of India, and up to 1 working day to the North East',
+    ])
+      expect(one).toContain(words)
+    const two = pages(counting(2))
+    expect(two.match(/\b2 (?:[a-z]+ )?(?:day|hour|month|year|attempt)\b.{0,30}/g)).toBeNull()
+    expect(two).toContain('After 2 unsuccessful attempts, the parcel will be returned to us')
+    expect(two).toContain('takes 2 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 2 to the rest of India, and up to 2 working days to the North East')
+  })
+
+  it('agrees with it in the owner’s own words too, where the unit follows the fact', () => {
+    const [one, two] = [factValues(counting(1)), factValues(counting(2))]
+    // The fact is the number alone, so words saved with the unit after it keep reading.
+    expect([one.returnCheckDays, two.returnCheckDays]).toEqual(['1', '2'])
+    for (const [text, at1, at2] of [
+      ['Checked within {{returnCheckDays}} working days.', 'Checked within 1 working day.', 'Checked within 2 working days.'],
+      ['Report it within **{{ damageReportHours }}** hours or **{{damageReportHours}} hours**', 'Report it within **1** hour or **1 hour**', 'Report it within **2** hours or **2 hours**'],
+      ['{{faultMonths}}\u00a0months of cover', '1\u00a0month of cover', '2\u00a0months of cover'],
+      ['We give {{damageReportHours}} hours’ notice', 'We give 1 hour’s notice', 'We give 2 hours’ notice'],
+      ['After {{deliveryAttempts}} failed delivery attempts', 'After 1 failed delivery attempt', 'After 2 failed delivery attempts'],
+      // What it does not count stays as written.
+      ['Up to {{maxPerItem}} of these items', 'Up to 1 of these items', 'Up to 2 of these items'],
+      ['{{inactiveAccountYears}} or more years', '1 or more years', '2 or more years'],
+    ] as const) {
+      expect(withFacts(text, one)).toBe(at1)
+      expect(withFacts(text, two)).toBe(at2)
+    }
+  })
+
+  it('says the unit of the delivery times once, and again where one day and several stand together', () => {
+    const times = (metro: number, sameState: number, rest: number) => factValues(counting(2, { metro, sameState, rest, remote: 9 })).standardTimes
+    expect(times(3, 3, 5)).toBe('3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India')
+    expect(times(1, 1, 5)).toBe('1 working day to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 working days to the rest of India')
+    expect(times(1, 3, 5)).toBe('1 working day to Mumbai, Delhi NCR and Bengaluru, 3 working days to the rest of Maharashtra, 5 to the rest of India')
+    expect(times(2, 4, 5)).toBe('2 working days to Mumbai, Delhi NCR and Bengaluru, 4 to the rest of Maharashtra, 5 to the rest of India')
   })
 })
 

@@ -175,7 +175,7 @@ export interface SettingFieldProps {
   kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel' | 'date' | 'datetime'
   /** Characters at most (also shown in the hint by the caller). */
   maxLength?: number
-  /** "days", "hours", "months": said after a number. */
+  /** "days", "hours", "months": said after a number, in the singular after 1. */
   unit?: string
   optional?: boolean
   autoComplete?: string
@@ -216,7 +216,7 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
               />
               {unit ? (
                 <span className={styles.unit} aria-hidden="true">
-                  {unit}
+                  {value.trim() === '1' ? unit.replace(/s$/, '') : unit}
                 </span>
               ) : null}
             </span>
