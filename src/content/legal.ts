@@ -25,7 +25,7 @@ import { telHref } from '@/lib/site/telephone'
 import type { ContentPage, IsoDate } from './types'
 
 /** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices, discounts and customer reviews. */
-const UPDATED: IsoDate = '2026-12-22'
+const UPDATED: IsoDate = '2026-12-23'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function legalPagesWith(f: FactValues): ContentPage[] {

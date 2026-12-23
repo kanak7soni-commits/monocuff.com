@@ -1009,7 +1009,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   before it is made. The file also holds each figure as downloaded: a cell left alone changes nothing,
   and one edited from a figure the shop no longer has is listed with both figures and not applied. A
   comma counts only between thousands or lakhs, and a point never does.
-- **Ratings and reviews** can be hidden from the shop. They are kept, and appear again when shown.
+- **Ratings and reviews** can be hidden from the shop, with what the terms of sale and the privacy policy
+  say of them. They are kept, and appear again when shown.
 
 ### 13.9 Pages, the journal, menus and photographs (Site)
 

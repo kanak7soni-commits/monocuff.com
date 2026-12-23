@@ -24,6 +24,7 @@ import { followStartingContent } from '@/server/site/follow'
 import { homePicks } from '@/server/site/home'
 import { shownProductSlugs, shownStories } from '@/server/site/shown'
 import { startingDocument } from '@/server/site/starting-content'
+import { store } from '@/theme/store'
 
 /*
  * The home page and the collection words from the database (Site, Home page; Site, Collections),
@@ -446,7 +447,7 @@ describe('Site, Home page: its sections', () => {
       expect(shown.sections.slice(0, 4)).toMatchObject([
         { type: 'words', heading: words.heading, primary: null, secondary: { href: '/help/size-guide' } },
         { type: 'items', heading: row.heading, text: '', products: row.products.map((slug) => ({ slug })) },
-        { type: 'making', title: BANDS.making.title },
+        { type: 'making', title: `Why choose ${store.name}` },
         { type: 'services', title: BANDS.services.title },
       ])
     } finally {
