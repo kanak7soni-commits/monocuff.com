@@ -206,7 +206,7 @@ describe('the announcement (the worked example)', () => {
     const key = 'settings.words'
     const [before] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, key))
     const [first] = await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, key), eq(contentRevisions.version, 1)))
-    const { order: _order, track: _track, ...earlier } = startingSettings.words
+    const earlier = Object.fromEntries(Object.entries(startingSettings.words).filter(([part]) => part !== 'order' && part !== 'track'))
     await db.update(siteDocuments).set({ published: earlier, version: 1, updatedBy: null, publishedBy: null, draft: null }).where(eq(siteDocuments.key, key))
     await followStartingContent(db)
     const [followed] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, key))
