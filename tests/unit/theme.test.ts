@@ -70,6 +70,17 @@ describe('colours', () => {
     expect(found).toEqual([])
   })
 
+  it('set what is wrong in the colour of errors, never in the thread’s, which says “In stock”', () => {
+    const found = code
+      .filter(({ path }) => path.endsWith('.css'))
+      .flatMap(({ path, text }) =>
+        [...withoutComments(text).matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+          .filter(([, selector, rules]) => /\.(?:error|problem|flag|live|\w+(?:Error|Problem|Warning))\b/.test(selector!) && /(?:^|[\s;])(?:border-left|color):[^;]*var\(--thread/.test(rules!))
+          .map(([, selector]) => `${path} ${selector!.trim()}`),
+      )
+    expect(found).toEqual([])
+  })
+
   it('keep every text role readable on the page ground and on surfaces (WCAG 2.2 AA, 4.5 : 1)', () => {
     // The same check the office runs on a palette chosen in Settings, Appearance (src/lib/site/contrast.ts).
     expect(contrastFailures(roleColours(tokens)).map(contrastMessage)).toEqual([])
