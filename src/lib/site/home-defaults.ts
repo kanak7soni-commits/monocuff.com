@@ -5,7 +5,7 @@
  * Pure (tests/unit/site-chome.test.ts).
  */
 
-import { MAKING_BAND, servicesWith } from '@/content/campaign'
+import { makingBandWith, servicesWith } from '@/content/campaign'
 import type { HomeDocument, HomeServicesBand } from './content'
 import { tokenFacts } from './facts'
 import { homeSections, JOURNAL_BAND_SIZE, NEW_IN_SHOWN } from './home'
@@ -51,7 +51,7 @@ export function homeWithDefaults(value: HomeDocument): HomeDocument {
     sections: homeSections(value.sections),
     categoryFeature: { ...value.categoryFeature, show: value.categoryFeature.show ?? 'product' },
     categoryList: value.categoryList ?? { counts: true, leftOut: [] },
-    making: value.making ?? structuredClone(MAKING_BAND),
+    making: value.making ?? makingBandWith(tokenFacts),
     services: value.services ? (servicesAsRows(value.services) as HomeServicesBand) : servicesWith(tokenFacts),
     journalCount: value.journalCount ?? JOURNAL_BAND_SIZE,
   }

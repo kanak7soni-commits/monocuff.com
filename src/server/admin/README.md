@@ -697,7 +697,7 @@ itself, and is guarded:
   checkout), withdrawing a consent, notes (`orders.note`; shown on their orders too).
   `customerFile` is a copy of their data as one page. **Erasing** has one way, src/server/customer-data.ts:
   `customerPerson` (everything that is theirs), `stillNeeded` (an order, return, refund, parcel or complaint
-  still open: nothing is erased yet), `eraseCustomer`. Orders, invoices and answered complaints stay.
+  still open: nothing is erased yet), `eraseCustomer`. Orders, returns, invoices and answered complaints stay.
   An erased order can still be returned or refunded: what is written to the customer about it, and an account
   saved for its refund, go 48 hours after nothing about it is open (`forgetErasedOrders`, with the scheduled job).
 - **Unused accounts** (src/server/unused-accounts.ts, run by `/api/cron/expire-orders`): accounts with

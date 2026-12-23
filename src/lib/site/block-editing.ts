@@ -154,6 +154,7 @@ export function blockName(block: Block, index: number, productName?: (slug: stri
 const OFFER_LINES: Record<(typeof OTHER_OFFERS)[number], string> = {
   deliveryCode: 'Shown only while a delivery code is used',
   notify: 'Shown only while Notify me is on',
+  reviews: 'Shown only while ratings and reviews are shown',
   limitedArea: 'Shown only while some PIN codes are not served',
   exchanges: 'Shown only while exchanges are offered',
   returnFee: 'Shown only while there is a return fee',

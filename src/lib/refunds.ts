@@ -10,6 +10,7 @@
 
 import { formatINR, sum, withoutSeparators, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
+import { listed } from './pay-methods'
 import type { Promises } from './site/settings'
 import { addWorkingDays, MONDAY_TO_SATURDAY, type WorkingCalendar } from './working-days'
 
@@ -116,6 +117,32 @@ export function refundWindow(speed: RefundSpeed, windows: RefundWindows): string
   return speed === 'fast' ? windows.fastRefundWindow : windows.refundWindow
 }
 
+/** How soon a refund arrives as far as it is known: `account` for one to a UPI ID or bank account still to be given, `either` while the payment method is not known. */
+export type RefundTiming = RefundSpeed | 'account' | 'either'
+
+export function refundTiming(method: RefundMethod, paidBy: PaymentMethod | null | undefined): RefundTiming {
+  if (method !== 'original') return refundSpeed(method, paidBy)
+  return paidBy ? (paidBy === 'cod' ? 'account' : refundSpeed(method, paidBy)) : 'either'
+}
+
+/** Both times, each with what it is for: "within 3 working days for UPI", "within 5 to 7 working days for cards and net banking"; one time alone while they are the same. */
+export function refundTimes(windows: RefundWindows, slowly = 'cards and net banking'): string[] {
+  const { fastRefundWindow: fast, refundWindow: slow } = windows
+  return fast === slow ? [`within ${fast}`] : [`within ${fast} for UPI`, `within ${slow} for ${slowly}`]
+}
+
+/** "within 3 working days", and both times where it depends on what is not known yet. */
+export function refundWithin(timing: RefundTiming, windows: RefundWindows): string {
+  if (timing === 'either') return refundTimes(windows).join(' and ')
+  if (timing === 'account') return refundTimes(windows, 'bank accounts').join(' and ')
+  return `within ${refundWindow(timing, windows)}`
+}
+
+/** The timing of several refunds together: their own where it is the same for all, otherwise both. Null for none. */
+export function timingTogether(timings: readonly RefundTiming[]): RefundTiming | null {
+  return timings.every((t) => t === timings[0]) ? (timings[0] ?? null) : 'either'
+}
+
 /** The longest a window can take, in working days: "5 to 7 working days" → 7. */
 export function windowDays(phrase: string): number {
   const days = /(\d+) working days?$/.exec(phrase.trim())?.[1]
@@ -178,6 +205,21 @@ export function refundDestination(input: RefundDestinationInput): string {
     default:
       return 'your original payment method'
   }
+}
+
+/** Where a refund goes and how soon it arrives, for a message that promises it. */
+export interface RefundRoute {
+  destination: string
+  timing: RefundTiming
+}
+
+export const refundRoute = (input: RefundDestinationInput): RefundRoute => ({ destination: refundDestination(input), timing: refundTiming(input.method, input.paidBy) })
+
+/** Refunds told of in one amount, when an order was paid more than once: every place it goes, each once, "your card ending 4417 and the UPI account you paid from". Null for none. */
+export function refundRoutes(refunds: readonly RefundDestinationInput[]): RefundRoute | null {
+  const routes = refunds.map(refundRoute)
+  const timing = timingTogether(routes.map((r) => r.timing))
+  return timing && { destination: listed([...new Set(routes.map((r) => r.destination))], 'and'), timing }
 }
 
 /** An account kept for a refund, as staff see it once saved: "UPI ID an••••@okaxis", "Bank account •••• 9012, HDFC0000123". */

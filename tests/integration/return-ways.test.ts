@@ -281,6 +281,7 @@ describe('the account for a refund, given online', () => {
     const { ret, words } = await progressOf(order)
     expect(ret.takesAccount).toBe(true)
     expect(words).toContain('to your bank account ending 9012')
+    expect(words).toContain('Refund credited, to comeWithin 5 to 7 working days')
     expect(words).toContain('Change refund account')
     expect(words).not.toMatch(/We will call you|123456789012/)
     for (const message of await sent(order.email, 'return-scheduled')) expect(message.body).not.toContain('123456789012')
@@ -291,6 +292,7 @@ describe('the account for a refund, given online', () => {
     const number = await returned(order, { pickupDate: (await infoOf(order)).pickupDates[0] })
     expect((await retOf(number)).refundAccount).toBeNull()
     expect((await progressOf(order)).words).toMatch(/We will call you on \+91 [\d ]+ for your account details\. You can also enter them here\./)
+    expect((await progressOf(order)).words).toContain('Refund credited, to comeWithin 3 working days for UPI and within 5 to 7 working days for bank accounts')
     const give = (raw: unknown, who = order) => asBrowser(who.browser, () => giveRefundAccount(raw))
     expect(await give({ returnNumber: number, ...bank, ifsc: 'HDFC' })).toMatchObject({ ok: false, fieldErrors: { ifsc: expect.any(String) } })
     // Only the order's own customer.

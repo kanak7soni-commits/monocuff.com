@@ -89,7 +89,7 @@ async function textsOf(shop: Shop, cases: readonly Case[]): Promise<string> {
 /* ───────────────────────── What they are written about ───────────────────────── */
 
 const ANANYA = { email: 'ananya.rao@gmail.com', mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0418' }
-const REFUND = { amount: 1_598_00, destination: 'your card ending 4417' }
+const REFUND = { amount: 1_598_00, destination: 'your card ending 4417', timing: 'slow' as const }
 /** What is repaid of the customer's courier charge: up to a limit, nothing, or all of it when the fault is the shop's. */
 const UP_TO_500 = { cap: 500_00, fault: false }
 const NOT_REPAID = { cap: 0, fault: false }
@@ -228,13 +228,14 @@ const orderChanged: Case[] = [
   ['order updated', (m) => m.sendOrderUpdated({ ...ANANYA, changes: ['It will be delivered to 12 Hill Road, Bandra West, Mumbai 400050.'] })],
   ['order updated twice, no WhatsApp', (m) => m.sendOrderUpdated({ ...ANANYA, changes: ['It will be delivered to 12 Hill Road, Bandra West, Mumbai 400050.', 'The mobile number for delivery is now +91 98110 22334.'] }), WHATSAPP_OFF],
   ['order items changed, the same total', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'You will now receive the Oxford Shirt in Sky in size L instead of size M.', total: null, refund: null, cashOnDelivery: false })],
-  ['order items changed, a refund', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: { amount: 799_00, destination: 'your card ending 4417' }, cashOnDelivery: false })],
+  ['order items changed, a refund', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: { amount: 799_00, destination: 'your card ending 4417', timing: 'slow' }, cashOnDelivery: false })],
   ['order items changed, cash on delivery', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: null, cashOnDelivery: true })],
   ['order items changed, nothing to pay back', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: null, cashOnDelivery: false })],
   ...(['customer', 'unavailable', 'undeliverable', 'payment', 'undelivered', 'lost', 'other'] satisfies CancelReason[]).flatMap((reason) =>
     [REFUND, null].map((refund): Case => [`order cancelled, ${reason}, ${refund ? 'paid' : 'not paid'}`, (m) => m.sendOrderCancelled({ ...ANANYA, reason, refund, refunded: 0 })]),
   ),
   ['order cancelled, already refunded', (m) => m.sendOrderCancelled({ ...ANANYA, reason: 'undelivered', refund: null, refunded: 1_598_00 })],
+  ['order cancelled, paid by UPI', (m) => m.sendOrderCancelled({ ...ANANYA, reason: 'customer', refund: { ...REFUND, destination: 'the UPI account you paid from (ananyarao@okicici)', timing: 'fast' }, refunded: 0 })],
   ['order cancelled, on WhatsApp, with a number of its own', (m) => m.sendOrderCancelled({ ...ANANYA, whatsapp: true, reason: 'unavailable', refund: REFUND, refunded: 0 }), WHATSAPP_APART],
 ]
 

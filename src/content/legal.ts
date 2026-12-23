@@ -24,8 +24,8 @@ import { store } from '@/theme/store'
 import { telHref } from '@/lib/site/telephone'
 import type { ContentPage, IsoDate } from './types'
 
-/** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices, discounts and customer reviews. */
-const UPDATED: IsoDate = '2026-12-22'
+/** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices, discounts and customer reviews; on the 23rd, refund times by payment method and the personal data kept. */
+const UPDATED: IsoDate = '2026-12-23'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function legalPagesWith(f: FactValues): ContentPage[] {
@@ -91,7 +91,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `We may decline or cancel an order before it is dispatched if an item is no longer available, if a price or description was shown in error, if we cannot deliver to the address given, or if we have reason to believe that a payment is not authorised. If we do so, we will notify you and refund any payment in full within ${f.refundWindow}, and you will not be charged for the cancellation.`,
+        text: `We may decline or cancel an order before it is dispatched if an item is no longer available, if a price or description was shown in error, if we cannot deliver to the address given, or if we have reason to believe that a payment is not authorised. If we do so, we will notify you and refund any payment in full, ${f.refundTimes}, and you will not be charged for the cancellation.`,
       },
       {
         type: 'p',
@@ -112,7 +112,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           { text: `UPI, on orders up to ${f.upiMax}`, offered: 'upi' },
           { text: 'Credit and debit cards: RuPay, Visa, Mastercard and American Express', offered: 'card' },
           { text: 'Net banking with all major Indian banks', offered: 'netbanking' },
-          { text: f.cashOnDelivery, offered: 'cod' },
+          { text: f.cashOnDeliveryListed, offered: 'cod' },
         ],
       },
       {
@@ -172,7 +172,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Refunds', id: 'refunds' },
       {
         type: 'p',
-        text: `We check returned items within ${f.returnCheckDays} working days of receiving them, and then issue the refund to your original payment method, not as store credit. Counted from the day we receive the item, the refund reaches you within ${f.fastRefundWindow} for UPI, and within ${f.refundWindow} for cards and net banking, depending on your bank. Refunds for cash on delivery orders are made to a UPI ID or bank account in your name.`,
+        text: `We check returned items within ${f.returnCheckDays} working days of receiving them, and then issue the refund to your original payment method, not as store credit. Counted from the day we receive the item, the refund reaches you ${f.refundTimes}, depending on your bank. Refunds for cash on delivery orders are made to a UPI ID or bank account in your name.`,
       },
       {
         type: 'p',
@@ -234,18 +234,21 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         text: 'The text, images and designs on this website are owned by us or by our licensors, and may not be copied for commercial use without permission. Photographs and typefaces are credited on our [Credits](/credits) page.',
       },
 
-      { type: 'h2', text: 'Customer reviews', id: 'reviews' },
+      { type: 'h2', text: 'Customer reviews', id: 'reviews', offered: 'reviews' },
       {
         type: 'p',
         text: 'Only customers who have bought an item from us and received it can review it. We check each review before publishing it, and we publish every review that follows these guidelines, whatever its rating.',
+        offered: 'reviews',
       },
       {
         type: 'p',
         text: 'A review should be about the item, in your own words and based on your own use of it. We do not publish reviews that contain personal information, offensive language, advertising or links, or that are not about the item. If we do not publish your review, we tell you why in your account, and you can change it and submit it again.',
+        offered: 'reviews',
       },
       {
         type: 'p',
         text: 'We do not edit reviews. You can change or remove your review at any time in [Orders & returns](/account). By submitting a review, you allow us to show it on this website with your first name, the initial of your surname and your city.',
+        offered: 'reviews',
       },
 
       { type: 'h2', text: 'Governing law and disputes', id: 'law' },
@@ -302,8 +305,8 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Addresses: your delivery and billing addresses, including a business name if you provide one for billing, any delivery instructions you give us, and your GSTIN if you provide it.',
           'Order details: your orders, returns and exchanges, including any reasons and comments on fit that you give us.',
           'Payment details: the payment method you used, the last four digits of your card or your UPI ID, and the transaction reference. Your full card number is handled by your bank and our payment partner, and we never see it.',
-          'Refund details: for a cash on delivery refund, the UPI ID or bank account you give us to receive it.',
-          'Messages: the messages you send us by phone, on WhatsApp or by email.',
+          'Refund details: the UPI ID or bank account you give us to receive a cash on delivery refund or the reimbursement of a courier charge.',
+          'Messages: what you tell us by phone, and the messages you send us on WhatsApp or by email.',
           'Reviews: the reviews you write of items you have bought.',
           'Bag and wishlist: the items you have added.',
           { text: 'Notification requests: the sold-out sizes you have asked to be notified about.', offered: 'notify' },
@@ -322,6 +325,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         head: ['Purpose', 'Data used', 'Legal basis'],
         rows: [
           ['Processing, delivering and invoicing your order, and verifying that payments are genuine', 'Contact details, addresses, order details and payment details', 'Provided by you for this purpose'],
+          ['Saving your bag and wishlist', 'Bag and wishlist', 'Provided by you for this purpose'],
           ['Sending order, delivery and return updates', 'Name, mobile number and email address', 'Provided by you for this purpose'],
           ['Sending order updates on WhatsApp', 'Name and mobile number', 'Your consent'],
           ['Signing you in and keeping your account secure', 'Mobile number, email address and technical data', 'Provided by you for this purpose'],
@@ -376,6 +380,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Your account', `Until you ask us to close it. If you have not signed in or placed an order for ${f.inactiveAccountYears} years, we delete the account after giving you 48 hours’ notice.`],
           ['Orders, invoices and payment records', '8 years from the end of the financial year, as required by company and tax law'],
           ['Returns and exchanges', '3 years after the return is completed'],
+          ['Complaints and our answers', '3 years after we have answered them'],
           ['Messages with customer care', '2 years'],
           ['Reviews', 'Until you remove them or we close your account'],
           ['Marketing consent', 'Until you withdraw it. We then keep a record that you have opted out, so that we do not contact you again.'],
@@ -452,7 +457,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Browser storage', id: 'storage' },
       {
         type: 'p',
-        text: `When you check delivery for a PIN code, the PIN code is saved in your browser’s local storage as ${store.storageKeys.pin}, so that it can be used again for delivery dates and at checkout. It remains on your device until you clear it.`,
+        text: `When you check delivery for a PIN code, or enter a delivery address at checkout, the PIN code is saved in your browser’s local storage as ${store.storageKeys.pin}, so that it can be used again for delivery dates and at checkout. It remains on your device until you clear it.`,
       },
 
       { type: 'h2', text: 'Optional cookies', id: 'optional' },

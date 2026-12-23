@@ -935,6 +935,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   never part of the refund, nor of a credit note.
 - **The Refund panel** says who makes the refund, by the way chosen: the payment provider at once, or staff
   first, by a transfer or in cash, before they record it.
+- **How soon a refund arrives** is said for how it is made, in the shop and in messages: the UPI time for a
+  payment by UPI or a refund to a UPI ID, the time for cards and banks for the others, and both, each with
+  its payment methods, where that is not known (`refundWithin`, src/lib/refunds.ts).
 - **A return's credit note** is for what was refunded for it, whatever else was paid by mistake. A second
   payment given back has none.
 - **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves
@@ -950,7 +953,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   write to them and download a copy of their data. A consent is given only by the customer. They can also
   add an order placed without signing in to the customer's account, after checking its name, date and total
   with them.
-- **Erasing** a customer keeps orders, payments, invoices and answered complaints, as the law asks, and
+- **Erasing** a customer keeps orders, payments, invoices, returns and answered complaints, as the law asks, and
   waits for anything still open. History keeps their number and address masked. A number or address that
   another customer has too stays with them, and only messages about the erased customer's own orders and
   returns go. The contact details an account had before are kept with it and erased with it. When an erased
@@ -1015,7 +1018,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   before it is made. The file also holds each figure as downloaded: a cell left alone changes nothing,
   and one edited from a figure the shop no longer has is listed with both figures and not applied. A
   comma counts only between thousands or lakhs, and a point never does.
-- **Ratings and reviews** can be hidden from the shop. They are kept, and appear again when shown.
+- **Ratings and reviews** can be hidden from the shop, with the section about them in the terms of sale. They
+  are kept, so the privacy policy still speaks of them, and appear again when shown.
 
 ### 13.9 Pages, the journal, menus and photographs (Site)
 

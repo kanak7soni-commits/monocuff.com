@@ -435,7 +435,7 @@ describe('Pages that use this value', () => {
     expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(expect.arrayContaining(['returnDays', 'returnsPromise', 'returnsAndExchanges']))
     expect(stated.returnDays!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
-    expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery'])
+    expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery', 'cashOnDeliveryListed'])
     expect(stated['promises.faultMonths']!.places.length).toBeGreaterThan(0)
     // Returns sent by courier go to the registered office, now that there is no atelier (STITCHFORD.md §8).
     const contact = await whereSettingsStated('contact', ['registeredOffice'])

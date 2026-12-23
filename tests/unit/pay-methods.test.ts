@@ -5,7 +5,7 @@ import type { Block } from '@/content/types'
 import { orderTotals, paidInCash } from '@/lib/order-summary'
 import { ALL_PAY_METHODS, codAtPin, marksOffered, offeredMethods, payByPhrase, payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
 import { totals } from '@/lib/pricing'
-import { cashOnDeliveryPhrase } from '@/lib/product-display'
+import { cashOnDeliveryListed, cashOnDeliveryPhrase } from '@/lib/product-display'
 import { asListItem, asTableRow, blockWhenLine, storedListItem, storedTableRow } from '@/lib/site/block-editing'
 import { pageDocumentSchema } from '@/lib/site/content'
 import { payMethodsFrom, payMethodsText, policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
@@ -85,6 +85,8 @@ describe('what the shop says about paying', () => {
   it('words cash on delivery with its smallest order and the PIN codes without it', () => {
     expect(cashOnDeliveryPhrase({ ...policies, codMinOrder: 500_00 })).toBe('Cash on delivery is available on orders from ₹500 to ₹3,000, for a fee of ₹49')
     expect(cashOnDeliveryPhrase({ ...policies, codExcludedPins: ['79'], codFee: 0 })).toBe('Cash on delivery is available in most PIN codes on orders up to ₹3,000, free of charge')
+    expect(cashOnDeliveryListed(policies)).toBe('Cash on delivery, on orders up to ₹3,000, for a fee of ₹49')
+    expect(cashOnDeliveryListed({ ...policies, codMinOrder: 500_00, codExcludedPins: ['79'], codFee: 0 })).toBe('Cash on delivery, in most PIN codes, on orders from ₹500 to ₹3,000, free of charge')
     expect(cashOnDeliveryPhrase(only('upi'))).toBe('Cash on delivery is currently unavailable')
   })
 

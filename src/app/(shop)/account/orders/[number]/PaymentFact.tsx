@@ -1,6 +1,7 @@
 import { isReplacement, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
 import { orderMoney } from '@/lib/order-payment'
 import { paidBy, paymentMethodDetail } from '@/lib/order-summary'
+import type { RefundWindows } from '@/lib/refunds'
 import type { OrderView } from '@/server/orders'
 import { Price } from '@/ui/Price'
 import { Typeset } from '@/ui/Typeset'
@@ -10,8 +11,8 @@ import styles from './order.module.css'
  * The Payment entry of an order's page: what was really paid and how, whatever the order comes to
  * since, then each refund: that it will be made, or the day it was.
  */
-export function PaymentFact({ order, refundWindow }: { order: OrderView; refundWindow: string }) {
-  const { paid, late, lateOwed, notes } = orderMoney(order, refundWindow)
+export function PaymentFact({ order, windows }: { order: OrderView; windows: RefundWindows }) {
+  const { paid, late, lateOwed, notes } = orderMoney(order, windows)
   const payment = order.payments.find((p) => p.status === 'captured') ?? null
   const cod = order.paymentMethod === 'cod'
   return (

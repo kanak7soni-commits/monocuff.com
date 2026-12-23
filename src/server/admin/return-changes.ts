@@ -391,7 +391,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
         item: ordered,
         exchangeSize: size,
         received: ret.status === 'received' || ret.status === 'refunded',
-        refund: due > 0 ? { amount: due, destination: await refundsTo(tx, order, ret) } : null,
+        refund: due > 0 ? { amount: due, ...(await refundsTo(tx, order, ret)) } : null,
       },
       tx,
     )

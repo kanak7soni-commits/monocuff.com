@@ -225,6 +225,7 @@ export async function offShop(scope: ShopScope, { policies, delivery }: Pick<Sit
     ...offeredMethods(policies),
     ...(delivery.deliveryCode === 'none' ? [] : (['deliveryCode'] as const)),
     ...(policies.notifyOn ? (['notify'] as const) : []),
+    ...(policies.reviewsOn ? (['reviews'] as const) : []),
     ...(delivery.notServed.length ? (['limitedArea'] as const) : []),
     ...(policies.exchangesOn ? (['exchanges'] as const) : []),
     ...(policies.returnFee > 0 ? (['returnFee'] as const) : []),

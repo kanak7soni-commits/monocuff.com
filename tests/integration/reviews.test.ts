@@ -16,7 +16,7 @@ import { db } from '@/server/db/client'
 import { orderLines, orders, products, rateLimitHits, reviews, staff, staffActions, users } from '@/server/db/schema'
 import { getProductReviews, getReviewForm, moreReviews, reviewableLines } from '@/server/reviews'
 import { signInAs } from '@/server/session'
-import { getSettings } from '@/server/site'
+import { getPage, getSettings } from '@/server/site'
 
 /*
  * Customer reviews (STITCHFORD.md §7) against a real database: who may review what, one review for
@@ -271,12 +271,18 @@ describe('reviews not shown in the shop', () => {
 
   it('leave every card, page and search result and are not asked for, kept in the office for the day they return', async () => {
     const before = await average()
+    const legal = async () => JSON.stringify(await Promise.all([getPage('/legal/terms'), getPage('/legal/privacy')]))
+    for (const words of ['Customer reviews', 'Publishing your reviews', 'the reviews you write']) expect(await legal()).toContain(words)
     const meera = await buyer('Meera Pillai')
     expect(await show(false)).toMatchObject({ ok: true })
     try {
       expect(await getProduct(SLUG)).toMatchObject({ rating: null, reviewCount: 0 })
       for (const card of await listProducts({})) expect(card).toMatchObject({ rating: null, reviewCount: 0 })
       expect(JSON.stringify(productJsonLd((await getProduct(SLUG))!, await getSettings()))).not.toMatch(/Rating|Review/)
+      // Nor do the terms of sale; the privacy policy still does, as the office keeps those written.
+      expect(await legal()).not.toContain('Customer reviews')
+      expect(JSON.stringify(await getPage('/legal/terms'))).not.toMatch(/\breviews?\b/i)
+      for (const words of ['Publishing your reviews', 'the reviews you write', 'Until you remove them or we close your account']) expect(await legal()).toContain(words)
       expect((await moreReviewsAction(SLUG, 2_000_000_000)).reviews).toEqual([])
       expect(await reviewableLines(ananya, 'SF-0322')).toEqual([])
       expect(await write(meera)).toEqual({ ok: false, message: 'Reviews are currently unavailable.' })

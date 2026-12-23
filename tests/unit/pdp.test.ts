@@ -26,6 +26,7 @@ import {
 } from '@/lib/product-page'
 import { frameNames, photoPosition } from '@/ui/ProductGallery/layout'
 import { startingSettings } from '@/lib/site/starting-settings'
+import type { PayMethod } from '@/lib/pay-methods'
 
 describe('madeInLabel', () => {
   it('names the country as the woven label does', () => {
@@ -235,12 +236,12 @@ describe('deliveryParagraphs', () => {
     const [delivery, returns, cod] = deliveryParagraphs(699_00, 'Shirt', startingSettings)
     expect(delivery).toBe('Standard delivery is free on orders of ₹999 or more, and ₹79 below that. Orders are dispatched on the next working day. Delivery to most PIN codes takes 3 to 5 working days from dispatch.')
     expect(delivery).not.toMatch(/express|next-day/i)
-    expect(returns).toBe('Free returns within 15 days, with doorstep pickup. Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.')
+    expect(returns).toBe('Free returns within 15 days, with doorstep pickup. Refunds are made to your original payment method after we receive the shirt: within 3 working days for UPI, and within 5 to 7 working days for cards and net banking.')
     expect(cod).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49.')
     // One piece whose price and delivery come to more than the limit cannot be paid in cash.
     expect(deliveryParagraphs(3_001_00, 'Shirt', startingSettings)[2]).toBe('Cash on delivery is not available on orders above ₹3,000.')
-    expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('after we receive the item.')
-    expect(deliveryParagraphs(599_00, 'T-shirt', startingSettings)[1]).toContain('after we receive the T-shirt.')
+    expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('after we receive the item: within')
+    expect(deliveryParagraphs(599_00, 'T-shirt', startingSettings)[1]).toContain('after we receive the T-shirt: within')
     // Cash on delivery not offered (off, or a limit of ₹0): nothing is said about it.
     const noCash = { ...startingSettings, policies: { ...startingSettings.policies, codMaxOrder: 0 } }
     expect(deliveryParagraphs(699_00, 'Shirt', noCash)).toHaveLength(2)
@@ -248,8 +249,20 @@ describe('deliveryParagraphs', () => {
 
   it('says first that an item cannot be returned, and how long the refund of a faulty one takes', () => {
     expect(deliveryParagraphs(699_00, 'Shirt', startingSettings, { noReturns: true })[1]).toBe(
-      'This item cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered. Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.',
+      'This item cannot be returned or exchanged, unless it is faulty, delivered late or not what you ordered. Refunds are made to your original payment method after we receive the shirt: within 3 working days for UPI, and within 5 to 7 working days for cards and net banking.',
     )
+  })
+
+  it('gives the refund time of the payment methods offered, and one time once', () => {
+    const refund = (change: Partial<typeof startingSettings.policies>) =>
+      deliveryParagraphs(699_00, 'Shirt', { ...startingSettings, policies: { ...startingSettings.policies, ...change } })[1]!.replace(/^.*(?=Refunds are made)/, '')
+    const only = (...on: PayMethod[]) => ({ payMethods: startingSettings.policies.payMethods.map((m) => ({ ...m, on: on.includes(m.method) })) })
+    const { promises } = startingSettings.policies
+    expect(refund({ promises: { ...promises, fastRefundWindow: promises.refundWindow } })).toBe('Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.')
+    expect(refund(only('card', 'netbanking', 'cod'))).toBe('Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.')
+    expect(refund(only('upi'))).toBe('Refunds are made to your original payment method within 3 working days after we receive the shirt.')
+    expect(refund(only('upi', 'card'))).toContain('within 3 working days for UPI, and within 5 to 7 working days for cards.')
+    expect(refund(only('upi', 'cod'))).toContain('within 3 working days for UPI, and within 5 to 7 working days for bank accounts.')
   })
 
   it('states express while it is switched on', () => {

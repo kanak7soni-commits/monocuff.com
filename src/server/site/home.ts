@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { MAKING_BAND, photoCredit, servicesWith } from '@/content/campaign'
+import { makingBandWith, photoCredit, servicesWith } from '@/content/campaign'
 import type { JournalStory } from '@/content/types'
 import type { HomeDocument, HomeItemsSection, HomeMakingBand, HomeSection, HomeServicesBand, HomeWordsSection } from '@/lib/site/content'
 import { factValues } from '@/lib/site/facts'
@@ -118,9 +118,10 @@ async function sectionShown(section: HomeSection, home: HomeDocument, side: Side
   }
   if (section.type === 'making') {
     // A value stored before the section was editable reads as the starting words.
-    const making: HomeMakingBand = home.making ?? MAKING_BAND
+    const starting = makingBandWith(factValues(await getSettings()))
+    const making: HomeMakingBand = home.making ?? starting
     // A title about WhatsApp has no words while the shop does not offer it: the shop's own then stands.
-    return { type: section.type, ...making, title: making.title || MAKING_BAND.title, credit: await creditOf(making.photo) }
+    return { type: section.type, ...making, title: making.title || starting.title, credit: await creditOf(making.photo) }
   }
   if (section.type === 'services') {
     const starting = servicesWith(factValues(await getSettings()))

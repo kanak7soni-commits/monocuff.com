@@ -242,7 +242,7 @@ You have not used your Stitchford account for 3 years. It will be closed, and yo
 ── account-closed, email to ananya.rao@gmail.com
 Subject: Your personal data has been deleted
 
-Your Stitchford account has been closed and your personal data has been deleted. We keep only order and invoice records, as required by law.
+Your Stitchford account has been closed and your personal data has been deleted. We keep only the records of your orders, payments, invoices and returns, and any complaints, as required by law.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -250,14 +250,14 @@ Stitchford customer care
 
 ── account-closed, sms to +919820041873
 
-Your Stitchford account has been closed and your personal data has been deleted. We keep only order and invoice records, as required by law.
+Your Stitchford account has been closed and your personal data has been deleted. By law, we keep only order, payment, invoice, return and complaint records.
 
 ════ data of a guest deleted
 
 ── account-closed, email to ananya.rao@gmail.com
 Subject: Your personal data has been deleted
 
-Your personal data has been deleted. We keep only order and invoice records, as required by law.
+Your personal data has been deleted. We keep only the records of your orders, payments, invoices and returns, and any complaints, as required by law.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 

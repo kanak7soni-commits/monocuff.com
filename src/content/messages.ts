@@ -36,7 +36,9 @@ const PAID_AT_STALL = 'Thank you for shopping with {{storeName}}, {{firstName}}.
 const NOTIFY = 'Thank you for your request. We will notify you when {{item}} is back in stock at {{storeName}}.'
 const IN_STOCK = '{{item}} is back in stock at {{storeName}}. You can now order it at {{productLink}}'
 const NOT_ME = 'If you did not request this, please contact us immediately.'
-const DATA_DELETED = 'personal data has been deleted. We keep only order and invoice records, as required by law.'
+const DATA_DELETED = 'personal data has been deleted. We keep only the records of your orders, payments, invoices and returns, and any complaints, as required by law.'
+/** The same within the length of one SMS. */
+const DATA_DELETED_SMS = 'personal data has been deleted. By law, we keep only order, payment, invoice, return and complaint records.'
 const COMPLAINT = 'We have received your complaint to {{storeName}}. Your reference number is {{complaintNumber}}. We will answer it by {{answerDate}}.'
 /** The rest of a refund's message, after what it is for. */
 const REFUND_REST =
@@ -200,9 +202,9 @@ export const MESSAGE_WORDS = {
   'account-closed': {
     subject: 'Your personal data has been deleted',
     email: `Your {{storeName}} account has been closed and your ${DATA_DELETED}`,
-    mobile: `Your {{storeName}} account has been closed and your ${DATA_DELETED}`,
+    mobile: `Your {{storeName}} account has been closed and your ${DATA_DELETED_SMS}`,
   },
-  'data-deleted': { subject: 'Your personal data has been deleted', email: `Your ${DATA_DELETED}`, mobile: `{{storeName}}: Your ${DATA_DELETED}` },
+  'data-deleted': { subject: 'Your personal data has been deleted', email: `Your ${DATA_DELETED}`, mobile: `{{storeName}}: Your ${DATA_DELETED_SMS}` },
 
   /* ───────────────────────── Complaints ───────────────────────── */
 

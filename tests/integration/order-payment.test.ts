@@ -11,6 +11,7 @@ import { PaymentFact } from '@/app/(shop)/account/orders/[number]/PaymentFact'
 import { formatDayMonth } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
+import type { RefundWindows } from '@/lib/refunds'
 import { cancelItem } from '@/server/admin/order-changes'
 import { cancelOrder, getOrderDetail } from '@/server/admin/orders'
 import { issueRefund, payRefund, recordRefund } from '@/server/admin/refunds'
@@ -24,11 +25,13 @@ import { getSettings } from '@/server/site'
  * paid, whatever the order comes to since, and each refund, from the day it is due.
  */
 
+let windows: RefundWindows
 let window: string
 
 beforeAll(async () => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: { ...process.env }, stdio: 'pipe' })
-  window = (await getSettings()).policies.promises.refundWindow
+  windows = (await getSettings()).policies.promises
+  window = windows.refundWindow
 }, 180_000)
 beforeEach(async () => {
   jar.clear()
@@ -41,7 +44,7 @@ const viewOf = async (order: Placed) => (await asBrowser(order.browser, () => ge
 
 /** The Payment entry of the order's page as its customer opens it now: its sentences, in plain words. */
 async function payment(order: Placed): Promise<string[]> {
-  const html = renderToStaticMarkup(createElement(PaymentFact, { order: await viewOf(order), refundWindow: window }))
+  const html = renderToStaticMarkup(createElement(PaymentFact, { order: await viewOf(order), windows }))
   return html
     .split(/<span[^>]*class="[^"]*factNote[^"]*"[^>]*>/)
     .map((part) => part.replace(/<[^>]+>/g, '').trim())
@@ -50,7 +53,7 @@ async function payment(order: Placed): Promise<string[]> {
 /** What the page of a cancelled order says first. */
 const cancelled = async (order: Placed) => {
   const view = await viewOf(order)
-  return cancelledRefund(view, orderMoney(view, window), window)
+  return cancelledRefund(view, orderMoney(view, windows))
 }
 
 describe('the payment on the customer’s order page', () => {
@@ -154,6 +157,24 @@ describe('cancelling an order', () => {
     const [email] = await sent(order.email, 'order-cancelled')
     expect(email!.body).toContain(`We will refund ${paid} to your card ending 1111 within ${window}`)
     expect(email!.body).not.toContain('You have not been charged')
+  })
+
+  it('paid twice, by card and by UPI, names both refunds and the time of each', async () => {
+    const order = await place([{ id: await poplin() }])
+    const [second] = await db
+      .insert(payments)
+      .values({ orderId: order.id, provider: 'test', method: 'upi', amount: order.total, status: 'cancelled', upiId: 'meera@okicici', events: [{ at: new Date().toISOString(), type: 'created' }] })
+      .returning()
+    await applyPaymentOutcome(second!.id, { kind: 'captured' })
+    expect(await cancelOrder(await actor('manager'), { number: order.number, reason: 'customer' })).toMatchObject({ ok: true, refund: order.total * 2 })
+    const both = `within ${windows.fastRefundWindow} for UPI and within ${window} for cards and net banking`
+    const [email] = await sent(order.email, 'order-cancelled')
+    expect(email!.body).toContain(`We will refund ${formatINR(order.total * 2)} to your card ending 1111 and the UPI account you paid from (meera@okicici) ${both}, and notify you when the refund has been issued.`)
+    expect(await cancelled(order)).toBe(`Your payment will be refunded to your original payment method ${both}.`)
+    expect((await payment(order)).slice(-2)).toEqual([
+      `We will refund ${formatINR(order.total)} to your card ending 1111 within ${window}.`,
+      `We will refund ${formatINR(order.total)} to the UPI account you paid from (meera@okicici) within ${windows.fastRefundWindow}.`,
+    ])
   })
 
   it('in part, while it is to be paid on delivery, lowers what is collected and leaves a late payment out of it', async () => {

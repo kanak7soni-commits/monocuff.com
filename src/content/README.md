@@ -62,14 +62,17 @@ so (`offered: 'upi' | 'card' | 'netbanking' | 'cod'`) and shows only while it is
 lists them all uses `f.paymentMethods` ("You can pay by …"). What concerns orders already placed (refunds for
 cash on delivery) carries no condition. `offered` works in the same way for `'exchanges'`, `'returnFee'` (while a
 return has a fee), `'returnLimits'` (while an item in the shop cannot be returned, or only exchanged), `'pickup'`
-(while returns are collected by doorstep pickup), `'customerSends'` (while customers send their returns) and
-`'packing'` (while Settings, Policies has packing instructions).
+(while returns are collected by doorstep pickup), `'customerSends'` (while customers send their returns),
+`'packing'` (while Settings, Policies has packing instructions) and `'reviews'` (while the shop shows ratings and
+reviews: the terms' section about them; the privacy policy always speaks of them, as the office keeps those written).
 
 **Returns.** Never write "free returns" or "returns and exchanges" by hand: `f.returnsPromise`, `f.returnsPhrase`,
 `f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns` and `f.doorstepPickup` follow the fee, the days,
 whether exchanges are offered and how items are returned. ", with doorstep pickup" may be written by hand after them:
 while customers send their returns, the shop leaves it out, as it leaves out any other sentence about doorstep pickup
 (src/lib/site/pickup.ts). What a customer pays the courier, and what is reimbursed, is `f.courierCharge`.
+How soon a refund arrives is `f.refundTimes` ("within 3 working days for UPI and within 5 to 7 working days for cards and
+net banking"; one time while both are the same) and, for cash on delivery, `f.codRefundTimes`.
 
 Every page has `title` (the H1, and the document title before " | Stitchford"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 18 December 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 
@@ -128,14 +131,14 @@ These are standard terms written so that the site reads as finished. Each one is
 
 **Privacy and cookies**
 - The accessibility statement says new pages are checked with automated accessibility tests, with a keyboard alone, on small screens and at high zoom (the browser tests do these). Add screen reader checks before saying so.
-- Retention periods: an account is deleted after 3 years without a sign-in or order, with 48 hours' notice; invoices and payment records are kept 8 years; returns and exchanges 3 years; messages 2 years; security logs 1 year (the Digital Personal Data Protection Rules 2025 ask for at least one).
+- Retention periods: an account is deleted after 3 years without a sign-in or order, with 48 hours' notice; invoices and payment records are kept 8 years; returns and exchanges 3 years, and complaints 3 years after the answer; messages 2 years; security logs 1 year (the Digital Personal Data Protection Rules 2025 ask for at least one).
 - Name the payment aggregator, email, SMS and WhatsApp providers and hosting provider if the lawyer wants them named. The policy says data may be stored outside India.
-- Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `stitchford_session`) 90 days (`src/server/session.ts`). The PIN code last checked is kept in the browser's own storage (`store.storageKeys.pin`, `stitchford_pin`, src/ui/PinCheck). The side cookie is never set while the shop sells men only. Update `legal.ts` if any changes or analytics are added; analytics also need a consent control on the cookie page.
+- Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `stitchford_session`) 90 days (`src/server/session.ts`). The PIN code last checked, or entered for delivery at checkout, is kept in the browser's own storage (`store.storageKeys.pin`, `stitchford_pin`, src/ui/PinCheck and checkout's form). The side cookie is never set while the shop sells men only. Update `legal.ts` if any changes or analytics are added; analytics also need a consent control on the cookie page.
 - WhatsApp updates and the newsletter are consent-based (opt-in, never pre-ticked).
 
 **House, home and journal**
 - About names no city of making, no workshop and no founders: none is known (DESIGN.md §16). It quotes no prices: they are on the products.
-- The three facts under "Why choose Stitchford" are true of the whole starting catalogue (cotton and linen, one size chart, made in India). The green thread on the clothes is not mentioned until production does it (STITCHFORD.md §2.6).
+- The three facts under "Why choose Stitchford" (the store name detail, so the title follows the name) are true of the whole starting catalogue (cotton and linen, one size chart, made in India). The green thread on the clothes is not mentioned until production does it (STITCHFORD.md §2.6).
 - The journal's fabric guide repeats the catalogue's weights (140, 110 and 150 g per square metre) and the blend of 55% linen and 45% cotton; change it with the catalogue.
 - Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days).
 - Pictures: About's "Our range" and each journal guide open with an editorial photograph of shirts or shirt fabric (`public/images/editorial`, graded by `scripts/images/grade.mjs`); /credits lists every photograph from `src/data/images.json` with its photographer, the page it came from and its licence, and each photograph's caption ends with its photographer's name. The home page opens with a photograph of a person in a green shirt (Thirdman, Pexels), and the help page's How to measure shows the shirt with the tape across A, a drawing in `src/lib/drawings` written to `public/images/drawings` by `scripts/drawings/write.ts`. tests/unit/starting-images.test.ts checks every picture the starting content shows.

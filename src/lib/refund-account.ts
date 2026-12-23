@@ -6,7 +6,7 @@
 
 import { z } from 'zod'
 import type { PaymentMethod } from './order-summary'
-import type { RefundPayee } from './refunds'
+import { refundTiming, type RefundPayee, type RefundTiming } from './refunds'
 
 /** A UPI ID such as name@okicici or 9820041873@ybl. */
 export function isUpiId(value: string): boolean {
@@ -18,6 +18,12 @@ const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/
 /** Paid in cash, to the courier or at a stall: a refund needs an account to go to. */
 export function needsRefundAccount(paidBy: PaymentMethod | null | undefined): boolean {
   return paidBy === 'cod' || paidBy === 'cash'
+}
+
+/** How soon a return's refund arrives: by the account given for it, or back the way the customer paid. Both times while an order paid in cash waits for its account. */
+export function returnRefundTiming(account: RefundPayee | null | undefined, paidBy: PaymentMethod | null | undefined): RefundTiming {
+  if (account) return refundTiming(account.kind, null)
+  return needsRefundAccount(paidBy) ? 'account' : refundTiming('original', paidBy)
 }
 
 /** The details a UPI ID or a bank account needs. */

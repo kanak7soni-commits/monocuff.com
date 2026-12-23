@@ -5,7 +5,7 @@ import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { REFUND_DUE } from '@/lib/refunds'
 import { startingSettings } from '@/lib/site/starting-settings'
 
-const WINDOW = '5 to 7 working days'
+const WINDOWS = { fastRefundWindow: '3 working days', refundWindow: '5 to 7 working days' }
 const upi = { id: 'a', amount: 1_925_00, method: 'upi' as const, status: 'captured', cardLast4: null, upiId: 'ananyarao@okicici', events: [{ type: 'created' }, { type: 'captured' }] }
 const card = { id: 'b', amount: 1_925_00, method: 'card' as const, status: 'cancelled', cardLast4: '4417', upiId: null, events: [{ type: 'created' }, { type: 'captured' }, { type: REFUND_DUE }] }
 const refund = { paymentId: 'a', amount: 641_67, method: 'original' as const, payee: null, reason: 'items_cancelled', status: 'pending' as const, processedAt: null, returnNumber: null }
@@ -13,10 +13,10 @@ const paidOn = { status: 'processed' as const, processedAt: new Date('2026-10-27
 
 describe('an order’s money, as its customer reads it', () => {
   it('is what the payment took, with the refund of a cancelled item to come and then made', () => {
-    const due = orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [refund] }, WINDOW)
+    const due = orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [refund] }, WINDOWS)
     expect(due).toMatchObject({ paid: 1_925_00, late: 0, refundedInFull: false })
-    expect(due.notes).toEqual(['We will refund ₹641.67 to the UPI account you paid from (ananyarao@okicici) within 5 to 7 working days, for the cancelled part of your order.'])
-    expect(orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [{ ...refund, ...paidOn }] }, WINDOW).notes).toEqual([
+    expect(due.notes).toEqual(['We will refund ₹641.67 to the UPI account you paid from (ananyarao@okicici) within 3 working days, for the cancelled part of your order.'])
+    expect(orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [{ ...refund, ...paidOn }] }, WINDOWS).notes).toEqual([
       '₹641.67 refunded to the UPI account you paid from (ananyarao@okicici) on 27 October, for the cancelled part of your order.',
     ])
   })
@@ -27,7 +27,7 @@ describe('an order’s money, as its customer reads it', () => {
       { ...refund, ...paidOn, reason: 'returned', returnNumber: 'RT-0121', method: 'bank' as const, payee: { kind: 'bank' as const, accountName: 'Ananya Rao', accountNumber: '50100123459012', ifsc: 'HDFC0000123' } },
       { ...refund, ...paidOn, amount: 100_00, reason: 'goodwill', method: 'upi' as const, payee: { kind: 'upi' as const, upiId: 'ananya@okaxis' } },
     ]
-    expect(orderMoney({ paymentMethod: 'cod', payments: [cash], refunds }, WINDOW).notes).toEqual([
+    expect(orderMoney({ paymentMethod: 'cod', payments: [cash], refunds }, WINDOWS).notes).toEqual([
       '₹641.67 refunded to your bank account ending 9012 on 27 October, for return RT-0121.',
       '₹100 refunded to UPI ID an••••@okaxis on 27 October.',
     ])
@@ -35,25 +35,29 @@ describe('an order’s money, as its customer reads it', () => {
 
   it('counts a payment that came too late apart, owed until its refund is recorded', () => {
     const back = { ...refund, paymentId: 'b', amount: 1_925_00, reason: 'refund_due' }
-    expect(orderMoney({ paymentMethod: 'upi', payments: [card], refunds: [] }, WINDOW)).toMatchObject({ paid: 0, late: 1_925_00, lateOwed: true, refundedInFull: false })
-    expect(orderMoney({ paymentMethod: 'upi', payments: [card], refunds: [back] }, WINDOW)).toMatchObject({ late: 1_925_00, lateOwed: false, refundedInFull: false })
-    expect(orderMoney({ paymentMethod: 'upi', payments: [card], refunds: [{ ...back, ...paidOn }] }, WINDOW)).toMatchObject({ lateOwed: false, refundedInFull: true })
+    expect(orderMoney({ paymentMethod: 'upi', payments: [card], refunds: [] }, WINDOWS)).toMatchObject({ paid: 0, late: 1_925_00, lateOwed: true, refundedInFull: false })
+    expect(orderMoney({ paymentMethod: 'upi', payments: [card], refunds: [back] }, WINDOWS)).toMatchObject({ late: 1_925_00, lateOwed: false, refundedInFull: false })
+    expect(orderMoney({ paymentMethod: 'upi', payments: [card], refunds: [{ ...back, ...paidOn }] }, WINDOWS)).toMatchObject({ lateOwed: false, refundedInFull: true })
   })
 
   it('names what was received on top of the order’s own payment, which is kept', () => {
     const back = { ...refund, paymentId: 'b', amount: 1_925_00, reason: 'refund_due' }
-    const twice = orderMoney({ paymentMethod: 'upi', payments: [card, upi], refunds: [{ ...back, ...paidOn }] }, WINDOW)
+    const twice = orderMoney({ paymentMethod: 'upi', payments: [card, upi], refunds: [{ ...back, ...paidOn }] }, WINDOWS)
     expect(twice).toMatchObject({ paid: 1_925_00, late: 1_925_00, refundedInFull: false })
     expect(twice.notes).toEqual(['We also received ₹1,925 for this order.', '₹1,925 refunded to your card ending 4417 on 27 October.'])
     // To pay in cash on delivery, with a payment begun before that arriving late.
-    expect(orderMoney({ paymentMethod: 'cod', payments: [card], refunds: [] }, WINDOW).notes).toEqual(['We also received ₹1,925 for this order, which will be refunded in full.'])
+    expect(orderMoney({ paymentMethod: 'cod', payments: [card], refunds: [] }, WINDOWS).notes).toEqual(['We also received ₹1,925 for this order, which will be refunded in full.'])
   })
 
   it('a cancelled order says its payment will be refunded until all of it has been', () => {
     const rest = { ...refund, reason: 'cancelled', amount: 1_283_33 }
     const first = { ...refund, ...paidOn }
-    const says = (order: Parameters<typeof orderMoney>[0]) => cancelledRefund(order, orderMoney(order, WINDOW), WINDOW)
-    expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, rest] })).toBe('Your payment will be refunded to your original payment method within 5 to 7 working days.')
+    const says = (order: Parameters<typeof orderMoney>[0]) => cancelledRefund(order, orderMoney(order, WINDOWS))
+    expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, rest] })).toBe('Your payment will be refunded to your original payment method within 3 working days.')
+    expect(says({ paymentMethod: 'upi', payments: [{ ...card, status: 'captured', events: [] }], refunds: [] })).toContain('within 5 to 7 working days.')
+    // A card payment refunded to a UPI ID, and an order with nothing to say how it was paid.
+    expect(says({ paymentMethod: 'card', payments: [{ ...card, status: 'captured', events: [] }], refunds: [{ ...refund, paymentId: 'b', amount: card.amount, method: 'upi', payee: { kind: 'upi', upiId: 'ananya@okaxis' } }] })).toContain('within 3 working days.')
+    expect(says({ paymentMethod: null, payments: [], refunds: [] })).toBe('Any payment made will be refunded to your original payment method within 3 working days for UPI and within 5 to 7 working days for cards and net banking.')
     expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, { ...rest, ...paidOn }] })).toBe('Your payment has been refunded in full.')
     expect(says({ paymentMethod: 'upi', payments: [], refunds: [] })).toContain('Any payment made will be refunded')
     // Nothing is taken for an order to pay on delivery, unless a payment begun before that arrived.
@@ -64,14 +68,19 @@ describe('an order’s money, as its customer reads it', () => {
   it('before they cancel it themselves, is what is left to refund', () => {
     const policies = { ...startingSettings.policies, customerCancelOn: true }
     const says = (paymentMethod: 'upi' | 'cod', payments: Parameters<typeof orderMoney>[0]['payments'], refunds: Parameters<typeof orderMoney>[0]['refunds']) =>
-      onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, policies, orderMoney({ paymentMethod, payments, refunds }, WINDOW))
-    expect(says('upi', [upi], [])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
-    expect(says('upi', [upi], [refund])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
-    expect(says('upi', [upi], [{ ...refund, ...paidOn }])).toBe('We will refund the remaining ₹1,283.33 of your payment within 5 to 7 working days.')
+      onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, policies, orderMoney({ paymentMethod, payments, refunds }, WINDOWS))
+    expect(says('upi', [upi], [])).toBe('We will refund the full amount you paid within 3 working days.')
+    expect(says('upi', [upi], [refund])).toBe('We will refund the full amount you paid within 3 working days.')
+    expect(says('upi', [upi], [{ ...refund, ...paidOn }])).toBe('We will refund the remaining ₹1,283.33 of your payment within 3 working days.')
     expect(says('upi', [upi], [{ ...refund, ...paidOn, amount: upi.amount, reason: 'other' }])).toBe('Your payment has already been refunded in full.')
     expect(says('cod', [], [])).toBe('You have not been charged.')
     // Cash on delivery, with a payment begun before that arriving late.
     expect(says('cod', [card], [])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
+    // Track an order has not read the payments: how the order was to be paid says it.
+    const unread = (paymentMethod: 'upi' | 'card' | null) => onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, policies)
+    expect(unread('upi')).toBe('We will refund the full amount you paid within 3 working days.')
+    expect(unread('card')).toBe('We will refund the full amount you paid within 5 to 7 working days.')
+    expect(unread(null)).toBe('We will refund the full amount you paid within 3 working days for UPI and within 5 to 7 working days for cards and net banking.')
   })
 
   it('without a button to cancel it, an order says how it is changed or cancelled until it is dispatched', () => {

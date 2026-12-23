@@ -133,7 +133,8 @@ times sentence, the express cities, and the free-delivery rule: `{{freeDeliveryP
 delivery on orders of ₹999 or more", and `{{deliveryCharges}}`, "free on orders of ₹999 or more, and
 ₹79 below that", each "across India" or "on every order" once the fee or the threshold is ₹0; and
 the cash on delivery terms, `{{cashOnDelivery}}`, "Cash on delivery is available on orders up to ₹3,000,
-for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a limit of ₹0), so
+for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a limit of ₹0, with
+`{{cashOnDeliveryListed}}` for a list of payment methods), so
 words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
 finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
 `FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the
@@ -591,7 +592,7 @@ limit is above ₹0, and everything follows it: checkout and the payment page (`
 limits, and cash on delivery only where `codAtPin`), the bag's UPI button, the product page's cash on
 delivery paragraph, the footer's marks and sentence (`marksOffered`, in `getSettings`), the fact
 `{{paymentMethods}}`, and any part of a page with `offered: 'upi' | 'card' | 'netbanking' | 'cod'`, or `'deliveryCode' | 'notify' |
-'limitedArea'` for the other choices of Settings (src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
+'reviews' | 'limitedArea'` for the other choices of Settings (src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
 line under it). The server refuses the rest (`methodRefusal`, orders.ts). An unpaid order may become cash on
 delivery (`retryPayment` with `cod` and the total shown): the fee is added, the open attempt withdrawn and the
 order confirmed.
@@ -736,7 +737,7 @@ src/content/campaign.ts and collections.ts):
   `newIn` (`shown`; `picks`, up to six products shown first; `count`, 3 or 6; left out, the three
   newest). `making` (Why choose us, DESIGN.md §7: `title` and one to
   three `facts`, each a `title` and `text`, all in the house face; `beside`: `drawing` (also when left
-  out), `photo` with its `photo`, or `none`; left out, `MAKING_BAND` in src/content/campaign.ts) and
+  out), `photo` with its `photo`, or `none`; left out, `makingBandWith` in src/content/campaign.ts) and
   `services` (`title`; `rows`, up to four, each a `name`, a `text` and the address it opens, `href`,
   if any; `assistance`, help with size: `shown`, `text`, `whatsappLink` (the words of the link to the
   store's WhatsApp address, empty for none); the delivery rule is `{{deliveryCharges}}` and the days
@@ -996,7 +997,8 @@ after a "was" price, in whole percents rounded down, wherever `ShopChoicesProvid
 
 **Reviews** (Settings, Policies, `reviewsOn`): off, `ratingShown()` (src/server/catalog.ts) gives every
 card, page and structured data no rating, the product page no Reviews, and the order page no Write a
-review; the office keeps them all.
+review, and the terms of sale leave out their section (`offered: 'reviews'`). The office keeps them all, so the
+privacy policy speaks of them either way.
 
 **Office** (src/server/admin/site/categories.ts, fabrics.ts; src/server/admin/newsletter.ts; every
 function checks the permission itself, writes in one transaction with its audit entry, then expires

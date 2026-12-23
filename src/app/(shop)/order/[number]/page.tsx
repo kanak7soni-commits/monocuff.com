@@ -135,7 +135,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const dispatchBy = dispatchDay(order, dispatchDate(placedAt, rules, order.deliveryMethod))
   const isCod = order.paymentMethod === 'cod'
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
-  const money = orderMoney(order, settings.policies.promises.refundWindow)
+  const money = orderMoney(order, settings.policies.promises)
   const hasItsInvoice = customerHasInvoice({ ...order, parcel: order.shipment?.state })
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
@@ -520,7 +520,7 @@ async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expi
   const cs = settings.contact.clientServices
   const { phoneHref, hours } = derivedSettings(settings)
   const { refundWindow } = settings.policies.promises
-  const money = orderMoney(order, refundWindow)
+  const money = orderMoney(order, settings.policies.promises)
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
@@ -528,14 +528,14 @@ async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expi
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(order, money, refundWindow)}{' '}
+              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(order, money)}{' '}
               If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {hours}.
             </>
           ) : money.late ? (
             <>
               We received your payment of <Price amount={money.late} className={styles.inherit} /> after{' '}
               {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{number}</span> has been cancelled.{' '}
-              {money.refundedInFull ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method within ${refundWindow}.`}
+              {money.refundedInFull ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method ${money.refundTime}.`}
               {reason === 'replaced' ? '' : ' You can place your order again from your bag.'}
             </>
           ) : (

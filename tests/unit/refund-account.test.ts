@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { accountProblems, needsRefundAccount, ownRefundAccountFields, payeeOf, refundAccountFields } from '@/lib/refund-account'
+import { accountProblems, needsRefundAccount, ownRefundAccountFields, payeeOf, refundAccountFields, returnRefundTiming } from '@/lib/refund-account'
 import { accountInFull, maskedAccount, maskUpiId, refundDestination } from '@/lib/refunds'
 
 describe('the account a refund is paid to', () => {
   it('is needed only for an order paid in cash', () => {
     expect((['cod', 'cash', 'upi', 'card', 'netbanking', 'bank', null] as const).map(needsRefundAccount)).toEqual([true, true, false, false, false, false, false])
+  })
+
+  it('says how soon a return’s refund arrives, and both times while an order paid in cash waits for it', () => {
+    expect((['cod', 'cash', 'upi', 'card', 'netbanking', null] as const).map((paidBy) => returnRefundTiming(null, paidBy))).toEqual(['account', 'account', 'fast', 'slow', 'slow', 'either'])
+    expect(returnRefundTiming({ kind: 'upi', upiId: 'meera@okaxis' }, 'cash')).toBe('fast')
+    expect(returnRefundTiming({ kind: 'bank', accountName: 'Meera Iyer', accountNumber: '123456789012', ifsc: 'HDFC0000123' }, 'upi')).toBe('slow')
   })
 
   it('is checked in the same way for the customer and for staff, in words for each', () => {

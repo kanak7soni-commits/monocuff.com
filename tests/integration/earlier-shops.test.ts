@@ -14,6 +14,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CATEGORIES, FABRICS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
 import { categories, contentPages, fabrics, journalStories, products, siteDocuments } from '@/server/db/schema'
+import { followStartingContent } from '@/server/site/follow'
 import { loadStartingContent } from '@/server/site/load'
 import { migrationNamed, statementsOf } from './migrations'
 
@@ -66,7 +67,7 @@ describe('pages that name the payment methods, with migration 0022', () => {
 
   it('show a question about one method only while it is offered, and leave the owner’s own words alone', async () => {
     const now = (await page('/help/faqs')).published
-    const question = (words: string) => words.replace(',"offered":"upi"', '').replace('At checkout, you can pay by {{paymentMethods}}.', 'We also accept credit and debit cards (RuPay, Visa, Mastercard and American Express) and net banking.')
+    const earlier = (answer: string) => `${answer} We also accept credit and debit cards (RuPay, Visa, Mastercard and American Express) and net banking.`
     // The keys of a stored value are in the database's own order, so the starting words are taken back from the page itself.
     await write('/help/faqs', (words) => {
       const document = JSON.parse(words) as object
@@ -74,14 +75,17 @@ describe('pages that name the payment methods, with migration 0022', () => {
         if (!value || typeof value !== 'object' || !('question' in value)) return value
         const rest = { ...value } as { offered?: string; question: string; answer: string }
         delete rest.offered
-        return rest.question === 'Can I pay with UPI?' ? { ...rest, answer: question(rest.answer) } : value
+        return rest.question === 'Can I pay with UPI?' ? { ...rest, answer: earlier(rest.answer) } : value
       })
     })
     expect(await text('/help/faqs')).toContain('We also accept credit and debit cards')
     await run('0022_payment_words')
+    expect(await text('/help/faqs')).toContain('on orders up to {{upiMax}}. At checkout, you can pay by {{paymentMethods}}.","offered":"upi"')
+    // Untouched, the answer then takes the words of today.
+    await followStartingContent(db as unknown as Parameters<typeof followStartingContent>[0])
     expect((await page('/help/faqs')).published).toEqual(now)
 
-    await write('/help/faqs', (words) => words.replaceAll('At checkout, you can pay by {{paymentMethods}}.', 'We take every card.'))
+    await write('/help/faqs', (words) => words.replace('on orders up to {{upiMax}}.', 'on orders up to {{upiMax}}. We take every card.'))
     const own = (await page('/help/faqs')).published
     await run('0022_payment_words')
     expect((await page('/help/faqs')).published).toEqual(own)
