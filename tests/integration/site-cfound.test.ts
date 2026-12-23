@@ -519,12 +519,12 @@ describe('journal stories', () => {
     expect((await readPublishedStories()).find((s) => s.slug === story!.slug)!.document.title).toBe(published.title)
   })
 
-  it('refuse a product that is not in the shop, and never a Read next story that has since been removed (the newest shows instead)', async () => {
+  it('refuse a product that is not in the catalogue, and never a Read next story that has since been removed (the newest shows instead)', async () => {
     const base = startingStories()[0]!.document
     const result = await createStory(await actor('owner'), { slug: 'nothing-here', document: { ...base, productSlugs: ['the-missing-shirt'], readNext: 'no-such-story' }, publication: { publish: true } })
     expect(result.ok).toBe(false)
     if (result.ok) return
-    expect(result.fieldErrors?.['productSlugs.0']).toMatch(/not in the shop/)
+    expect(result.fieldErrors?.['productSlugs.0']).toBe('This product is not in the catalogue. Choose another product.')
     expect(result.fieldErrors).not.toHaveProperty('readNext')
   })
 })
