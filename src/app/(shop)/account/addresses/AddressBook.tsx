@@ -58,12 +58,15 @@ export function AddressBook({
   defaults,
   max,
   mobileHint,
+  collected,
 }: {
   initial: SavedAddressView[]
   defaults: { fullName: string; mobile: string }
   max: number
   /** What the mobile number is for (src/server/senders/updates.ts). */
   mobileHint: string
+  /** The courier collects returns (Settings, Policies); otherwise the customer sends them. */
+  collected: boolean
 }) {
   const [addresses, setAddresses] = useState(initial)
   /** "new", an address id being edited, or null. */
@@ -121,7 +124,7 @@ export function AddressBook({
           Saved addresses
         </h2>
         <p className={styles.intro}>
-          Your default address is filled in automatically at checkout. Returns are collected from the address your order was delivered to.
+          Your default address is filled in automatically at checkout.{collected ? ' Returns are collected from the address your order was delivered to.' : ''}
         </p>
 
         {addresses.length ? (

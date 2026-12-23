@@ -39,7 +39,7 @@ async function Addresses() {
   // An account opened by email has no number of its own: the default address's is the likely one.
   const mobile = user.mobile ?? (addresses.find((a) => a.isDefault) ?? addresses[0])?.mobile
   const typed = mobile ? `${mobile.slice(3, 8)} ${mobile.slice(8)}` : ''
-  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} mobileHint={mobileNumberHint(settings)} />
+  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} mobileHint={mobileNumberHint(settings)} collected={settings.policies.returnsBy === 'pickup'} />
 }
 
 function AddressesPlaceholder() {

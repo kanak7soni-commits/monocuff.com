@@ -289,6 +289,8 @@ describe('deliveryParagraphs', () => {
   it('states express while it is switched on', () => {
     const on = { ...startingSettings, policies: { ...startingSettings.policies, expressOn: true } }
     expect(deliveryParagraphs(699_00, 'Shirt', on)[0]).toContain('Express next-day delivery is available in Mumbai, Delhi NCR and Bengaluru for ₹149 when you order by 1 pm.')
+    const free = { ...on, policies: { ...on.policies, expressFee: 0 } }
+    expect(deliveryParagraphs(699_00, 'Shirt', free)[0]).toContain('Express next-day delivery is available in Mumbai, Delhi NCR and Bengaluru free of charge when you order by 1 pm.')
   })
 
   it('never uses an exclamation mark or a middot', () => {

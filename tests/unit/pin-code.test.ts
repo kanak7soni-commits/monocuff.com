@@ -52,7 +52,7 @@ describe('a PIN code typed, pasted or filled in', () => {
 
   it('reaches the page whole: neither its field nor one for a mobile number is cut short by the browser', () => {
     const address = h(AddressFields, { idPrefix: 'co', errorKey: 'address', value: EMPTY_ADDRESS, onChange() {}, onPinInput() {}, onPinBlur() {}, lookup: { pin: null, info: null, checking: false, error: null }, errors: {} })
-    const book = h(AddressBook, { initial: [], defaults: { fullName: '', mobile: '' }, max: 10, mobileHint: '' })
+    const book = h(AddressBook, { initial: [], defaults: { fullName: '', mobile: '' }, max: 10, mobileHint: '', collected: true })
     const track = h(TrackForm, { intro: '', phone: '', phoneHref: '', whatsappHref: null })
     const fields = [address, book, track].flatMap((form) => renderToStaticMarkup(form).match(/<input[^>]+(?:postal-code|tel-national)[^>]*>/g) ?? [])
     expect(fields).toHaveLength(4)

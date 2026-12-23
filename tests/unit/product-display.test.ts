@@ -199,6 +199,12 @@ describe('delivery promise', () => {
       'Monday delivery for ₹750 if you order by 1 pm.',
     )
   })
+  it('is free while express costs nothing, never “for ₹0”', () => {
+    const free = { arrives: 'Tuesday 27 October', fee: null }
+    expect(expressDeliveryLine(free, { ...options, beforeCutoff: true })).toBe('Free next-day delivery if you order by 1 pm.')
+    expect(expressDeliveryLine({ ...free, arrives: 'Monday 2 November' }, { ...options, beforeCutoff: true })).toBe('Free Monday delivery if you order by 1 pm.')
+    expect(expressDeliveryLine({ ...free, arrives: 'Wednesday 28 October' }, { ...options, beforeCutoff: false })).toBe('Free delivery by Wednesday 28 October.')
+  })
   it('gives the later date after the cut-off, and says when express is not offered', () => {
     expect(expressDeliveryLine({ arrives: 'Wednesday 28 October', fee: '₹750' }, { ...options, beforeCutoff: false })).toBe(
       'Delivery by Wednesday 28 October for ₹750.',

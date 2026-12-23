@@ -826,7 +826,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   until there is one, for the default address of a signed-in customer. Checkout goes by the address there.
 - **Delivery fees.** Remote areas may have a fee of their own in place of the standard one, which the bag
   and checkout use once the PIN code is known; the order value for free delivery is the same everywhere.
-  Express delivery may be free from an amount.
+  Express delivery may be free from an amount, or always: it is then described as free, never as ₹0.
 - **Couriers.** A list, with the address of each one's tracking page; the first one offered is the
   usual one, named before dispatch. "Own delivery" is always there and needs no tracking number (an AWB
   has 6 to 30 letters and digits). The

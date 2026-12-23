@@ -12,7 +12,7 @@ import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { deliveryFeeFor } from './pricing'
 import { listed, offeredMethods } from './pay-methods'
-import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase } from './product-display'
+import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargeClause } from './product-display'
 import { itemReturnsSentence, returnsSentence, returnTerms, sendingSentences, type ItemReturns } from './return-terms'
 import { shopRules } from './shop-rules'
 import { refundTimes, refundWithin } from './refunds'
@@ -176,7 +176,7 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   const terms = returnTerms(policies)
   const deliveryFee = deliveryFeeFor('standard', price, shopRules(settings))
   const express = policies.expressOn
-    ? ` Express next-day delivery is available in ${delivery.expressCities} for ${expressChargePhrase(policies)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
+    ? ` Express next-day delivery is available in ${delivery.expressCities} ${expressChargeClause(policies)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
     : ''
   const tooMuch = price + deliveryFee > policies.codMaxOrder
   // Nothing about cash on delivery while it is not offered.

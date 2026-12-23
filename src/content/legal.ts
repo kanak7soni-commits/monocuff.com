@@ -118,11 +118,16 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Card payments are confirmed with a one-time password from your bank, and we never see or store your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India. Each payment is taken once, for a single order. We do not take recurring payments.',
+        text: 'Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India. Each payment is taken once, for a single order. We do not take recurring payments.',
       },
       {
         type: 'p',
-        text: `If a payment fails but your account has been debited, your bank will reverse the amount within ${f.refundWindow}. An order paid for online is placed only once payment has been confirmed. If you dispute a card payment with your bank, please also inform us, so that we can help to resolve the matter.`,
+        text: 'Card payments are confirmed with a one-time password from your bank, and we never see or store your full card number. If you dispute a card payment with your bank, please also inform us, so that we can help to resolve the matter.',
+        offered: 'card',
+      },
+      {
+        type: 'p',
+        text: `If a payment fails but your account has been debited, your bank will reverse the amount within ${f.refundWindow}. An order paid for online is placed only once payment has been confirmed.`,
       },
 
       { type: 'h2', text: 'Delivery', id: 'delivery' },

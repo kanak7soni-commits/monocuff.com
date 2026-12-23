@@ -259,6 +259,11 @@ export function expressChargePhrase(rules: { expressFee: number; expressFreeFrom
   return rules.expressFreeFrom === null || rules.expressFee === 0 ? fee : `${fee} (free on orders of ${formatINR(rules.expressFreeFrom)} or more)`
 }
 
+/** The same after the places it reaches, in a sentence: "for ₹149", or "free of charge" while it costs nothing. */
+export function expressChargeClause(rules: { expressFee: number; expressFreeFrom: number | null }): string {
+  return rules.expressFee === 0 ? 'free of charge' : `for ${expressChargePhrase(rules)}`
+}
+
 /** The delivery check's line at a remote PIN code with a fee of its own: "Delivery to this PIN code is ₹149, or free on orders of ₹999 or more." */
 export function remoteDeliveryLine(rules: DeliveryRule & { remoteFee: number }): string {
   return `Delivery to this PIN code is ${formatINR(rules.remoteFee)}, or free on orders of ${formatINR(rules.freeDeliveryFrom)} or more.`
@@ -306,7 +311,8 @@ export function freeDeliveryLine(rules: DeliveryRule): string {
  * delivery for ₹149 if you order by 1 pm." when the next working day is further off (a Saturday
  * order: the day alone, two days away); "Delivery by Wednesday 28 October for ₹149." once the
  * cut-off has passed; and a plain sentence where express is not offered. `fee` is the formatted
- * amount; `cutoff` the time ("1 pm"); `arrives` "Monday 2 November".
+ * amount, or null while it costs nothing ("Free next-day delivery if you order by 1 pm."); `cutoff`
+ * the time ("1 pm"); `arrives` "Monday 2 November".
  *
  * Each sentence fits one line of the buy box on a 390 px phone whatever the day and hour (321 px;
  * the longest, "Express delivery is unavailable for this PIN code.", sets at 315 px), so the promise
@@ -314,13 +320,15 @@ export function freeDeliveryLine(rules: DeliveryRule): string {
  * `.loading`). Check a new wording against EXPRESS_LINE_SAMPLES at 390 px (tests/e2e/product.spec.ts).
  */
 export function expressDeliveryLine(
-  express: { arrives: string; fee: string } | null | undefined,
+  express: { arrives: string; fee: string | null } | null | undefined,
   options: { tomorrow: string; beforeCutoff: boolean; cutoff: string },
 ): string {
   if (!express) return 'Express delivery is unavailable for this PIN code.'
-  if (!options.beforeCutoff) return `Delivery by ${express.arrives} for ${express.fee}.`
-  const day = express.arrives === options.tomorrow ? 'Next-day' : express.arrives.split(' ')[0]
-  return `${day} delivery for ${express.fee} if you order by ${options.cutoff}.`
+  const { arrives, fee } = express
+  if (!options.beforeCutoff) return fee === null ? `Free delivery by ${arrives}.` : `Delivery by ${arrives} for ${fee}.`
+  const nextDay = arrives === options.tomorrow
+  const day = nextDay ? 'Next-day' : arrives.split(' ')[0]
+  return `${fee === null ? `Free ${nextDay ? 'next-day' : day} delivery` : `${day} delivery for ${fee}`} if you order by ${options.cutoff}.`
 }
 
 /**

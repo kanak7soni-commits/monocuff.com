@@ -19,7 +19,7 @@ const FORMAT_ERROR = 'Enter a 6-digit PIN code, for example 400050.'
 /** The express sentence for a result, with the store's cut-off hour while it has not passed. */
 function expressText(result: PinCheckResult, now: Date, cutoffHour: number, freeFrom: number | null): string {
   const { express } = result
-  return expressDeliveryLine(express ? { arrives: express.arrives, fee: expressChargePhrase({ expressFee: express.fee, expressFreeFrom: freeFrom }) } : null, {
+  return expressDeliveryLine(express ? { arrives: express.arrives, fee: express.fee === 0 ? null : expressChargePhrase({ expressFee: express.fee, expressFreeFrom: freeFrom }) } : null, {
     tomorrow: formatWeekdayDate(addDays(now, 1)),
     beforeCutoff: Boolean(express?.sameDay),
     cutoff: hourLabel(cutoffHour),
