@@ -237,12 +237,12 @@ export function cashOnDeliveryPhrase(policies: CodPolicies): string {
 
 /** The same as one of a list of payment methods, as in the terms of sale: "Cash on delivery, on orders up to ₹3,000, for a fee of ₹49". */
 export function cashOnDeliveryListed(policies: CodPolicies): string {
-  return `Cash on delivery, ${offeredMethods(policies).includes('cod') ? codTerms(policies) : 'currently unavailable'}`
+  return `Cash on delivery, ${offeredMethods(policies).includes('cod') ? codTerms(policies, ', ') : 'currently unavailable'}`
 }
 
-/** "in most PIN codes on orders up to ₹3,000, for a fee of ₹49". */
-function codTerms(policies: CodPolicies): string {
-  const orders = `${policies.codExcludedPins.length ? 'in most PIN codes ' : ''}on orders ${policies.codMinOrder > 0 ? `from ${formatINR(policies.codMinOrder)} to` : 'up to'} ${formatINR(policies.codMaxOrder)}`
+/** "in most PIN codes on orders up to ₹3,000, for a fee of ₹49"; in a list, `after` sets the PIN codes apart with a comma too. */
+function codTerms(policies: CodPolicies, after = ' '): string {
+  const orders = `${policies.codExcludedPins.length ? `in most PIN codes${after}` : ''}on orders ${policies.codMinOrder > 0 ? `from ${formatINR(policies.codMinOrder)} to` : 'up to'} ${formatINR(policies.codMaxOrder)}`
   return policies.codFee > 0 ? `${orders}, for a fee of ${formatINR(policies.codFee)}` : `${orders}, free of charge`
 }
 
