@@ -138,7 +138,7 @@ These are standard terms written so that the site reads as finished. Each one is
 
 **House, home and journal**
 - About names no city of making, no workshop and no founders: none is known (DESIGN.md §16). It quotes no prices: they are on the products.
-- The three facts under "Why choose Stitchford" are true of the whole starting catalogue (cotton and linen, one size chart, made in India). The green thread on the clothes is not mentioned until production does it (STITCHFORD.md §2.6).
+- The three facts under "Why choose Stitchford" (the store name detail, so the title follows the name) are true of the whole starting catalogue (cotton and linen, one size chart, made in India). The green thread on the clothes is not mentioned until production does it (STITCHFORD.md §2.6).
 - The journal's fabric guide repeats the catalogue's weights (140, 110 and 150 g per square metre) and the blend of 55% linen and 45% cotton; change it with the catalogue.
 - Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days).
 - Pictures: About's "Our range" and each journal guide open with an editorial photograph of shirts or shirt fabric (`public/images/editorial`, graded by `scripts/images/grade.mjs`); /credits lists every photograph from `src/data/images.json` with its photographer, the page it came from and its licence, and each photograph's caption ends with its photographer's name. The home page opens with a photograph of a person in a green shirt (Thirdman, Pexels), and the help page's How to measure shows the shirt with the tape across A, a drawing in `src/lib/drawings` written to `public/images/drawings` by `scripts/drawings/write.ts`. tests/unit/starting-images.test.ts checks every picture the starting content shows.

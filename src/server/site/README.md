@@ -730,7 +730,7 @@ src/content/campaign.ts and collections.ts):
   `newIn` (`shown`; `picks`, up to six products shown first; `count`, 3 or 6; left out, the three
   newest). `making` (Why choose us, DESIGN.md §7: `title` and one to
   three `facts`, each a `title` and `text`, all in the house face; `beside`: `drawing` (also when left
-  out), `photo` with its `photo`, or `none`; left out, `MAKING_BAND` in src/content/campaign.ts) and
+  out), `photo` with its `photo`, or `none`; left out, `makingBandWith` in src/content/campaign.ts) and
   `services` (`title`; `rows`, up to four, each a `name`, a `text` and the address it opens, `href`,
   if any; `assistance`, help with size: `shown`, `text`, `whatsappLink` (the words of the link to the
   store's WhatsApp address, empty for none); the delivery rule is `{{deliveryCharges}}` and the days

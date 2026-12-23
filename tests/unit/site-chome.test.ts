@@ -141,7 +141,12 @@ describe('the stored home pages and collection words', () => {
   })
 
   it('keep the quality band: three reasons true of the whole catalogue, none of the brand package’s unconfirmed facts (DESIGN.md §7, §16)', () => {
-    expect(startingDocument('home.men').making).toStrictEqual(MAKING_BAND)
+    const stored = startingDocument('home.men').making!
+    expect(resolveFacts(stored, startingFacts)).toStrictEqual(MAKING_BAND)
+    // Its title follows the store's name; the office states it with the name filled in too.
+    const renamed = factValues({ ...startingSettings, store: { ...startingSettings.store, name: 'Tenter' } })
+    expect(resolveFacts(stored, renamed).title).toBe('Why choose Tenter')
+    expect(homeWithDefaults({ ...startingDocument('home.men'), making: undefined }).making).toStrictEqual(stored)
     expect(MAKING_BAND.facts.map((f) => f.title)).toEqual(['Comfortable fabrics', 'Consistent sizing', 'Made in India'])
     expect(JSON.stringify(MAKING_BAND)).not.toMatch(/two-ply|single-needle|thread|green|Bengaluru|washed before cutting/i)
     // Every product's fabric is cotton, or a blend of linen and cotton, and comes in the sizes stated.

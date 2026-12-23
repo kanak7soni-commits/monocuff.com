@@ -100,16 +100,16 @@ export const campaigns: Record<Side, Campaign> = (() => {
  * choose the store, each true of the whole catalogue whatever the product (its fabrics, its size
  * charts, the details every product page lists). The brand package's facts (two-ply yarn, single-needle
  * side seams, the green-thread cuff button) wait for the owner to confirm them (DESIGN.md §16,
- * STITCHFORD.md §2.6), so none is stated. Its words hold no facts.
+ * STITCHFORD.md §2.6), so none is stated. Its title names the store, from `f`.
  */
-export const MAKING_BAND = {
-  title: 'Why choose Stitchford',
+export const makingBandWith = (f: Pick<FactValues, 'name'>) => ({
+  title: `Why choose ${f.name}`,
   facts: [
     { title: 'Comfortable fabrics', text: 'Breathable cotton and cotton-linen, chosen for the Indian climate.' },
     { title: 'Consistent sizing', text: 'Sizes S to 3XL, with garment measurements on every product page.' },
     { title: 'Made in India', text: 'Fabric, care and origin details are listed for every product.' },
   ],
-}
+})
 
 /**
  * The services band, near the foot of the home page, with each fact's value from `f`: delivery and
@@ -130,4 +130,5 @@ export function servicesWith(f: FactValues) {
   }
 }
 
+export const MAKING_BAND = makingBandWith(startingFacts)
 export const services = servicesWith(startingFacts)
