@@ -529,8 +529,8 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
     const held = heldRefusal(order)
     if (held) return held
     await tx.update(orders).set({ status: 'packed', packedAt: new Date() }).where(eq(orders.id, order.id))
-    // A replacement has a delivery note instead.
-    const invoice = await issueInvoice(tx, order.id)
+    // An order packed before keeps the invoice it was given then; a replacement has a delivery note instead.
+    const invoice = order.invoiceNumber ? null : await issueInvoice(tx, order.id)
     await recordAction(tx, actor, 'order.packed', 'order', order.number, invoice ? { invoice } : {})
     return { ok: true, message: `Order ${order.number} marked as packed.` }
   })

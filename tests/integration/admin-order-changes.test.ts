@@ -4,7 +4,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { createOrderAction, findCustomerAction, recordCourierPaymentAction, searchItemsAction } from '@/app/actions/admin/orders'
-import { istDateTimeValue, istDateValue } from '@/lib/admin-orders'
+import { auditDetail, istDateTimeValue, istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
@@ -571,6 +571,23 @@ describe('putting a step right', () => {
     expect(await orderOf(order.number)).toMatchObject({ status: 'shipped', paymentStatus: 'cash_on_delivery' })
     expect((await paymentsOf(order.id))[0]).toMatchObject({ status: 'created', collectedAs: null })
     expect(await history(order.number)).toEqual(expect.arrayContaining(['order.unpacked', 'order.parcel_changed', 'order.tracking_removed', 'order.delivery_undone']))
+  })
+
+  it('says once that the GST invoice was issued, however often the order is packed', async () => {
+    const order = await place([{ id: (await size('the-poplin-shirt', 'White', 'M')).id }], 'card')
+    const neha = await actor('assistant')
+    const packed = async () => (await listActions({ entity: 'order', entityId: order.number })).filter((a) => a.action === 'order.packed').map((a) => auditDetail(a.action, a.detail)).reverse()
+    await markPacked(neha, { number: order.number })
+    const { invoiceNumber } = await orderOf(order.number)
+    const issued = `GST invoice ${invoiceNumber} issued.`
+    expect(await packed()).toEqual([issued])
+    // Packed again after it was moved back, and once more after its parcel was lost: the invoice is the one it has.
+    expect(await undoPacked(neha, { number: order.number, reason: 'Wrong size packed' })).toMatchObject({ ok: true })
+    await dispatch(order.number)
+    expect(await reportLost(await actor(), { number: order.number, next: 'again', arrives: inDays(5) })).toMatchObject({ ok: true })
+    await dispatch(order.number)
+    expect(await packed()).toEqual([issued, null, null])
+    expect(await orderOf(order.number)).toMatchObject({ invoiceNumber })
   })
 
   it('keeps when the courier collected the parcel', async () => {
