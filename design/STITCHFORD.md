@@ -730,7 +730,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   choose us, Services, From the journal) can be hidden and moved, never removed. Up to eight more can
   be added, of two kinds: Photograph and text, and Row of products (3 to 6 chosen products, or the newest
   of a category). A link to a page that is not shown is left out, and a row with no items is not drawn.
-  What is hidden is checked once it is shown again, so it never stops the rest from being saved.
+  What is hidden is checked once it is shown again, so it never stops the rest from being saved. That
+  holds for everything with a switch: a section, New in, size assistance, Shop the look, a link of the
+  menus, the newsletter, an announcement, and the words of the Journal and Fabrics pages.
 - Every heading and link is the owner's; left blank, the standard words are used.
 - Shop by category shows a product's photograph, a library photograph with a caption and link, or
   nothing beside its list; item counts can be on or off, and a category can be left out of this

@@ -13,6 +13,7 @@
 import type { z } from 'zod'
 import { checkCopy, type CopyContext, type CopyField, type CopyIssue } from './copy-checks'
 import { factsIn, isFactName, strayBraces } from './facts'
+import { hiddenIn } from './while-shown'
 
 /** Every string in a value (objects and arrays, however deep) with its path ("footer.columns.0.title"). */
 export function stringsIn(value: unknown, path = ''): { path: string; text: string }[] {
@@ -33,12 +34,14 @@ export type FactsAllowed = boolean | readonly string[] | DetailCheck
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each document checks its own value type
 export type DetailCheck = (value: any) => Record<string, string>
 
-/** Facts that do not exist anywhere in the value, or any fact where facts cannot be used. */
+/** Facts that do not exist anywhere in the value but in what it hides, or any fact where facts cannot be used. */
 export function factProblems(value: unknown, { allowed }: { allowed: FactsAllowed }): CopyIssue[] {
   if (typeof allowed === 'function') return Object.entries(allowed(value)).map(([path, message]) => ({ path, message }))
   const problems: CopyIssue[] = []
   const mayHoldFacts = (path: string) => (typeof allowed === 'boolean' ? allowed : allowed.some((at) => path === at || path.startsWith(`${at}.`)))
+  const hidden = hiddenIn(value)
   for (const { path, text } of stringsIn(value)) {
+    if (hidden(path)) continue
     const names = factsIn(text)
     if (names.length && !mayHoldFacts(path)) {
       problems.push({ path, message: 'Details from Settings cannot be inserted in this field. Enter the text itself.' })

@@ -6,7 +6,7 @@ import { linkTo } from './office'
  * Site, Home page and Site, Collections in the browser, at 1440 px (desktop) and 390 px (phone), on
  * a production build: the home page's headline and its chalk-marked word changed in a draft,
  * previewed in the shop's own page while the shop stays as it was, then published onto /; its sections
- * hidden, moved, added and removed; the first screen with a photograph and a headline only, and New in
+ * hidden, moved, added and removed, and one hidden before it is finished; the first screen with a photograph and a headline only, and New in
  * with chosen products; Shop by category, the featured fabric and the journal as the owner words them;
  * a journal
  * story published in the office leading the home page's journal band at once; a collection's
@@ -287,6 +287,30 @@ test('the home page’s sections: hidden, moved, added and removed, and the shop
     await expect(headings.first()).toHaveText('New in')
     await expect(headings.nth(1)).toHaveText('Shop by category')
     await shop.close()
+  } finally {
+    await restoreStarting(browser, HOME)
+  }
+})
+
+test('a hidden section that is not finished: the rest is published, and it is asked for once it is shown', async ({ page, browser }) => {
+  await keepOfficeOffShop(page)
+  try {
+    await signIn(page, 'manager', HOME)
+    const sections = page.getByRole('list', { name: 'Sections' })
+    await page.getByRole('button', { name: 'Add section' }).click()
+    await page.getByRole('button', { name: /^Photograph and text/ }).click()
+    const toFinish = page.getByRole('region', { name: 'To finish before publishing' })
+    await expect(toFinish).toContainText('Enter the heading.')
+    await sections.getByRole('switch', { name: 'Show Photograph and text' }).click()
+    await expect(toFinish).toHaveCount(0)
+    await publishHome(page)
+
+    const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+    await shop.goto('/')
+    await expect(shop.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['New in', 'Shop by category', 'Oxford cotton', 'Why choose Stitchford', 'Shop with confidence', 'From the journal'])
+    await shop.close()
+    await sections.getByRole('switch', { name: 'Show Photograph and text' }).click()
+    await expect(toFinish).toContainText('Enter the heading.')
   } finally {
     await restoreStarting(browser, HOME)
   }

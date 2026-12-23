@@ -228,7 +228,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               checked={saved.newsletter}
               onChange={(on) => setConsent('newsletter', on)}
               label={words.newsletter.title || 'Newsletter'}
-              description={`${words.newsletter.text} Sent to ${saved.email || 'your email address'}.`}
+              description={[words.newsletter.text, `Sent to ${saved.email || 'your email address'}.`].filter(Boolean).join(' ')}
             />
           ) : null}
         </div>

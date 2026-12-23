@@ -7,10 +7,11 @@ import { checkCopy } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { homeWithDefaults } from '@/lib/site/home-defaults'
-import { homeKey, homeSections, journalBand, NEW_IN_COUNTS, NEW_IN_SHOWN, SECTION_NAMES, type BuiltInSection } from '@/lib/site/home'
+import { homeKey, homeSections, journalBand, NEW_IN_COUNTS, NEW_IN_SHOWN, SECTION_NAMES } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
 import { siteIndexOf, type LinkChoice } from '@/lib/site/links'
+import { SECTION_PARTS } from '@/lib/site/while-shown'
 import type { CategoryChoice, FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
 import type { PickedProduct } from '@/server/admin/site/products'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -106,15 +107,6 @@ function labelFor(path: string, sections: readonly HomeSection[]): string {
     return `${SECTION_NAMES[section.type]}${heading}, ${SECTION_FIELDS[field] ?? 'products'}`
   }
   return path
-}
-
-/** Where the problems of the shop's own sections are, by the document's parts that hold their words and picks. */
-const OWN_PARTS: Record<BuiltInSection, readonly string[]> = {
-  categories: ['categoryFeature', 'categoryList', 'words.categories'],
-  fabric: ['fabric', 'words.fabric', 'words.fabricLink', 'words.fabricsLink'],
-  making: ['making'],
-  services: ['services', 'words.assistance'],
-  journal: ['journal', 'journalCount', 'words.journal', 'words.journalLink'],
 }
 
 /**
@@ -218,7 +210,7 @@ export function HomeEditor(props: HomeEditorProps) {
     set({ sections: next })
   }
   const hasProblem = (section: HomeSection, index: number) => {
-    const parts = section.type === 'words' || section.type === 'items' ? [`sections.${index}`] : OWN_PARTS[section.type]
+    const parts = section.type === 'words' || section.type === 'items' ? [`sections.${index}`] : SECTION_PARTS[section.type]
     return Object.keys(errors).some((path) => parts.some((part) => path === part || path.startsWith(`${part}.`)))
   }
 

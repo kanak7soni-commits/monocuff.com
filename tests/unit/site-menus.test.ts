@@ -60,6 +60,12 @@ describe('where a link shows', () => {
     expect(shown.menuLinks).toEqual([])
     expect(shown.footer.columns).toEqual(MENUS.footer.columns)
   })
+
+  it('leaves out the words of a newsletter that is not offered', () => {
+    const { newsletter } = MENUS.footer
+    expect(menusOnShop(MENUS).footer.newsletter).toEqual(newsletter)
+    expect(menusOnShop({ ...MENUS, footer: { ...MENUS.footer, newsletter: { ...newsletter, on: false } } }).footer.newsletter).toEqual({ on: false, title: '', text: '' })
+  })
 })
 
 describe('the menu’s panels', () => {

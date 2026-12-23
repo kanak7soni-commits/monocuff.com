@@ -48,16 +48,18 @@ export function unsafeAddresses(value: unknown): Record<string, string> {
   return problems
 }
 
-/**
- * Whether an unfinished value still has the editor's shape: its words may be empty and its choices
- * unmade, but nothing is of another type and no section is of an unknown kind. Anything else was not
- * sent by the editor, and could not be opened in it again.
- */
+/** A value no longer than a draft may be. */
+const withinDraft = (value: unknown) => JSON.stringify(value).length <= DRAFT_MAX
+
+/** Whether a value with these problems is only unfinished: its words may be empty or too long and its choices unmade, but nothing is of another type and no section is of an unknown kind. */
+export function onlyUnfinished(problems: readonly { code?: string }[], value: unknown): boolean {
+  return withinDraft(value) && !problems.some(({ code }) => code === 'invalid_type' || code === 'invalid_union')
+}
+
+/** Whether an unfinished value still has the editor's shape. Anything else was not sent by the editor, and could not be opened in it again. */
 export function editorShape(schema: z.ZodType, input: unknown): boolean {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return false
-  if (JSON.stringify(input).length > DRAFT_MAX) return false
-  const parsed = schema.safeParse(input)
-  return parsed.success || !parsed.error.issues.some((issue) => issue.code === 'invalid_type' || issue.code === 'invalid_union')
+  if (!input || typeof input !== 'object' || Array.isArray(input) || !withinDraft(input)) return false
+  return onlyUnfinished(schema.safeParse(input).error?.issues ?? [], input)
 }
 
 /* ───────────────────────── The preview of an unfinished draft ───────────────────────── */

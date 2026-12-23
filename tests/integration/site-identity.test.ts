@@ -385,6 +385,14 @@ describe('the announcement', () => {
     expect((await factUsage()).get('returnDays')?.map((place) => place.label)).toContain('Announcement')
   })
 
+  it('has its words checked once it is shown: one that is hidden is kept as it was written', async () => {
+    const text = 'Our festive collection is here. '.repeat(6).trim()
+    expect(await change({ on: false, text, link: { label: 'Shop now', href: '' } }, { text: 'Free returns' })).toMatchObject({ ok: true })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Free returns' })
+    expect((await readDocument('settings.announcement')).value.days).toMatchObject({ on: false, text, link: { label: 'Shop now', href: '' } })
+    expect(await change({ until: day(3), text })).toMatchObject({ ok: false, fieldErrors: { 'days.text': 'Keep the full text to 140 characters.' } })
+  })
+
   it('for certain days keeps its link to what is in the shop, follows a changed address, and is found by what links to it', async () => {
     const link = { label: 'Shop linen', href: '/men/linen-shirts' }
     await change({ until: day(3), link })
@@ -455,6 +463,16 @@ describe('the menus', () => {
     expect(shown.map((link) => link.label)).toEqual(before.flatMap((link, i) => (i === 0 ? [link.label] : i === 1 ? ['Just in'] : [link.label])))
     expect(stored[1]).toMatchObject({ label: before[1]!.label, show: 'hidden' })
     expect(shown.filter((link) => link.href === stored[0]!.href)).toHaveLength(2)
+  })
+
+  it('keep a hidden link that is not finished, and ask for it once it is shown', async () => {
+    const link = { label: '', href: '' }
+    const saved = (show: 'hidden' | 'all') => saveSite('settings.menus', (menus) => ({ ...menus, menuLinks: [{ ...link, show }, ...menus.menuLinks.filter(({ label }) => label)] }))
+    const before = (await getSettings()).menus.menuLinks
+    expect(await saved('hidden')).toMatchObject({ ok: true })
+    expect((await readDocument('settings.menus')).value.menuLinks[0]).toEqual({ ...link, show: 'hidden' })
+    expect((await getSettings()).menus.menuLinks).toEqual(before)
+    expect(await saved('all')).toMatchObject({ ok: false, fieldErrors: { 'menuLinks.0.label': 'Enter the link text.', 'menuLinks.0.href': expect.any(String) } })
   })
 
   it('refuse a panel’s product that is not in the shop', async () => {
