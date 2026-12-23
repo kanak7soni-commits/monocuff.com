@@ -269,7 +269,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           [
             'Cash on delivery',
             'A UPI ID or bank account in your name. You can enter the details when you request the return, or we will call you for them.',
-            `Within ${f.fastRefundWindow} to a UPI ID, or ${f.refundWindow} to a bank account`,
+            `${f.codRefundTimes}`,
           ],
         ],
       },
@@ -406,12 +406,12 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'How do I return an item?',
-            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for ${f.doorstepPickup}. Refunds are made to your original payment method once we receive the item, within ${f.fastRefundWindow} for UPI and ${f.refundWindow} for cards and net banking. See [Returns & exchanges](/help/returns) for details.`,
+            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for ${f.doorstepPickup}. Refunds are made to your original payment method once we receive the item, ${f.refundTimes}. See [Returns & exchanges](/help/returns) for details.`,
             offered: 'pickup',
           },
           {
             question: 'How do I return an item?',
-            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, then send us the item by tracked courier with your return number inside the parcel. Refunds are made to your original payment method once we receive the item, within ${f.fastRefundWindow} for UPI and ${f.refundWindow} for cards and net banking. See [Returns & exchanges](/help/returns) for details.`,
+            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, then send us the item by tracked courier with your return number inside the parcel. Refunds are made to your original payment method once we receive the item, ${f.refundTimes}. See [Returns & exchanges](/help/returns) for details.`,
             offered: 'customerSends',
           },
           {

@@ -67,7 +67,7 @@ const NOTHING: MessageSettings = { kinds: {} }
 const ANANYA = { email: 'ananya.rao@gmail.com', mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0418' }
 const PARCEL = { carrier: 'Delhivery', awb: '77312045881', trackingUrl: null, deliveryCode: '4821' }
 const DELIVERED = { deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: true }
-const RECEIVED = { ...ANANYA, returnNumber: 'RT-0120', newSizes: [], sizesFollow: false, exchangeOnly: false, refund: { amount: 1_598_00, destination: 'your card ending 4417' }, missing: [], refused: [] }
+const RECEIVED = { ...ANANYA, returnNumber: 'RT-0120', newSizes: [], sizesFollow: false, exchangeOnly: false, refund: { amount: 1_598_00, destination: 'your card ending 4417', timing: 'slow' as const }, missing: [], refused: [] }
 
 describe('saving the words', () => {
   const send = (role: StaffRole, value: unknown, version: number) => {

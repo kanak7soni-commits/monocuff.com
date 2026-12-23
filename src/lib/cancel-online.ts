@@ -4,6 +4,7 @@ import type { OrderMoney } from './order-payment'
 import { isComingBack, type OrderStatus } from './order-status'
 import type { PaymentMethod } from './order-summary'
 import type { ParcelState } from './parcels'
+import { refundTiming, refundWithin } from './refunds'
 import type { PoliciesSettings } from './site/settings'
 
 /**
@@ -15,14 +16,14 @@ import type { PoliciesSettings } from './site/settings'
 export function onlineCancellation(
   order: { status: OrderStatus; source: OrderSource; paymentMethod: PaymentMethod | null },
   policies: Pick<PoliciesSettings, 'customerCancelOn' | 'promises'>,
-  money?: Pick<OrderMoney, 'paid' | 'late' | 'left' | 'refundedInFull'>,
+  money?: Pick<OrderMoney, 'paid' | 'late' | 'left' | 'refundedInFull' | 'refundTime'>,
 ): string | null {
   if (!policies.customerCancelOn || order.status !== 'confirmed' || isReplacement(order)) return null
   if (money?.refundedInFull) return 'Your payment has already been refunded in full.'
   const charged = money ? money.left > 0 : order.paymentMethod !== 'cod'
   if (!charged) return 'You have not been charged.'
   const amount = money && money.left < money.paid + money.late ? `the remaining ${formatINR(money.left)} of your payment` : 'the full amount you paid'
-  return `We will refund ${amount} within ${policies.promises.refundWindow}.`
+  return `We will refund ${amount} ${money?.refundTime ?? refundWithin(refundTiming('original', order.paymentMethod), policies.promises)}.`
 }
 
 /**

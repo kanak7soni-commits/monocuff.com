@@ -20,7 +20,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
   const orderNumber = orderNumberFor(419)
   const customer = { email: 'ananya@example.com', mobile: '+919820041873', whatsapp: false, orderNumber }
   const total = 1_598_00
-  const refund = { amount: total, destination: 'your card ending 4417' }
+  const refund = { amount: total, destination: 'your card ending 4417', timing: 'slow' as const }
   const terms = promisedReturns(s.policies)
   const returns = { fee: terms.returnFee, courierCap: terms.returnCourierCap }
   const courierCharge = { cap: s.policies.promises.selfShipCap, fault: false }

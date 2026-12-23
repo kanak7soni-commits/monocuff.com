@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { streetLines, townAndState } from '@/lib/address'
 import { returnsThroughCare } from '@/lib/office-orders'
-import { refundCall } from '@/lib/refunds'
+import { refundCall, refundWithin } from '@/lib/refunds'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { usualCourier } from '@/lib/courier'
@@ -300,11 +300,13 @@ function refundRoute(paid: PaidWith | null | undefined, promises: Pick<Promises,
       return {
         destination: 'a UPI ID or bank account in your name',
         // The return form asks for the account in place of this.
-        detail: `Refunds reach a UPI ID ${fast}, or a bank account ${slow}.`,
+        detail: fast === slow ? `Refunds reach a UPI ID or bank account ${slow}.` : `Refunds reach a UPI ID ${fast}, or a bank account ${slow}.`,
         timing: slow,
       }
-    default:
-      return { destination: 'your original payment method', detail: `Your refund will arrive ${slow}.`, timing: slow }
+    default: {
+      const either = `${refundWithin('either', promises)} ${AFTER}`
+      return { destination: 'your original payment method', detail: `Your refund will arrive ${either}.`, timing: either }
+    }
   }
 }
 

@@ -12,6 +12,7 @@ import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
+import { refundWithin, type RefundRoute } from '@/lib/refunds'
 import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type ItemReturns, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
@@ -119,10 +120,9 @@ export interface OrderRecipient {
   orderNumber: string
 }
 
-/** What becomes of an amount paid: "your card ending 4417". */
-interface Refund {
+/** What becomes of an amount paid: "your card ending 4417", and how soon it arrives there. */
+interface Refund extends RefundRoute {
   amount: Paise
-  destination: string
 }
 
 /** What a message says of the delivery code. */
@@ -144,7 +144,7 @@ function codeByEmail(s: SiteSettings, to: Pick<OrderRecipient, 'mobile' | 'whats
 const firstName = (name: string) => name.split(' ')[0] ?? name
 /** For money still to be paid back; "notify you", as this is read in an email, an SMS and on WhatsApp alike. */
 const willRefund = (s: SiteSettings, refund: Refund) =>
-  `We will refund ${formatINR(refund.amount)} to ${refund.destination} within ${s.policies.promises.refundWindow}, and notify you when the refund has been issued.`
+  `We will refund ${formatINR(refund.amount)} to ${refund.destination} ${refundWithin(refund.timing, s.policies.promises)}, and notify you when the refund has been issued.`
 
 /* ───────────────────────── Signing in ───────────────────────── */
 

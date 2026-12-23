@@ -931,6 +931,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   never part of the refund, nor of a credit note.
 - **The Refund panel** says who makes the refund, by the way chosen: the payment provider at once, or staff
   first, by a transfer or in cash, before they record it.
+- **How soon a refund arrives** is said for how it is made, in the shop and in messages: the UPI time for a
+  payment by UPI or a refund to a UPI ID, the time for cards and banks for the others, and both, each with
+  its payment methods, where that is not known (`refundWithin`, src/lib/refunds.ts).
 - **A return's credit note** is for what was refunded for it, whatever else was paid by mistake. A second
   payment given back has none.
 - **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves

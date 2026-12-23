@@ -13,7 +13,7 @@ import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
 import { piecesInSentence } from '@/lib/order-summary'
-import { maskedAccount, refundRouteForStaff, refundSpeed, refundWindow } from '@/lib/refunds'
+import { maskedAccount, refundRouteForStaff, refundTiming, refundWithin } from '@/lib/refunds'
 import { courierChargePhrase, itemChoices, sentenceCase } from '@/lib/return-terms'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
@@ -287,7 +287,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                   },
                   // Once a refund is recorded, the table below says where it went.
                   ...(ret.refundAmount && !ended && !detail.refunds.some((r) => r.status === 'pending') ? [{ label: 'Refund to', value: ret.refundAccount ? maskedAccount(ret.refundAccount) : capitalise(order.refundsTo) }] : []),
-                  { label: 'Expected by', value: ret.refundExpectedBy && ended ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod), promises)} of the refund` },
+                  { label: 'Expected by', value: ret.refundExpectedBy && ended ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `${capitalise(refundWithin(refundTiming(ret.refundAccount?.kind ?? 'original', order.paymentMethod), promises))} from the day of the refund` },
                 ]}
                 empty="Not yet"
               />

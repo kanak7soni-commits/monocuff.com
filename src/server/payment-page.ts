@@ -70,6 +70,8 @@ export interface PaymentPageView {
   help: { whatsappHref: string | null; phone: string; phoneHref: string }
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
   refundWindow: string
+  /** "within 3 working days": how soon this payment is refunded, when it came too late. */
+  refundTime: string
   order: {
     number: string
     status: string
@@ -129,7 +131,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     serverNow: now.toISOString(),
     failureReason: payment.failureReason,
     refundDue: receivedTooLate([payment]) > 0,
-    refunded: orderMoney(order, settings.policies.promises.refundWindow).refundedInFull,
+    refunded: orderMoney(order, settings.policies.promises).refundedInFull,
     cardLast4: payment.cardLast4,
     methodDetail: paymentMethodDetail(payment),
     hostedPageUrl: payment.method === 'card' || payment.method === 'netbanking' ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
@@ -149,6 +151,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     notTaking: shop.mode === 'open' ? null : shop,
     help: { whatsappHref, phone: settings.contact.clientServices.phone, phoneHref },
     refundWindow: settings.policies.promises.refundWindow,
+    refundTime: orderMoney({ ...order, payments: [payment], refunds: order.refunds.filter((r) => r.paymentId === payment.id) }, settings.policies.promises).refundTime,
     order: {
       number: order.number,
       status: order.status,

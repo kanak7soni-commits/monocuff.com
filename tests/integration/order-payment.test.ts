@@ -11,6 +11,7 @@ import { PaymentFact } from '@/app/(shop)/account/orders/[number]/PaymentFact'
 import { formatDayMonth } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
+import type { RefundWindows } from '@/lib/refunds'
 import { cancelItem } from '@/server/admin/order-changes'
 import { cancelOrder, getOrderDetail } from '@/server/admin/orders'
 import { issueRefund, payRefund, recordRefund } from '@/server/admin/refunds'
@@ -24,11 +25,13 @@ import { getSettings } from '@/server/site'
  * paid, whatever the order comes to since, and each refund, from the day it is due.
  */
 
+let windows: RefundWindows
 let window: string
 
 beforeAll(async () => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: { ...process.env }, stdio: 'pipe' })
-  window = (await getSettings()).policies.promises.refundWindow
+  windows = (await getSettings()).policies.promises
+  window = windows.refundWindow
 }, 180_000)
 beforeEach(async () => {
   jar.clear()
@@ -41,7 +44,7 @@ const viewOf = async (order: Placed) => (await asBrowser(order.browser, () => ge
 
 /** The Payment entry of the order's page as its customer opens it now: its sentences, in plain words. */
 async function payment(order: Placed): Promise<string[]> {
-  const html = renderToStaticMarkup(createElement(PaymentFact, { order: await viewOf(order), refundWindow: window }))
+  const html = renderToStaticMarkup(createElement(PaymentFact, { order: await viewOf(order), windows }))
   return html
     .split(/<span[^>]*class="[^"]*factNote[^"]*"[^>]*>/)
     .map((part) => part.replace(/<[^>]+>/g, '').trim())
@@ -50,7 +53,7 @@ async function payment(order: Placed): Promise<string[]> {
 /** What the page of a cancelled order says first. */
 const cancelled = async (order: Placed) => {
   const view = await viewOf(order)
-  return cancelledRefund(view, orderMoney(view, window), window)
+  return cancelledRefund(view, orderMoney(view, windows))
 }
 
 describe('the payment on the customer’s order page', () => {

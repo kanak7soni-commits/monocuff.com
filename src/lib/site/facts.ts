@@ -17,6 +17,7 @@ import { formatINR } from '@/lib/money'
 import { listed, payByPhrase } from '@/lib/pay-methods'
 import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
+import { refundTimes } from '@/lib/refunds'
 import { courierChargePolicy, packingFor, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
@@ -129,6 +130,11 @@ function saleReturns(s: SiteSettings): { sentence: string; phrase: string } {
     }
   }
   return { sentence: 'Sale items cannot be returned or exchanged, unless they are faulty, delivered late or not what you ordered.', phrase: 'delivery across India' }
+}
+
+function codRefundTimes({ policies: { promises } }: SiteSettings): string {
+  const { fastRefundWindow: upi, refundWindow: bank } = promises
+  return upi === bank ? `Within ${upi}` : `Within ${upi} to a UPI ID, or within ${bank} to a bank account`
 }
 
 const mailLink = (email: string) => `[${email}](mailto:${email})`
@@ -256,6 +262,8 @@ export const FACTS = [
   { name: 'returnCheckDays', label: 'Days to check a return', description: 'The number of working days to check a returned item after we receive it.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
   { name: 'refundWindow', label: 'Refund time to cards and banks', description: 'How long a refund to a card or bank account takes, for example 5 to 7 working days.', group: 'Service promises', compute: (s) => s.policies.promises.refundWindow },
   { name: 'fastRefundWindow', label: 'Refund time to UPI', description: 'How long a refund by UPI takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
+  { name: 'refundTimes', label: 'Refund times by payment method', description: 'Both refund times, to complete “The refund reaches you …”, for example “within 3 working days for UPI and within 5 to 7 working days for cards and net banking”. When both are the same, the time is given once.', group: 'Service promises', phrase: true, compute: (s) => refundTimes(s.policies.promises).join(' and ') },
+  { name: 'codRefundTimes', label: 'Refund times for cash on delivery', description: 'How soon a refund for a cash on delivery order arrives, to start a sentence, for example “Within 3 working days to a UPI ID, or within 5 to 7 working days to a bank account”.', group: 'Service promises', compute: codRefundTimes },
   { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', whatsapp: true, compute: (s) => s.policies.promises.whatsappReply },
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
 

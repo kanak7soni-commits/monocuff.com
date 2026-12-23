@@ -29,7 +29,7 @@ import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/adm
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
-import { refundDestination, refundSummary, type OrderFees, type RefundPayee, type RefundSummary } from '@/lib/refunds'
+import { refundRoute, refundSummary, type OrderFees, type RefundPayee, type RefundRoute, type RefundSummary } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, returnFeeFor, type CourierCharge } from '@/lib/return-terms'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
@@ -480,13 +480,13 @@ export async function linesOf(tx: Tx, returnId: string) {
     .orderBy(asc(returnLines.id))
 }
 
-/** "your card ending 4417": where the return's refund goes, for the customer's messages: the account kept with it, or back the way they paid. */
-export async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<string> {
-  if (ret.refundAccount) return refundDestination({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null })
+/** "your card ending 4417": where the return's refund goes and how soon, for the customer's messages: the account kept with it, or back the way they paid. */
+export async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: Pick<ReturnRow, 'refundAccount'>): Promise<RefundRoute> {
+  if (ret.refundAccount) return refundRoute({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null })
   const rows = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(asc(payments.createdAt))
   const captured = rows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
-  if (needsRefundAccount(captured?.method ?? order.paymentMethod)) return 'your UPI ID or bank account'
-  return refundDestination({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
+  if (needsRefundAccount(captured?.method ?? order.paymentMethod)) return { destination: 'your UPI ID or bank account', timing: 'account' }
+  return refundRoute({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
 }
 
 /** Whether everything in the return is exchanged: the customer then reads "exchange". */
@@ -604,7 +604,7 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
         newSizes: ret.exchangeAt === 'pickup' ? handed : lines.flatMap(({ line }) => line.exchangeSize ?? []),
         sizesFollow: ret.exchangeAt === 'after',
         exchangeOnly: allExchanged(lines),
-        refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, destination: await refundsTo(tx, order, ret) } : null,
+        refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, ...(await refundsTo(tx, order, ret)) } : null,
       },
       tx,
     )
@@ -745,7 +745,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         newSizes: counted.filter((l) => l.line.exchangeSize && l.accepted && l.received).map((l) => l.line.exchangeSize!),
         sizesFollow: newSizesToSend(facts),
         exchangeOnly: allExchanged(lines),
-        refund: after.refundAmount > 0 ? { amount: after.refundAmount, destination: await refundsTo(tx, order, ret) } : null,
+        refund: after.refundAmount > 0 ? { amount: after.refundAmount, ...(await refundsTo(tx, order, ret)) } : null,
         missing: counted.filter((l) => l.received < l.line.quantity).map((l) => ({ ...named(l.ordered), received: l.received, booked: l.line.quantity })),
         refused: counted.filter((l) => !l.accepted).map((l) => ({ ...named(l.ordered), reason: l.refusal! })),
       },

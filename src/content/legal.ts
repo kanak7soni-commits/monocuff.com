@@ -91,7 +91,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `We may decline or cancel an order before it is dispatched if an item is no longer available, if a price or description was shown in error, if we cannot deliver to the address given, or if we have reason to believe that a payment is not authorised. If we do so, we will notify you and refund any payment in full within ${f.refundWindow}, and you will not be charged for the cancellation.`,
+        text: `We may decline or cancel an order before it is dispatched if an item is no longer available, if a price or description was shown in error, if we cannot deliver to the address given, or if we have reason to believe that a payment is not authorised. If we do so, we will notify you and refund any payment in full, ${f.refundTimes}, and you will not be charged for the cancellation.`,
       },
       {
         type: 'p',
@@ -172,7 +172,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Refunds', id: 'refunds' },
       {
         type: 'p',
-        text: `We check returned items within ${f.returnCheckDays} working days of receiving them, and then issue the refund to your original payment method, not as store credit. Counted from the day we receive the item, the refund reaches you within ${f.fastRefundWindow} for UPI, and within ${f.refundWindow} for cards and net banking, depending on your bank. Refunds for cash on delivery orders are made to a UPI ID or bank account in your name.`,
+        text: `We check returned items within ${f.returnCheckDays} working days of receiving them, and then issue the refund to your original payment method, not as store credit. Counted from the day we receive the item, the refund reaches you ${f.refundTimes}, depending on your bank. Refunds for cash on delivery orders are made to a UPI ID or bank account in your name.`,
       },
       {
         type: 'p',

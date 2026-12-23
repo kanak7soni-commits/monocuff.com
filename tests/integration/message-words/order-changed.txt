@@ -313,6 +313,21 @@ Stitchford customer care
 
 We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier could not deliver it. Your payment of ₹1,598 has been refunded in full. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
+════ order cancelled, paid by UPI
+
+── order-cancelled, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 has been cancelled
+
+Your Stitchford order SF-0418 has been cancelled at your request. We will refund ₹1,598 to the UPI account you paid from (ananyarao@okicici) within 3 working days, and notify you when the refund has been issued.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-cancelled, sms to +919820041873
+
+Your Stitchford order SF-0418 has been cancelled at your request. We will refund ₹1,598 to the UPI account you paid from (ananyarao@okicici) within 3 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
 ════ order cancelled, on WhatsApp, with a number of its own
 
 ── order-cancelled, email to ananya.rao@gmail.com

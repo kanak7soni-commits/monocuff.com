@@ -118,8 +118,7 @@ async function OrderContent({ params }: { params: Params }) {
   const view = await accountOrder(order, returns, now)
   const cs = settings.contact.clientServices
   const { phoneHref, whatsappHref, hours } = derivedSettings(settings)
-  const { refundWindow } = settings.policies.promises
-  const money = orderMoney(order, refundWindow)
+  const money = orderMoney(order, settings.policies.promises)
   const mobile = formatMobile(order.mobile)
   const address = order.shippingAddress
   const billing = order.billingAddress
@@ -136,7 +135,7 @@ async function OrderContent({ params }: { params: Params }) {
         invoice={hasItsInvoice}
         cancel={cancel}
         cancelNote={cancelWithCare({ ...order, parcel: order.shipment?.state }, cancel)}
-        refund={cancelledRefund(order, money, refundWindow)}
+        refund={cancelledRefund(order, money)}
       />
 
       {view.status === 'cancelled' && !view.returns.length ? null : (
@@ -231,7 +230,7 @@ async function OrderContent({ params }: { params: Params }) {
             <div className={styles.fact}>
               <dt className={styles.factLabel}>Payment</dt>
               <dd className={styles.factValue}>
-                <PaymentFact order={order} refundWindow={refundWindow} />
+                <PaymentFact order={order} windows={settings.policies.promises} />
               </dd>
             </div>
             {isReplacement(order) ? null : (

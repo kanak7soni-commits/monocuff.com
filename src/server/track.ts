@@ -4,6 +4,7 @@ import { and, asc, eq, ne } from 'drizzle-orm'
 import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderReturnTerms } from '@/lib/invoice'
+import type { RefundWindows } from '@/lib/refunds'
 import { limitedReturnsIn, type LimitedReturns, type ReturnTerms } from '@/lib/return-terms'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
@@ -217,11 +218,11 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     limitedReturns: limitedReturnsIn(lines),
     cancel,
     cancelNote: cancelWithCare({ ...order, parcel: shipment?.state }, cancel),
-    refund: order.status === 'cancelled' ? await refundOf(order, settings.policies.promises.refundWindow) : null,
+    refund: order.status === 'cancelled' ? await refundOf(order, settings.policies.promises) : null,
   }
 }
 
-async function refundOf(order: typeof orders.$inferSelect, refundWindow: string): Promise<string> {
+async function refundOf(order: typeof orders.$inferSelect, windows: RefundWindows): Promise<string> {
   const [taken, back] = await Promise.all([db.select().from(payments).where(eq(payments.orderId, order.id)), db.select().from(refunds).where(eq(refunds.orderId, order.id))])
-  return cancelledRefund(order, orderMoney({ ...order, payments: taken, refunds: back.map((refund) => ({ ...refund, returnNumber: null })) }, refundWindow), refundWindow)
+  return cancelledRefund(order, orderMoney({ ...order, payments: taken, refunds: back.map((refund) => ({ ...refund, returnNumber: null })) }, windows))
 }

@@ -207,12 +207,24 @@ describe('refunds and the product page follow the promises', () => {
     expect(delivery).toBe(
       'Standard delivery is free on orders of ₹1,499 or more, and ₹99 below that. Orders are dispatched on the next working day. Delivery to most PIN codes takes 2 to 6 working days from dispatch. Express next-day delivery is available in Mumbai and Pune for ₹900 when you order by 11 am.',
     )
-    expect(returns).toBe('Free returns within 21 days, with doorstep pickup. Refunds are made to your original payment method within 2 to 4 working days after we receive the shirt.')
+    expect(returns).toBe('Free returns within 21 days, with doorstep pickup. Refunds are made to your original payment method after we receive the shirt: within 3 working days for UPI, and within 2 to 4 working days for cards and net banking.')
     expect(cod).toBe('Cash on delivery is available on orders up to ₹70,000, for a fee of ₹59.')
     // Standard delivery free whatever the order, express off and no fee for cash: nothing said of them.
     const plain = settingsWith({ policies: { freeDeliveryFrom: 0, expressOn: false, codFee: 0 } })
     expect(deliveryParagraphs(699_00, 'Shirt', plain)[0]).toBe('Standard delivery is free on every order. Orders are dispatched on the next working day. Delivery to most PIN codes takes 3 to 5 working days from dispatch.')
     expect(deliveryParagraphs(699_00, 'Shirt', plain)[2]).toBe('Cash on delivery is available on orders up to ₹3,000, free of charge.')
+  })
+})
+
+describe('the refund times written pages state', () => {
+  it('names each payment method’s time, and one time once', () => {
+    const { promises } = startingSettings.policies
+    expect(factValues(startingSettings)).toMatchObject({
+      refundTimes: 'within 3 working days for UPI and within 5 to 7 working days for cards and net banking',
+      codRefundTimes: 'Within 3 working days to a UPI ID, or within 5 to 7 working days to a bank account',
+    })
+    const same = settingsWith({ policies: { promises: { ...promises, fastRefundWindow: '5 working days', refundWindow: '5 working days' } } })
+    expect(factValues(same)).toMatchObject({ refundTimes: 'within 5 working days', codRefundTimes: 'Within 5 working days' })
   })
 })
 

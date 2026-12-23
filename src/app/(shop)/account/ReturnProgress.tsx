@@ -1,8 +1,8 @@
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { piecesInSentence } from '@/lib/order-summary'
-import { refundCall, refundDestination as accountDestination, refundSpeed, refundWindow } from '@/lib/refunds'
+import { refundCall, refundDestination as accountDestination, refundTiming, refundWithin } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
-import { courierChargeSentence } from '@/lib/return-terms'
+import { courierChargeSentence, sentenceCase } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
 import type { AccountReturn } from '@/server/account'
 import { getSettings } from '@/server/site'
@@ -33,7 +33,7 @@ interface Promised {
 const LATEST = { requested: 0, pickup_scheduled: 0, picked_up: 0, received: 1, refunded: 2, exchanged: 2, closed: 2, cancelled: 0 } as const
 
 /** How soon this return's refund arrives, by where it goes. */
-const windowOf = (ret: AccountReturn, p: Promised) => refundWindow(refundSpeed(ret.refundAccount?.kind ?? 'original', ret.paidWith?.method), p)
+const withinOf = (ret: AccountReturn, p: Promised) => refundWithin(refundTiming(ret.refundAccount?.kind ?? 'original', ret.paidWith?.method), p)
 
 /** Checked, with no refund due: every item is exchanged or was not accepted. */
 const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || (ret.status === 'received' && ret.refundAmount === 0)
@@ -99,7 +99,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
       { label: 'Refund issued', when: ret.refundedAt ? formatDayMonth(ret.refundedAt) : null },
       {
         label: 'Refund credited',
-        when: ret.refundExpectedBy ? `By ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : `Within ${windowOf(ret, p)}`,
+        when: ret.refundExpectedBy ? `By ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : sentenceCase(withinOf(ret, p)),
       },
     ],
     LATEST[ret.status],
@@ -274,7 +274,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
       return (
         <>
           We have refunded <Amount value={refundNow} /> for {what}. It will reach {to}{' '}
-          {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : `within ${windowOf(ret, p)}`}.{before}
+          {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : withinOf(ret, p)}.{before}
           <CourierPaid ret={ret} />
           <Refused ret={ret} />
           <NewSize ret={ret} />
