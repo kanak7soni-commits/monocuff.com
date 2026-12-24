@@ -10,10 +10,6 @@ import { db, main, openOffice, toast } from './office'
  */
 
 test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'The same forms on a phone: once is enough'))
-test.afterAll(async () => {
-  await db.end()
-})
-
 const SLUG = 'the-denim-shirt'
 
 /** The manager's own browser, at a screen. */

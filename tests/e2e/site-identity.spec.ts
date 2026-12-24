@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from './base'
-import postgres from 'postgres'
 import sharp from 'sharp'
+import { db } from './db'
 
 /*
  * The shop's identity in the browser, at 1440 px (desktop) and 390 px (phone): each thing the owner
@@ -12,7 +12,6 @@ import sharp from 'sharp'
  * shop's cache follows; afterAll does it again for a test that stopped half way.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 
 /** The screens this spec changes, by document key. */
@@ -30,7 +29,6 @@ test.beforeEach(async () => {
 
 test.afterAll(async ({ browser }) => {
   for (const [key, path] of Object.entries(SCREENS)) if (await changed(key)) await putBack(browser, path)
-  await db.end()
 })
 
 /** Whether a document is no longer its starting version's words. */

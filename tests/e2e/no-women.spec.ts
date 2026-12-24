@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { expectNoEmptyColumn, expectNoOverflow, expectSharpPhotographs, RAILS } from './helpers'
 
 /*
@@ -19,16 +19,10 @@ import { expectNoEmptyColumn, expectNoOverflow, expectSharpPhotographs, RAILS } 
  * journal's hierarchy. tests/e2e/men-only.spec.ts checks the addresses and their answers.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
 /** Words that would name women (the side the shop does not sell). */
 const WOMEN = /\b(women|women['’]s|woman|womenswear|her|heel)\b/i
 /** Words that pair the sides, or name a side's journal. */
 const PAIRS = /women and men|women['’]s and men['’]s|women or men|women['’]s journal|men['’]s journal/i
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 /* ───────────────────────── Checks on a page ───────────────────────── */
 

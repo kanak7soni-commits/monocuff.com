@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from './base'
 import { deliveredOrder, newCustomer } from './customers'
 import { expectNoOverflow, interactive, refusedCopy } from './helpers'
-import { addToBag, db, main, openOffice } from './office'
+import { addToBag, db, main, openOffice, toast } from './office'
 
 /*
  * The shop and the office under a finger, and on small and low screens: the middle of every control answers to a tap,
@@ -10,10 +10,6 @@ import { addToBag, db, main, openOffice } from './office'
  */
 
 test.beforeEach(() => test.skip(test.info().project.name !== 'phone', 'A touch screen: once is enough'))
-test.afterAll(async () => {
-  await db.end()
-})
-
 const CONTROLS = 'a[href], button, input:not([type=hidden]), select, textarea, summary'
 
 /** The controls whose middle something else takes, or that cannot be brought into the window at all. */
@@ -90,6 +86,47 @@ async function outOfReachOn(page: Page, paths: string[]): Promise<string[]> {
   expect(words).toEqual([])
   return found
 }
+
+test('a sheet stays in its place as its words are read out one after the other', async ({ page }) => {
+  await page.goto('/men/new-in')
+  const filters = main(page).getByRole('button', { name: /^Filter and sort/ })
+  await interactive(filters)
+  await filters.click()
+  const sheet = page.getByRole('dialog', { name: 'Filter and sort' })
+  await expect(sheet).toHaveAttribute('data-state', 'open')
+  // A screen reader brings into view what it reads, the words only it has among them.
+  const moved = await sheet.evaluate((dialog) => {
+    const words = [...dialog.querySelectorAll<HTMLElement>('.visually-hidden')]
+    return words.map((word) => {
+      word.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      return dialog.scrollTop
+    })
+  })
+  expect(moved.length).toBeGreaterThan(10)
+  expect(Math.max(...moved)).toBe(0)
+  await expect(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 })
+})
+
+test('a product with a very long name, no longer available, does not widen the bag or the wishlist', async ({ page }) => {
+  await addToBag(page, 'the-chambray-shirt', 'M')
+  await page.goto('/products/the-chambray-shirt')
+  const heart = main(page).getByRole('button', { name: /wishlist/i }).filter({ visible: true }).first()
+  await interactive(heart)
+  await heart.click()
+  await expect(toast(page, 'Added to your wishlist')).toBeVisible()
+  const [before] = await db`select name, fabric_line from products where slug = 'the-chambray-shirt'`
+  try {
+    await db`update products set status = 'archived', name = 'The Srivilliputturhandloomcottoncuttingmasterpiece Shirt', fabric_line = 'in cotton' where slug = 'the-chambray-shirt'`
+    for (const path of ['/bag', '/wishlist']) {
+      await page.goto(path)
+      await expect(main(page).getByText('No longer available').first()).toBeVisible()
+      await expect(main(page).getByText('Srivilliputtur').first()).toBeVisible()
+      await expectNoOverflow(page, path)
+    }
+  } finally {
+    await db`update products set status = 'active', name = ${before!.name as string}, fabric_line = ${before!.fabric_line as string} where slug = 'the-chambray-shirt'`
+  }
+})
 
 test('nothing of the shop lies over a control', async ({ page }) => {
   test.slow()

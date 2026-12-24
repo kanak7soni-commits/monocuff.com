@@ -1,7 +1,5 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test'
-import postgres from 'postgres'
-
-const sql = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+import { db } from './db'
 
 /** "24 October", a day of 2026 in the loaded orders, as the pages write a day of the past: with its year once that is not this one. */
 export function dayIn2026(day: string): string {
@@ -11,7 +9,7 @@ export function dayIn2026(day: string): string {
 /** The latest one-time code sent to a mobile number (E.164) or an email address (read from the message outbox). */
 export async function latestCode(recipient: string): Promise<string> {
   for (let i = 0; i < 20; i++) {
-    const rows = await sql<{ body: string }[]>`select body from outbox where recipient = ${recipient} and template = 'sign-in-code' order by created_at desc limit 1`
+    const rows = await db<{ body: string }[]>`select body from outbox where recipient = ${recipient} and template = 'sign-in-code' order by created_at desc limit 1`
     const code = rows[0]?.body.match(/\d{6}/)?.[0]
     if (code) return code
     await new Promise((r) => setTimeout(r, 250))
@@ -25,7 +23,7 @@ export async function latestCode(recipient: string): Promise<string> {
  * so a full run asks for more codes in an hour than a household could; each test starts from a clean count.
  */
 export async function forgetSignInCodeLimits() {
-  await sql`delete from rate_limit_hits where bucket like 'sign-in-code:%'`
+  await db`delete from rate_limit_hits where bucket like 'sign-in-code:%'`
 }
 
 /**
@@ -35,13 +33,13 @@ export async function forgetSignInCodeLimits() {
  * request answered and another waiting.
  */
 export async function forgetNotifyRequests(contact: string) {
-  await sql`delete from notify_requests where contact = ${contact} and notified_at is null`
+  await db`delete from notify_requests where contact = ${contact} and notified_at is null`
 }
 
 /** The newest message of one kind sent to a mobile number (E.164) or an email address. */
 export async function latestMessage(recipient: string, template: string): Promise<{ subject: string | null; body: string }> {
   for (let i = 0; i < 20; i++) {
-    const rows = await sql<{ subject: string | null; body: string }[]>`select subject, body from outbox where recipient = ${recipient} and template = ${template} order by created_at desc limit 1`
+    const rows = await db<{ subject: string | null; body: string }[]>`select subject, body from outbox where recipient = ${recipient} and template = ${template} order by created_at desc limit 1`
     if (rows[0]) return rows[0]
     await new Promise((r) => setTimeout(r, 250))
   }
@@ -51,8 +49,8 @@ export async function latestMessage(recipient: string, template: string): Promis
 /** The stock of a size, in the colour named or the product's first colour. */
 export async function stockOf(productSlug: string, size: string, colour?: string): Promise<number> {
   const rows = colour
-    ? await sql<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id where p.slug = ${productSlug} and v.size = ${size} and c.name = ${colour} limit 1`
-    : await sql<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id where p.slug = ${productSlug} and v.size = ${size} order by v.colour_id limit 1`
+    ? await db<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id where p.slug = ${productSlug} and v.size = ${size} and c.name = ${colour} limit 1`
+    : await db<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id where p.slug = ${productSlug} and v.size = ${size} order by v.colour_id limit 1`
   return rows[0]?.stock ?? 0
 }
 
@@ -174,10 +172,6 @@ export async function expectSharpPhotographs(band: Locator, where: string) {
   }
 }
 
-export async function closeDb() {
-  await sql.end()
-}
-
 /**
  * Waits until React has hydrated a control, so a click is not lost before the page is interactive (a long page on a phone
  * hydrates late). React marks a control some time before the part of the page around it answers: as in React itself, a
@@ -199,12 +193,47 @@ export async function interactive(control: Locator) {
     .toBe(true)
 }
 
+/**
+ * What a screen reader reads out from now on, by itself: a list that grows as the page speaks. An open dialog silences
+ * the page behind it, and one that is closing takes its words with it, so what is said there is not heard.
+ */
+export async function listenTo(page: Page): Promise<string[]> {
+  const heard: string[] = []
+  await page.exposeFunction('noteHeard', (words: string) => void heard.push(words))
+  const listen = () => {
+    const LIVE = '[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]'
+    const wordsOf = (node: Node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+    const silenced = (region: Element) => {
+      const open = [...document.querySelectorAll<HTMLElement>('dialog:modal')]
+      return open.length > 0 && !open.some((dialog) => dialog.contains(region) && dialog.dataset.state !== 'closing')
+    }
+    new MutationObserver((changes) => {
+      const said = new Set<string>()
+      for (const change of changes) {
+        const region = (change.target instanceof Element ? change.target : change.target.parentElement)?.closest(LIVE)
+        const spoken = change.type === 'characterData' ? [change.target] : [...change.addedNodes]
+        if (region?.isConnected && !silenced(region) && spoken.some(wordsOf)) {
+          const whole = (region.getAttribute('aria-atomic') ?? String(region.matches('[role="status"], [role="alert"]'))) === 'true'
+          for (const node of whole ? [region] : spoken) if (wordsOf(node)) said.add(wordsOf(node))
+        }
+        // An alert is read out as it appears.
+        for (const node of spoken)
+          if (node instanceof Element && !region) for (const alert of [node, ...node.querySelectorAll('*')]) if (alert.matches('[role="alert"]') && !silenced(alert) && wordsOf(alert)) said.add(wordsOf(alert))
+      }
+      for (const words of said) (window as unknown as { noteHeard(words: string): void }).noteHeard(words)
+    }).observe(document, { subtree: true, childList: true, characterData: true })
+  }
+  await page.addInitScript(listen)
+  await page.evaluate(listen)
+  return heard
+}
+
 /** The office's stand-in owner (scripts/seed.ts). */
 const OWNER = { email: 'priya@stitchford.com', password: 'stitchford-office-2026' }
 
 /** Opens an office screen in a fresh browser, signed in as the owner. */
 async function asOwner(browser: Browser, path: string): Promise<Page> {
-  await sql`delete from rate_limit_hits where bucket like 'staff-%'`
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
   const page = await (await browser.newContext()).newPage()
   await page.goto(path)
   await page.getByLabel('Email address').fill(OWNER.email)
@@ -234,7 +263,7 @@ export async function setPolicies(browser: Browser, amounts: Record<string, stri
 
 /** Restores the starting version of the Policies screen, if it has changed. */
 export async function restorePolicies(browser: Browser) {
-  const [row] = await sql<{ same: boolean }[]>`
+  const [row] = await db<{ same: boolean }[]>`
     select d.published = r.snapshot as same from site_documents d
     join content_revisions r on r.kind = 'document' and r.ref = d.key and r.version = 1
     where d.key = 'settings.policies'`

@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test, tick, type Browser, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { anotherAddress, linkTo } from './office'
 import sharp from 'sharp'
 
@@ -19,7 +19,6 @@ import sharp from 'sharp'
  * back what it changed, through the office (so the shop's cache follows), and the files it uploaded.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 const uploadedFiles: string[] = []
@@ -60,7 +59,6 @@ test.afterAll(async ({ browser }) => {
   const leftover = await db<{ url: string }[]>`select url from media where name like 'E2E %'`
   await db`delete from media where name like 'E2E %'`
   for (const url of [...uploadedFiles, ...leftover.map((r) => r.url)]) await removeUpload(url)
-  await db.end()
 })
 
 async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {

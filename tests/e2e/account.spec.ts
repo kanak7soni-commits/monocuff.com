@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from './base'
-import postgres from 'postgres'
+import { expect, test, tick, type Page } from './base'
+import { deliveredOrder, newCustomer, signInCustomer } from './customers'
+import { db } from './db'
 import { dayIn2026, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
@@ -13,14 +14,8 @@ import { dayIn2026, expectProfessionalCopy, forgetSignInCodeLimits, latestCode }
  * puts back what it changes before it starts.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
 // The whole run signs in from one address; each test starts clear of the hourly limits for it.
 test.beforeEach(forgetSignInCodeLimits)
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 const ANANYA = { typed: '98200 41873', e164: '+919820041873' }
 const KABIR = { typed: '98110 27364', e164: '+919811027364' }
@@ -269,6 +264,34 @@ test.describe('Orders & returns', () => {
       await expect(main(page)).toContainText('The 15-day return window closed on Wednesday 21 October')
     }
     await check(page)
+  })
+
+  test('the button that requests a return stays in view on a laptop, however many items are returned', async ({ browser }) => {
+    test.skip(test.info().project.name === 'phone', 'On a phone the button follows the summary')
+    const customer = await newCustomer()
+    const items = ['the-oxford-shirt', 'the-poplin-shirt', 'the-linen-shirt', 'the-denim-shirt'].map((slug) => ({ slug, colour: slug === 'the-denim-shirt' ? 'Indigo' : 'White', size: 'M' }))
+    const { number } = await deliveredOrder(customer, items)
+    const page = await signInCustomer(browser, customer, `/account/orders/${number}/return`)
+    const form = main(page)
+    const boxes = form.getByRole('checkbox', { name: /^The .+ Shirt/ })
+    await expect(boxes).toHaveCount(4)
+    for (const box of await boxes.all()) await tick(box)
+    const button = form.getByRole('button', { name: 'Request pickup' })
+    for (const [width, height] of [
+      [1366, 633],
+      [1536, 730],
+      [1440, 760],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      for (const [name, part] of [
+        ['the last item', boxes.last()],
+        ['the pickup dates', form.getByRole('group', { name: 'Pickup date' }).getByRole('radio').first()],
+      ] as const) {
+        await part.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await expect(button, `${width} by ${height}, at ${name}`).toBeInViewport({ ratio: 1 })
+      }
+    }
+    await page.context().close()
   })
 
   test('requests a return with a doorstep pickup and sees the return number', async ({ page }) => {

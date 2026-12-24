@@ -2,8 +2,8 @@ import { mkdtemp, rm, rmdir, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test, type Browser, type Page } from './base'
-import postgres from 'postgres'
 import sharp from 'sharp'
+import { db } from './db'
 
 /*
  * The site's content foundation in the browser, at 1440 px (desktop) and 390 px (phone): the
@@ -15,7 +15,6 @@ import sharp from 'sharp'
  * uploaded.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 /** The announcement's starting words as stored, its promise and days as facts, and as the shop shows them (STITCHFORD.md §5, §8). */
@@ -53,7 +52,6 @@ test.afterAll(async ({ browser }) => {
   const leftover = await db<{ url: string }[]>`select url from media where name like 'E2E %'`
   await db`delete from media where name like 'E2E %'`
   for (const url of [...uploadedFiles, ...leftover.map((r) => r.url)]) await removeUpload(url)
-  await db.end()
 })
 
 async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {

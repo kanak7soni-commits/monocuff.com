@@ -1,6 +1,6 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { tick } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 
 /*
  * What the specs of the office's settings share: signing in as a member of staff, saving a settings
@@ -8,10 +8,10 @@ import postgres from 'postgres'
  * and a shopper's first steps.
  */
 
-export const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
+
+export { db }
 
 export const main = (page: Page) => page.getByRole('main')
 

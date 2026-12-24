@@ -1,6 +1,5 @@
 import { expect, test } from './base'
 import { deliveredOrder, dialog, look, newCustomer, signInCustomer } from './customers'
-import { closeDb } from './helpers'
 import { db, main, openOffice, putBack, save } from './office'
 
 /*
@@ -13,8 +12,6 @@ const OXFORD = { slug: 'the-oxford-shirt', colour: 'White', size: 'L' }
 
 test.afterAll(async ({ browser }) => {
   await putBack(browser, SCREENS)
-  await db.end()
-  await closeDb()
 })
 
 test('parcels and returns go to their own address, and the registered office stays on the terms', async ({ page, browser }) => {

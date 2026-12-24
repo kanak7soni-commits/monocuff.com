@@ -15,7 +15,6 @@ test.beforeEach(async () => {
 
 test.afterAll(async ({ browser }) => {
   await putBack(browser, { 'settings.policies': '/admin/settings/policies' })
-  await db.end()
 })
 
 async function check(page: Page) {

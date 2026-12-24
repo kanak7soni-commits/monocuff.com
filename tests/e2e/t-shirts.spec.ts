@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './base'
-import postgres from 'postgres'
-import { closeDb, expectNoEmptyColumn, expectNoOverflow, expectProfessionalCopy, expectSharpPhotographs, RAILS } from './helpers'
+import { db } from './db'
+import { expectNoEmptyColumn, expectNoOverflow, expectProfessionalCopy, expectSharpPhotographs, RAILS } from './helpers'
 
 /*
  * The T-shirts section (design/STITCHFORD.md §4.6) at 1440 px (desktop) and 390 px (phone), on a
@@ -12,7 +12,6 @@ import { closeDb, expectNoEmptyColumn, expectNoOverflow, expectProfessionalCopy,
  * sideways, and the shop's own words. The test leaves the section hidden, as it was.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const T_SHIRTS = ['The Crew Neck T-Shirt', 'The Heavyweight T-Shirt', 'The Striped T-Shirt'] as const
 /** Every address of the section. */
 const ADDRESSES = ['/men/t-shirts', '/products/the-crew-neck-t-shirt', '/products/the-heavyweight-t-shirt', '/products/the-striped-t-shirt', '/fabrics/cotton-jersey']
@@ -32,8 +31,6 @@ test.afterAll(async ({ browser }) => {
     await setVisibility(page, 'Hide')
     await context.close()
   }
-  await db.end()
-  await closeDb()
 })
 
 async function signIn(page: Page) {

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, restorePolicies, setPolicies, stockOf } from './helpers'
 
 /*
@@ -13,14 +13,8 @@ import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, restorePoli
  * (₹699 to ₹1,199); the limits are tested against lower ones set in the office for the purpose.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
 // The whole run signs in from one address; each test starts clear of the hourly limits for it.
 test.beforeEach(forgetSignInCodeLimits)
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 const GUEST = { mobile: '99000 12345', email: 'meera.iyer@example.in', name: 'Meera Iyer' }
 const ANANYA = { e164: '+919820041873', typed: '98200 41873' }

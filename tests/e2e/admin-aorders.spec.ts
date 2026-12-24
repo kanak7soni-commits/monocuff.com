@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, tick, type Browser, type Locator, type Page } from './base'
-import postgres from 'postgres'
 import { readFileSync } from 'node:fs'
+import { db } from './db'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
 
 /*
@@ -15,7 +15,6 @@ import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessa
  * Each test makes its own orders in the database, so the two projects never share one.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const STAFF = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 const ANANYA = { e164: '+919820041873', typed: '98200 41873' }
@@ -32,10 +31,6 @@ test.beforeEach(async () => {
 // it, in this run's other project too: the orders, returns and refunds made here become a guest's.
 test.afterEach(async () => {
   if (made.length) await db`update orders set user_id = null where id in ${db(made.splice(0))}`
-})
-
-test.afterAll(async () => {
-  await db.end()
 })
 
 const main = (page: Page) => page.getByRole('main')

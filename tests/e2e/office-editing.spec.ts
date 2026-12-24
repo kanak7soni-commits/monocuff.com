@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { anotherAddress } from './office'
 
 /*
@@ -14,7 +14,6 @@ import { anotherAddress } from './office'
  * changed, through the office.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 /** The announcement's starting words as stored, its promise and days as facts (STITCHFORD.md §5, §8). */
@@ -24,10 +23,6 @@ test.beforeEach(async ({ page }) => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   // A test that ends with changes not saved may meet the browser's own question on its next address.
   page.on('dialog', (dialog) => void dialog.accept())
-})
-
-test.afterAll(async () => {
-  await db.end()
 })
 
 async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {

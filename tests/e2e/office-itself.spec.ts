@@ -14,8 +14,6 @@ test.beforeEach(async () => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
 })
 
-test.afterAll(() => db.end())
-
 test.describe('Sales figures', () => {
   let order: string | null = null
 

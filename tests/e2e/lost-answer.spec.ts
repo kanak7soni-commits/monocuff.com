@@ -10,10 +10,6 @@ import { db, main, openOffice, toast } from './office'
  */
 
 test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'The same forms on a phone: once is enough'))
-test.afterAll(async () => {
-  await db.end()
-})
-
 const LOST = 'The connection was lost before your changes were confirmed. Please check your connection and try again.'
 
 /** The next form sent from this page arrives, and its answer never comes back. */

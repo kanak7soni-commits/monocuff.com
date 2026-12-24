@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { expectProfessionalCopy } from './helpers'
 
 /*
@@ -10,12 +10,6 @@ import { expectProfessionalCopy } from './helpers'
  * read from the test database, so the pages are checked against the real catalogue rather than the
  * boards' sample numbers.
  */
-
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -185,7 +179,7 @@ test('Shop the look asks for a size for each piece, then puts the whole look in 
   await expect(sizes).toHaveCount(2)
 
   await panel.getByRole('button', { name: 'Add both to bag' }).click()
-  await expect(panel.getByRole('alert').filter({ hasText: 'Please choose a size.' })).toHaveCount(2)
+  for (const name of ['Denim', 'Chambray']) await expect(panel.getByRole('alert').getByText(`Please choose a size for the ${name} Shirt.`)).toBeVisible()
   await expect(sizes.nth(0).getByRole('button').first()).toBeFocused()
   await axe(page)
 

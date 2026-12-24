@@ -9,10 +9,6 @@ import { db, main, openOffice, toast } from './office'
  * page they have gone on to (src/ui/admin/useLateRefusal).
  */
 
-test.afterAll(async () => {
-  await db.end()
-})
-
 const heading = (page: Page, name: string | RegExp) => main(page).getByRole('heading', { level: 1, name })
 
 /** The next form sent from this page arrives; its answer is held back until the function returned is called. */

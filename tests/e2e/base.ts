@@ -1,5 +1,5 @@
 import { expect, test as playwright, type Locator, type Page } from '@playwright/test'
-import postgres from 'postgres'
+import { db } from './db'
 
 /*
  * What every spec imports in place of @playwright/test: the same tools, and visits that wait for the
@@ -30,8 +30,6 @@ export async function tick(box: Locator, on = true) {
     await box.setChecked(on, { force: true, timeout: 3_000 })
   }).toPass({ timeout: 15_000 })
 }
-
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 
 export const test = playwright.extend<{ ordersForgotten: void }, { visitsWait: void }>({
   /**

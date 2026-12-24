@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { createHash, randomBytes } from 'node:crypto'
 import { expect, test, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 
 /*
  * Accessibility and performance on the production build, at 1440 px (desktop project) and 390 px
@@ -11,12 +11,6 @@ import postgres from 'postgres'
  * shift from the web fonts, the largest photograph above the fold fetched at once, photographs
  * fetched at the width they are shown, and prefetches that finish rather than staying open.
  */
-
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 1440) >= 1080
@@ -239,7 +233,7 @@ test.describe('every state passes axe', () => {
     const panel = page.getByRole('dialog', { name: 'Shop the look' })
     await expect(panel.getByRole('group', { name: /^Size/ }).first()).toBeVisible()
     await panel.getByRole('button', { name: /^Add/ }).last().click()
-    await expect(panel.getByText('Please choose a size.').first()).toBeVisible()
+    await expect(panel.getByText(/^Please choose a size for the /).first()).toBeVisible()
     await axe(page)
     await expectUniqueIds(page)
   })

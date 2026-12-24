@@ -9,10 +9,6 @@ import { db, main, openOffice, toast } from './office'
  * on hold or cancelled meanwhile is named with the AWB typed for it, until it is released.
  */
 
-test.afterAll(async () => {
-  await db.end()
-})
-
 const REFUSED = 'This order was not marked as dispatched.'
 let last = Number(String(Date.now()).slice(-8))
 const newAwb = () => `7${String(++last).padStart(9, '0')}`

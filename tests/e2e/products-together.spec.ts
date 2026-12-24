@@ -1,6 +1,6 @@
 import { expect, test, tick, type Browser, type Page } from './base'
 import { db, main, openOffice, toast } from './office'
-import { closeDb, expectNoOverflow, expectProfessionalCopy } from './helpers'
+import { expectNoOverflow, expectProfessionalCopy } from './helpers'
 
 /*
  * One change to several products ticked in Catalogue, Products, at 1440 px (desktop) and 390 px
@@ -13,11 +13,6 @@ test.setTimeout(120_000)
 
 test.beforeEach(async () => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
-})
-
-test.afterAll(async () => {
-  await db.end()
-  await closeDb()
 })
 
 const visitor = (browser: Browser, page: Page) => browser.newPage({ viewport: page.viewportSize() ?? undefined })

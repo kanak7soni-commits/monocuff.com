@@ -1,6 +1,6 @@
 import { expect, test, tick, type Page } from './base'
-import postgres from 'postgres'
-import { closeDb, forgetSignInCodeLimits, latestCode } from './helpers'
+import { db } from './db'
+import { forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
  * The router keeps the pages visited last, hidden, and shows them again as they were left. These
@@ -9,7 +9,6 @@ import { closeDb, forgetSignInCodeLimits, latestCode } from './helpers'
  * is left after they sign out.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PEOPLE = {
   desktop: { mobile: '+919900490001', typed: '99004 90001', order: 'SF-9811' },
   phone: { mobile: '+919900490002', typed: '99004 90002', order: 'SF-9812' },
@@ -20,11 +19,6 @@ test.beforeEach(async () => {
   await forgetSignInCodeLimits()
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
 })
-test.afterAll(async () => {
-  await db.end()
-  await closeDb()
-})
-
 const main = (page: Page) => page.getByRole('main')
 /** Words a person can see: the pages kept behind this one may say the same (the order page tells of the pickup too). */
 const seen = (page: Page, words: string) => main(page).getByText(words).filter({ visible: true })

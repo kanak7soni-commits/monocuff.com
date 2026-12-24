@@ -12,10 +12,6 @@ test.beforeEach(async () => {
   test.skip(test.info().project.name !== 'desktop', 'The same form on a phone: once is enough')
   await inStock('the-oxford-shirt', 'White', 'M', 10)
 })
-test.afterAll(async () => {
-  await db.end()
-})
-
 const LOST = 'The connection was lost before your changes were confirmed. Please check your connection and try again.'
 
 /** The next form sent from this page arrives, and its answer never comes back. */

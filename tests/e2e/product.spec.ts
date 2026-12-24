@@ -200,7 +200,7 @@ test.describe('commerce components', () => {
 
     await field.fill('ananya.rao@gmail.com')
     await section.getByRole('button', { name: 'Notify me' }).click()
-    await expect(section.getByRole('status').filter({ hasText: 'Thank you. We will email you when size L is back in stock.' })).toBeVisible()
+    await expect(section.locator('p').filter({ hasText: 'Thank you. We will email you when size L is back in stock.' })).toBeFocused()
     await expect(field).toHaveCount(0)
     // The email names the shirt, its colour (the shirt comes in four) and the size, in a sentence,
     // and ends with how to reach customer care.
@@ -278,6 +278,32 @@ test.describe('commerce components', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('button', { name: /^Enlarge the technical drawing/ }).first()).toBeFocused()
+  })
+
+  test('a photograph enlarged with two fingers is moved about with one; back at its size, a swipe brings the next', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Fingers need the phone')
+    await open(page)
+    await page.getByRole('button', { name: /^Enlarge image 1 of 4/ }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Images of the Oxford Shirt' })
+    await expect(dialog.getByText('Image 1 of 4', { exact: true })).toBeVisible()
+    const fingers = await page.context().newCDPSession(page)
+    const toTheLeft = async () => {
+      await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 400 }] })
+      for (const x of [270, 240, 210, 180]) await fingers.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 400 }] })
+      await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    const view = () => page.evaluate(() => ({ scale: visualViewport!.scale, left: visualViewport!.offsetLeft }))
+
+    await fingers.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2.5 })
+    await expect.poll(async () => (await view()).scale).toBeCloseTo(2.5)
+    await toTheLeft()
+    await expect.poll(async () => (await view()).left).toBeGreaterThan(20)
+    await expect(dialog.getByText('Image 1 of 4', { exact: true })).toBeVisible()
+
+    await fingers.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 })
+    await expect.poll(async () => (await view()).scale).toBe(1)
+    await toTheLeft()
+    await expect(dialog.getByText('Image 2 of 4', { exact: true })).toBeVisible()
   })
 
   test('on a phone, the thumbnails move the photograph and the position is read out', async ({ page }, testInfo) => {

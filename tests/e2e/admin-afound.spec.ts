@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { createHash, randomBytes, scryptSync } from 'node:crypto'
 import { expect, test, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 
 /*
  * The office's foundation in the browser, at 1440 px (desktop project) and 390 px (phone project):
@@ -10,7 +10,6 @@ import postgres from 'postgres'
  * components (the confirmation dialog by keyboard, sortable headings) on /styleguide/admin.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const STAFF = {
   owner: { email: 'priya@stitchford.com', name: 'Priya Nair', role: 'Owner' },
@@ -33,10 +32,6 @@ const sectionsOf = (role: keyof typeof LEFT_OUT, group?: keyof typeof GROUPS) =>
 test.beforeEach(async () => {
   // Every test browser shares this machine's address: start each test with clean sign-in counts.
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
-})
-
-test.afterAll(async () => {
-  await db.end()
 })
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768

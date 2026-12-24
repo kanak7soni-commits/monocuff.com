@@ -1,5 +1,5 @@
 import { expect, test, tick, type Browser, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { linkTo } from './office'
 
 /*
@@ -18,7 +18,6 @@ import { linkTo } from './office'
  * and the other specs see the starting content.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 const HOME = '/admin/site/home'
@@ -41,7 +40,6 @@ test.afterAll(async ({ browser }) => {
   if (category) await removeCategory(browser, category.id)
   const left = await db<{ id: number; status: string }[]>`select id, status from journal_stories where slug like ${`${STORY_PREFIX}%`}`
   for (const story of left) await removeStory(browser, story.id, story.status === 'published')
-  await db.end()
 })
 
 async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {

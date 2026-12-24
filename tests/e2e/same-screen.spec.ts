@@ -20,10 +20,6 @@ test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept())
 })
 
-test.afterAll(async () => {
-  await db.end()
-})
-
 /** Gives what the screen shows another web address, through its dialog. */
 async function changeAddress(page: Page, slug: string) {
   await main(page).getByRole('button', { name: 'Change address' }).click()

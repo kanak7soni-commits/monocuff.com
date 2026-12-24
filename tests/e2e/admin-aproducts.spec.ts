@@ -2,8 +2,8 @@ import { readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, tick, type Page } from './base'
-import postgres from 'postgres'
 import sharp from 'sharp'
+import { db } from './db'
 
 /*
  * Products, photographs and stock in the office (ADMIN.md, screens 5 and 6), in the browser at
@@ -14,17 +14,12 @@ import sharp from 'sharp'
  * other specs find the catalogue as seeded.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 
 test.beforeEach(async () => {
   // Every test browser shares this machine's address: start each test with clean sign-in and Notify me counts.
   await db`delete from rate_limit_hits where bucket like 'staff-%' or bucket like 'notify:%'`
-})
-
-test.afterAll(async () => {
-  await db.end()
 })
 
 async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { expectProfessionalCopy, interactive } from './helpers'
 
 /*
@@ -9,12 +9,6 @@ import { expectProfessionalCopy, interactive } from './helpers'
  * footer newsletter and the 404 page. The shop sells men's clothing only, so the header carries no
  * Women / Men switch. Runs in both projects (desktop 1440 px and phone 390 px); steps that only exist at one size check the project first.
  */
-
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
 
@@ -189,14 +183,13 @@ test.describe('search', () => {
     await expect(page.getByRole('group', { name: 'Colour: Sky' })).toBeVisible()
   })
 
-  test('says so when nothing matches, and opens with the / key', async ({ page }) => {
+  test('says so when nothing matches', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' })
+    const open = page.getByRole('banner').getByRole('button', { name: /^Search/ }).first()
+    await interactive(open)
+    await open.click()
     const dialog = page.getByRole('dialog', { name: 'Search' })
-    // Retried until the page has hydrated and the shortcut is listening.
-    await expect(async () => {
-      await page.keyboard.press('/')
-      await expect(dialog).toBeVisible({ timeout: 1000 })
-    }).toPass()
+    await expect(dialog).toBeVisible()
     await dialog.getByRole('searchbox', { name: 'Search' }).fill('parka')
     const noResults = dialog.getByRole('heading', { name: 'No results for “parka”' })
     await expect(noResults).toBeVisible()
@@ -244,6 +237,30 @@ test.describe('phone menu', () => {
     await menu.getByRole('link', { name: 'Stitchford, home' }).click()
     await expect(menu).toBeHidden()
     await expect(page).toHaveURL(/\/$/)
+  })
+
+  test('left open as a tablet is turned, it goes away and the page answers', async ({ page }) => {
+    test.skip(isPhone(page), 'A tablet is checked from the desktop project')
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await page.goto('/men/oxford-shirts')
+    const menuButton = page.getByRole('button', { name: 'Menu' })
+    await interactive(menuButton)
+    await menuButton.click()
+    const menu = page.getByRole('dialog', { name: 'Menu' })
+    await expect(menu).toBeVisible()
+
+    // The wide header has no Menu: a dialog nobody can see must not hold the page behind it.
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await page.mouse.move(590, 500)
+    await page.mouse.wheel(0, 600)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300)
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await expect(menuButton).toBeVisible()
+    await expect(menu).toBeHidden()
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Track an order' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Track an order' })).toBeVisible()
   })
 })
 

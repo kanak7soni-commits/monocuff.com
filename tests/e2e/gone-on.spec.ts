@@ -1,17 +1,13 @@
 import type { Route } from '@playwright/test'
 import { expect, test, type Page } from './base'
 import { addToBag, db, main, openCheckout, openOffice, toast } from './office'
-import { interactive } from './helpers'
+import { interactive, listenTo } from './helpers'
 
 /*
  * A slow connection, and a customer or a colleague who goes on to the next thing before the last has been answered
  * (src/ui/still-there.ts): the answer leaves the keyboard where they are typing, closes nothing they have opened, and
  * says what became of the last step in another way.
  */
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 /** The next request like this one waits: `asked` once it has been made, and `answer()` lets it through. */
 async function holdNext(page: Page, like: (route: Route) => boolean = (route) => route.request().method() === 'POST') {
@@ -107,6 +103,7 @@ test.describe('in the shop', () => {
     const code = page.getByRole('textbox', { name: 'Discount code' }).filter({ visible: true })
     await expect(code).toBeFocused()
     await code.fill('welcome10')
+    const heard = await listenTo(page)
     const held = await holdNext(page)
     await page.keyboard.press('Enter')
     await held.asked
@@ -115,7 +112,7 @@ test.describe('in the shop', () => {
     held.answer()
     await expect(page.getByText('WELCOME10 applied').filter({ visible: true }).first()).toBeVisible()
     await stillTypingIn(page, name, 'Meera', ' Iyer')
-    await expect(page.locator('p.visually-hidden[aria-live="polite"]', { hasText: 'WELCOME10 applied' })).toBeAttached()
+    await expect.poll(() => heard.join('. ')).toContain('WELCOME10 applied')
 
     // A code that is not one: said beside its field, which does not take the keyboard.
     await page.getByRole('button', { name: 'Remove code WELCOME10' }).filter({ visible: true }).click()
@@ -128,6 +125,45 @@ test.describe('in the shop', () => {
     next.answer()
     await expect(page.getByText('This code is not recognised. Please check it and try again.').filter({ visible: true })).toBeVisible()
     await stillTypingIn(page, name, 'Meera', ' Iyer')
+    await page.unrouteAll()
+  })
+
+  test('a PIN code is typed while an item is being added, and a message says so in place of the open bag', async ({ page }) => {
+    await page.goto('/products/the-linen-shirt')
+    const size = page.getByRole('group', { name: /^Size(: \S+)?$/ }).getByRole('button', { name: 'M', exact: true })
+    await interactive(size)
+    await size.click()
+    await expect(page.getByRole('group', { name: 'Size: M' })).toBeVisible()
+    const held = await holdNext(page)
+    await main(page).getByRole('button', { name: 'Add to bag', exact: true }).first().click()
+    await held.asked
+    const code = page.getByRole('region', { name: 'Delivery and returns' }).getByLabel('PIN code')
+    await code.fill('4000')
+    held.answer()
+    await expect(toast(page, 'Added to your bag')).toBeVisible()
+    await expect(toast(page, /^The Linen Shirt, \w+, size M \(40\)$/)).toBeVisible()
+    await stillTypingIn(page, code, '4000', '50')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('region', { name: 'Notifications' }).getByRole('link', { name: /^View bag/ }).click()
+    await expect(page).toHaveURL(/\/bag$/)
+    await expect(main(page).getByText(/^Quantity of the Linen Shirt in \w+: 1$/)).toBeAttached()
+    await page.unrouteAll()
+  })
+
+  test('an item leaves the open bag while the customer goes on to the next, and that is read out', async ({ page }) => {
+    await addToBag(page, 'the-linen-shirt', 'M')
+    await addToBag(page, 'the-oxford-shirt', 'M')
+    const bag = page.getByRole('dialog')
+    const heard = await listenTo(page)
+    const held = await holdNext(page)
+    await bag.getByRole('button', { name: /^Remove the Oxford Shirt/ }).click()
+    await held.asked
+    const next = bag.getByRole('button', { name: /^Increase quantity of the Linen Shirt/ })
+    await next.focus()
+    held.answer()
+    await expect(bag.getByRole('button', { name: /^Remove the Oxford Shirt/ })).toHaveCount(0)
+    await expect(next).toBeFocused()
+    await expect.poll(() => heard.join('. ')).toMatch(/The Oxford Shirt in \w+ has been removed from your bag/)
     await page.unrouteAll()
   })
 
@@ -154,6 +190,7 @@ test.describe('in the shop', () => {
     await page.goto('/bag')
     const remove = main(page).getByRole('button', { name: /^Remove the Oxford Shirt/ })
     await interactive(remove)
+    const heard = await listenTo(page)
     const held = await holdNext(page)
     await remove.click()
     await held.asked
@@ -163,7 +200,7 @@ test.describe('in the shop', () => {
     held.answer()
     await expect(main(page).getByText(/^The Oxford Shirt in \w+ has been removed from your bag\./)).toBeVisible()
     await stillTypingIn(page, code, 'WELCOME', '10')
-    await expect(page.locator('p.visually-hidden[aria-live="polite"]', { hasText: 'has been removed from your bag' })).toBeAttached()
+    await expect.poll(() => heard.join('. ')).toContain('has been removed from your bag')
     await page.unrouteAll()
   })
 

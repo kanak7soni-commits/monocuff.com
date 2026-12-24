@@ -9,10 +9,6 @@ import { addToBag, db, fillCheckout, main, openCheckout, openOffice, toast } fro
  * works. The browser's own error page is never put in its place.
  */
 
-test.afterAll(async () => {
-  await db.end()
-})
-
 const PASSWORD = 'stitchford-office-2026'
 const PASSWORD_LOST = 'The connection was lost before your new password was confirmed. Please check your connection and try again.'
 

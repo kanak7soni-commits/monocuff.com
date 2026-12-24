@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, tick, type Browser, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { addDays, formatDate, istDay } from '@/lib/dates'
-import { closeDb, expectNoOverflow, expectProfessionalCopy, restorePolicies, setPolicies } from './helpers'
+import { expectNoOverflow, expectProfessionalCopy, restorePolicies, setPolicies } from './helpers'
 
 /*
  * Discounts (STITCHFORD.md §6) at 1440 px (desktop project) and 390 px (phone project): the offer
@@ -13,16 +13,10 @@ import { closeDb, expectNoOverflow, expectProfessionalCopy, restorePolicies, set
  * off beside sale prices. Every discount added here is removed again through the office.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 
 test.beforeEach(async () => {
   await db`delete from rate_limit_hits where bucket like 'discount:%' or bucket like 'staff-%'`
-})
-
-test.afterAll(async () => {
-  await db.end()
-  await closeDb()
 })
 
 const main = (page: Page) => page.getByRole('main')

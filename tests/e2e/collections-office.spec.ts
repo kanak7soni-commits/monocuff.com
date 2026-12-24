@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, tick, type Browser, type Page } from './base'
 import { db, main, openOffice, putBack, save, toast } from './office'
-import { closeDb, expectNoOverflow, expectProfessionalCopy, interactive, restorePolicies, setPolicies } from './helpers'
+import { expectNoOverflow, expectProfessionalCopy, interactive, restorePolicies, setPolicies } from './helpers'
 
 /*
  * What the owner decides about the range, at 1440 px (desktop) and 390 px (phone): a collection picked
@@ -28,8 +28,6 @@ test.afterAll(async ({ browser }) => {
   await publishDraft(page)
   await page.close()
   await restorePolicies(browser)
-  await db.end()
-  await closeDb()
 })
 
 /** Removes a hand-picked collection a test left behind, shows New in again and hides All products. */

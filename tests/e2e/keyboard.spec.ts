@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from './base'
 import { deliveredOrder, newCustomer } from './customers'
-import { closeDb, forgetSignInCodeLimits, interactive, latestCode } from './helpers'
+import { forgetSignInCodeLimits, interactive, latestCode, listenTo } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, toast } from './office'
 
 /*
@@ -9,17 +9,10 @@ import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash
  * the page that was opened, the results of a search, a refusal that comes after its dialog was closed.
  */
 
-test.afterAll(async () => {
-  await db.end()
-  await closeDb()
-})
-
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name })
 /** The focus is on something of the page's own part, so the next Tab goes on from there. */
 const hasPlace = (page: Page) => expect.poll(() => page.evaluate(() => document.activeElement?.closest('main') !== null)).toBe(true)
-/** What is spoken for a screen reader, beside the page. */
-const spoken = (page: Page) => page.locator('body > p[aria-live="polite"]')
 
 /**
  * A press that waits until the page answers to it. The control is reached with Tab, as somebody reaches it: Enter alone,
@@ -73,11 +66,12 @@ test.describe('The shop', () => {
   })
 
   test('a link of the header names the page it has opened, and a search what it has found', async ({ page }) => {
+    const heard = await listenTo(page)
     if (!isPhone(page)) {
       await page.goto('/')
       const link = page.getByRole('banner').getByRole('link', { name: 'Sale', exact: true })
       await press(link)
-      await expect(spoken(page)).toHaveText('Sale')
+      await expect.poll(() => heard).toContain('Sale')
       await expect(link).toBeFocused()
     }
     await page.goto('/search?q=linen')
@@ -86,8 +80,80 @@ test.describe('The shop', () => {
     const search = page.getByRole('dialog')
     await search.getByRole('searchbox').fill('denim')
     await page.keyboard.press('Enter')
-    await expect(spoken(page)).toHaveText('Results for “denim”')
+    await expect.poll(() => heard).toContain('Results for “denim”')
     await expect(search).toBeHidden()
+  })
+
+  test('an item opened from the bag is named once the bag has gone, and the checkout by its title once', async ({ page }) => {
+    await addToBag(page, 'the-linen-shirt', 'M')
+    await page.goto('/men/oxford-shirts')
+    const heard = await listenTo(page)
+    await press(page.getByRole('banner').getByRole('link', { name: /^Bag/ }).filter({ visible: true }).first())
+    if (isPhone(page)) {
+      // On a phone the header's Bag is the bag's own page.
+      await expect(heading(page, 'Bag')).toBeVisible()
+      await press(main(page).getByRole('link', { name: 'The Linen Shirt' }).filter({ visible: true }).first())
+    } else {
+      const bag = page.getByRole('dialog')
+      await press(bag.getByRole('link', { name: 'The Linen Shirt' }).first())
+      await expect(bag).toBeHidden()
+      await expect.poll(() => heard.join('. ')).toContain('The Linen Shirt in')
+    }
+    await expect(heading(page, /^The Linen Shirt/)).toBeVisible()
+
+    // The checkout is drawn twice, first as a sketch of itself. Its title is read out once.
+    await page.goto('/bag')
+    await page.evaluate(() => {
+      const titles: string[] = []
+      document.addEventListener('focusin', ({ target }) => target instanceof HTMLHeadingElement && titles.push(target.innerText))
+      Object.assign(window, { titles })
+    })
+    await press(main(page).getByRole('link', { name: 'Go to checkout' }).filter({ visible: true }).first())
+    await expect(heading(page, 'Checkout')).toBeFocused()
+    await expect(main(page).getByLabel('Full name')).toBeVisible()
+    await page.waitForTimeout(600)
+    expect(await page.evaluate(() => (window as unknown as { titles: string[] }).titles)).toEqual(['Checkout'])
+  })
+
+  test('Tab goes on from the words that were pressed, and “Skip to content” goes past the header', async ({ page }) => {
+    for (const address of ['/journal/how-a-shirt-should-fit', '/about']) {
+      await page.goto(address)
+      await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible()
+      const words = main(page).locator('p').filter({ visible: true, hasText: /.{100,}/ }).nth(1)
+      await words.click({ position: { x: 4, y: 8 } })
+      await page.keyboard.press('Tab')
+      expect(await words.evaluate((p) => Boolean(p.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true)
+    }
+
+    await page.reload()
+    const skip = page.getByRole('link', { name: 'Skip to content' })
+    await interactive(skip)
+    await page.keyboard.press('Tab')
+    await expect(skip).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(main(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('main')) && document.activeElement?.tagName !== 'MAIN')).toBe(true)
+  })
+
+  test('Back returns to the link that was followed, also where something was done on the page before', async ({ page }) => {
+    for (const slug of ['the-linen-shirt', 'the-oxford-shirt', 'the-denim-shirt']) {
+      await page.goto(`/products/${slug}`)
+      const heart = main(page).getByRole('button', { name: /wishlist/i }).filter({ visible: true }).first()
+      await interactive(heart)
+      await heart.click()
+      await expect(toast(page, 'Added to your wishlist')).toBeVisible()
+    }
+    await page.goto('/wishlist')
+    const remove = main(page).getByRole('button', { name: /^Remove the Oxford Shirt/ }).filter({ visible: true })
+    await interactive(remove)
+    await remove.click()
+    await expect(main(page).locator('p').filter({ hasText: 'has been removed from your wishlist.' })).toBeFocused()
+    const card = main(page).getByRole('link', { name: 'The Linen Shirt' }).filter({ visible: true }).first()
+    await press(card)
+    await expect(heading(page, /^The Linen Shirt/)).toBeFocused()
+    await page.goBack()
+    await expect(card).toBeFocused()
   })
 
   test('the search shows products first, and Tab reaches them first', async ({ page }) => {
@@ -149,11 +215,35 @@ test.describe('The shop', () => {
     await page.goto('/bag')
     const remove = (size: string) => main(page).getByRole('button', { name: new RegExp(`^Remove the Oxford Shirt in \\w+ in size ${size} \\(\\d+\\)$`) })
     await expect(remove('M')).toHaveCount(1)
+    const heard = await listenTo(page)
     await press(remove('L'))
     // The focus is on what was done, with Undo the next thing.
     await expect(main(page).getByText(/^The Oxford Shirt in \w+ in size L \(\d+\) (has been|was) removed from your bag/)).toBeVisible()
     await page.keyboard.press('Tab')
     await expect(main(page).getByRole('button', { name: /^Undo/ })).toBeFocused()
+    // The other size is the only one now, and is called by its colour alone. Its quantity is the same, and is not read out.
+    await expect(main(page).getByRole('button', { name: /^Remove the Oxford Shirt in \w+$/ })).toHaveCount(1)
+    expect(heard.filter((words) => words.startsWith('Quantity of'))).toEqual([])
+  })
+
+  test('Tab passes by what a message offers, and goes on from the heading of the page', async ({ page }) => {
+    await page.goto('/men/oxford-shirts')
+    await press(main(page).getByRole('button', { name: /^Add the Everyday Oxford 05 .*to your wishlist$/ }))
+    const undo = page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: /^Undo/ })
+    await expect(undo).toBeVisible()
+    // Not by Tab, which would go to Undo; and not at once, as an Enter meant for the button before would be (src/ui/steady-press.ts).
+    await main(page).getByRole('link', { name: /^The Everyday Oxford 05/ }).focus()
+    await page.waitForTimeout(600)
+    await page.keyboard.press('Enter')
+    const title = heading(page, /^The Everyday Oxford 05/)
+    await expect(title).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(undo).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(title).toBeFocused()
+    await page.keyboard.press('Tab')
+    await hasPlace(page)
+    await expect(title).not.toBeFocused()
   })
 
   test('a filter says how many items are left, and its panel closes behind the customer', async ({ page }) => {
@@ -295,9 +385,10 @@ test.describe('The office', () => {
 
   test('the next page of a list begins at the list', async ({ page }) => {
     await openOffice(page, '/admin/stock')
+    const heard = await listenTo(page)
     const pages = main(page).getByRole('navigation', { name: 'Pages' })
     await press(pages.getByRole('link', { name: 'Next' }))
-    await expect(spoken(page)).toHaveText(/^Page 2 of \d+$/)
+    await expect.poll(() => heard.join('. ')).toMatch(/Page 2 of \d+/)
     await expect(main(page).locator('[data-list]')).toBeFocused()
   })
 
@@ -380,6 +471,7 @@ test.describe('A press too many', () => {
     await db`update orders set status = 'shipped' where id = ${id}`
     await db`update shipments set events = events - 1 where order_id = ${id}`
     await openOffice(page, `/admin/orders/${number}`)
+    const heard = await listenTo(page)
     const dialog = page.getByRole('dialog', { name: 'Record a failed delivery attempt' })
     await press(position(page, 'Record failed delivery'))
     await dialog.getByLabel(/^New delivery date/).focus()
@@ -394,6 +486,8 @@ test.describe('A press too many', () => {
     await page.waitForTimeout(600)
     await pressOn(page, 6, 200)
     await expect(dialog).toBeHidden()
+    // Read out once the dialog has gone, which silences the page behind it until then.
+    await expect.poll(() => heard.join('. ')).toMatch(/Delivery attempt recorded for order SF-\d+/)
     await page.waitForLoadState('networkidle')
     const events = async () => (await db<{ events: { label: string }[] }[]>`select events from shipments where order_id = ${id}`)[0]!.events.map(({ label }) => label)
     expect(await events()).toHaveLength(2)

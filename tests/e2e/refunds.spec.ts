@@ -11,10 +11,6 @@ import { db, main, openOffice, toast } from './office'
 const POPLIN = { slug: 'the-poplin-shirt', colour: 'White', size: 'M' }
 const OXFORD = { slug: 'the-oxford-shirt', colour: 'White', size: 'M' }
 
-test.afterAll(async () => {
-  await db.end()
-})
-
 const state = (page: Page) => main(page).locator('header').first()
 const BEING_PAID = 'The payment provider is being asked to pay this refund. Please reload the page in a few minutes.'
 const NOT_MADE = 'The payment provider has not made this refund'

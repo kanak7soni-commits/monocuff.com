@@ -35,8 +35,6 @@ test.afterEach(async ({ browser }) => {
   await putBack(browser, SCREENS)
 })
 
-test.afterAll(() => db.end())
-
 let shoppers: BrowserContext[] = []
 
 /** A shopper's own browser, beside the office's; closed after the test. */

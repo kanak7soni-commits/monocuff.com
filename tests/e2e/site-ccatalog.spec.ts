@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, tick, type Browser, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { OXFORD_SHIRTS } from './fixtures'
 import { interactive } from './helpers'
 
@@ -18,9 +18,24 @@ import { interactive } from './helpers'
  * The shop sells men's clothing only: every category is the men's, at /men/<address>.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
+
+/** A dark look that passes the contrast check. */
+const DARK_LOOK = {
+  Oxford: '#14181a',
+  'Oxford deep': '#101314',
+  Poplin: '#1c2123',
+  Sky: '#26323c',
+  Ink: '#f2f4f3',
+  Graphite: '#b8c0bc',
+  Rule: '#3a4340',
+  Pencil: '#8a948f',
+  'Madras green': '#86c8a6',
+  'Bengal red': '#ff8a80',
+  'Marker paper': '#1c2123',
+  Buttons: '#f2f4f3',
+}
 
 /** The documents this spec changes and restores, by their screens. */
 const SCREENS = { 'size-charts': '/admin/size-guide', 'settings.appearance': '/admin/settings/appearance' } as const
@@ -80,7 +95,6 @@ test.afterAll(async ({ browser }) => {
     await context.close()
   }
   await db`delete from newsletter_subscribers where email like '%@e2e.example.in'`
-  await db.end()
 })
 
 /** Whether a document is no longer its starting version's value. */
@@ -478,6 +492,13 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   expect(await shop.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ink-muted').trim())).not.toBe('#9aa0b0')
   await page.getByRole('button', { name: 'Restore default graphite' }).click()
   await expect(page.getByText(/colour pairs are easy to read/)).toBeVisible()
+
+  // A dark look: every pair can be read, but not on the light backgrounds of journal stories, which are then left out.
+  const stories = page.getByText('Journal stories with a slate, sage or rust background are shown on the page background')
+  await expect(stories).toBeHidden()
+  for (const [name, code] of Object.entries(DARK_LOOK)) await page.getByLabel(name, { exact: true }).fill(code)
+  await expect(page.getByText(/colour pairs are easy to read/)).toBeVisible()
+  await expect(stories).toBeVisible()
 
   // Back to the starting appearance: nothing is set on the shop's page any more.
   await page.reload()

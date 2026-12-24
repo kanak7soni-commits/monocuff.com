@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './base'
-import postgres from 'postgres'
 import { OXFORD_SHIRTS } from './fixtures'
 import { expectProfessionalCopy } from './helpers'
 
@@ -16,7 +15,6 @@ import { expectProfessionalCopy } from './helpers'
  * case a server is reused.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const BASE = `http://localhost:${process.env.E2E_PORT ?? 3200}`
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
@@ -46,10 +44,6 @@ async function waitForCatalogue() {
 test.beforeAll(async ({}, testInfo) => {
   testInfo.setTimeout(200_000)
   await waitForCatalogue()
-})
-
-test.afterAll(async () => {
-  await db.end()
 })
 
 /** The product names in a grid, in order, from each card's link ("/products/the-striped-oxford" → "The Striped Oxford"). */

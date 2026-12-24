@@ -31,7 +31,6 @@ test.afterAll(async ({ browser }) => {
     await rm(file, { force: true })
     if (!(await readdir(dirname(file)).catch(() => ['?'])).length) await rmdir(dirname(file)).catch(() => {})
   }
-  await db.end()
 })
 
 /** Restores and publishes the starting version of a document with drafts, where it has changed. */

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Page } from './base'
-import postgres from 'postgres'
-import { closeDb, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
+import { db } from './db'
+import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
  * Customer reviews (STITCHFORD.md §7) at 1440 px (desktop project) and 390 px (phone project): a
@@ -11,7 +11,6 @@ import { closeDb, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } f
  * Each project has a customer and a shirt of its own, as the two share a database.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 
 const JOURNEYS = {
@@ -26,11 +25,6 @@ test.use({ actionTimeout: 20_000 })
 test.beforeEach(async () => {
   await forgetSignInCodeLimits()
   await db`delete from rate_limit_hits where bucket like 'review:%' or bucket like 'staff-%'`
-})
-
-test.afterAll(async () => {
-  await db.end()
-  await closeDb()
 })
 
 const main = (page: Page) => page.getByRole('main')

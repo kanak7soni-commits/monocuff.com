@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { fillCheckout, linkTo, openCheckout, placeInCash } from './office'
 
 /*
@@ -13,7 +13,6 @@ import { fillCheckout, linkTo, openCheckout, placeInCash } from './office'
  * half way.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 
@@ -31,7 +30,6 @@ test.beforeEach(async () => {
 
 test.afterAll(async ({ browser }) => {
   for (const [key, path] of Object.entries(SCREENS)) if (await changed(key)) await putBack(browser, path)
-  await db.end()
 })
 
 /** Whether a document is no longer its starting version's words. */

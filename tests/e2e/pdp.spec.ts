@@ -314,6 +314,24 @@ test.describe('product page', () => {
     await expect(page.getByRole('region', { name: 'Delivery and returns' }).getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
   })
 
+  test('the technical drawing lies on light paper in a dark look too, and in a dark high contrast theme', async ({ page }) => {
+    await page.goto('/products/the-oxford-shirt')
+    const drawing = page.getByRole('main').locator('figure img[src$="/flat.svg"]').filter({ visible: true }).first()
+    await drawing.scrollIntoViewIfNeeded()
+    const paper = () => drawing.evaluate((img) => getComputedStyle(img.parentElement!).backgroundColor)
+    const light = await paper()
+    expect(light).not.toBe('rgba(0, 0, 0, 0)')
+    // A dark look chosen in the office: the page's paper is dark, and the drawing keeps the one it was drawn for.
+    await page.evaluate((colour) => {
+      document.documentElement.style.setProperty('--c-marker-paper', '#1c2123')
+      document.documentElement.style.setProperty('--drawing-paper', colour)
+    }, light)
+    expect(await paper()).toBe(light)
+    await page.evaluate(() => document.documentElement.removeAttribute('style'))
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' })
+    expect(await paper()).toBe(light)
+  })
+
   test('on a tablet, the gallery sits beside the buy box with the breadcrumb above', async ({ page }) => {
     test.skip(isPhone(page), 'The tablet layout is checked from the desktop project')
     await page.setViewportSize({ width: 768, height: 1024 })
@@ -329,6 +347,17 @@ test.describe('product page', () => {
     // One photograph at a time, with thumbnails; the drawing is named as a drawing.
     await expect(page.getByRole('group', { name: 'Images' }).getByRole('button', { name: 'Technical drawing' })).toBeVisible()
     await axe(page)
+
+    // With a keyboard: the photograph that Tab reaches is the one on view, as is its number.
+    const frames = page.getByRole('region', { name: 'Images of the Oxford Shirt' }).getByRole('button', { name: /^Enlarge/ })
+    await expect(frames).toHaveCount(5)
+    await frames.first().focus()
+    for (let i = 1; i < 5; i++) {
+      await page.keyboard.press('Tab')
+      await expect(frames.nth(i)).toBeFocused()
+      await expect(frames.nth(i)).toBeInViewport({ ratio: 0.6 })
+      await expect(page.getByRole('group', { name: 'Images' }).getByRole('button').nth(i)).toHaveAttribute('aria-current', 'true')
+    }
   })
 
   test('a piece with one photograph shows it across the whole gallery, with no empty column beside it', async ({ page }) => {
@@ -417,6 +446,19 @@ test.describe('product page', () => {
     await expect(sizes(page).getByRole('button', { name: 'S', exact: true })).toBeFocused()
     // With the sizes in view the buy box's own button is too, and the bar steps aside.
     await expect(adds).toHaveCount(1)
+  })
+
+  test('the bar at the foot goes away at the end of the page with the focus in it, and nobody is taken back to the title', async ({ page }) => {
+    test.skip(!isPhone(page), 'The sticky bar is the phone layout')
+    await openOxford(page)
+    const adds = page.getByRole('button', { name: 'Add to bag', exact: true })
+    await expect(adds).toHaveCount(2)
+    await adds.last().focus()
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    await expect(adds).toHaveCount(1)
+    // A control that vanished with a finished step would give its focus to the heading within a second or so.
+    await page.waitForTimeout(1500)
+    expect(await page.evaluate(() => [document.activeElement === document.body, scrollY > 1500])).toEqual([true, true])
   })
 })
 
@@ -574,7 +616,7 @@ test.describe('wishlist', () => {
     await other.goto('/wishlist', { waitUntil: 'networkidle' })
     await expect(other.getByRole('main').getByText('2 items', { exact: true })).toBeVisible()
     await other.getByRole('button', { name: 'Remove the Oxford Shirt in Pink from your wishlist' }).click()
-    await expect(other.getByRole('status').filter({ hasText: 'The Oxford Shirt in Pink has been removed from your wishlist.' })).toBeVisible()
+    await expect(other.getByRole('main').locator('p').filter({ hasText: 'The Oxford Shirt in Pink has been removed from your wishlist.' })).toBeFocused()
     await expect(other.getByRole('button', { name: 'Remove the Oxford Shirt in White from your wishlist' })).toBeVisible()
     await expect(other.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
   })
@@ -598,7 +640,7 @@ test.describe('wishlist', () => {
     await expect(pinstripe.getByRole('button', { name: 'M, Indian size 40' })).toHaveAttribute('aria-pressed', 'true')
 
     await page.getByRole('button', { name: 'Remove the Pinstripe Shirt in Navy pinstripe from your wishlist' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'The Pinstripe Shirt in Navy pinstripe has been removed from your wishlist.' })).toBeVisible()
+    await expect(page.getByRole('main').locator('p').filter({ hasText: 'The Pinstripe Shirt in Navy pinstripe has been removed from your wishlist.' })).toBeFocused()
     await expect(page.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
     await expect(page.getByRole('article', { name: 'The Pinstripe Shirt' })).toHaveCount(0)
     if (!isPhone(page)) await expect(page.getByRole('banner').getByRole('link', { name: 'Wishlist, 1 item' })).toBeVisible()

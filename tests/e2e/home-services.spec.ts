@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 
 /*
  * Why choose us and Services on the home page, in the browser at 1440 px (desktop) and 390 px
@@ -12,7 +12,6 @@ import postgres from 'postgres'
  * (STITCHFORD.md §8): the sections and the page around them offer none of them.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com' } as const
 const PATH = '/admin/site/home'
@@ -25,7 +24,6 @@ test.afterAll(async ({ browser }) => {
   // A test that stopped half way leaves its words behind: put them back.
   const [row] = await db<{ version: number; draft: unknown }[]>`select version, draft from site_documents where key = 'home.men'`
   if (row && (row.version > 1 || row.draft)) await restoreStarting(browser)
-  await db.end()
 })
 
 async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {

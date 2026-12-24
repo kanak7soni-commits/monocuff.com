@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './base'
-import postgres from 'postgres'
+import { db } from './db'
 import { dayIn2026, expectNoOverflow, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
@@ -9,14 +9,8 @@ import { dayIn2026, expectNoOverflow, expectProfessionalCopy, forgetSignInCodeLi
  * email. Runs in both projects; the header drawer only from 1080 px.
  */
 
-const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-
 // The whole run signs in from one address; each test starts clear of the limits on sending codes.
 test.beforeEach(forgetSignInCodeLimits)
-
-test.afterAll(async () => {
-  await db.end()
-})
 
 const ANANYA = { typed: '98200 41873', e164: '+919820041873', shown: '+91 98200 41873' }
 const KABIR = { typed: '9811027364', e164: '+919811027364', shown: '+91 98110 27364' }
