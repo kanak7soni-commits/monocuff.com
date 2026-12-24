@@ -316,6 +316,13 @@ describe('a photograph’s frame, place and file', () => {
     // A main photograph moved on purpose is not put first again.
     expect(await updateImage(manager, slug, front!.id, { ...words('front'), role: 'main', colourId: null, position: '50% 20%', place: 3 })).toMatchObject({ ok: true })
     expect((await getOfficeProduct(slug))!.images.map((i) => i.id)).toEqual([cuff!.id, back!.id, front!.id])
+    // Its words saved from a page opened before that leave it where it is now: the place the page showed was not chosen. Another is.
+    const asOpened = (fields: Record<string, string>) => as('manager', () => updateImageAction(null, form({ product: slug, imageId: String(front!.id), ...words('front'), role: 'main', colourId: '', position: '50% 20%', seenPlace: '1', ...fields })))
+    expect(await asOpened({ place: '1' })).toMatchObject({ ok: true, message: 'Photograph saved.' })
+    expect((await getOfficeProduct(slug))!.images.map((i) => i.id)).toEqual([cuff!.id, back!.id, front!.id])
+    expect(await asOpened({ place: '2' })).toMatchObject({ ok: true, message: 'Photograph saved and moved to position 2 of 3.' })
+    expect(await asOpened({ place: '3' })).toMatchObject({ ok: true, message: 'Photograph saved and moved to position 3 of 3.' })
+    expect((await getOfficeProduct(slug))!.images.map((i) => i.id)).toEqual([cuff!.id, back!.id, front!.id])
 
     const small = await sharp({ create: { width: 600, height: 900, channels: 3, background: '#334455' } }).jpeg().toBuffer()
     expect(await replaceImage(manager, slug, front!.id, small)).toMatchObject({ ok: false, message: expect.stringContaining('600 pixels wide') })

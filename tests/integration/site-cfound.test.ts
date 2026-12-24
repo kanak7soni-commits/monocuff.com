@@ -579,6 +579,7 @@ describe('drafts waiting, and what a person changed', () => {
     expect((await overviewWork()).drafts.total).toBe(0)
 
     const entry = (entity: string, entityId: string, detail: Record<string, unknown> = {}) => ({ entity, entityId, detail }) as Parameters<typeof subjectsOf>[0][number]
+    const [linen] = await db.select({ id: products.id }).from(products).where(eq(products.slug, 'the-linen-shirt'))
     expect(
       await subjectsOf([
         entry('page', '/help/an-old-address', { id: page.id }),
@@ -589,6 +590,11 @@ describe('drafts waiting, and what a person changed', () => {
         entry('order', 'SF-0419'),
         entry('collection', '/men/new-in'),
         entry('message', 'waiting', { sent: 2, waiting: 0 }),
+        // A product by its number: at an address it had before, at one that another product has now, and once it is deleted.
+        entry('product', 'an-old-address', { productId: linen!.id }),
+        entry('product', 'the-oxford-shirt', { productId: linen!.id }),
+        entry('product', 'the-oxford-shirt'),
+        entry('product', 'the-festive-shirt', { productId: 99_999, name: 'The Festive Shirt' }),
       ]),
     ).toEqual([
       { name: 'Delivery and shipping (page)', href: `/admin/site/pages/${page.id}` },
@@ -599,6 +605,10 @@ describe('drafts waiting, and what a person changed', () => {
       { name: 'Order SF-0419', href: '/admin/orders/SF-0419' },
       { name: 'New in', href: '/admin/site/collections/men/new-in' },
       null,
+      { name: 'The Linen Shirt', href: '/admin/products/the-linen-shirt' },
+      { name: 'The Linen Shirt', href: '/admin/products/the-linen-shirt' },
+      { name: 'The Oxford Shirt', href: '/admin/products/the-oxford-shirt' },
+      { name: 'The Festive Shirt', href: null },
     ])
     const owner = await actor('owner')
     const activity = (await getStaffMember(owner, manager.id))!.activity

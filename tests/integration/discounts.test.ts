@@ -478,6 +478,20 @@ describe('the office', () => {
     expect(await enterCodeAction('PAUSEME')).toMatchObject({ ok: true })
   })
 
+  it('takes the terms typed while it was paused or resumed, which changes none of them, and names who saved them last', async () => {
+    const id = await newCode({ code: 'TYPED10', percent: '10' })
+    const { discount } = (await getDiscountDetail(id))!
+    const value = { ...discountToForm(discount, (await discountOptions()).words), percent: '12' }
+    const active = (value: boolean) => as('manager', () => setDiscountActiveAction(null, sent({ id: String(id), active: String(value) })))
+    const save = (role: 'owner' | 'manager', next: DiscountFormValue) => as(role, () => updateDiscountAction(null, sent({ id: String(id), version: '1', value: next })))
+    expect(await active(false)).toMatchObject({ ok: true, version: 1 })
+    expect(await save('owner', value)).toMatchObject({ ok: true, version: 2, message: 'TYPED10 saved.' })
+    expect((await getDiscountDetail(id))!.discount).toMatchObject({ state: 'paused', label: '12% off your order', version: 2 })
+    // Resumed since by another person, who did not save the terms this page would overwrite.
+    expect(await active(true)).toMatchObject({ ok: true, version: 2 })
+    expect(await save('manager', { ...value, percent: '30' })).toMatchObject({ ok: false, conflict: true, message: expect.stringMatching(/^Priya Nair saved this .+ Open the latest version to see their changes\.$/) })
+  })
+
   it('removes a discount no order used, and keeps one that was used', async () => {
     const id = await newCode({ code: 'REMOVEME' })
     const remove = (version: number) => as('manager', () => removeDiscountAction(null, sent({ id: String(id), version: String(version) })))
