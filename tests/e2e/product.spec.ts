@@ -306,6 +306,35 @@ test.describe('commerce components', () => {
     await expect(dialog.getByText('Image 2 of 4', { exact: true })).toBeVisible()
   })
 
+  test('the photograph swiped to stays as the customer comes back to the shop’s tab', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'One photograph at a time is the phone layout')
+    await open(page)
+    const gallery = page.getByRole('region', { name: 'Images of the Oxford Shirt', exact: true })
+    const first = gallery.getByRole('button', { name: /^Enlarge image 1 of 4/ })
+    await first.click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    await expect(first).toBeFocused()
+    const onView = () => first.evaluate((frame) => {
+      const track = frame.closest('figure')!.parentElement!
+      return Math.round(track.scrollLeft / track.clientWidth) + 1
+    })
+    await first.evaluate((frame) => {
+      const track = frame.closest('figure')!.parentElement!
+      track.scrollTo({ left: 2 * track.clientWidth, behavior: 'instant' })
+    })
+    await expect.poll(onView).toBe(3)
+    // As a browser does when another tab is opened and closed: the photograph keeps its place in the page and gets the focus again.
+    await first.evaluate((frame) => {
+      frame.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      frame.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    })
+    await expect(gallery.getByText('3 of 4', { exact: true })).toBeVisible()
+    expect(await onView()).toBe(3)
+    // Moved to from the keyboard, it is brought into view.
+    await page.keyboard.press('Tab')
+    await expect.poll(onView).toBe(2)
+  })
+
   test('on a phone, the thumbnails move the photograph and the position is read out', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'The thumbnails are the phone layout')
     await open(page)

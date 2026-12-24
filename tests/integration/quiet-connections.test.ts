@@ -1,8 +1,9 @@
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
+import { inspect } from 'node:util'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { connectionPool } from '@/server/db/pool'
+import { connectionPool, valuesUntold } from '@/server/db/pool'
 
 /*
  * A shop on a serverless host is stopped between two requests, and its database closes the connections nobody uses.
@@ -64,7 +65,7 @@ function giveUp(how: Farewell = 'reset') {
   expect(known.length).toBeGreaterThan(0)
 }
 
-const shop = (most: number) => drizzle(connectionPool(address, most))
+const shop = (most: number) => drizzle(connectionPool(address, most), { logger: valuesUntold })
 /** A page that asks for three things at once. */
 const page = (db: ReturnType<typeof shop>) => Promise.all([1, 2, 3].map(async (part) => (await db.execute(sql`select ${part}::int as part, now() as at, pg_sleep(0.05)`))[0]!))
 
@@ -119,5 +120,26 @@ describe('a shop whose connections went while nobody was there', () => {
     await expect(db.execute(sql`select 1 / 0`)).rejects.toMatchObject({ cause: { code: '22012' } })
     await expect(db.transaction(async (tx) => tx.execute(sql`select * from no_such_table`))).rejects.toMatchObject({ cause: { code: '42P01' } })
     expect(await db.execute(sql`select 1::int as one`)).toEqual([{ one: 1 }])
+  })
+})
+
+describe('a statement that fails', () => {
+  it('tells the log which one and why, and none of the values it was given or found', async () => {
+    const db = shop(1)
+    const account = '998877001122'
+    const keep = (by: Pick<typeof db, 'execute'>) => by.execute(sql`insert into kept_accounts (number) values (${account})`)
+    await db.execute(sql`create table if not exists kept_accounts (number text constraint one_of_each unique, name text not null default '')`)
+    await db.execute(sql`truncate kept_accounts`)
+    await keep(db)
+    const wrong = [() => keep(db), () => db.transaction((tx) => keep(tx)), () => db.execute(sql`insert into kept_accounts values (${account} || '1', null)`)]
+    for (const step of wrong) {
+      const error = await step().then(() => null, (failure: Error) => failure)
+      const log = `${inspect(error, { depth: 9 })} ${error!.message} ${error!.stack}`
+      expect(log).toContain('Failed query: ')
+      expect(log).toMatch(/\d values?, not shown/)
+      expect(log).not.toContain(account)
+    }
+    await expect(keep(db)).rejects.toMatchObject({ cause: { code: '23505', table_name: 'kept_accounts', constraint_name: 'one_of_each' } })
+    await db.execute(sql`drop table kept_accounts`)
   })
 })

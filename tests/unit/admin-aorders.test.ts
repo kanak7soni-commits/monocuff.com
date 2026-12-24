@@ -25,6 +25,7 @@ import {
   nothingToRefund,
   newSizeGone,
   newSizesToSend,
+  newSizeShort,
   nextReturnStep,
   type ReturnFacts,
   normaliseAwb,
@@ -37,6 +38,7 @@ import {
   returnOutcome,
   returnStands,
 } from '@/lib/admin-orders'
+import { ONE_SIZE } from '@/lib/sizes'
 import { STARTING_RULES } from '@/lib/shop-rules'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { packingFor, isOurFault, mayBeDamaged, returnTerms, STARTING_RETURN_REASONS } from '@/lib/return-terms'
@@ -481,5 +483,14 @@ describe('the office’s words', () => {
     // The same message by email and by SMS: the buttons beside them have names of their own.
     expect(messageName({ template: 'order-confirmed', recipient: 'ananya.rao@gmail.com' })).toBe('Order confirmed to ananya.rao@gmail.com')
     expect(messageName({ template: 'order-confirmed', recipient: '+919820041873' })).toBe('Order confirmed to +91 98200 41873')
+  })
+})
+
+describe('an exchange that cannot be made as it was booked', () => {
+  it('says which new size is out of stock, or how many there are', () => {
+    expect(newSizeShort({ size: 'L', stock: 0 })).toBe('New size L out of stock')
+    expect(newSizeShort({ size: 'L', stock: 1 })).toBe('Only 1 of new size L in stock')
+    expect(newSizeShort({ size: ONE_SIZE, stock: 0 })).toBe('Replacement out of stock')
+    expect(newSizeShort({ size: ONE_SIZE, stock: 2 })).toBe('Only 2 replacements in stock')
   })
 })

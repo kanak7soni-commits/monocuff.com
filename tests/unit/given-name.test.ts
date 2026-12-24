@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { givenName } from '@/lib/given-name'
+import { customersAddress, givenName } from '@/lib/given-name'
 
 /* The name somebody is greeted by, in messages, on the order's page and in the account (src/lib/given-name.ts). */
 
@@ -38,5 +38,21 @@ describe('the name somebody is greeted by', () => {
 
   it('is nothing without a name', () => {
     for (const none of ['', '  ', null, undefined]) expect(givenName(none)).toBeNull()
+  })
+})
+
+describe('the address on an order that is its customer’s own', () => {
+  const at = (fullName: string, city: string) => ({ fullName, city })
+  const friend = at('Nikhil Menon', 'Kochi')
+  const own = (billingAddress: ReturnType<typeof at> | null, gstin: string | null = null) => customersAddress({ shippingAddress: friend, billingAddress, gstin }).fullName
+
+  it('is the one for billing when the order goes to somebody else', () => {
+    expect(own(at('Farida Khan', 'Hyderabad'))).toBe('Farida Khan')
+  })
+
+  it('is the one for delivery when there is no other, when both are theirs, and when a company is billed', () => {
+    expect(own(null)).toBe('Nikhil Menon')
+    expect(own(at('nikhil K. Menon', 'Thrissur'))).toBe('Nikhil Menon')
+    expect(own(at('Menon Textiles', 'Kochi'), '32ABCDE1234F1Z5')).toBe('Nikhil Menon')
   })
 })

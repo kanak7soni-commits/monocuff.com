@@ -133,9 +133,12 @@
 .measureWrap {
   /* Positioned, so the cells' visually hidden labels scroll with the table instead of widening the page. */
   position: relative;
-  max-width: 100%;
-  margin: var(--s-3) 0;
+  /* The 4 px on either side are for the focus frames, and no part of the width. */
+  max-width: calc(100% + 8px);
+  margin: var(--s-3) -4px;
+  padding: 0 4px;
   overflow-x: auto;
+  scroll-padding: 0 4px;
 }
 
 .measureTable {

@@ -165,14 +165,18 @@ export function piecesInSentence(names: readonly string[]): string {
   return itemNames(names).replace(/^The /, 'the ')
 }
 
+type Described = { name: string; colourName: string; size: string }
+
 /**
  * The names of a return's items, with the colour and size of a product that is in it more than once, so that a
- * sentence tells them apart: "The Linen Shirt (White, size L)", "The Linen Shirt (White, size M)".
+ * sentence tells them apart: "The Linen Shirt (White, size L)", "The Linen Shirt (White, size M)". Given all that
+ * was `ordered`, also where the order holds the product in another colour or size: a customer who orders two sizes
+ * to keep one reads which of them the return is for.
  */
-export function namesApart(lines: readonly { name: string; colourName: string; size: string }[]): string[] {
-  return lines.map((l) =>
-    lines.some((other) => other !== l && other.name === l.name) ? `${l.name} (${l.colourName}, ${l.size === ONE_SIZE ? 'one size' : `size ${l.size}`})` : l.name,
-  )
+export function namesApart(lines: readonly Described[], ordered: readonly Described[] = lines): string[] {
+  const twice = (l: Described) =>
+    lines.some((other) => other !== l && other.name === l.name) || ordered.some((other) => other.name === l.name && (other.colourName !== l.colourName || other.size !== l.size))
+  return lines.map((l) => (twice(l) ? `${l.name} (${l.colourName}, ${l.size === ONE_SIZE ? 'one size' : `size ${l.size}`})` : l.name))
 }
 
 /**

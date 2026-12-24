@@ -128,7 +128,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: deliveredOn(order), outOn: outForDeliveryOn(order.shipment?.events), parcel: order.shipment?.state }
   const comingBack = isComingBack(state)
   const codeKind = parcelCodeKind(parcel, settings.delivery.deliveryCode)
-  const firstName = givenName(order.shippingAddress.fullName) ?? ''
+  const firstName = givenName(order.customerName) ?? ''
   const mobile = formatMobile(order.mobile)
   const placedAt = order.placedAt ?? order.createdAt
   const dispatchBy = dispatchDay(order, dispatchDate(placedAt, rules, order.deliveryMethod))
@@ -395,7 +395,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           </div>
 
           {!sendsOnWhatsapp(settings) || order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
-            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={!parcel && codeKind === 'shop'} sms={reaches('sms')} />
+            <WhatsappUpdates orderNumber={order.number} mobile={mobile} dispatched={parcel !== null} codeUsed={codeKind === 'shop'} sms={reaches('sms')} />
           )}
 
           {signedIn || !signsInBy ? null : (

@@ -11,11 +11,12 @@ import styles from './order.module.css'
 /**
  * For an order placed without WhatsApp updates: the offer to send the tracking number and the
  * delivery code there instead of by SMS, or as well as by email while no SMS is sent
- * (setOrderWhatsappAction), answered in place.
+ * (setOrderWhatsappAction), answered in place. Once the order is `dispatched` they have been sent,
+ * and the updates still to come are offered.
  */
-export function WhatsappUpdates({ orderNumber, mobile, codeUsed, sms }: { orderNumber: string; mobile: string; codeUsed: boolean; sms: boolean }) {
+export function WhatsappUpdates({ orderNumber, mobile, dispatched, codeUsed, sms }: { orderNumber: string; mobile: string; dispatched: boolean; codeUsed: boolean; sms: boolean }) {
   const [done, setDone] = useState(false)
-  const sent = codeUsed ? 'tracking number and delivery code' : 'tracking number'
+  const sent = dispatched ? 'further delivery updates' : codeUsed ? 'your tracking number and delivery code' : 'your tracking number'
   const [error, setError] = useState<string | null>(null)
   const [pending, startSending] = useSending()
 
@@ -40,10 +41,10 @@ export function WhatsappUpdates({ orderNumber, mobile, codeUsed, sms }: { orderN
         </h2>
         <p role="status" className={styles.muted}>
           {done
-            ? `We will send your ${sent} to ${mobile} on WhatsApp.`
+            ? `We will send ${sent} to ${mobile} on WhatsApp.`
             : sms
-              ? `We will send your ${sent} to ${mobile} by SMS. You can choose to receive updates on WhatsApp instead.`
-              : `You can also receive your ${sent} on WhatsApp at ${mobile}.`}
+              ? `We will send ${sent} to ${mobile} by SMS. You can choose to receive updates on WhatsApp instead.`
+              : `You can also receive ${sent} on WhatsApp at ${mobile}.`}
         </p>
         {error ? (
           <p role="alert" className={styles.error}>

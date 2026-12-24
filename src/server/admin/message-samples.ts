@@ -43,7 +43,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     seller,
   }
   const refundOfReturn = { ...refund, amount: total - returnFee, returnFee }
-  const booked = { returnNumber: returnNumberFor(120), newSizes: [], sizesFollow: false, exchangeOnly: false, refund: refundOfReturn, missing: [], refused: [] }
+  const booked = { returnNumber: returnNumberFor(120), items: [item], newSizes: [], sizesFollow: false, exchangeOnly: false, refund: refundOfReturn, missing: [], refused: [] }
   const exchange = { ...booked, newSizes: [{ name: item.name, size: 'L' }], exchangeOnly: true, refund: null }
   const aReturn: say.AboutReturn = { returnNumber: booked.returnNumber, kind: 'return' }
   const anExchange: say.AboutReturn = { ...aReturn, kind: 'exchange' }

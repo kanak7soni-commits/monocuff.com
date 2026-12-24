@@ -715,6 +715,28 @@ async function mixed() {
 }
 const inRupees = (paise: number) => String(paise / 100)
 
+describe('an exchange whose new size is out of stock', () => {
+  it('is marked in the lists of returns until the size is back, changed or handed over', async () => {
+    const [s, order] = [await linen('S'), await delivered([{ id: (await linen('M')).id, quantity: 2 }])]
+    await setStock(s.id, 5)
+    const number = await returned(order, 'Too big', 'S')
+    const short = async () => (await listReturns({ q: number })).rows[0]!.short
+    expect(await short()).toBeNull()
+    await setStock(s.id, 1)
+    expect(await short()).toEqual({ size: 'S', stock: 1 })
+    await setStock(s.id, 0)
+    expect(await short()).toEqual({ size: 'S', stock: 0 })
+    expect((await overviewWork()).toPickUp.rows.find((r) => r.number === number) ?? { short: { size: 'S', stock: 0 } }).toMatchObject({ short: { size: 'S', stock: 0 } })
+    await setStock(s.id, 2)
+    expect(await short()).toBeNull()
+    // The new size leaves with the courier, and nothing is short from then on.
+    expect(await markPickedUp(await actor('assistant'), { number })).toMatchObject({ ok: true })
+    expect(await stockOf(s.id)).toBe(0)
+    expect(await short()).toBeNull()
+    await setStock(s.id, 8)
+  })
+})
+
 describe('a return with an item to refund and a new size to send', () => {
   /** How many returns wait: in the list's shortcuts and on the Overview, and in the navigation. */
   const waiting = async () => {

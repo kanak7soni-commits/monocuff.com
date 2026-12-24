@@ -828,7 +828,7 @@ describe('a return of an order with less left to refund than its items came to',
     for (const recipient of [order.email, order.mobile]) {
       expect(await told({ email: recipient })).toMatchObject({
         'return-scheduled':
-          'Your Stitchford return RT-0 is booked. The courier will collect your parcel on [day], between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.',
+          'Your Stitchford return RT-0 is booked. The courier will collect the Poplin Shirt in White, size M, on [day], between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.',
         'return-picked-up': 'We have collected your Stitchford return RT-0.',
         'return-received': 'We have received the parcel for your Stitchford return RT-0. No further action is needed. Thank you for shopping with us.',
       })
@@ -853,6 +853,31 @@ async function taken<Who extends Pick<Placed, 'mobile' | 'email' | 'browser'>>(w
   return { ...who, number: number! }
 }
 const tracked = async ({ number, mobile, browser }: Pick<Placed, 'number' | 'mobile' | 'browser'>) => done(await asBrowser(browser, () => trackOrder(number, mobile))).order
+
+describe('one of two sizes of a shirt returned', () => {
+  it('is named with its colour and size, in the message, on the return’s card and under the order', async () => {
+    await savePolicies({ returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup' })
+    const sizes = [await variant('the-oxford-shirt', 'Sky', 'M'), await variant('the-oxford-shirt', 'Sky', 'L')]
+    for (const size of sizes) await setStock(size.id, 5)
+    const order = await place(sizes.map(({ id }) => ({ id, quantity: 1 })))
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+
+    const number = await ask(order, [null, 'refund'])
+    expect((await told(order))['return-scheduled']).toMatch(/^Your Stitchford return RT-0 is booked\. The courier will collect the Oxford Shirt in Sky, size L, on \[day\], between 10 am and 6 pm\. /)
+    expect((await card(order)).says).toMatch(/^Your pickup is booked: The courier will collect the Oxford Shirt \(Sky, size L\) on \[day\], between 10 am and 6 pm\. /)
+    expect((await onOrder(order)).notes).toBe('Oxford Shirt (Sky, size L) return booked')
+    // The one kept can still be returned, and the list says which it is.
+    expect(await page(order, AccountPage)).toContain('Return the Oxford Shirt (Sky, size M)')
+
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, [came('refund')])
+    await finish(number)
+    expect((await card(order)).says).toMatch(/^Your refund has been issued: We have refunded ₹[\d.]+ for the Oxford Shirt \(Sky, size L\)\. /)
+    expect(await onOrder(order)).toMatchObject({ notes: 'Oxford Shirt (Sky, size L) returned', line: expect.stringMatching(/^Return RT-0: ₹[\d.]+ refunded for the Oxford Shirt \(Sky, size L\) /) })
+  })
+})
 
 describe('two of an item exchanged', () => {
   it.each([

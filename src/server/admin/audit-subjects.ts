@@ -7,6 +7,7 @@ import { auditSubjectHref } from '@/lib/admin-staff'
 import { documentDefinition, isDocumentKey } from '@/lib/site/documents'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile } from '../auth'
+import { OWN_ADDRESS } from '../customer-data'
 import { db } from '../db/client'
 import { categories, collections, complaints, discounts, fabrics, media, orders, productColours, products, reviews, staff, users, variants } from '../db/schema'
 import { readStandingCollections } from '../listing-paths'
@@ -68,7 +69,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
     ),
     read(staffIds, () => db.select({ id: staff.id, name: staff.name }).from(staff).where(inArray(staff.id, staffIds))),
     read(accountIds, () => db.select({ id: users.id, name: users.name, email: users.email, mobile: users.mobile }).from(users).where(inArray(users.id, accountIds))),
-    read(guests, () => db.select({ mobile: orders.mobile, name: sql<string>`max(${orders.shippingAddress}->>'fullName')` }).from(orders).where(inArray(orders.mobile, guests)).groupBy(orders.mobile)),
+    read(guests, () => db.select({ mobile: orders.mobile, name: sql<string>`(array_agg(${OWN_ADDRESS}->>'fullName' order by ${orders.placedAt} desc nulls last))[1]` }).from(orders).where(inArray(orders.mobile, guests)).groupBy(orders.mobile)),
     read(about('page'), pageRows),
     read(about('story'), storyRows),
     read(numbers('media'), () => db.select({ id: media.id, name: media.name }).from(media).where(inArray(media.id, numbers('media')))),

@@ -243,6 +243,7 @@ export function listConditions(filter: OrderFilter, now = new Date()): SQL | und
       ilike(orders.number, likePattern(q)),
       ilike(orders.email, likePattern(q)),
       sql`${orders.shippingAddress}->>'fullName' ilike ${likePattern(q)}`,
+      sql`${orders.billingAddress}->>'fullName' ilike ${likePattern(q)}`,
       sql`${orders.shippingAddress}->>'city' ilike ${likePattern(q)}`,
       itemMatches(q),
     ]

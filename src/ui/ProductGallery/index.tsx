@@ -100,6 +100,8 @@ export function ProductGallery({
   const [spoken, setSpoken] = useState('')
   const [zoom, setZoom] = useState<number | null>(null)
   const frame = useRef(0)
+  /** The photograph that had the focus as the shop's window or tab was left. */
+  const leftOn = useRef<Element | null>(null)
 
   // Landscape photographs run across both columns from 1080 px; the drawing comes last, beside
   // the measurements when the photographs fill their rows (see ./layout).
@@ -216,7 +218,14 @@ export function ProductGallery({
                   type="button"
                   className={styles.frame}
                   onClick={() => setZoom(index)}
-                  onFocus={() => bringIntoView(index)}
+                  onFocus={({ currentTarget }) => {
+                    // The browser gives it the focus again as the window or tab comes back: the photograph swiped to since stays.
+                    if (leftOn.current !== currentTarget) bringIntoView(index)
+                    leftOn.current = null
+                  }}
+                  onBlur={({ currentTarget }) => {
+                    leftOn.current = document.activeElement === currentTarget ? currentTarget : null
+                  }}
                   aria-haspopup="dialog"
                 >
                   <span className="visually-hidden">

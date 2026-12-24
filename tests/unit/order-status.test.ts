@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   deliveryHeadline,
+  deliveryRow,
   isDispatched,
   isInProgress,
   isInTransit,
@@ -55,6 +56,22 @@ describe('order status wording', () => {
     expect(deliveryHeadline(delivered, monday)).toBe('Delivered on Tuesday 6 October')
     expect(deliveryHeadline(delivered, ist('2027-01-02T09:00:00'))).toBe('Delivered on Tuesday 6 October 2026')
     expect(deliveryHeadline({ status: 'cancelled', estimatedDelivery: '2026-10-06' })).toBe('Cancelled')
+  })
+
+  it('names the same day in the summary’s row as in the headline', () => {
+    const row = (state: Partial<Parameters<typeof deliveryRow>[0]>, now = monday) => deliveryRow({ status: 'confirmed', estimatedDelivery: '2026-10-29', deliveryMethod: 'standard', ...state }, now)
+    expect(row({})).toBe('Delivery, arrives Thursday 29 October')
+    expect(row({ deliveryMethod: 'express' })).toBe('Express delivery, arrives Thursday 29 October')
+    expect(row({ status: 'shipped' }, ist('2026-10-29T08:00:00'))).toBe('Delivery, arrives today')
+    // Out for delivery before its date, or after it.
+    expect(row({ status: 'out_for_delivery', outOn: ist('2026-10-26T08:10:00') })).toBe('Delivery, arrives today')
+    expect(row({ status: 'out_for_delivery', estimatedDelivery: '2026-10-23', outOn: ist('2026-10-26T08:10:00') })).toBe('Delivery, arrives today')
+    expect(row({ status: 'out_for_delivery', outOn: ist('2026-10-25T08:10:00') })).toBe('Delivery, arrives Thursday 29 October')
+    // With no day to name: late, on its way back, delivered or cancelled.
+    expect(row({ status: 'shipped', estimatedDelivery: '2026-10-23' })).toBe('Delivery')
+    expect(row({ status: 'shipped', parcel: 'coming_back' })).toBe('Delivery')
+    expect(row({ status: 'delivered', deliveryMethod: 'express' })).toBe('Express delivery')
+    expect(row({ status: 'cancelled' })).toBe('Delivery')
   })
 
   it('writes one sentence for an order row', () => {

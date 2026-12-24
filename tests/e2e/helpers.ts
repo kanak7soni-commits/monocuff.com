@@ -63,14 +63,15 @@ export async function stockOf(productSlug: string, size: string, colour?: string
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
 
 /**
- * The links and buttons of a part that scrolls by itself whose focus frame is not whole: such a part cuts off
+ * The links, buttons and fields of a part that scrolls by itself whose focus frame is not whole: such a part cuts off
  * whatever reaches past its edge.
  */
 export async function cutFrames(part: Locator): Promise<string[]> {
   return part.evaluate((scrolls) => {
     if (getComputedStyle(scrolls).overflowY !== 'auto') return ['this part does not scroll by itself']
-    return [...scrolls.querySelectorAll<HTMLElement>('a, button')]
-      .filter((control) => control.checkVisibility())
+    return [...scrolls.querySelectorAll<HTMLElement>('a, button, input, select, textarea')]
+      // A field that is hidden behind its label shows its frame there.
+      .filter((control) => control.checkVisibility() && control.getBoundingClientRect().width > 4 && getComputedStyle(control).opacity !== '0')
       .flatMap((control) => {
         control.focus({ focusVisible: true } as FocusOptions)
         const { outlineOffset, outlineWidth, outlineStyle } = getComputedStyle(control)

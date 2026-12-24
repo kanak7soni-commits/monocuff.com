@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
 import { nameAndCity } from '@/lib/address'
 import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
-import { inSentence, istDateValue, sentenceOf } from '@/lib/admin-orders'
+import { inSentence, istDateValue, newSizeShort, sentenceOf } from '@/lib/admin-orders'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
 import { OVERVIEW_LINKS, dayLabel, ordersPlacedHref, rangeLabel } from '@/lib/admin-overview'
 import { complaintDue } from '@/lib/complaints'
@@ -467,7 +467,12 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                   Return <span className="num">{r.number}</span>
                 </>
               }
-              chips={late ? <Chip tone="negative">Pickup overdue</Chip> : null}
+              chips={
+                <>
+                  {late ? <Chip tone="negative">Pickup overdue</Chip> : null}
+                  {r.short ? <Chip tone="negative">{newSizeShort(r.short)}</Chip> : null}
+                </>
+              }
               meta={`${whose(r.customer, r.city)} ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
               end={r.pickupDate ? <span className={late ? styles.late : undefined}>{r.pickupDate === today ? 'Today' : dayLabel(r.pickupDate)}</span> : null}
             />
@@ -497,6 +502,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
               <>
                 {r.sentBy === 'customer' ? <ReturnChip ret={r} /> : null}
                 {r.resolution === 'exchange' ? <Chip tone="neutral">Exchange</Chip> : null}
+                {r.short ? <Chip tone="negative">{newSizeShort(r.short)}</Chip> : null}
               </>
             }
             meta={`${whose(r.customer, r.city)} ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
@@ -536,6 +542,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                   ) : (
                     <Chip tone={left ? 'neutral' : 'attention'}>{left ? `${countLabel(left, 'working day')} left` : 'Due today'}</Chip>
                   )}
+                  {r.short ? <Chip tone="negative">{newSizeShort(r.short)}</Chip> : null}
                 </>
               }
               meta={`${whose(r.customer, r.city)} ${countLabel(r.items, 'item')} from order ${r.orderNumber}${r.receivedAt ? `, received ${stamp(r.receivedAt)}` : ''}.`}

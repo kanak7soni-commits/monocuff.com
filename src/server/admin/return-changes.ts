@@ -50,7 +50,7 @@ import { exchangeOffered } from '../off-shop'
 import { sentBefore, transactOnce } from '../once'
 import { addressSchema, MOBILE_PROBLEM, snapshot } from '../orders'
 import { lookupPinCode, type PinCodeInfo } from '../pincode'
-import { deliveredOn, insertReturn, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
+import { deliveredOn, insertReturn, itemsNamed, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { changedSince } from './changed-since'
@@ -366,6 +366,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
         email: order.email,
         mobile: order.mobile,
         returnNumber: ret.number,
+        items: itemsNamed(order.lines, items),
         pickup: input.sentBy === 'pickup' ? dayWords(input.pickupDate!) : null,
         parcel: input.sentBy === 'customer' && input.carrier ? { carrier: input.carrier, awb: input.awb } : null,
         courierCharge: { cap: terms.courierCap, fault: items.some((l) => l.reason.fault) },

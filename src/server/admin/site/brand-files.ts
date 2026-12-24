@@ -25,7 +25,8 @@ import { storeFile } from '../../storage'
  * The store's own logo and icon (Settings, Store details), checked by their bytes and stored
  * through the file storage. A logo is kept as it was uploaded, PNG or WebP with its clear
  * background; only empty margins around it are cut off, without loss, so it takes the room the
- * wordmark has. An icon is one square picture, from which the sizes browsers and phones ask for are
+ * wordmark has, and what the file tells of its making (a place, a camera, a name) is left out, as
+ * it is of a photograph. An icon is one square picture, from which the sizes browsers and phones ask for are
  * made. Uploading changes nothing in the shop: the addresses returned are saved with the rest of
  * the settings (owners; src/app/(admin)/…/settings/store/upload checks the role).
  */
@@ -42,6 +43,8 @@ interface Checked {
   width: number
   height: number
   hasAlpha: boolean
+  /** The file tells of its making: where, when, by whom, with what. */
+  tells: boolean
 }
 
 /** The file as an image that can be a logo or icon, or why it cannot. */
@@ -52,12 +55,12 @@ async function checkFile(bytes: Uint8Array): Promise<{ ok: true; file: Checked }
   if (type === 'image/jpeg') return refuse(BRAND_FILE_JPEG)
   try {
     // Its size is read from its first bytes, without the limit, so a picture too large is told apart from one that is damaged.
-    const { width, height, pages, hasAlpha } = await sharp(bytes, { ...LIMITS, limitInputPixels: false }).metadata()
+    const { width, height, pages, hasAlpha, exif, xmp, iptc, comments } = await sharp(bytes, { ...LIMITS, limitInputPixels: false }).metadata()
     if ((pages ?? 1) > 1) return refuse('The picture is animated. Please upload a still picture.')
     if (width * height > MOST_PIXELS) return refuse(`The picture is ${width.toLocaleString('en-IN')} by ${height.toLocaleString('en-IN')} pixels. Please upload a smaller one.`)
     // Read whole, so a file cut short is refused here rather than shown broken in the shop.
     await sharp(bytes, LIMITS).stats()
-    return { ok: true, file: { bytes, type, width, height, hasAlpha } }
+    return { ok: true, file: { bytes, type, width, height, hasAlpha, tells: Boolean(exif || xmp || iptc || comments?.length) } }
   } catch {
     return refuse('The file could not be read. Please save it as a PNG again and upload that.')
   }
@@ -105,7 +108,7 @@ async function faint(kind: 'logo' | 'logoDark', bytes: Uint8Array): Promise<bool
   return contrastRatio(colour, palette[book.roles[kind === 'logo' ? '--ground' : '--inverse']!]) < 3
 }
 
-async function logo(kind: 'logo' | 'logoDark', { bytes, type, width, height, hasAlpha }: Checked): Promise<BrandFile> {
+async function logo(kind: 'logo' | 'logoDark', { bytes, type, width, height, hasAlpha, tells }: Checked): Promise<BrandFile> {
   const drawn = await drawnArea(bytes)
   if (!drawn) return refuse('The picture is blank. Please upload a file that shows the logo.')
   if (drawn.width < LOGO_MIN_WIDTH) {
@@ -114,7 +117,7 @@ async function logo(kind: 'logo' | 'logoDark', { bytes, type, width, height, has
   if (drawn.height > drawn.width * 2) return refuse('The logo is too tall for the header. Please upload one that is wider than it is tall, or square.')
   if (drawn.width > drawn.height * LOGO_MAX_RATIO) return refuse(`The logo is too wide for the header. Please upload one no more than ${LOGO_MAX_RATIO} times as wide as it is tall.`)
   const whole = drawn.width === width && drawn.height === height
-  const cut = whole ? bytes : await sharp(bytes, LIMITS).extract(drawn).toFormat(type === 'image/webp' ? 'webp' : 'png', type === 'image/webp' ? { lossless: true } : { compressionLevel: 9 }).toBuffer()
+  const cut = whole && !tells ? bytes : await sharp(bytes, LIMITS).extract(drawn).toFormat(type === 'image/webp' ? 'webp' : 'png', type === 'image/webp' ? { lossless: true } : { compressionLevel: 9 }).toBuffer()
   const stored = await store(`logo-${randomUUID()}`, cut, type)
   if (!stored.ok) return stored
   const clear = hasAlpha && !(await sharp(bytes, LIMITS).stats()).isOpaque

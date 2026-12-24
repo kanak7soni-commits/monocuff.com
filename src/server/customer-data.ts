@@ -37,6 +37,11 @@ type Reader = Pick<Tx, 'select' | 'selectDistinct'>
 
 /* ───────────────────────── Whose order ───────────────────────── */
 
+/** `customersAddress` (src/lib/given-name.ts) of an order, for lists read from `orders`. */
+export const OWN_ADDRESS = sql.raw(
+  `(case when gstin is null and split_part(lower(billing_address->>'fullName'), ' ', 1) <> split_part(lower(shipping_address->>'fullName'), ' ', 1) then billing_address else shipping_address end)`,
+)
+
 /**
  * The orders placed without signing in that are an account's (`order_id`, `user_id`, and `by` which of the
  * two contacts on them): those with the mobile number or confirmed email address that signed the account in

@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm'
 import { bagFigures, type DiscountWords } from '@/lib/bag-pricing'
-import { givenName } from '@/lib/given-name'
+import { customersAddress, givenName } from '@/lib/given-name'
 import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { CartView } from './cart'
@@ -76,8 +76,8 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
     // An account made with a mobile number alone has no email or address yet; its orders (one placed as a guest
     // before the account was made, say) may hold them. One handed over at a stall has no address, and may have no email.
     const lastOrder = async (given: SQL) => {
-      const [order] = await db.select({ email: orders.email, address: orders.shippingAddress }).from(orders).where(and(eq(orders.userId, user.id), given)).orderBy(desc(orders.createdAt)).limit(1)
-      return order
+      const [order] = await db.select().from(orders).where(and(eq(orders.userId, user.id), given)).orderBy(desc(orders.createdAt)).limit(1)
+      return order && { email: order.email, address: customersAddress(order) }
     }
     const address = saved ?? (await lastOrder(sql`${orders.shippingAddress}->>'line1' <> ''`))?.address ?? null
     const email = user.email ?? (await lastOrder(ne(orders.email, '')))?.email ?? ''
@@ -109,7 +109,7 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
     .orderBy(desc(orders.createdAt))
     .limit(1)
   if (!order) return EMPTY
-  const a = order.shippingAddress
+  const a = customersAddress(order)
   return {
     userId: null,
     firstName: null,

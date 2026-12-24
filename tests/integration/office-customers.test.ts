@@ -13,10 +13,11 @@ import { listActions } from '@/server/admin/audit'
 import { answerComplaint, recordComplaint } from '@/server/admin/complaints'
 import { addCustomerNote, addOrderToCustomer, editCustomer, eraseByStaff, findOrderToAdd, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
 import { customerFile } from '@/server/admin/customer-file'
-import { customerNotesFor, exportCustomers, getCustomer, heldApart, listCustomers } from '@/server/admin/customers'
+import { customerName, customerNotesFor, exportCustomers, getCustomer, heldApart, listCustomers } from '@/server/admin/customers'
 import { messagesAbout, mobilesOf, writeToCustomer } from '@/server/admin/messages'
+import { findCustomer } from '@/server/admin/new-order'
 import { correctOrder } from '@/server/admin/order-changes'
-import { cancelOrder, getOrderDetail } from '@/server/admin/orders'
+import { cancelOrder, getOrderDetail, listOrders } from '@/server/admin/orders'
 import { bookReturn, saveRefundAccount } from '@/server/admin/return-changes'
 import { addToBag } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
@@ -72,6 +73,19 @@ describe('the list', () => {
     expect(after.rows.map((r) => [r.kind, r.id])).toEqual([['account', user!.id]])
     expect((await getCustomer(guestRef(guest.mobile)))?.id).toBe(user!.id)
     expect((await getCustomer(user!.id))?.guestOrders.map((o) => o.number)).toEqual([guest.number])
+  })
+
+  it('calls a guest whose order goes to somebody else by the name given for billing, and finds the order by either', async () => {
+    const present = { address: { ...address, fullName: 'Nikhil Menon', pin: '682001', line1: '7 Princess Street', line2: 'Fort Kochi', city: 'Kochi', stateCode: '32' }, billingSame: false, billingAddress: { ...address, fullName: 'Farida Khan' } }
+    const guest = await place([{ id: oxford }], { method: 'card' }, present)
+    const ref = guestRef(guest.mobile)
+    expect((await sent(guest.email, 'order-confirmed'))[0]!.body).toContain('Farida')
+    expect((await listCustomers({ q: guest.mobile })).rows).toMatchObject([{ id: ref, name: 'Farida Khan', city: 'Bengaluru' }])
+    expect(await getCustomer(ref)).toMatchObject({ name: 'Farida Khan' })
+    expect(await customerName(ref)).toBe('Farida Khan')
+    for (const q of ['farida khan', 'nikhil menon']) expect((await listOrders({ q })).rows.map((r) => r.number), q).toContain(guest.number)
+    // Staff take the next order for them.
+    expect(await findCustomer(await actor('manager'), guest.mobile)).toMatchObject({ customer: { hasAccount: false, orders: 1, name: 'Farida Khan', address: { line1: '22 Lavelle Road', city: 'Bengaluru' } } })
   })
 
   it('narrows by orders, amount spent, last order and newsletter, and downloads what is shown', async () => {

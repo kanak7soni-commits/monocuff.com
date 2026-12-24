@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
-import { eq, inArray } from 'drizzle-orm'
+import { inspect } from 'node:util'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { asBrowser } from './setup'
 import { actor, deliver, nextAwb, packAndShip, place, setStock, variant } from './office-orders'
@@ -37,6 +38,17 @@ describe('the address of the database', () => {
     const sql = postgres(driverUrl(`${address}${address.includes('?') ? '&' : '?'}supa=base-pooler.x&pgbouncer=true&channel_binding=require&schema=public&statement_timeout=4000`), { max: 1 })
     expect((await sql`select current_setting('statement_timeout') as kept`)[0]!.kept).toBe('4s')
     await sql.end()
+  })
+})
+
+describe('a statement of the shop that fails', () => {
+  it('takes none of a customer’s words to the log, in a transaction or out of one', async () => {
+    const code = '316554 is your sign-in code'
+    for (const failed of [db.execute(sql`select ${code}, 1 / 0`), db.transaction((tx) => tx.execute(sql`select ${code}, 1 / 0`))]) {
+      const log = await failed.then(() => '', (error: Error) => `${inspect(error, { depth: 9 })} ${error.message}`)
+      expect(log).toContain('Failed query: select $1')
+      expect(log).not.toContain('316554')
+    }
   })
 })
 

@@ -5,9 +5,11 @@ import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { io } from 'next/cache'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
+import { customersAddress } from '@/lib/given-name'
 import { db, type Tx } from './db/client'
-import { addresses, cartLines, carts, orders, sessions, users, wishlistItems, type AddressSnapshot } from './db/schema'
+import { addresses, cartLines, carts, orders, sessions, users, wishlistItems } from './db/schema'
 import { env } from './env'
+import { saveAddresses } from './saved-addresses'
 import { getSettings } from './site'
 import { store } from '@/theme/store'
 
@@ -158,7 +160,7 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string, maxPerIt
       .update(orders)
       .set({ userId })
       .where(and(eq(orders.sessionId, sessionId), isNull(orders.userId), or(...own)))
-      .returning({ createdAt: orders.createdAt, email: orders.email, mobile: orders.mobile, address: orders.shippingAddress })
+      .returning({ createdAt: orders.createdAt, email: orders.email, mobile: orders.mobile, shippingAddress: orders.shippingAddress, billingAddress: orders.billingAddress, gstin: orders.gstin })
     const latest = joined.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
     if (latest) await takeDetails(tx, userId, latest)
   }
@@ -167,16 +169,14 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string, maxPerIt
 /**
  * What an account does not have yet, from the latest order that joined it as its customer signed in, as
  * checkout keeps it for one who is signed in: the name, the email address (to write to, never to sign in
- * with, and only when no other account has it) and the delivery address as the first saved one. What
- * the account has already stays.
+ * with, and only when no other account has it) and the first saved address. What the account has already
+ * stays.
  */
-async function takeDetails(tx: Tx, userId: string, order: { email: string; mobile: string; address: AddressSnapshot }) {
+async function takeDetails(tx: Tx, userId: string, order: Pick<typeof orders.$inferSelect, 'email' | 'mobile' | 'shippingAddress' | 'billingAddress' | 'gstin'>) {
   const email = order.email.trim().toLowerCase()
-  const { fullName, line1, line2, landmark, city, pin, stateCode } = order.address
-  await tx.update(users).set({ name: fullName }).where(and(eq(users.id, userId), isNull(users.name)))
+  await tx.update(users).set({ name: customersAddress(order).fullName }).where(and(eq(users.id, userId), isNull(users.name)))
   const [another] = email ? await tx.select({ id: users.id }).from(users).where(eq(sql`lower(${users.email})`, email)).limit(1) : [true]
   if (!another) await tx.update(users).set({ email, emailVerifiedAt: null }).where(and(eq(users.id, userId), isNull(users.email)))
   const [saved] = await tx.select({ id: addresses.id }).from(addresses).where(eq(addresses.userId, userId)).limit(1)
-  // An order handed over at a stall has none.
-  if (!saved && line1) await tx.insert(addresses).values({ userId, fullName, mobile: order.mobile, line1, line2, landmark, city, pin, stateCode, isDefault: true })
+  if (!saved) await saveAddresses(tx, userId, order)
 }

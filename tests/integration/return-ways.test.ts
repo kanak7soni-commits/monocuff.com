@@ -133,7 +133,7 @@ describe('a return the customer sends', () => {
     const settings = await getSettings()
     const charge = `Please email a photograph of the courier receipt to ${settings.contact.clientServices.email}, and we will reimburse the courier charge, up to ₹300.`
     const [message] = await sent(order.email, 'return-scheduled')
-    expect(message!.body).toContain(`Please send your parcel by tracked courier to ${returnAddress(settings)}, with the return number inside the parcel.`)
+    expect(message!.body).toContain(`Please send the Linen Shirt in White, size M, by tracked courier to ${returnAddress(settings)}, with the return number inside the parcel.`)
     expect(message!.body).toContain(charge)
     expect(message!.body).not.toMatch(/pickup|collect/i)
 

@@ -281,7 +281,7 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
                     {back ? (
                       <>
                         <Link href={`/account/orders/${order.number}/return`}>
-                          {back.one ? `${back.verb} the ${shortName(back.one.name)}` : `${back.verb} items`}
+                          {back.one ? `${back.verb} the ${shortName(back.one.named)}` : `${back.verb} items`}
                           {back.one ? null : <span className="visually-hidden"> from order {order.number}</span>}
                         </Link>
                         <span className={styles.statusNote}>

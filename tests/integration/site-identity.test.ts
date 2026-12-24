@@ -242,6 +242,24 @@ describe('the logo and the icon', () => {
     expect(await (await stored(webp.value.src)).metadata()).toMatchObject({ format: 'webp', width: 400, height: 100 })
   })
 
+  it('keeps a logo without margins as it was uploaded, but for what the file tells of its making', async () => {
+    const plain = await boxed(600, 100, 0).png().toBuffer()
+    const kept = await send('logo', plain)
+    if (!kept.ok) throw new Error(kept.message)
+    expect(Buffer.compare(Buffer.from((await fileStorage().read(kept.value.src.slice(UPLOADS_PATH.length + 1)))!), plain)).toBe(0)
+    // Exported from a telephone, with a name and the place it was taken at: as with photographs, neither is served to the shop's visitors.
+    const telling = boxed(600, 100, 0).withExif({ IFD0: { Artist: 'Ananya Rao' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '19/1 4/1 0/1' } })
+    for (const file of [await telling.clone().png().toBuffer(), await telling.clone().webp({ lossless: true }).toBuffer()]) {
+      expect((await sharp(file).metadata()).exif?.toString('latin1')).toContain('Ananya Rao')
+      const answer = await send('logo', file)
+      if (!answer.ok) throw new Error(answer.message)
+      const picture = await stored(answer.value.src)
+      expect(await picture.metadata()).toMatchObject({ width: 600, height: 100 })
+      expect((await picture.metadata()).exif).toBeUndefined()
+      expect(await picture.raw().toBuffer()).toEqual(await sharp(file).raw().toBuffer())
+    }
+  })
+
   it('says when a logo will show as a box, and refuses what cannot be one with the reason', async () => {
     expect(await send('logo', await sharp({ create: { width: 600, height: 200, channels: 3, background: '#fff' } }).png().toBuffer())).toMatchObject({ ok: true, note: 'This picture does not have a transparent background, so a box will show around the logo.' })
     const refusal = async (kind: BrandFileKind, bytes: Uint8Array | string) => {

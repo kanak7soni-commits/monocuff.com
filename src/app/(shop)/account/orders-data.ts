@@ -2,7 +2,7 @@ import 'server-only'
 
 import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { addDays } from '@/lib/dates'
-import { itemNames } from '@/lib/order-summary'
+import { itemNames, namesApart } from '@/lib/order-summary'
 import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { orderReturnTerms } from '@/lib/invoice'
 import { outForDeliveryOn } from '@/lib/parcels'
@@ -40,7 +40,7 @@ export interface AccountOrder {
   lines: (LineItemData & { orderLineId: number; productSlug: string })[]
   returns: AccountReturn[]
   /** Lines with something left to return, how many, and whether the item is sold as not returnable or for exchange only (src/lib/return-terms.ts). */
-  returnable: { orderLineId: number; name: string; quantity: number; noReturns: boolean; exchangeOnly: boolean }[]
+  returnable: { orderLineId: number; name: string; named: string; quantity: number; noReturns: boolean; exchangeOnly: boolean }[]
   deliveredAt: Date | null
   /** The last day of the return window; null until delivered. */
   returnsCloseOn: Date | null
@@ -95,10 +95,11 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     exchangeOnly: l.exchangeOnly,
     href: products[i] && sold.has(l.productSlug) ? productHref(l.productSlug, { name: l.colourName }) : null,
   }))
+  const named = namesApart(order.lines)
   const returnable = order.lines
-    .map((l) => {
+    .map((l, i) => {
       const taken = returns.flatMap((r) => r.lines).filter((rl) => rl.orderLineId === l.id).reduce((n, rl) => n + rl.quantity, 0)
-      return { orderLineId: l.id, name: l.name, quantity: l.quantity - taken, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly }
+      return { orderLineId: l.id, name: l.name, named: named[i]!, quantity: l.quantity - taken, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly }
     })
     .filter((l) => l.quantity > 0)
   const deliveredAt = deliveredOn(order)
@@ -153,11 +154,16 @@ export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
   return Boolean(ret.refundedAt && addDays(ret.refundedAt, 14) >= now)
 }
 
-/** Under an order on the overview, what became of its items: "Oxford Shirt returned", "Linen Shirt not accepted for return", "Return window closed". */
-export function returnNotes(order: Pick<AccountOrder, 'status' | 'returns' | 'returnsOpen' | 'returnsByCare'>): string[] {
+/**
+ * Under an order on the overview, what became of its items: "Oxford Shirt returned", "Linen Shirt not accepted for
+ * return", "Return window closed". Of a product ordered in two sizes, the one it became of: "Oxford Shirt (White, size L) returned".
+ */
+export function returnNotes(order: Pick<AccountOrder, 'status' | 'lines' | 'returns' | 'returnsOpen' | 'returnsByCare'>): string[] {
   const notes = order.returns.flatMap((ret) => {
     const named = (words: string, which: (line: AccountReturnLine) => unknown) => {
-      const names = [...new Set(ret.lines.filter(which).map((l) => shortName(l.name)))]
+      const these = ret.lines.filter(which)
+      const all = (name: string) => order.lines.every((l) => l.name !== name || these.some((line) => line.orderLineId === l.orderLineId))
+      const names = [...new Set(these.map((l) => shortName(all(l.name) ? l.name : l.named)))]
       return names.length ? [`${itemNames(names)} ${words}`] : []
     }
     // As the office moves it on: booked, then done once the courier has called, and corrected by what the parcel held.

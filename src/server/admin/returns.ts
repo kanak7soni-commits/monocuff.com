@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createHash } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import {
   canCancelReturn,
@@ -133,6 +134,8 @@ export interface ReturnListRow {
   receivedAt: Date | null
   /** A new size, or items not accepted, are still to be sent to the customer. */
   toSend: boolean
+  /** A new size still to be handed over or sent, of which fewer are in stock than the exchange needs: staff agree another with the customer. */
+  short: { size: string; stock: number } | null
   createdAt: Date
 }
 
@@ -165,6 +168,7 @@ export function listConditions(filter: ReturnFilter): SQL | undefined {
       ilike(orders.number, likePattern(q)),
       ilike(orders.email, likePattern(q)),
       sql`${orders.shippingAddress}->>'fullName' ilike ${likePattern(q)}`,
+      sql`${orders.billingAddress}->>'fullName' ilike ${likePattern(q)}`,
     ]
     if (returnNumber) match.push(eq(returns.number, returnNumber))
     if (orderNumber) match.push(eq(orders.number, orderNumber))
@@ -181,6 +185,22 @@ export function listConditions(filter: ReturnFilter): SQL | undefined {
 
 /** When a return was marked as received, from the history. */
 const receivedAt = sql<string | null>`(select max(a.created_at) from staff_actions a where a.entity = 'return' and a.entity_id = "returns"."number" and a.action = 'return.received')`
+
+/** Of these returns, those with a new size of which too few are in stock, each with the first of them (../../lib/admin-orders.ts exchangedOf says how many are needed). */
+async function newSizesShort(ids: readonly string[]): Promise<Map<string, { size: string; stock: number }>> {
+  if (!ids.length) return new Map()
+  const [bought, wanted] = [alias(variants, 'bought'), alias(variants, 'wanted')]
+  const needed = sql<number>`coalesce(${returnLines.newSizeQuantity}, case when ${returnLines.accepted} is false then 0 else coalesce(${returnLines.receivedQuantity}, ${returnLines.quantity}) end)`
+  const rows = await db
+    .select({ returnId: returnLines.returnId, size: wanted.size, stock: wanted.stock })
+    .from(returnLines)
+    .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
+    .innerJoin(bought, eq(bought.id, orderLines.variantId))
+    .innerJoin(wanted, and(eq(wanted.productId, orderLines.productId), eq(wanted.colourId, bought.colourId), eq(wanted.size, returnLines.exchangeSize)))
+    .where(and(inArray(returnLines.returnId, [...ids]), sql`${wanted.stock} < ${needed}`))
+    .orderBy(desc(returnLines.id))
+  return new Map(rows.map(({ returnId, size, stock }) => [returnId, { size, stock }]))
+}
 
 /** One page of returns, newest first unless sorted otherwise, and how many match. */
 export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: ReturnListRow[]; total: number }> {
@@ -202,6 +222,8 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
         pickupDate: returns.pickupDate,
         receivedAt,
         toSend: sql<boolean>`${parcelToSend}`,
+        exchangeAt: returns.exchangeAt,
+        exchangeSentOn: returns.exchangeSentOn,
         createdAt: returns.createdAt,
         items: sql<number>`(select coalesce(sum(rl.quantity), 0) from return_lines rl where rl.return_id = "returns"."id")::int`,
       })
@@ -213,6 +235,7 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
       .limit(limit),
     db.select({ total: count() }).from(returns).innerJoin(orders, eq(orders.id, returns.orderId)).where(where),
   ])
+  const short = await newSizesShort(rows.filter((r) => r.status !== 'cancelled' && r.status !== 'closed' && r.status !== 'exchanged' && !newSizeGone(r)).map((r) => r.id))
   return {
     rows: rows.map((r) => ({
       id: r.id,
@@ -228,6 +251,7 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
       pickupDate: r.pickupDate,
       receivedAt: r.receivedAt ? new Date(r.receivedAt) : null,
       toSend: r.toSend,
+      short: short.get(r.id) ?? null,
       createdAt: r.createdAt,
     })),
     total: counted?.total ?? 0,

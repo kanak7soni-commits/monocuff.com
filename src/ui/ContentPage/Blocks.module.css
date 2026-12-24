@@ -185,6 +185,9 @@
 .tableScroll {
   position: relative;
   max-width: 100%;
+  /* The 4 px are for the focus frame of a link in the last row. */
+  margin-bottom: -4px;
+  padding-bottom: 4px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;

@@ -313,6 +313,19 @@ test.describe('checkout', () => {
     await whatsapp.getByRole('button', { name: 'Send updates on WhatsApp' }).click()
     await expect(whatsapp.getByRole('status')).toHaveText('We will send your tracking number and delivery code to +91 99000 12345 on WhatsApp.')
     await check(page)
+
+    // Out for delivery before its date: the page names one day, and offers the updates still to come, since the tracking number has been sent.
+    const number = new URL(page.url()).pathname.split('/').at(-1)!
+    const [order] = await db<{ id: string }[]>`update orders set status = 'out_for_delivery', whatsapp_updates = false where number = ${number} returning id`
+    await db`insert into shipments (order_id, carrier, awb, events) values (${order!.id}, 'Delhivery', ${`77${Date.now()}`},
+      ${db.json([{ at: new Date(Date.now() - 60_000).toISOString(), label: 'Dispatched with Delhivery', location: 'Mumbai' }, { at: new Date().toISOString(), label: 'Out for delivery', location: 'Mumbai' }])})`
+    await page.reload()
+    await expect(c.getByText('Arrives today', { exact: true })).toBeVisible()
+    await expect(c.getByText('Delivery, arrives today', { exact: true })).toBeVisible()
+    await expect(whatsapp.getByRole('status')).toHaveText('We will send further delivery updates to +91 99000 12345 by SMS. You can choose to receive updates on WhatsApp instead.')
+    await whatsapp.getByRole('button', { name: 'Send updates on WhatsApp' }).click()
+    await expect(whatsapp.getByRole('status')).toHaveText('We will send further delivery updates to +91 99000 12345 on WhatsApp.')
+    await expectProfessionalCopy(page)
   })
 
   test.describe('with the limits lowered in the office', () => {

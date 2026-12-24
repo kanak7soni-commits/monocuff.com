@@ -378,7 +378,7 @@ export interface PaidWith {
 export interface AccountReturnLine {
   orderLineId: number
   name: string
-  /** Its name in a sentence that lists the items, with its colour and size when the product is in the return twice. */
+  /** Its name in a sentence that lists the items, with its colour and size when the order holds the product in more than one. */
   named: string
   /** How many came back once received, 0 when it was not in the parcel; until then, how many are booked. */
   quantity: number
@@ -487,14 +487,16 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     .orderBy(desc(returns.createdAt))
   if (!rows.length) return []
   const ids = rows.map((r) => r.ret.id)
-  const [lineRows, paid, settings, refunded] = await Promise.all([
+  const orderIds = [...new Set(rows.map((r) => r.ret.orderId))]
+  const [lineRows, ordered, paid, settings, refunded] = await Promise.all([
     db
       .select({ line: returnLines, name: orderLines.name, colourName: orderLines.colourName, size: orderLines.size })
       .from(returnLines)
       .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
       .where(inArray(returnLines.returnId, ids))
       .orderBy(asc(returnLines.id)),
-    paymentsForOrders([...new Set(rows.map((r) => r.ret.orderId))]),
+    db.select({ orderId: orderLines.orderId, name: orderLines.name, colourName: orderLines.colourName, size: orderLines.size }).from(orderLines).where(inArray(orderLines.orderId, orderIds)),
+    paymentsForOrders(orderIds),
     getSettings(),
     db
       .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, deliveryFee: refunds.deliveryFee, codFee: refunds.codFee, method: refunds.method, payee: refunds.payee, status: refunds.status })
@@ -507,7 +509,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   return rows.map(({ ret, orderNumber, paymentMethod, mobile, email, courierCap }) => {
     const lines = lineRows.filter((l) => l.line.returnId === ret.id)
     const facts = { ...ret, lines: lines.map((l) => l.line) }
-    const named = namesApart(lines)
+    const named = namesApart(lines, ordered.filter((l) => l.orderId === ret.orderId))
     const paidBack = refunded.filter((r) => r.returnId === ret.id && r.status === 'processed')
     // Received again for one more item, and nothing is left to refund for it: it stands as refunded.
     const status = ret.status === 'received' && ret.refundAmount === 0 && paidBack.length ? 'refunded' : ret.status

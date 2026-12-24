@@ -566,6 +566,8 @@ const sizesFollowing = (sizes: string) => `We will dispatch ${sizes} and send yo
 
 export interface ReturnBooked {
   returnNumber: string
+  /** What is returned, and how many of each. */
+  items: readonly ReturnedItem[]
   /** "Thursday 29 October"; null when the customer sends it. */
   pickup: string | null
   /** The customer's own courier, once known. */
@@ -590,11 +592,12 @@ export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
   const handOver = later || !sizes.length ? '' : `, and deliver ${newSizesInWords(sizes)} at the same time`
   const pack = packingFor(s.policies, input.pickup ? 'pickup' : 'customer')
   const charge = input.courierCharge ? ` ${chargeInWords(s, input.courierCharge)}` : ''
+  const booked = itemsBooked(input.items)
   const handover = input.pickup
-    ? `The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}.${and(pack, ` ${pack}`)}`
+    ? `The courier will collect ${booked} on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}.${and(pack, ` ${pack}`)}`
     : input.parcel
-      ? `Your parcel is on its way to us ${withCourier(input.parcel.carrier, input.parcel.awb)}.${charge}`
-      : `Please send your parcel by tracked courier to ${returnAddress(s)}, with the return number inside the parcel.${and(pack, ` ${pack}`)}${charge}`
+      ? `Your parcel with ${booked} is on its way to us ${withCourier(input.parcel.carrier, input.parcel.awb)}.${charge}`
+      : `Please send ${booked} by tracked courier to ${returnAddress(s)}, with the return number inside the parcel.${and(pack, ` ${pack}`)}${charge}`
   return {
     kind: 'return-scheduled',
     details: {
@@ -651,8 +654,11 @@ const itemInFull = (item: ReturnedItem) => piecesInSentence([lineTitle(item)])
  * The items for the middle of a sentence, ended with a comma for the words after them: "the Oxford Shirt in Sky,
  * size M,", "the Oxford Shirt in Sky, size M, and the Linen Shirt in White, size L,", "3 items" (counted in pieces).
  */
-const itemsInFull = (items: readonly ReturnedItem[]) =>
-  items.length > 2 ? `${items.reduce((sum, item) => sum + (item.quantity ?? 1), 0)} items` : `${items.map(itemInFull).join(', and ')},`
+const itemsInFull = (items: readonly ReturnedItem[], inFull = itemInFull) =>
+  items.length > 2 ? `${items.reduce((sum, item) => sum + (item.quantity ?? 1), 0)} items` : `${items.map(inFull).join(', and ')},`
+
+/** The same for the items a return is booked for, each with how many when there are several: "the Oxford Shirt in Sky, size M, quantity 2,". */
+const itemsBooked = (items: readonly ReturnedItem[]) => itemsInFull(items, (item) => `${itemInFull(item)}${and((item.quantity ?? 1) > 1, `, quantity ${item.quantity}`)}`)
 
 export interface Received {
   returnNumber: string

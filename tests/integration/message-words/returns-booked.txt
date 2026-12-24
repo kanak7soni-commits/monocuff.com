@@ -3,7 +3,7 @@
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -11,14 +11,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, one new size at the pickup
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -26,14 +26,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, two new sizes at the pickup
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, and the Linen Shirt in Sky, size M, on Friday 30 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -41,14 +41,44 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, and the Linen Shirt in Sky, size M, on Friday 30 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, two of one item
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, quantity 2, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, quantity 2, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+════ return booked, several items
+
+── return-scheduled, email to ananya.rao@gmail.com
+Subject: Your return RT-0120 is booked
+
+Your Stitchford return RT-0120 is booked. The courier will collect 4 items on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-scheduled, sms to +919820041873
+
+Your Stitchford return RT-0120 is booked. The courier will collect 4 items on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ exchange booked, one new size at the pickup
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your exchange RT-0120 is booked
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -56,14 +86,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver size L at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 ════ exchange booked, the new size afterwards
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your exchange RT-0120 is booked
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch size L once the courier has collected your parcel.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch size L once the courier has collected your parcel.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -71,14 +101,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch size L once the courier has collected your parcel.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch size L once the courier has collected your parcel.
 
 ════ exchange booked, an item in one size at the pickup
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your exchange RT-0120 is booked
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver a replacement at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver a replacement at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -86,14 +116,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver a replacement at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver a replacement at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 ════ exchange booked, two of an item in one size at the pickup
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your exchange RT-0120 is booked
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver replacements at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver replacements at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -101,14 +131,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver replacements at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver replacements at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 ════ exchange booked, a new size and an item in one size at the pickup
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your exchange RT-0120 is booked
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new items at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver your new items at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -116,14 +146,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford exchange RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver your new items at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford exchange RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm, and deliver your new items at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 ════ return and exchange booked, the new sizes afterwards
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch your new sizes once the courier has collected your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch your new sizes once the courier has collected your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -131,14 +161,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch your new sizes once the courier has collected your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will dispatch your new sizes once the courier has collected your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, sent by the customer
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -146,14 +176,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, sent by the customer at their own cost
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. The courier charge is payable by you. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. The courier charge is payable by you. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -161,14 +191,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. The courier charge is payable by you. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. The courier charge is payable by you. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, sent by the customer through the shop’s fault
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge in full. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge in full. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -176,14 +206,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge in full. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge in full. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ exchange booked, sent by the customer
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your exchange RT-0120 is booked
 
-Your Stitchford exchange RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will dispatch size L once we have received your parcel.
+Your Stitchford exchange RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will dispatch size L once we have received your parcel.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -191,14 +221,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford exchange RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will dispatch size L once we have received your parcel.
+Your Stitchford exchange RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will dispatch size L once we have received your parcel.
 
 ════ return booked, already on its way
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post (AWB EM123456789IN). Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Your parcel with the Oxford Shirt in White, size S, is on its way to us with India Post (AWB EM123456789IN). Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -206,14 +236,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post (AWB EM123456789IN). Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Your parcel with the Oxford Shirt in White, size S, is on its way to us with India Post (AWB EM123456789IN). Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return and exchange booked, already on its way without a number
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post. The courier charge is payable by you. We will dispatch your new sizes once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Your parcel with the Oxford Shirt in White, size S, and the Linen Shirt in Sky, size M, is on its way to us with India Post. The courier charge is payable by you. We will dispatch your new sizes once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -221,14 +251,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. Your parcel is on its way to us with India Post. The courier charge is payable by you. We will dispatch your new sizes once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Your parcel with the Oxford Shirt in White, size S, and the Linen Shirt in Sky, size M, is on its way to us with India Post. The courier charge is payable by you. We will dispatch your new sizes once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, one day to check it
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 9 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 1 working day of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 9 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 1 working day of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -236,14 +266,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 9 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 1 working day of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 9 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 1 working day of receiving them, and then issue your refund.
 
 ════ return booked, with the return fee
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. The ₹100 return fee will be deducted from your refund. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. The ₹100 return fee will be deducted from your refund. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -251,14 +281,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. The ₹100 return fee will be deducted from your refund. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. The ₹100 return fee will be deducted from your refund. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, sent by the customer, with the return fee
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. The ₹100 return fee will be deducted from your refund. We will dispatch size L once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. The ₹100 return fee will be deducted from your refund. We will dispatch size L once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -266,14 +296,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. Please send your parcel by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. The ₹100 return fee will be deducted from your refund. We will dispatch size L once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. Please send the Oxford Shirt in White, size S, by tracked courier to Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001 (telephone +91 22 6900 0418), with the return number inside the parcel. Please pack each item in its original bag, with all tags attached. Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹500. The ₹100 return fee will be deducted from your refund. We will dispatch size L once we have received your parcel. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return booked, with no refund due
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -281,14 +311,14 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 ════ return booked, with a return fee as high as its refund
 
 ── return-scheduled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 is booked
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -296,13 +326,13 @@ Stitchford customer care
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.
 
 ════ return booked, no email address
 
 ── return-scheduled, sms to +919820041873
 
-Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
+Your Stitchford return RT-0120 is booked. The courier will collect the Oxford Shirt in White, size S, on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.
 
 ════ return changed to a refund
 

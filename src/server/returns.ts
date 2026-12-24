@@ -21,6 +21,7 @@ import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days
 import { db, type Tx } from './db/client'
 import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from './db/schema'
 import { recordAction } from './admin/audit'
+import type { ReturnedItem } from './message-details'
 import { sendReturnScheduled } from './messages'
 import { noticeReturnBooked } from './office-notices'
 import { exchangeOffered } from './off-shop'
@@ -341,6 +342,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
         mobile: info.order.mobile,
         email: info.order.email,
         returnNumber: ret.number,
+        items: itemsNamed(info.order.lines, chosen),
         refundAmount: ret.refundAmount,
         returnFee: ret.fee,
         pickup,
@@ -354,6 +356,13 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
     return { ok: true, returnNumber: ret.number, pickup }
   })
 }
+
+/** The items of a return as its messages name them, from the order they are in. */
+export const itemsNamed = (ordered: readonly { id: number; name: string; colourName: string; size: string }[], items: readonly Pick<ReturnItem, 'orderLineId' | 'quantity'>[]): ReturnedItem[] =>
+  items.flatMap(({ orderLineId, quantity }) => {
+    const line = ordered.find((l) => l.id === orderLineId)
+    return line ? [{ name: line.name, colourName: line.colourName, size: line.size, quantity }] : []
+  })
 
 /** Why an item sold on other terms is not taken back as asked. */
 function refusedChoice(item: ReturnableLine, can: { refund: boolean; exchange: boolean }): string {

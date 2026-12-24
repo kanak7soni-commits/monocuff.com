@@ -85,6 +85,12 @@ export function isRunningLate(order: { status: OrderStatus; parcel?: ParcelState
 /** The headline of an order still on its way after its delivery date. The pages add the date it was expected. */
 export const DELIVERY_DELAYED = 'Delivery delayed'
 
+/** Whether an order arrives today: today is its delivery date in India, or its parcel went out for delivery today. */
+function arrivesToday(order: DeliveryState, now: Date): boolean {
+  if (sameIstDay(arrivalDate(order.estimatedDelivery), now)) return true
+  return order.status === 'out_for_delivery' && Boolean(order.outOn && sameIstDay(order.outOn, now))
+}
+
 /**
  * The headline for an order's delivery: "Arrives Tuesday 27 October", "Arrives today",
  * "Delivered on Tuesday 6 October" (with the year when it is not this one), "Cancelled". An order still on its way after its delivery date
@@ -98,15 +104,18 @@ export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): 
   }
   if (isComingBack(order)) return NOT_DELIVERED
   if (order.status === 'pending_payment') return 'Awaiting payment'
+  if (arrivesToday(order, now)) return 'Arrives today'
   const arrives = arrivalDate(order.estimatedDelivery)
-  if (sameIstDay(arrives, now) || (order.status === 'out_for_delivery' && order.outOn && sameIstDay(order.outOn, now))) return 'Arrives today'
   if (arrives.getTime() < now.getTime()) return DELIVERY_DELAYED
   return `Arrives ${formatWeekdayDate(arrives)}`
 }
 
-/** The delivery row of an order's summary: with the day it arrives while one is still to come, else the method alone. */
+/** The delivery row of an order's summary: with the day it arrives while one is still to come, as the headline says it, else the method alone. */
 export function deliveryRow(order: DeliveryState & { deliveryMethod: 'standard' | 'express' }, now: Date = new Date()): string {
-  if (isInProgress(order.status) && !isComingBack(order) && !isRunningLate(order, now)) return deliveryRowLabel(order.deliveryMethod, arrivalLabel(order.estimatedDelivery))
+  if (isInProgress(order.status) && !isComingBack(order)) {
+    if (arrivesToday(order, now)) return deliveryRowLabel(order.deliveryMethod, 'today')
+    if (!isRunningLate(order, now)) return deliveryRowLabel(order.deliveryMethod, arrivalLabel(order.estimatedDelivery))
+  }
   return order.deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'
 }
 

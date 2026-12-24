@@ -88,9 +88,14 @@
 }
 
 @media (min-width: 768px) {
+  /* The 4 px on either side are for the focus frames, and no part of the width. */
   .scroll {
     position: relative;
+    max-width: calc(100% + 8px);
+    margin: 0 -4px;
+    padding: 0 4px;
     overflow-x: auto;
+    scroll-padding: 0 4px;
   }
 
   .table {

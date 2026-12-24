@@ -338,6 +338,44 @@ describe('setOrderWhatsappUpdates', () => {
   })
 })
 
+describe('an order that goes to somebody else', () => {
+  const nikhil = { ...address, fullName: 'Nikhil Menon', pin: '682001', line1: '7 Princess Street', line2: 'Fort Kochi', city: 'Kochi', stateCode: '32' }
+  const farida = { ...address, fullName: 'Farida Khan', pin: '500034', line1: '12 Road No. 10', line2: 'Banjara Hills', city: 'Hyderabad', stateCode: '36' }
+  const present = (number: string, email: string) => checkout({ method: 'cod' }, { mobile: number, email, address: nikhil, billingSame: false, billingAddress: farida })
+  const saved = (userId: string) => db.select().from(addresses).where(eq(addresses.userId, userId)).orderBy(desc(addresses.isDefault))
+  const both = [
+    { fullName: 'Farida Khan', line1: '12 Road No. 10', city: 'Hyderabad', isDefault: true },
+    { fullName: 'Nikhil Menon', line1: '7 Princess Street', city: 'Kochi', isDefault: false },
+  ]
+
+  it('is its customer’s: the account, its message and the next checkout go by the name and address given for billing', async () => {
+    const [account] = await db.insert(users).values({ email: 'farida.khan@example.in', emailVerifiedAt: new Date() }).returning()
+    await signInAs(account!.id)
+    await addToBag((await variantId('the-oxford-shirt', 'M')).id)
+    const placed = await placeOrder(present('98450 98450', 'farida.khan@example.in'))
+    if (!placed.ok) throw new Error(placed.message)
+
+    expect(await getOrderForViewer(placed.orderNumber)).toMatchObject({ customerName: 'Farida Khan', shippingAddress: { fullName: 'Nikhil Menon' }, billingAddress: { fullName: 'Farida Khan' } })
+    const [email] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.recipient, 'farida.khan@example.in')))
+    expect(email!.body).toContain('Farida')
+    expect(email!.body).toContain('Delivery address: Nikhil Menon, 7 Princess Street')
+    expect((await db.select().from(users).where(eq(users.id, account!.id)))[0]).toMatchObject({ name: 'Farida Khan' })
+    expect(await saved(account!.id)).toMatchObject(both)
+    expect(await getCheckoutDefaults()).toMatchObject({ firstName: 'Farida', address: { fullName: 'Farida Khan', pin: '500034' } })
+  })
+
+  it('gives an account made after it the same name and addresses', async () => {
+    await addToBag((await variantId('the-oxford-shirt', 'M')).id)
+    expect(await placeOrder(present('91234 56795', 'farida.after@example.in'))).toMatchObject({ ok: true })
+    // As a guest, the next order in this browser is for them as well.
+    expect(await getCheckoutDefaults()).toMatchObject({ source: 'previous-order', address: { fullName: 'Farida Khan', city: 'Hyderabad' } })
+    const [account] = await db.insert(users).values({ mobile: '+919123456795' }).returning()
+    await signInAs(account!.id)
+    expect((await db.select().from(users).where(eq(users.id, account!.id)))[0]).toMatchObject({ name: 'Farida Khan', email: 'farida.after@example.in' })
+    expect(await saved(account!.id)).toMatchObject(both)
+  })
+})
+
 describe('creating an account after a guest order', () => {
   it('keeps the order with an account made with the mobile number it was placed with', async () => {
     const shirt = await variantId('the-oxford-shirt', 'M')

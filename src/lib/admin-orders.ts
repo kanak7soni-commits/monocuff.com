@@ -203,6 +203,12 @@ export function newSizeGone(ret: Pick<ReturnFacts, 'status' | 'exchangeAt' | 'ex
   return ret.exchangeAt === 'pickup' ? !canCancelReturn(ret.status) && ret.status !== 'cancelled' : ret.exchangeSentOn !== null
 }
 
+/** Beside an exchange that cannot be made as it was booked: "New size L out of stock", "Only 1 of new size L in stock", "Replacement out of stock". */
+export function newSizeShort({ size, stock }: { size: string; stock: number }): string {
+  if (size === ONE_SIZE) return stock > 0 ? `Only ${stock} ${stock === 1 ? 'replacement' : 'replacements'} in stock` : 'Replacement out of stock'
+  return stock > 0 ? `Only ${stock} of new size ${size} in stock` : `New size ${size} out of stock`
+}
+
 /** A new size is still to be sent: the old item has been collected, or received and accepted. */
 export function newSizesToSend(ret: ReturnFacts): boolean {
   const back = ret.status === 'picked_up' || ret.status === 'received' || ret.status === 'refunded'

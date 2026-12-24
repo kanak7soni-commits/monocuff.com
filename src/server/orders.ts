@@ -4,9 +4,10 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, ne, not, or, sql }
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { laterArrivalLine, laterArrivalRefusal, returnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
-import { MAX_ADDRESSES, MAX_INSTRUCTIONS } from '@/lib/order-limits'
+import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryOptions, dispatchDate, expressOffered, isRemote, pinListed } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
+import { customersAddress } from '@/lib/given-name'
 import { orderNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
@@ -30,7 +31,6 @@ import { formatMobile, normaliseMobile } from './auth'
 import { dropCode, getCart, takeOrdered, type CartView } from './cart'
 import { db, type Tx } from './db/client'
 import {
-  addresses,
   cartLines,
   carts,
   orderLines,
@@ -57,6 +57,7 @@ import { clientAddress, releaseRate, takeRate, waitPhrase, type RateRule } from 
 import { sendsOnWhatsapp } from './senders/updates'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { orderInCash, type OrderInCash } from './order-in-cash'
+import { saveAddresses } from './saved-addresses'
 import { notTakingOrders } from './shop-status'
 import { getSettings } from './site'
 import { sidesIn } from './back-in-stock'
@@ -627,17 +628,13 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         await tx
           .update(users)
           .set({
-            name: user.name ?? input.address.fullName,
+            name: user.name ?? customersAddress(order).fullName,
             email: user.email ?? input.email,
             // The tick at checkout starts as the account's choice and settles it, given or withdrawn; without the tick it stands.
             marketingWhatsappConsentAt: !sendsOnWhatsapp(settings) ? user.marketingWhatsappConsentAt : whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
           })
           .where(eq(users.id, user.id))
-        const existing = await tx.select().from(addresses).where(eq(addresses.userId, user.id))
-        const known = existing.some((a) => sameDoor(a, shipping))
-        if (!known && existing.length < MAX_ADDRESSES) {
-          await tx.insert(addresses).values({ userId: user.id, ...input.address, landmark: input.address.landmark || null, mobile, isDefault: existing.length === 0 })
-        }
+        await saveAddresses(tx, user.id, order!)
       }
     }
     if (joins) {
@@ -684,7 +681,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       email: input.email,
       mobile,
       whatsapp: whatsappUpdates,
-      name: input.address.fullName,
+      name: await calledIn(result.order),
       orderNumber: result.order.number,
       items: cart.lines,
       address: shipping,
@@ -704,12 +701,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
   const next = await startPayment(result.order, result.payment, paymentChoice, settings.contact)
   return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next }
-}
-
-/** The same door: PIN code, flat and street alike, however they were typed. Checkout saves an address the account does not have yet. */
-function sameDoor(a: Pick<AddressSnapshot, 'pin' | 'line1' | 'line2'>, b: Pick<AddressSnapshot, 'pin' | 'line1' | 'line2'>): boolean {
-  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
-  return a.pin === b.pin && plain(a.line1) === plain(b.line1) && plain(a.line2) === plain(b.line2)
 }
 
 /* ───────────────────────── Time to pay ───────────────────────── */
@@ -735,7 +726,7 @@ const dueByAtLeast = (until: Date) => sql<Date>`greatest(${orders.paymentDueBy},
  * something closed the payment meanwhile (the order was given up, or yet another payment begun).
  */
 async function startPayment(
-  order: Pick<typeof orders.$inferSelect, 'id' | 'number' | 'email' | 'mobile' | 'shippingAddress' | 'paymentDueBy'>,
+  order: Pick<typeof orders.$inferSelect, 'id' | 'number' | 'email' | 'mobile' | 'shippingAddress' | 'billingAddress' | 'gstin' | 'paymentDueBy'>,
   payment: Pick<typeof payments.$inferSelect, 'id' | 'amount'>,
   choice: PaymentChoice,
   contact: { upiPayee: string; legalName: string },
@@ -745,7 +736,7 @@ async function startPayment(
     orderNumber: order.number,
     amount: payment.amount,
     choice,
-    customer: { name: order.shippingAddress.fullName, email: order.email, mobile: order.mobile },
+    customer: { name: customersAddress(order).fullName, email: order.email, mobile: order.mobile },
     payee: { upiId: contact.upiPayee, name: contact.legalName },
   })
   const expiresAt = 'expiresAt' in next ? new Date(next.expiresAt) : order.paymentDueBy
@@ -829,6 +820,12 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
   if (confirmed) await confirmOrdered(confirmed, false)
 }
 
+/** The name an order's customer is called by: that of the account it was placed with, else the one given with their own address. */
+async function calledIn(order: Pick<typeof orders.$inferSelect, 'userId' | 'shippingAddress' | 'billingAddress' | 'gstin'>, via: Tx | typeof db = db): Promise<string> {
+  const [account] = order.userId ? await via.select({ name: users.name }).from(users).where(eq(users.id, order.userId)) : []
+  return account?.name?.trim() || customersAddress(order).fullName
+}
+
 /** Once an order that waited for its payment is confirmed: empties the bag that placed it and confirms by email and SMS or WhatsApp. */
 export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cashOnDelivery: boolean, via: Tx | typeof db = db): Promise<void> {
   const cartRow = confirmed.userId
@@ -845,7 +842,7 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
     email: confirmed.email,
     mobile: confirmed.mobile,
     whatsapp: confirmed.whatsappUpdates,
-    name: confirmed.shippingAddress.fullName,
+    name: await calledIn(confirmed, via),
     orderNumber: confirmed.number,
     items: ordered,
     address: confirmed.shippingAddress,
@@ -1025,16 +1022,18 @@ export async function getOrderForViewer(number: string) {
   if (!viewer) return null
   const [order] = await db.select().from(orders).where(and(eq(orders.number, number), placedBy(viewer))).limit(1)
   if (!order) return null
-  const [lines, paymentRows, refundRows, shipmentRows, returnRows, [first]] = await Promise.all([
+  const [lines, paymentRows, refundRows, shipmentRows, returnRows, [first], customerName] = await Promise.all([
     db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id)),
     db.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)),
     db.select().from(refunds).where(eq(refunds.orderId, order.id)).orderBy(asc(refunds.createdAt)),
     db.select().from(shipments).where(eq(shipments.orderId, order.id)),
     db.select().from(returns).where(eq(returns.orderId, order.id)),
     order.replacesOrderId ? db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : [],
+    calledIn(order),
   ])
   return {
     ...order,
+    customerName,
     whatsappUpdates: order.whatsappUpdates || (await asksForWhatsapp(order.userId)),
     lines,
     payments: paymentRows,

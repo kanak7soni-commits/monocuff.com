@@ -8,6 +8,7 @@ import { istDateValue, lineTitle, orderStands } from '@/lib/admin-orders'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isRemote } from '@/lib/delivery'
 import { FORM_KEY } from '@/lib/form-key'
+import { customersAddress } from '@/lib/given-name'
 import { clothingRatesOn } from '@/lib/gst'
 import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { orderReturnDays, sellerSnapshot } from '@/lib/invoice'
@@ -91,11 +92,13 @@ export async function findCustomer(actor: Actor, raw: unknown): Promise<{ ok: tr
   if (no) return no
   const mobile = typeof raw === 'string' ? normaliseMobile(raw) : null
   if (!mobile) return { ok: false, message: MOBILE_PROBLEM }
-  const placed = await db
-    .select({ address: orders.shippingAddress, email: orders.email })
-    .from(orders)
-    .where(and(eq(orders.mobile, mobile), isNotNull(orders.placedAt), isNull(orders.customerErasedAt)))
-    .orderBy(desc(orders.placedAt))
+  const placed = (
+    await db
+      .select({ shippingAddress: orders.shippingAddress, billingAddress: orders.billingAddress, gstin: orders.gstin, email: orders.email })
+      .from(orders)
+      .where(and(eq(orders.mobile, mobile), isNotNull(orders.placedAt), isNull(orders.customerErasedAt)))
+      .orderBy(desc(orders.placedAt))
+  ).map((order) => ({ email: order.email, address: customersAddress(order) }))
   const email = placed.find((o) => o.email)?.email ?? ''
   const user = await accountOf({ mobile, email })
   const theirs = user?.mobile === mobile ? user : null

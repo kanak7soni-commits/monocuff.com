@@ -1,11 +1,32 @@
 import 'server-only'
 
+import type { Logger } from 'drizzle-orm/logger'
 import postgres from 'postgres'
 import { driverUrl, isPooledUrl } from '@/lib/hosting'
 
 /** What the driver says when the connection was gone: closed or reset on the way, or ended by the database itself. */
 const GONE = new Set(['ECONNRESET', 'EPIPE', 'CONNECTION_CLOSED', 'CONNECTION_DESTROYED', '57P01', '57P02', '57P05'])
 const isGone = (error: unknown) => GONE.has(String((error as { code?: unknown } | null)?.code))
+
+/*
+ * A statement that fails is written into the server's log, by the shop or by the framework, and must not take the
+ * customer's words there: an address, a bank account number, a sign-in code. The log knows nothing of the times
+ * the privacy policy gives for them, nor of a customer who asks for their data to be erased.
+ */
+
+/** Drizzle words its error with every value of the statement. It hands the same list to its logger before it sends it: from then on the list tells how many there are. */
+export const valuesUntold: Logger = {
+  logQuery(_, values) {
+    const told = { value: () => `${values.length} values, not shown`, configurable: true }
+    Object.defineProperties(values, { toString: told, [Symbol.for('nodejs.util.inspect.custom')]: told })
+  },
+}
+
+/** The database gives the values of a row as the detail of its error: "Key (mobile)=(…) already exists". Its code, table and constraint say what failed. */
+function untold(error: unknown): unknown {
+  for (let at = error; at instanceof Error; at = at.cause) delete (at as { detail?: string }).detail
+  return error
+}
 
 const READS = /^\s*(select|with)\b/i
 const WRITES = /\b(insert into|update|delete from|merge into)\b/i
@@ -41,7 +62,7 @@ export function connectionPool(url: string, max: number): postgres.Sql {
     try {
       return await work(given)
     } catch (error) {
-      if (!isGone(error)) throw error
+      if (!isGone(error)) throw untold(error)
       renew(given)
       if (done()) throw error
       return await work(pool)

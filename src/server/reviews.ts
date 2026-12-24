@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, avg, count, desc, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
+import { customersAddress } from '@/lib/given-name'
 import { FITS, type Fit } from '@/lib/review-words'
 import { fitSummary, rejectionReason, reviewerName, reviewSchema, REVIEWS_FIRST, REVIEWS_MORE, type ReviewInput, type ReviewStatus } from '@/lib/reviews'
 import { isOrderNumber } from '@/lib/ids'
@@ -200,8 +201,8 @@ export async function getReviewForm(orderNumber: string, orderLineId: number): P
     sizeLabel: line.sizeLabel,
     sized: row.sizeSystem !== 'one-size',
     image: { src: line.imageSrc, alt: line.imageAlt },
-    signed: reviewerName(user.name || order.shippingAddress.fullName),
-    city: order.shippingAddress.city,
+    signed: reviewerName(user.name || customersAddress(order).fullName),
+    city: customersAddress(order).city,
     existing: review ? { rating: review.rating, title: review.title ?? '', body: review.body, fit: review.fit, ...own(review) } : null,
   }
 }

@@ -820,6 +820,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   them so that no mail program makes a link of them (`src/lib/typed-words.ts`): the confirmation goes to whatever
   email address was typed, and nobody can have the shop send another person a message of their own. A customer is
   greeted by the given name, "Venkatesh" for "R. Venkatesh" (`src/lib/given-name.ts`).
+- **An order that goes to somebody else** is its customer's: with another name for billing, and no GSTIN, that name
+  greets them, stands in the account and under their reviews, and their own address is the one the next checkout
+  begins with (`customersAddress`, `src/server/saved-addresses.ts`). The office finds the order by either name.
 - **Working days.** The weekdays of dispatch and of the courier, the days an order takes to prepare
   (one to start with; none means the same day before a cut-off hour) and named holidays. Every date
   customers read is counted in them (`src/lib/working-days.ts`): dispatch, delivery and return pickups.
@@ -971,7 +974,11 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Exchanges** can be switched off. The new size is handed over at the pickup or sent afterwards;
   always afterwards when the customer sends the parcel. An item that comes in one size is exchanged for the
   same again when the fault is the shop's. It has a replacement, never a new size, in the shop, the messages
-  and the office, which all take the words from one place (src/lib/sizes.ts).
+  and the office, which all take the words from one place (src/lib/sizes.ts). Nothing is held in stock for an
+  exchange: when the last of its new size is sold, the Overview and the list of returns mark it, so that staff
+  can agree another size or a refund before the courier calls.
+- **A return names its item** in the message that confirms it, in the account and under the order. When the order
+  holds the same product in another colour or size, both are given.
 - **How items are returned:** doorstep pickup, or the customer sends the parcel by tracked courier. While
   customers send it, nothing in the shop mentions a pickup or calls a return free, and the courier charge
   is reimbursed up to the amount in Policies, and in full when the reason is the shop's fault. Staff may
@@ -1047,6 +1054,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   return completed three years ago keeps what belongs to its order's accounts and loses what identifies the
   customer and what was written about it: the notes on it, and the words and parcel numbers in its History.
   Nothing that still waits for an answer, a refund or a parcel goes, however old it is.
+- **The server's log** names what failed and holds none of a customer's words: the values of a database
+  statement are left out of its error (`valuesUntold`, src/server/db/pool.ts).
 - **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
   grievance policy gives. When no message can reach the customer, the office asks staff to give the number by
   phone and to send the answer in writing themselves.

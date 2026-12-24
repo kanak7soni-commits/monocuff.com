@@ -143,6 +143,11 @@ test.describe('The shop', () => {
       const strip = main(page).getByRole('group', { name: 'Images' })
       await expect(strip.getByRole('button').nth(4)).toBeAttached()
       expect(await cutFrames(strip)).toEqual([])
+      // The table of the photographs' authors.
+      await page.goto('/credits')
+      const tables = main(page).locator('[role="region"]:has(table)')
+      await expect(tables.first()).toBeVisible()
+      for (const table of await tables.all()) expect(await cutFrames(table)).toEqual([])
       return
     }
     // The menu beside a help page, the list under Sort, and the columns beside the bag and the checkout.
@@ -299,6 +304,19 @@ test.describe('The shop', () => {
 
 test.describe('The office', () => {
   const position = (page: Page, name: string) => main(page).getByRole('button', { name })
+
+  test('the frame round a field of a size chart or of the measurements is whole', async ({ page }) => {
+    await openOffice(page, '/admin/size-guide')
+    if (!isPhone(page)) {
+      const chart = main(page).locator('table').first().locator('xpath=..')
+      await expect(chart.getByRole('textbox').first()).toBeVisible()
+      expect(await cutFrames(chart)).toEqual([])
+    }
+    await page.goto('/admin/products/the-oxford-shirt/details')
+    const measurements = main(page).locator('table').filter({ has: page.locator('input[name^="measurements."]') }).locator('xpath=..')
+    await expect(measurements.locator('input').first()).toBeVisible()
+    expect(await cutFrames(measurements)).toEqual([])
+  })
 
   test('a step finished leaves the colleague in the order, and a dialog left by Esc keeps what was typed', async ({ page }) => {
     await addToBag(page, 'the-oxford-shirt', 'M')

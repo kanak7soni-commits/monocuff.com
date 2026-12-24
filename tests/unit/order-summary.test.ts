@@ -105,6 +105,9 @@ describe('order summary helpers', () => {
     expect(namesApart([linen, { ...linen, name: 'The Oxford Shirt' }])).toEqual(['The Linen Shirt', 'The Oxford Shirt'])
     expect(piecesInSentence(namesApart([linen, { ...linen, size: 'M' }]))).toBe('the Linen Shirt (White, size L) and the Linen Shirt (White, size M)')
     expect(namesApart([tie, linen, { ...tie, colourName: 'Green' }])).toEqual(['The Tie (Navy, one size)', 'The Linen Shirt', 'The Tie (Green, one size)'])
+    // Ordered in two sizes to keep one: the return of the other names it.
+    expect(namesApart([linen], [linen, { ...linen, size: 'M' }, tie])).toEqual(['The Linen Shirt (White, size L)'])
+    expect(namesApart([linen, tie], [{ ...linen }, { ...tie }])).toEqual(['The Linen Shirt', 'The Tie'])
   })
 
   it('says how many of an item its return parcel held', () => {

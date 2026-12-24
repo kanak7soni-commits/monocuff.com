@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { formatDay, formatStamp } from '@/lib/admin-format'
 import { formatINR } from '@/lib/money'
-import { returnOutcome } from '@/lib/admin-orders'
+import { newSizeShort, returnOutcome } from '@/lib/admin-orders'
 import { OVERVIEW_LINKS } from '@/lib/admin-overview'
 import { hrefWith, pageParam, type SearchParamsRecord } from '@/lib/admin-query'
 import { can } from '@/server/admin/permissions'
@@ -94,6 +94,7 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
               <span className={styles.chips}>
                 <ReturnChip ret={r} />
                 {r.status === 'refunded' && r.toSend ? <Chip tone="attention">Parcel to send</Chip> : null}
+                {r.short ? <Chip tone="negative">{newSizeShort(r.short)}</Chip> : null}
               </span>
             ),
           },

@@ -9,6 +9,7 @@ import { formatDate, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { exceptClause, limitedOrderSentence, limitedReturnsIn, pickupClause, returnsAndExchangesPhrase, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
 import { DELIVERY_DELAYED, deliveryRow, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
+import { outForDeliveryOn } from '@/lib/parcels'
 import { customerHasInvoice, handedOverAtStall, isReplacement } from '@/lib/office-orders'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { streetLines, townAndState } from '@/lib/address'
@@ -170,7 +171,7 @@ async function OrderContent({ params }: { params: Params }) {
           lines={view.lines.map((l) => ({ ...l, href: l.href ?? undefined }))}
           totals={orderTotals(order, shopRules(settings))}
           discountLabel={orderDiscountLabel(order)}
-          deliveryLabel={deliveryRow({ ...order, parcel: order.shipment?.state }, now)}
+          deliveryLabel={deliveryRow({ ...order, parcel: order.shipment?.state, outOn: outForDeliveryOn(order.shipment?.events) }, now)}
         />
 
         <section aria-labelledby="h-details" className={styles.section}>

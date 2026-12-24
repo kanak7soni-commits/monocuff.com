@@ -5,11 +5,12 @@ import { customerRef, guestRef, LAST_ORDERS, ORDER_COUNTS } from '@/lib/admin-cu
 import { likePattern, orderNumberFromSearch } from '@/lib/admin-orders'
 import { variantTitle } from '@/lib/admin-products'
 import { pageWindow, type SortState } from '@/lib/admin-query'
+import { customersAddress } from '@/lib/given-name'
 import { rupees, sum, type Paise } from '@/lib/money'
 import { stateByCode } from '@/lib/states'
 import { formatMobile } from '../auth'
 import { codBlocked, codContacts } from '../cod-blocks'
-import { customerPerson, guestOrdersOf, guestOrdersOfAccounts, heldForTyped, whoseNumber } from '../customer-data'
+import { customerPerson, guestOrdersOf, guestOrdersOfAccounts, heldForTyped, OWN_ADDRESS, whoseNumber } from '../customer-data'
 import { db } from '../db/client'
 import { addresses, customerNotes, newsletterSubscribers, notifyRequests, orders, productColours, products, returnLines, returns, staff, users, variants } from '../db/schema'
 import { accountNewsletter } from '../newsletter'
@@ -79,13 +80,13 @@ const people = sql`(
   from users u
   left join lateral (
     select count(*) filter (where source <> 'replacement') as orders, sum(total) filter (where status <> 'cancelled') as spent, max(placed_at) filter (where source <> 'replacement') as last_order,
-      (array_agg(shipping_address->>'city' order by placed_at desc) filter (where shipping_address->>'city' <> ''))[1] as city
+      (array_agg(${OWN_ADDRESS}->>'city' order by placed_at desc) filter (where ${OWN_ADDRESS}->>'city' <> ''))[1] as city
     from orders where user_id = u.id and placed_at is not null
   ) o on true
   union all
-  select substr(o.mobile, 2), 'guest', (array_agg(o.shipping_address->>'fullName' order by o.placed_at desc))[1], (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1], o.mobile, min(o.placed_at),
+  select substr(o.mobile, 2), 'guest', (array_agg(${OWN_ADDRESS}->>'fullName' order by o.placed_at desc))[1], (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1], o.mobile, min(o.placed_at),
     (count(*) filter (where o.source <> 'replacement'))::int, coalesce(sum(o.total) filter (where o.status <> 'cancelled'), 0)::bigint, max(o.placed_at) filter (where o.source <> 'replacement'),
-    (array_agg(o.shipping_address->>'city' order by o.placed_at desc) filter (where o.shipping_address->>'city' <> ''))[1], null, (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1]
+    (array_agg(${OWN_ADDRESS}->>'city' order by o.placed_at desc) filter (where ${OWN_ADDRESS}->>'city' <> ''))[1], null, (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1]
   from orders o
   where o.user_id is null and o.placed_at is not null and o.customer_erased_at is null
     and o.id not in (select a.order_id from ${guestOrdersOfAccounts()} a)
@@ -339,8 +340,8 @@ export async function customerName(id: string): Promise<string | null> {
     const [user] = await db.select({ name: users.name, email: users.email, mobile: users.mobile }).from(users).where(eq(users.id, who.userId))
     return user ? customerCalled(user) : null
   }
-  const [latest] = await db.select({ address: orders.shippingAddress }).from(orders).where(and(guestOrdersOf(who), sql`${orders.placedAt} is not null`)).orderBy(desc(orders.placedAt)).limit(1)
-  return latest?.address.fullName ?? null
+  const [latest] = await db.select({ shippingAddress: orders.shippingAddress, billingAddress: orders.billingAddress, gstin: orders.gstin }).from(orders).where(and(guestOrdersOf(who), sql`${orders.placedAt} is not null`)).orderBy(desc(orders.placedAt)).limit(1)
+  return latest ? customersAddress(latest).fullName : null
 }
 
 /**
@@ -362,7 +363,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
   ])
   if (!user && !guest.length) return null
   // A guest is who their latest order says.
-  const [latest] = user ? [] : await db.select({ email: orders.email, address: orders.shippingAddress }).from(orders).where(eq(orders.id, guest[0]!.id))
+  const [latest] = user ? [] : await db.select({ email: orders.email, shippingAddress: orders.shippingAddress, billingAddress: orders.billingAddress, gstin: orders.gstin }).from(orders).where(eq(orders.id, guest[0]!.id))
   const email = (user ? user.email : latest?.email)?.toLowerCase() || null
   const contacts = [mobile, email].filter((c): c is string => Boolean(c))
 
@@ -404,7 +405,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
     id: user ? user.id : guestRef(mobile!),
     kind: user ? 'account' : 'guest',
     userId: user?.id ?? null,
-    name: user ? user.name : (latest?.address.fullName ?? null),
+    name: user ? user.name : latest ? customersAddress(latest).fullName : null,
     email,
     mobile,
     formerContacts: (user?.formerContacts ?? []).map(({ contact }) => (contact.includes('@') ? contact : formatMobile(contact))),

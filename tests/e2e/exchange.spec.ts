@@ -34,7 +34,7 @@ async function request(theirs: Page, items: { name: string; exchange?: boolean }
       await expect(form.getByRole('combobox', { name: 'New size' })).toHaveValue('M')
     }
   }
-  const day = (await form.getByRole('group', { name: 'Pickup date' }).getByRole('radio').first().evaluate((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent ?? '')).split(/\d+ am/)[0]!.trim()
+  const day = (await form.getByRole('group', { name: 'Pickup date' }).getByRole('radio').first().evaluate((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent ?? '')).split(/\d+\sam/)[0]!.trim()
   await look(theirs, 'the request of an exchange')
   await form.getByRole('button', { name: 'Request pickup' }).click()
   const booked = form.getByRole('status').filter({ hasText: 'Your pickup is booked' })
@@ -58,7 +58,7 @@ test('a new size handed over at the pickup: asked for online, complete once the 
   await expect(main(theirs)).toContainText('The courier will deliver size M (40) when collecting the Oxford Shirt, free of charge.')
   await told(theirs, customer, order.number, 'Your exchange is booked', [`The courier will collect the Oxford Shirt on ${day}, between 10 am and 6 pm, and deliver size M at the same time. Exchanges are free.`], {
     template: 'return-scheduled',
-    says: `Your Stitchford exchange ${number} is booked. The courier will collect your parcel on ${day}, between 10 am and 6 pm, and deliver size M at the same time.`,
+    says: `Your Stitchford exchange ${number} is booked. The courier will collect the Oxford Shirt in White, size L, on ${day}, between 10 am and 6 pm, and deliver size M at the same time.`,
   })
 
   await openOffice(page, `/admin/returns/${number}`, 'manager')

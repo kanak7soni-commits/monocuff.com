@@ -3,7 +3,7 @@ import 'server-only'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import type { Sql } from 'postgres'
 import { databaseUrl, MISSING_DATABASE_URL } from '@/lib/hosting'
-import { connectionPool } from './pool'
+import { connectionPool, valuesUntold } from './pool'
 import * as schema from './schema'
 
 const url = databaseUrl()
@@ -22,8 +22,9 @@ const most = process.env.VERCEL ? 3 : 8
 const pools = globalForDb.shopSql ?? { statements: connectionPool(url, most), transactions: connectionPool(url, most) }
 if (process.env.NODE_ENV !== 'production') globalForDb.shopSql = pools
 
-const transactions = drizzle(pools.transactions, { schema, casing: 'snake_case' })
-export const db = drizzle(pools.statements, { schema, casing: 'snake_case' })
+const options = { schema, casing: 'snake_case', logger: valuesUntold } as const
+const transactions = drizzle(pools.transactions, options)
+export const db = drizzle(pools.statements, options)
 db.transaction = transactions.transaction.bind(transactions)
 export type Db = typeof db
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
