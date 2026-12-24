@@ -7,8 +7,9 @@
  *
  * So a key held down presses once. And where the page has moved the focus since the last press (a dialog has opened or
  * closed), a press that follows at once was meant for what had it before, and does nothing: neither does the next, until
- * the series has ended. Another key, a tap or a change in a form ends it too, and so does an Enter that the page has
- * answered itself, such as the one that goes from an order's AWB to the next.
+ * the series has ended. It counts from the press, or from the dialog's opening or closing where the answer took longer.
+ * Another key, a tap or a change in a form ends it too, and so does an Enter that the page has answered itself, such as
+ * the one that goes from an order's AWB to the next.
  */
 
 /** In milliseconds: as a dialog closes over the control that was pressed, and wherever else the page has moved the focus. */
@@ -20,7 +21,8 @@ type Control = Pick<Element, 'closest'>
 
 /** Tells a press that was meant from one too many. */
 export function pressesInARow() {
-  let last: { control: Control; dialog: Element | null; at: number } | null = null
+  /** The control pressed last, its dialog, the dialog that has the focus now, and what the wait counts from. */
+  let last: { control: Control; dialog: Element | null; now: Element | null; at: number } | null = null
   return {
     isOneTooMany(control: Control, at: number): boolean {
       const moved = last !== null && last.control !== control
@@ -28,8 +30,14 @@ export function pressesInARow() {
         last!.at = at
         return true
       }
-      last = { control, dialog: control.closest('dialog'), at }
+      const dialog = control.closest('dialog')
+      last = { control, dialog, now: dialog, at }
       return false
+    },
+    /** What has the focus now. */
+    focusOn(control: Control, at: number) {
+      const now = control.closest('dialog')
+      if (last && last.now !== now) last = { ...last, now, at }
     },
     end() {
       last = null
@@ -70,6 +78,7 @@ export function steadyPress(): void {
     },
     true,
   )
+  addEventListener('focusin', (event) => series.focusOn(event.target as Element, event.timeStamp), true)
   for (const meant of ['pointerdown', 'input']) addEventListener(meant, series.end, true)
   addEventListener('keydown', (event) => {
     if (event.defaultPrevented) series.end()

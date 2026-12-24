@@ -41,6 +41,14 @@ async function pressOn(page: Page, times: number, every = 300) {
   }
 }
 
+/** The office takes this long to answer what is sent from this page. */
+async function answerAfter(page: Page, time: number) {
+  await page.route('**/admin/**', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((done) => setTimeout(done, time))
+    await route.fallback()
+  })
+}
+
 test.describe('The shop', () => {
   test('a page opened from a card or from the footer begins at its heading, and Back returns to the card', async ({ page }) => {
     await page.goto('/men/oxford-shirts')
@@ -319,6 +327,34 @@ test.describe('The office', () => {
  */
 test.describe('A press too many', () => {
   const position = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name })
+
+  test('Enter pressed on and on refunds once, with a quick answer and with a slow one', async ({ page }) => {
+    const { id, number } = await deliveredOrder(await newCustomer({ guest: true }), [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }])
+    const refunds = () => db<{ amount: number }[]>`select amount from refunds where order_id = ${id}`
+    await openOffice(page, `/admin/orders/${number}`)
+    const dialog = page.getByRole('dialog', { name: 'Issue refund' })
+    const refund = position(page, 'Issue refund')
+    await press(refund)
+    await dialog.getByLabel('Amount', { exact: true }).fill('100')
+    await pressOn(page, 4)
+    await expect(dialog).toBeHidden()
+    expect(await refunds()).toEqual([{ amount: 100_00 }])
+
+    // The answer comes after a while: Enter once more, as the dialog closes at last.
+    await answerAfter(page, 1500)
+    await press(refund)
+    await dialog.getByLabel('Amount', { exact: true }).fill('200')
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeHidden()
+    await pressOn(page, 4)
+    await expect(dialog).toBeHidden()
+    expect(await refunds()).toEqual([{ amount: 100_00 }, { amount: 200_00 }])
+
+    // After a moment the button works as before.
+    await page.waitForTimeout(1000)
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeVisible()
+  })
 
   test('Enter pressed on and on cancels one item of three', async ({ page }) => {
     const { id, number } = await deliveredOrder(await newCustomer({ guest: true }), [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }])
