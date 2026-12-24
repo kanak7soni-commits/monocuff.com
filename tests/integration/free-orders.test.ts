@@ -119,7 +119,7 @@ async function nothingCollected(order: Order) {
 
 describe('an order staff take with a discount that covers all of it', () => {
   /** A customer with an account telephones; the order is one Poplin Shirt in White, size M. */
-  async function take(payment: Record<string, string>): Promise<Order> {
+  async function take(choices: Record<string, unknown>): Promise<Order> {
     const who = contact()
     const browser = newBrowser()
     await openAccount({ ...who, browser })
@@ -138,7 +138,7 @@ describe('an order staff take with a discount that covers all of it', () => {
       amountOff: String(price / 100),
       discountReason: 'Goodwill',
       expectedTotal: 0,
-      ...payment,
+      ...choices,
     })
     if (!made.ok) throw new Error(JSON.stringify(made))
     return { number: made.number!, id: (await orderOf(made.number!)).id, email: who.email, typed: who.typed, browser }
@@ -175,6 +175,16 @@ describe('an order staff take with a discount that covers all of it', () => {
     expect(await page(order, OrderPage)).toMatch(/ Payment Free of charge /)
     expect(await page(order, InvoicePage)).toContain(' No payment is due. ')
     expect(await exportOrders({ q: order.number })).toMatchObject([{ number: order.number, total: 0, paymentMethod: 'Free of charge', refunded: 0 }])
+  })
+
+  it('sold at a stall has a receipt that names no way of paying', async () => {
+    const order = await take({ source: 'stall', handedOver: true, address: {}, payment: 'cash' })
+    expect(await paymentsOf(order)).toEqual([])
+    const receipt = await told(order, 'stall-receipt')
+    expect(receipt).toContain(`Thank you for shopping with Stitchford, Meera. Your order number is ${order.number}, and we have received ₹0. If an item does not fit`)
+    expect(await page(order, OrderPage)).toMatch(/ Payment Free of charge /)
+    expect(await page(order, InvoicePage)).toContain(' No payment is due. ')
+    await nothingCollected(order)
   })
 
   it('is cancelled with nothing promised, by staff or by its customer in Track an order', async () => {

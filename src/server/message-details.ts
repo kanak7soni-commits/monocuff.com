@@ -245,7 +245,7 @@ export interface StallSale {
   name: string
   orderNumber: string
   total: Paise
-  /** "by UPI", "in cash" */
+  /** "by UPI", "in cash"; empty when nothing was due. */
   paid: string
   /** The last day to return: "Saturday 28 November". */
   returnUntil: string

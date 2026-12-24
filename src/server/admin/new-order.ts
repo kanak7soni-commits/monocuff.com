@@ -370,7 +370,8 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
           ...to,
           name: shipping.fullName,
           total: t.total,
-          paid: paidBy(input.payment),
+          // A discount that covers everything leaves nothing to pay, whatever way staff had chosen.
+          paid: t.total ? paidBy(input.payment) : '',
           returnUntil: formatWeekdayDate(addDays(now, orderReturnDays(order))),
           returns,
           invoice: invoiceFor(invoiced!, lines),
