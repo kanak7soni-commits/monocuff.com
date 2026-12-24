@@ -9,6 +9,7 @@ import { itemReturnsNote } from '@/lib/return-terms'
 import { moveToWishlistAction, removeLineAction, setQuantityAction } from '@/app/actions/bag'
 import type { BagResult, CartLineView, CartView } from '@/server/cart'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { lineDetail } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { QuantityStepper } from '@/ui/QuantityStepper'
@@ -57,8 +58,8 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
         if (result.ok) return onChange(result.cart, { kind, line })
         if (result.cart) onChange(result.cart, result.cart.lines.some((l) => l.id === line.id) ? undefined : { kind: 'gone', line })
         setError(result.message)
-      } catch {
-        setError('Something went wrong. Please try again.')
+      } catch (error) {
+        setError(oldPage(error) ?? 'Something went wrong. Please try again.')
       }
     })
   }

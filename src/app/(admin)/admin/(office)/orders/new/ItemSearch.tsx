@@ -5,6 +5,7 @@ import { useEffect, useState, type Ref } from 'react'
 import { searchItemsAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
 import type { ItemsFound, OfficeItem } from '@/server/admin/order-items'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Field } from '@/ui/Field'
@@ -28,7 +29,7 @@ export function ItemSearch({ ref, inOrder, onAdd }: { /** The button that opens 
     let current = true
     const timer = window.setTimeout(() => {
       startSearch(async () => {
-        const answer = await searchItemsAction(q).catch(() => ({ ok: false as const, message: 'The items could not be loaded. Please try again.' }))
+        const answer = await searchItemsAction(q).catch((error: unknown) => noAnswer(error, 'The items could not be loaded. Please try again.'))
         if (!current) return
         setAnswered(answer.ok ? answer : null)
         setProblem(answer.ok ? null : answer.message)

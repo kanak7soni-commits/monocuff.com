@@ -22,6 +22,7 @@ import { DiscountCode } from '@/ui/DiscountCode'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
+import { oldPage } from '@/ui/old-page'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { rememberedPin, rememberPin } from '@/ui/PinCheck/remembered'
@@ -338,9 +339,9 @@ export function CheckoutForm({
       let result: Awaited<ReturnType<typeof placeOrderAction>>
       try {
         result = await placeOrderAction(input)
-      } catch {
+      } catch (error) {
         // Paid online, nothing is lost: trying again replaces an order left waiting.
-        result = { ok: false, message: method === 'cod' ? ORDER_ANSWER_LOST : 'We could not place your order. Please check your internet connection and try again.' }
+        result = { ok: false, message: oldPage(error) ?? (method === 'cod' ? ORDER_ANSWER_LOST : 'We could not place your order. Please check your internet connection and try again.') }
       }
       if (!result.ok) {
         markOrderPlaced(false)

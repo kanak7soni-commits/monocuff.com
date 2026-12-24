@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
@@ -113,8 +114,8 @@ export function AddressBook({
       } else {
         setError(result.message)
       }
-    } catch {
-      setError('We could not update your addresses. Please try again.')
+    } catch (error) {
+      setError(oldPage(error) ?? 'We could not update your addresses. Please try again.')
     } finally {
       setBusy(null)
     }
@@ -404,8 +405,8 @@ function AddressForm({
       const first = FIELD_ORDER.find((k) => fieldErrors[k])
       if (first) focus(() => document.getElementById(`${prefix}-${first === 'fullName' ? 'name' : first === 'stateCode' ? 'state' : first}`))
       else setFormError(result.message)
-    } catch {
-      setFormError('We could not save your address. Please try again.')
+    } catch (error) {
+      setFormError(oldPage(error) ?? 'We could not save your address. Please try again.')
     } finally {
       setPending(false)
     }

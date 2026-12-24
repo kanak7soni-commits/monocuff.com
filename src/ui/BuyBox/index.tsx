@@ -12,6 +12,7 @@ import { useNotAdded } from '@/ui/BagDrawer/useNotAdded'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { pinnedBar } from '@/ui/PinnedBar'
 import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
@@ -176,8 +177,8 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
       const result = await addToBagAction(chosen.variantId)
       if (result.ok) openBag(result.cart, { added: true })
       else notAdded(item, result.message)
-    } catch {
-      notAdded(item)
+    } catch (error) {
+      notAdded(item, oldPage(error))
     } finally {
       setAdding(false)
     }

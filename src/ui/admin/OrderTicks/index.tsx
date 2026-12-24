@@ -9,6 +9,7 @@ import type { OrderStatus } from '@/lib/order-status'
 import type { TogetherResult } from '@/server/admin/orders-together'
 import { Button } from '@/ui/Button'
 import { WhenReady } from '@/ui/admin/OfficeForm'
+import { pageRead } from '@/ui/admin/PageRead'
 import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { pinnedBar } from '@/ui/PinnedBar'
@@ -42,7 +43,10 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
   const notDoneRef = useRef<HTMLDivElement>(null)
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
-  const send = useSendOnce((_previous: TogetherResult | null, form: FormData) => markManyPackedAction(form))
+  const send = useSendOnce(
+    (_previous: TogetherResult | null, form: FormData) => markManyPackedAction(form),
+    () => String(pageRead()),
+  )
   // The answer stands above the list, which can be far from the bar that was pressed.
   useEffect(() => notDoneRef.current?.focus(), [notDone])
   // Only what the page shows now: an order that has left the list since is no longer ticked.

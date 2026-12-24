@@ -8,6 +8,7 @@ import { expressChargePhrase, expressDeliveryLine, freeDeliveryLine, remoteDeliv
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
@@ -123,8 +124,8 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
           .filter(Boolean)
           .join(' '),
       )
-    } catch {
-      setError('We could not check this PIN code. Please try again.')
+    } catch (error) {
+      setError(oldPage(error) ?? 'We could not check this PIN code. Please try again.')
     } finally {
       setBusy(false)
     }

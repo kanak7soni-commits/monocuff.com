@@ -114,6 +114,14 @@ test('an order is confirmed by email, and staff can see that it was sent and sen
   }
   const dialog = await send()
   await expect(dialog.getByRole('alert')).toContainText('less than a minute ago')
+  // Closing the dialog reads the list again. Without a connection the page stays as it is, and so does the button.
+  const asked = office.waitForEvent('requestfailed', (request) => request.url().endsWith('/api/health'))
+  await office.context().setOffline(true)
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await asked
+  await send()
+  await expect(dialog.getByRole('alert')).toContainText('The connection was lost before your changes were confirmed.')
+  await office.context().setOffline(false)
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await db`update outbox set sent_at = now() - interval '5 minutes', created_at = now() - interval '5 minutes' where channel = 'email'`
   await send()

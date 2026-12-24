@@ -8,6 +8,7 @@ import { useBrand } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
 import { useFreshVisit } from '@/ui/useWhenHidden'
@@ -149,8 +150,8 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     startTransition(async () => {
       try {
         await task()
-      } catch {
-        onFailure(offline(brand.name))
+      } catch (error) {
+        onFailure(oldPage(error) ?? offline(brand.name))
       }
       // The form is ready again, though the page may still be drawing itself for the session that the first
       // request gives a browser. Once signed in, it stays busy until the page has moved on.

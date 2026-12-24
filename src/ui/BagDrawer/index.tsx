@@ -20,6 +20,7 @@ import { BagLine } from '@/ui/BagLine'
 import { DiscountCode } from '@/ui/DiscountCode'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Skeleton } from '@/ui/Skeleton'
 import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery, type BagPromises } from './parts'
@@ -78,8 +79,8 @@ export function BagProvider({ promises, children }: { promises: BagPromises; chi
       (cart) => {
         if (request.current === id) setState((s) => ({ ...s, cart, loading: false, loadError: null }))
       },
-      () => {
-        if (request.current === id) setState((s) => ({ ...s, loading: false, loadError: 'We could not load your bag. Please try again.' }))
+      (error: unknown) => {
+        if (request.current === id) setState((s) => ({ ...s, loading: false, loadError: oldPage(error) ?? 'We could not load your bag. Please try again.' }))
       },
     )
   }, [])

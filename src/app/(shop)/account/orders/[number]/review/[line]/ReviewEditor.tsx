@@ -13,6 +13,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
+import { oldPage } from '@/ui/old-page'
 import { Radio } from '@/ui/RadioCard'
 import { Star } from '@/ui/Stars'
 import { Textarea } from '@/ui/Textarea'
@@ -67,8 +68,8 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
       if (!result.fieldErrors) setMessage(result.message)
       const first = (['rating', 'title', 'body'] as const).find((field) => result.fieldErrors?.[field])
       if (first) focus(() => element.current?.querySelector<HTMLElement>(first === 'rating' ? 'input[name="rating"]' : `#review-${first}`))
-    } catch {
-      setMessage(FAILED)
+    } catch (error) {
+      setMessage(oldPage(error) ?? FAILED)
     } finally {
       setPending(false)
     }
@@ -84,8 +85,8 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
         setSent({ title: 'Your review has been removed', text: result.message })
         onSent()
       } else setMessage(result.message)
-    } catch {
-      setMessage(FAILED)
+    } catch (error) {
+      setMessage(oldPage(error) ?? FAILED)
     } finally {
       setPending(false)
     }

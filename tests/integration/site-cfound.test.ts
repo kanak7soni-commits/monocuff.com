@@ -12,6 +12,7 @@ import { pickerPhotographsAction, removePhotographAction, replacePhotographActio
 import { discardStoryDraftAction } from '@/app/actions/admin/site/stories'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
 import { DOCUMENT_KEYS } from '@/lib/site/documents'
+import { mediaDetailsSeen } from '@/lib/site/media'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -697,6 +698,43 @@ describe('the photographs library', () => {
     expect(await as('manager', () => savePhotographDetailsAction(null, photos(['A white linen shirt drying on a line in the shade.', 'Folded linen shirts in three colours on a table.'])))).toMatchObject({ ok: true, message: 'Details of 2 photographs saved.' })
     expect(await listLibrary({ kind: 'undescribed' })).toEqual([])
     for (const id of ids) expect((await removePhotograph(await actor('manager'), id)).ok).toBe(true)
+  })
+
+  it('saves what two people change in one photograph’s details, the second only once the first’s are on the page', async () => {
+    const [arjun, priya] = [await actor('manager'), await actor('owner')]
+    const sent = []
+    for (const name of ['Mill gate', 'Mill yard']) sent.push(await uploadPhotograph(arjun, await jpeg(), { name, alt: 'The gate of a weaving mill in Karur, early in the morning.', credit: null }))
+    const [gate, yard] = sent.map((result) => (result.ok ? result.photo.id! : 0)) as [number, number]
+    const stored = async (id: number) => (await db.select().from(media).where(eq(media.id, id)))[0]!
+    const fields = (row: { id: number; name: string; alt: string; credit: string | null }, change: Partial<Record<'name' | 'alt' | 'credit', string>> = {}) => ({ id: String(row.id), name: row.name, alt: row.alt, credit: row.credit ?? '', ...change })
+    const changes = async () => (await db.select().from(staffActions).where(and(eq(staffActions.entity, 'media'), eq(staffActions.action, 'media.changed'), inArray(staffActions.entityId, [String(gate), String(yard)])))).length
+
+    // Both have the page open. Arjun corrects the description; Priya only adds who took it, and would take his words away.
+    const opened = await stored(gate)
+    const seen = mediaDetailsSeen(opened)
+    const description = 'The gate of a weaving mill in Karur, with bicycles along the wall.'
+    expect(await as('manager', () => updatePhotographAction(null, form({ ...fields(opened, { alt: description }), seen })))).toMatchObject({ ok: true })
+    const refused = await as('owner', () => updatePhotographAction(null, form({ ...fields(opened, { credit: 'Studio Kala' }), seen })))
+    expect(refused).toEqual({ ok: false, conflict: true, message: expect.stringMatching(new RegExp(`^${arjun.name} changed .+\\. Open the latest version to see their changes\\.$`)) })
+    expect(await stored(gate)).toMatchObject({ alt: description, credit: null })
+    // With his on her page, hers is saved beside it.
+    const now = await stored(gate)
+    expect(await as('owner', () => updatePhotographAction(null, form({ ...fields(now, { credit: 'Studio Kala' }), seen: mediaDetailsSeen(now) })))).toMatchObject({ ok: true })
+    expect(await stored(gate)).toMatchObject({ alt: description, credit: 'Studio Kala' })
+    // The same details typed by both are saved already.
+    const theirs = fields(await stored(gate))
+    expect(await as('manager', () => updatePhotographAction(null, form({ ...theirs, seen })))).toMatchObject({ ok: true })
+    expect(await changes()).toBe(2)
+
+    // Several at once: all of them, or none, with the one that somebody has changed named.
+    const both = [await stored(gate), await stored(yard)]
+    const together = (change: (row: (typeof both)[number]) => Partial<Record<'name' | 'alt' | 'credit', string>>) => ({ photos: JSON.stringify(both.map((row) => ({ ...fields(row, change(row)), id: row.id, seen: mediaDetailsSeen(row) }))) })
+    expect(await as('owner', () => updatePhotographAction(null, form({ ...fields(both[1]!, { name: 'Mill yard, Karur' }), seen: mediaDetailsSeen(both[1]!) })))).toMatchObject({ ok: true })
+    const none = await as('manager', () => savePhotographDetailsAction(null, form(together((row) => ({ credit: `Photograph ${row.id}` })))))
+    expect(none).toEqual({ ok: false, conflict: true, message: expect.stringMatching(new RegExp(`^Mill yard, Karur: ${priya.name} changed .+\\. Open the latest version to see their changes\\.$`)) })
+    expect([(await stored(gate)).credit, (await stored(yard)).credit]).toEqual(['Studio Kala', null])
+    expect(await changes()).toBe(3)
+    for (const id of [gate, yard]) expect(await removePhotograph(arjun, id)).toMatchObject({ ok: true })
   })
 
   it('keeps the products’ photographs apart, says which product uses each, and counts the picture for shared links', async () => {

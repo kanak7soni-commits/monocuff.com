@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from 'react'
 import { confirmOpeningAction, reopenOpeningAction } from '@/app/actions/admin/before-opening'
-import { NO_ANSWER, type AdminResult } from '@/lib/admin-result'
 import type { OpeningKey } from '@/lib/before-opening'
 import { ActionButton } from '@/ui/admin/ActionButton'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import styles from './BeforeYouOpen.module.css'
@@ -28,7 +28,7 @@ export function Group({ label, state, startsOpen, children }: { label: string; s
 async function undo(line: OpeningKey) {
   const form = new FormData()
   form.set('line', line)
-  const { ok, message = '' } = await reopenOpeningAction(null, form).catch((): AdminResult => ({ ok: false, message: NO_ANSWER }))
+  const { ok, message = '' } = await reopenOpeningAction(null, form).catch((error: unknown) => noAnswer(error))
   toast({ message, tone: ok ? 'success' : 'info', action: ok ? undefined : { label: 'Try again', onClick: () => void undo(line) } })
 }
 

@@ -13,6 +13,7 @@ import type { PaymentPageView } from '@/server/payment-page'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
+import { oldPage } from '@/ui/old-page'
 import { itemCountLabel, OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
@@ -183,13 +184,13 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
   function retry(payment: unknown, expectedTotal?: number) {
     setRetryError(null)
     startRetry(async () => {
-      const result = await retryPaymentAction(view.order.number, payment, expectedTotal).catch(() => null)
-      if (!result?.ok) {
-        setRetryError(
-          result
-            ? { message: result.message, field: result.fieldErrors ? Object.keys(result.fieldErrors)[0] : undefined }
-            : { message: expectedTotal === undefined ? PAYMENT_LOST : ORDER_ANSWER_LOST },
-        )
+      const result = await retryPaymentAction(view.order.number, payment, expectedTotal).catch((error: unknown) => ({
+        ok: false as const,
+        message: oldPage(error) ?? (expectedTotal === undefined ? PAYMENT_LOST : ORDER_ANSWER_LOST),
+        fieldErrors: undefined,
+      }))
+      if (!result.ok) {
+        setRetryError({ message: result.message, field: result.fieldErrors ? Object.keys(result.fieldErrors)[0] : undefined })
         // The order may have been placed, replaced or given up meanwhile: the page then shows that.
         await poll()
         return

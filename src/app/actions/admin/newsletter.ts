@@ -25,7 +25,7 @@ export async function removeSubscriberAction(_previous: unknown, form: FormData)
 export async function addSubscriberAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('newsletter.manage')
   if (!access.ok) return access
-  const result = await sameAnswer(form, () => addSubscriber(access.staff, formValues(form)))
+  const result = await sameAnswer(form, () => addSubscriber(access.staff, formValues(form)), { kept: 'The subscriber has been added to the newsletter list.' })
   if (result.ok) refresh()
   return result
 }

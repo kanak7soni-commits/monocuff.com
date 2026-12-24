@@ -1,9 +1,10 @@
 'use client'
 
-import { unstable_isUnrecognizedActionError, unstable_rethrow } from 'next/navigation'
+import { unstable_rethrow } from 'next/navigation'
 import { useRef } from 'react'
-import { NO_ANSWER, OLD_PAGE, type AdminResult } from '@/lib/admin-result'
+import type { AdminResult } from '@/lib/admin-result'
 import { FORM_KEY, isShown, newFormKey } from '@/lib/form-key'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { pageRead } from '@/ui/admin/PageRead'
 
 /** What was filled in, apart from what the page showed. */
@@ -52,7 +53,7 @@ export function useSendOnce<Result extends AdminResult<object>>(
         sent.current = null
         return { ok: true } as Result
       }
-      return (unstable_isUnrecognizedActionError(error) ? OLD_PAGE : { ok: false, message: NO_ANSWER }) as Result
+      return noAnswer(error) as Result
     }
   }
 }

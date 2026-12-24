@@ -23,6 +23,7 @@ import { Price } from '@/ui/Price'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
+import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useWhenHidden } from '@/ui/useWhenHidden'
@@ -140,8 +141,8 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
     try {
       await setWishlistAction(piece.productId, { colourId: piece.colour.id }, false)
       say({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
-    } catch {
-      say({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+    } catch (error) {
+      say({ kind: 'info', text: oldPage(error) ?? 'Your wishlist could not be updated. Please try again.' })
     }
   }
 
@@ -154,8 +155,8 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
       // Back with its colour and size in one step, so the redrawn wishlist shows the size chosen.
       const result = await setWishlistAction(piece.productId, { colourId: piece.colour.id, size }, true)
       say({ kind: 'info', text: result.ok ? `${hasOrHave(piece)} been added back to your wishlist.` : result.message })
-    } catch {
-      say({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+    } catch (error) {
+      say({ kind: 'info', text: oldPage(error) ?? 'Your wishlist could not be updated. Please try again.' })
     }
   }
 
@@ -277,8 +278,8 @@ function WishlistCard({
       const result = await addToBagAction(chosen.variantId)
       if (result.ok) openBag(result.cart, { added: true })
       else notAdded(piece, result.message)
-    } catch {
-      notAdded(piece)
+    } catch (error) {
+      notAdded(piece, oldPage(error))
     } finally {
       setAdding(false)
     }

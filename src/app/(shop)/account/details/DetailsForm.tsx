@@ -6,6 +6,7 @@ import { updateDetailsAction } from '@/app/actions/account'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Switch } from '@/ui/Switch'
 import { TextInput } from '@/ui/TextInput'
 import { useWhenHidden } from '@/ui/useWhenHidden'
@@ -99,8 +100,8 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         else setStatus(null)
         if (!result.fieldErrors) setErrors({ form: result.message })
       }
-    } catch {
-      setErrors({ form: 'We could not save your details. Please try again.' })
+    } catch (error) {
+      setErrors({ form: oldPage(error) ?? 'We could not save your details. Please try again.' })
     } finally {
       setPending(false)
     }
@@ -133,9 +134,9 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         setSaved((current) => ({ ...current, [key]: before }))
         setConsentError(result.fieldErrors?.email ?? result.message)
       }
-    } catch {
+    } catch (error) {
       setSaved((current) => ({ ...current, [key]: before }))
-      setConsentError('We could not update your preference. Please try again.')
+      setConsentError(oldPage(error) ?? 'We could not update your preference. Please try again.')
     } finally {
       setBusy((current) => ({ ...current, [key]: false }))
     }

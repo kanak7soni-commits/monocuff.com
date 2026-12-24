@@ -10,6 +10,7 @@ import { sheetText, type OfficePrices } from '@/lib/product-sheet'
 import type { PriceChange, SheetPlan, StockChange } from '@/server/admin/spreadsheet'
 import { Count } from '@/ui/Count'
 import { DataTable } from '@/ui/admin/DataTable'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { WhenReady } from '@/ui/admin/OfficeForm'
 import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
@@ -80,13 +81,12 @@ export function SpreadsheetForm() {
     setUnsaved(null)
     const from = late.madeOn()
     startSending(async () => {
-      const answer = await action().catch(() => null)
-      if (saves && answer && !answer.ok) late.tell(answer, from)
-      if (answer?.ok && answer.step === 'done' && answer.refused.length) late.tell(refusal(`${countLabel(answer.refused.length, 'product was', 'products were')} not changed.`), from)
+      const answer = await action().catch((error: unknown) => noAnswer(error, FAILED))
+      if (saves && !answer.ok) late.tell(answer, from)
+      if (answer.ok && answer.step === 'done' && answer.refused.length) late.tell(refusal(`${countLabel(answer.refused.length, 'product was', 'products were')} not changed.`), from)
       // Drawn together with the end of the waiting: until then the field takes no focus.
       startTransition(() => {
-        if (!answer) setProblem(FAILED)
-        else if (saves && !answer.ok) setUnsaved(answer.message)
+        if (saves && !answer.ok) setUnsaved(answer.message)
         else show(answer)
       })
     })

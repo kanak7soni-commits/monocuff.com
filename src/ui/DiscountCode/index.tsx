@@ -7,6 +7,7 @@ import type { CartView } from '@/server/cart'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
@@ -66,8 +67,8 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
         setOpen(false)
         setFocus('code')
         onCart?.(result.cart)
-      } catch {
-        setError(FAILED)
+      } catch (error) {
+        setError(oldPage(error) ?? FAILED)
       }
     })
   }
@@ -84,8 +85,8 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
         }
         setFocus('add')
         onCart?.(result.cart)
-      } catch {
-        setError(FAILED)
+      } catch (error) {
+        setError(oldPage(error) ?? FAILED)
       }
     })
   }

@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import {
@@ -951,9 +951,14 @@ export async function changeProductAddress(staff: Staff, slug: string, typed: st
   return result
 }
 
-/** The refusal of a price typed on a page opened before a sale began or ended as it was set (`until`), which nobody in the office did then; null when it was somebody's change. */
-function saleTurnedSince(seen: string, until: Date | null, now: { price: number; salePrice: number | null }): ProductFailure | null {
+/** What staff do to a product's price and its sale, for the history. */
+const PRICE_STEPS = ['product.price_changed', 'product.sale_ended']
+
+/** The refusal of a price typed on a page opened before a sale began or ended as it was set (`until`), which nobody in the office did then; null when it was somebody's change, then or since. */
+async function saleTurnedSince(tx: Tx, productId: number, seen: string, until: Date | null, now: { price: number; salePrice: number | null }): Promise<ProductFailure | null> {
   if (!until || until > new Date() || seen.split(',')[0] !== asSeen(now.price, null).split(',')[0]) return null
+  const since = and(sql`${staffActions.detail}->>'productId' = ${String(productId)}`, inArray(staffActions.action, PRICE_STEPS), gte(staffActions.createdAt, until))
+  if (await tx.$count(staffActions, since)) return null
   const turned =
     now.salePrice === null
       ? `The sale ended as scheduled after you opened this page, so the price is now ${formatINR(now.price)}.`
@@ -979,7 +984,7 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
     }
     if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'No changes to save.' }
     if (seen !== undefined && seen !== asSeen(before.price, before.salePrice)) {
-      return saleTurnedSince(seen, seenUntil ?? null, before) ?? changedSince(tx, staff, product.id, inArray(staffActions.action, ['product.price_changed', 'product.sale_ended']))
+      return (await saleTurnedSince(tx, product.id, seen, seenUntil ?? null, before)) ?? changedSince(tx, staff, product.id, inArray(staffActions.action, PRICE_STEPS))
     }
     // With no sale price there is nothing left to end by itself.
     if (input.salePrice == null && !product.saleStartsAt) await tx.update(products).set({ saleEndsAt: null }).where(eq(products.id, product.id))

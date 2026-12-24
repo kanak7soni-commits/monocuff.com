@@ -21,6 +21,7 @@ import { useDeliveryPin } from '@/ui/PinCheck/remembered'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
+import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useSending } from '@/ui/useSending'
@@ -128,8 +129,8 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
         } else {
           setError(result.message)
         }
-      } catch {
-        setError('Something went wrong. Please try again.')
+      } catch (error) {
+        setError(oldPage(error) ?? 'Something went wrong. Please try again.')
       }
     })
   }

@@ -6,6 +6,7 @@ import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
 import { Wordmark } from '@/ui/Wordmark'
 import styles from './AdminHeader.module.css'
+import { SignOutForm } from './SignOutForm'
 
 export interface AdminHeaderProps {
   /** The signed-in staff member (`StaffMenu`), streamed in its own Suspense boundary; nothing when signed out. */
@@ -48,9 +49,9 @@ export interface StaffMenuProps {
 
 /**
  * Who is signed in, View shop (in a new tab, so the office page stays where it was),
- * Change password and Sign out. Sign out is a plain form post to /admin/sign-out: it works before
- * the page is interactive, and the full page load that follows leaves nothing of the office in
- * the browser's memory for the next person at a shared computer.
+ * Change password and Sign out. Sign out is a plain form post to /admin/sign-out (`SignOutForm`): it
+ * works before the page is interactive, and the full page load that follows leaves nothing of the
+ * office in the browser's memory for the next person at a shared computer.
  */
 export function StaffMenu({ name, roleLabel }: StaffMenuProps) {
   return (
@@ -67,11 +68,9 @@ export function StaffMenu({ name, roleLabel }: StaffMenuProps) {
       <Link href={ADMIN_PASSWORD} className={styles.password}>
         Change password
       </Link>
-      <form method="post" action={ADMIN_SIGN_OUT} className={styles.signOutForm}>
-        <button type="submit" className={styles.signOut}>
-          Sign out
-        </button>
-      </form>
+      <SignOutForm action={ADMIN_SIGN_OUT} className={styles.signOutForm} buttonClassName={styles.signOut}>
+        Sign out
+      </SignOutForm>
     </div>
   )
 }

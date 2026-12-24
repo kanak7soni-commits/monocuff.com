@@ -20,6 +20,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
 import { followsLinkHere } from '@/ui/link-click'
+import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { Wordmark } from '@/ui/Wordmark'
@@ -80,6 +81,8 @@ function useWords(): SearchWords {
 
 const DEBOUNCE_MS = 250
 const MIN_QUERY = 2
+const UNAVAILABLE = 'Search is currently unavailable. Please try again.'
+
 interface Results {
   query: string
   /** The first few products found (searchAction returns at most six). */
@@ -112,7 +115,7 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Results | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Show or hide the native modal dialog with the store.
   useEffect(() => {
@@ -164,7 +167,7 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
     if (q.length < MIN_QUERY) {
       setResults(null)
       setLoading(false)
-      setError(false)
+      setError(null)
       return
     }
     setLoading(true)
@@ -173,13 +176,13 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
         const found = await searchAction(q)
         if (request.current !== id) return
         if (found.limited) {
-          setError(true)
+          setError(UNAVAILABLE)
           return
         }
         setResults({ query: found.query, products: found.products, total: Math.max(found.total ?? 0, found.products.length) })
-        setError(false)
-      } catch {
-        if (request.current === id) setError(true)
+        setError(null)
+      } catch (failure) {
+        if (request.current === id) setError(oldPage(failure) ?? UNAVAILABLE)
       } finally {
         if (request.current === id) setLoading(false)
       }
@@ -237,7 +240,7 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
   const status = loading
     ? ''
     : error
-      ? 'Search is currently unavailable. Please try again.'
+      ? error
       : showing
         ? showing.products.length === 0
           ? `No results for ${showing.query}`
@@ -314,7 +317,7 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
           {error ? (
             <p className={styles.error}>
               <Icon name="alert" size={16} strokeWidth={1.4} />
-              Search is currently unavailable. Please try again.
+              {error}
             </p>
           ) : q.length < MIN_QUERY ? (
             <Idle categories={categories} onPick={pick} oneList={only !== null} />

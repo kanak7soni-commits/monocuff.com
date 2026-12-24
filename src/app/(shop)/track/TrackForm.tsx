@@ -12,6 +12,7 @@ import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { exceptClause, limitedOrderSentence, pickupClause, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
+import { oldPage } from '@/ui/old-page'
 import { lineDetail } from '@/ui/OrderSummary'
 import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Selvedge } from '@/ui/Selvedge'
@@ -90,8 +91,8 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
         if (result.fieldErrors?.number) numberRef.current?.focus()
         else if (result.fieldErrors?.mobile) mobileRef.current?.focus()
       }
-    } catch {
-      setFormError('We could not look up your order. Please try again.')
+    } catch (error) {
+      setFormError(oldPage(error) ?? 'We could not look up your order. Please try again.')
     } finally {
       setPending(false)
     }

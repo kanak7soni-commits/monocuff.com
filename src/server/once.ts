@@ -46,9 +46,10 @@ const AS_SENT = 'form '
  * Runs a step for a form of the office, or gives the answer the same form was given before. Changed since, the
  * form is a new step (and see `versionIn`, src/app/actions/admin/site/shared.ts), so that nothing typed after a lost
  * connection has to be typed again; not so with `adds`, for a step that adds something under an address or a name
- * of its own: it would add a second one, or be refused over the first.
+ * of its own: it would add a second one, or be refused over the first. `kept` is kept in place of a message that names
+ * a customer, whose data may be erased before the answer is.
  */
-export async function sameAnswer<T extends { ok: boolean }>(form: unknown, step: () => Promise<T>, { adds = false }: { adds?: boolean } = {}): Promise<T | AdminFailure> {
+export async function sameAnswer<T extends { ok: boolean }>(form: unknown, step: () => Promise<T>, { adds = false, kept: message }: { adds?: boolean; kept?: string } = {}): Promise<T | AdminFailure> {
   const key = keyOf(form)
   if (!key) return step()
   const content = AS_SENT + markOf(form)
@@ -60,7 +61,7 @@ export async function sameAnswer<T extends { ok: boolean }>(form: unknown, step:
   if (before?.same) return again(before.answer) as unknown as T
   if (before && adds) return { ok: false, conflict: true, message: `${savedAsSent(before.answer)} To change it, open it from its list.` }
   const result = await step()
-  if (result.ok && (await keep(key, content, result))) return result
+  if (result.ok && (await keep(key, content, message ? { ...result, message } : result))) return result
   // The same form was still being saved when this one arrived: that one has been done, and this one found it done.
   const meanwhile = await kept()
   if (meanwhile?.same) return again(meanwhile.answer) as unknown as T

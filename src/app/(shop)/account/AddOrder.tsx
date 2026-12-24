@@ -5,6 +5,7 @@ import { addOrderAction } from '@/app/actions/account'
 import { EXAMPLE_ORDER_NUMBER, looksLikeOrderNumber } from '@/lib/ids'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
+import { oldPage } from '@/ui/old-page'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from './add-order.module.css'
@@ -39,8 +40,8 @@ export function AddOrder({ quiet = false }: { quiet?: boolean }) {
       setNumber('')
       if (quiet) setOpen(false)
       toast({ message: `Order ${result.number} has been added to your account.` })
-    } catch {
-      problem('We could not add this order. Please check your connection and try again.')
+    } catch (error) {
+      problem(oldPage(error) ?? 'We could not add this order. Please check your connection and try again.')
     } finally {
       setPending(false)
     }

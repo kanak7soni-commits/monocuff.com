@@ -8,6 +8,7 @@ import { updatePriceAction } from '@/app/actions/admin/products'
 import { istDateTimeValue } from '@/lib/admin-orders'
 import { asSeen, officePrices } from '@/lib/admin-products'
 import { EMPTY_QUERY } from '@/lib/listing'
+import { formatINR } from '@/lib/money'
 import { productHistoryDetail } from '@/lib/product-history'
 import { saleProblem } from '@/lib/sale'
 import { signInStaff } from '@/server/admin/auth'
@@ -199,6 +200,46 @@ describe('a sale on several products', () => {
     expect(await act(endSaleAction, { products: OXFORD, seen: running })).toEqual({ ok: false, conflict: true, message: changed })
     expect(await act(endSaleAction, { products: OXFORD })).toMatchObject({ ok: true })
     expect((await row(OXFORD)).price).toBe(price)
+  })
+
+  it('is not said to have been changed by a person when it began or ended by itself while the price form was open', async () => {
+    await start()
+    const arjun = newBrowser()
+    expect(await asBrowser(arjun, () => signInStaff('arjun@stitchford.com', 'stitchford-office-2026'))).toMatchObject({ ok: true })
+    const { price } = await row(OXFORD)
+    const rupees = (paise: number) => String(paise / 100)
+    /** The price form of a page opened while the product was sold at `salePrice` until `until`, or was to go on sale then. */
+    const save = (seen: { salePrice: number | null; until: Date }, salePrice: number | null) => {
+      const form = new FormData()
+      const fields = { product: OXFORD, price: rupees(price), salePrice: salePrice === null ? '' : rupees(salePrice), seen: asSeen(price, seen.salePrice), seenUntil: seen.until.toISOString() }
+      for (const [name, value] of Object.entries(fields)) form.set(name, value)
+      return asBrowser(owner, () => updatePriceAction(null, form))
+    }
+    const setSale = (off: number, browser = owner) => act(setSaleAction, { products: OXFORD, kind: 'price', price: rupees(price - off), ...at('end', hours(30)) }, browser)
+    const aMomentAgo = new Date(Date.now() - 1_000)
+    /** Moves what was set for the next days to a moment ago, and what staff did to an hour before. */
+    const passes = async (change: Partial<typeof products.$inferInsert>) => {
+      await db.update(products).set(change).where(eq(products.slug, OXFORD))
+      await db.update(staffActions).set({ createdAt: new Date(Date.now() - 3_600_000) })
+    }
+
+    await setSale(200_00)
+    await passes({ saleEndsAt: aMomentAgo })
+    const during = { salePrice: price - 200_00, until: aMomentAgo }
+    expect(await save(during, price - 250_00)).toEqual({ ok: false, conflict: true, message: `The sale ended as scheduled after you opened this page, so the price is now ${formatINR(price)}. Open the latest version to change it.` })
+    expect(await row(OXFORD)).toMatchObject({ price, compareAtPrice: null, saleEndsAt: null })
+    // A colleague has set another one since: theirs is told of as theirs.
+    await setSale(300_00, arjun)
+    expect(await save(during, price - 250_00)).toEqual({ ok: false, conflict: true, message: expect.stringMatching(/^Arjun Shah saved this at .+\. Open the latest version to see their changes\.$/) })
+    expect((await row(OXFORD)).price).toBe(price - 300_00)
+    await act(endSaleAction, { products: OXFORD })
+
+    await passes({ nextSalePrice: price - 150_00, saleStartsAt: aMomentAgo, saleEndsAt: null })
+    expect(await save({ salePrice: null, until: aMomentAgo }, price - 100_00)).toEqual({ ok: false, conflict: true, message: `The sale began as scheduled after you opened this page, so the sale price is now ${formatINR(price - 150_00)}. Open the latest version to change it.` })
+    expect(await row(OXFORD)).toMatchObject({ price: price - 150_00, compareAtPrice: price })
+    // Ended by a colleague before its time.
+    await act(endSaleAction, { products: OXFORD }, arjun)
+    expect(await save({ salePrice: price - 150_00, until: hours(20) }, price - 100_00)).toMatchObject({ ok: false, message: expect.stringMatching(/^Arjun Shah saved this /) })
   })
 
   it('replaces the sale to come of a product on sale without an end, as the page says it will', async () => {

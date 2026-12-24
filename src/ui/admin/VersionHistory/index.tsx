@@ -6,6 +6,7 @@ import type { AdminResult } from '@/lib/admin-result'
 import { HISTORY_PAGE, type HistoryRow } from '@/lib/site/versions'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { useUnsavedOnScreen } from '@/ui/admin/DraftBar'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { Button } from '@/ui/Button'
 import { toast } from '@/ui/Toast'
 import { useSending } from '@/ui/useSending'
@@ -62,8 +63,10 @@ export function VersionHistory({ versions, of, viewHref, restore, outcome, title
 
   function showOlder() {
     startLoading(async () => {
-      const result = await olderVersionsAction(of.kind, of.ref, rows.at(-1)!.id).catch(() => null)
-      if (!result?.ok) toast({ message: result?.message ?? 'The older versions could not be loaded. Please check your connection and try again.' })
+      const result = await olderVersionsAction(of.kind, of.ref, rows.at(-1)!.id).catch((error: unknown) =>
+        noAnswer(error, 'The older versions could not be loaded. Please check your connection and try again.'),
+      )
+      if (!result.ok) toast({ message: result.message })
       else setOlder((current) => ({ rows: [...current.rows, ...result.rows], done: result.rows.length < HISTORY_PAGE }))
     })
   }

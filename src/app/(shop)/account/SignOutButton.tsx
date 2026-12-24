@@ -2,6 +2,7 @@
 
 import { useTransition } from 'react'
 import { signOutAction } from '@/app/actions/auth'
+import { oldPage } from '@/ui/old-page'
 import { toast } from '@/ui/Toast'
 
 /**
@@ -21,8 +22,8 @@ export function SignOutButton({ className }: { className?: string }) {
         startTransition(async () => {
           try {
             await signOutAction()
-          } catch {
-            toast({ message: 'We could not sign you out. Please check your internet connection and try again.', tone: 'info' })
+          } catch (error) {
+            toast({ message: oldPage(error) ?? 'We could not sign you out. Please check your internet connection and try again.', tone: 'info' })
             return
           }
           window.location.replace('/')

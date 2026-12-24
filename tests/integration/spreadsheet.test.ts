@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { salesSeen } from './sale-form'
@@ -32,7 +33,7 @@ beforeAll(async () => {
 
 const download = (query = '', browser = owner) => asBrowser(browser, () => GET(new Request(`http://shop.test/admin/products/spreadsheet/file${query}`)))
 const check = (text: string) => asBrowser(owner, () => checkSheetAction(text))
-const apply = (text: string, key: string) => asBrowser(owner, () => applySheetAction(text, key))
+const apply = (text: string, key: string, form?: string) => asBrowser(owner, () => applySheetAction(text, key, form))
 function planOf(answer: SheetAnswer): SheetPlan {
   if (!answer.ok || answer.step !== 'plan') throw new Error(JSON.stringify(answer))
   return answer.plan
@@ -100,6 +101,25 @@ describe('uploading prices and stock', () => {
     expect(await stockOf(a!.id)).toBe(a!.stock - 1)
     expect(await apply(text, planOf(again).key)).toMatchObject({ step: 'done' })
     expect(await stockOf(a!.id)).toBe(50)
+  })
+
+  it('sent again after its answer was lost, says what was done, and never that changes to check again have been made', async () => {
+    const [a] = await sizes()
+    const text = `SKU,Stock\n${a!.sku},60`
+    const { key } = planOf(await check(text))
+    await db.update(variants).set({ stock: a!.stock - 1 }).where(eq(variants.id, a!.id))
+    // Nothing is changed, however often the form arrives: the prices and the stock are to be looked at again.
+    const form = randomUUID()
+    const first = await apply(text, key, form)
+    expect(first).toMatchObject({ ok: true, step: 'plan', message: 'Prices or stock have changed in the shop since you checked the file. Please check the changes again.' })
+    expect(await apply(text, key, form)).toEqual(first)
+    expect(await stockOf(a!.id)).toBe(a!.stock - 1)
+    // The page's next press has the same key of its own, until something has been saved.
+    const seen = planOf(first).key
+    expect(await apply(text, seen, form)).toMatchObject({ step: 'done', message: '1 change saved.' })
+    expect(await apply(text, seen, form)).toMatchObject({ step: 'done', message: 'Already done. 1 change saved.' })
+    expect(await stockOf(a!.id)).toBe(60)
+    expect(await db.$count(stockMovements, and(eq(stockMovements.variantId, a!.id), eq(stockMovements.stockAfter, 60)))).toBe(1)
   })
 
   it('answers the requests waiting for a size it leaves in stock, though with fewer than before', async () => {

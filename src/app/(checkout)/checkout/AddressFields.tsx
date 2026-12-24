@@ -6,6 +6,7 @@ import { isPinCode, pinCodeTyped } from '@/lib/pin-code'
 import { STATES } from '@/lib/states'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import styles from './checkout-form.module.css'
@@ -56,9 +57,9 @@ export function usePinLookup(initial: PinCheckResult | null) {
       }
       setState({ pin, info: result, checking: false, error: null })
       return result
-    } catch {
+    } catch (error) {
       if (request === latest.current) {
-        setState({ pin, info: null, checking: false, error: 'We could not check this PIN code. Please try again.' })
+        setState({ pin, info: null, checking: false, error: oldPage(error) ?? 'We could not check this PIN code. Please try again.' })
       }
       return null
     }

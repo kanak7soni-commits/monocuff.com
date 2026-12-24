@@ -6,6 +6,7 @@ import { sizeSoldOut } from '@/lib/product-display'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
 import styles from './NotifyMe.module.css'
@@ -70,8 +71,8 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
           ? `Thank you. We will email you when ${item} is back in stock.`
           : `Thank you. We will send you an SMS when ${item} is back in stock.`,
       )
-    } catch {
-      setError('We could not save your request. Please try again.')
+    } catch (error) {
+      setError(oldPage(error) ?? 'We could not save your request. Please try again.')
     } finally {
       setBusy(false)
     }

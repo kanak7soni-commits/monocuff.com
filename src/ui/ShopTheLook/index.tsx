@@ -16,6 +16,7 @@ import { ColourPicker } from '@/ui/ColourPicker'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
+import { oldPage } from '@/ui/old-page'
 import { Price } from '@/ui/Price'
 import { SizePicker, type SizePickerHandle } from '@/ui/SizePicker'
 import { Skeleton } from '@/ui/Skeleton'
@@ -90,8 +91,11 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
 
   async function loadStock() {
     setStock({ status: 'loading' })
-    const result = await lookStockAction(pieces.map((p) => p.id)).catch(() => null)
-    if (result?.ok) {
+    const result = await lookStockAction(pieces.map((p) => p.id)).catch((error: unknown) => ({
+      ok: false as const,
+      message: oldPage(error) ?? 'We could not load the available sizes. Please try again.',
+    }))
+    if (result.ok) {
       setStock({ status: 'ready', stock: result.stock })
       // Start each piece on a colour that can still be bought.
       setState((current) => {
@@ -105,7 +109,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
         return next
       })
     } else {
-      setStock({ status: 'error', message: result?.message ?? 'We could not load the available sizes. Please try again.' })
+      setStock({ status: 'error', message: result.message })
     }
   }
 
@@ -150,13 +154,16 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
       const chosen = state[piece.id]!
       const variant = piece.variants.find((v) => v.colourId === chosen.colourId && v.size === sizeOf(piece))
       if (!variant) continue
-      const result = await addToBagAction(variant.id).catch(() => null)
-      if (result?.ok) {
+      const result = await addToBagAction(variant.id).catch((error: unknown) => ({
+        ok: false as const,
+        message: oldPage(error) ?? 'We could not add this item to your bag. Please try again.',
+      }))
+      if (result.ok) {
         cart = result.cart
         update(piece.id, { added: true, error: null })
       } else {
         failed.push(piece.name)
-        update(piece.id, { error: result?.message ?? 'We could not add this item to your bag. Please try again.' })
+        update(piece.id, { error: result.message })
       }
     }
     setBusy(false)

@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useId, useRef, useState } from 'react'
 import { pickerPhotographsAction } from '@/app/actions/admin/site/photographs'
 import type { LibraryPhoto } from '@/lib/site/media'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Field } from '@/ui/Field'
@@ -28,7 +29,7 @@ export interface PickedPhoto {
 const SOURCES = { library: 'From the library', products: 'Product photographs', upload: 'Upload photograph' } as const
 
 const readPhotographs = (q: string, products: boolean, from: number) =>
-  pickerPhotographsAction(q, { products, from }).catch(() => ({ ok: false as const, message: 'The library could not be loaded. Please try again.' }))
+  pickerPhotographsAction(q, { products, from }).catch((error: unknown) => noAnswer(error, 'The library could not be loaded. Please try again.'))
 
 export interface PhotoPickerProps {
   /** What the photograph is for: "Photograph", "Phone photograph", "Shop the look photograph". */

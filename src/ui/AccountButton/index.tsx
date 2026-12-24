@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { shopAnswers } from '@/ui/shop-answers'
 import { useShopPathname } from '@/ui/SideSwitch/side'
+import { toast } from '@/ui/Toast'
 import styles from './AccountButton.module.css'
 
 /*
@@ -11,10 +13,10 @@ import styles from './AccountButton.module.css'
  * the header does not send it with every page: the request starts when a pointer reaches the
  * button or the button takes focus, and the drawer opens as soon as it has arrived.
  */
-const loadSignInDrawer = () => import('@/ui/SignInDrawer')
-const SignInDrawer = lazy(() => loadSignInDrawer().then((module) => ({ default: module.SignInDrawer })))
+const loadSignInDrawer = () => import('@/ui/SignInDrawer').then((module) => module.SignInDrawer)
 function prepareSignInDrawer() {
-  void loadSignInDrawer()
+  // Should it not arrive, it is asked for again when the button is pressed.
+  loadSignInDrawer().catch(() => {})
 }
 
 export interface AccountButtonProps {
@@ -32,7 +34,7 @@ export interface AccountButtonProps {
 export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
   const [open, setOpen] = useState(false)
   // The drawer is mounted on first use and then kept, so its steps survive closing and reopening.
-  const [used, setUsed] = useState(false)
+  const [SignInDrawer, setSignInDrawer] = useState<Awaited<ReturnType<typeof loadSignInDrawer>> | null>(null)
   const linkRef = useRef<HTMLAnchorElement>(null)
   // In the account the link is marked as the current place, with the thread's underline (Account board).
   // Only once hydrated: on an address with a dynamic segment (/account/orders/SF-0396) the server
@@ -40,6 +42,19 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
   const pathname = useShopPathname()
   const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false)
   const inAccount = !hydrated ? undefined : pathname === '/account' ? 'page' : pathname?.startsWith('/account/') ? 'true' : undefined
+
+  /** Opens the drawer. When it cannot be loaded the page stays as it is, with what the customer has chosen on it. */
+  async function openDrawer() {
+    try {
+      const loaded = await loadSignInDrawer()
+      setSignInDrawer(() => loaded)
+      setOpen(true)
+    } catch {
+      // With the shop there, the drawer's file is gone: the website was updated after this page was opened.
+      if (await shopAnswers()) window.location.assign(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+      else toast({ message: 'We could not open the sign-in form. Please check your internet connection and try again.', tone: 'info' })
+    }
+  }
 
   return (
     <>
@@ -61,23 +76,15 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
           aria-expanded={open}
           onPointerEnter={prepareSignInDrawer}
           onFocus={prepareSignInDrawer}
-          onClick={() => {
-            setUsed(true)
-            setOpen(true)
-          }}
+          onClick={() => void openDrawer()}
         >
           Account
         </button>
       )}
       {/* Rendered at the end of the page, not inside the header, so the header's own link and
           button styles do not reach the drawer's contents. Mounted only after a press, in the browser. */}
-      {used
-        ? createPortal(
-            <Suspense fallback={null}>
-              <SignInDrawer open={open} onClose={() => setOpen(false)} firstName={firstName} returnFocusRef={linkRef} />
-            </Suspense>,
-            document.body,
-          )
+      {SignInDrawer
+        ? createPortal(<SignInDrawer open={open} onClose={() => setOpen(false)} firstName={firstName} returnFocusRef={linkRef} />, document.body)
         : null}
     </>
   )

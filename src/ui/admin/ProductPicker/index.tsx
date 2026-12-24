@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { namedProductsAction, pickerProductsAction } from '@/app/actions/admin/site/products'
 import { countLabel } from '@/lib/admin-format'
 import type { PickedProduct } from '@/server/admin/site/products'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Drawer } from '@/ui/Drawer'
@@ -36,7 +37,7 @@ export interface ProductPickerProps {
 }
 
 const readNamed = (slugs: string[]) => namedProductsAction(slugs).catch(() => ({ ok: false as const }))
-const readProducts = (q: string, from: number) => pickerProductsAction(q, from).catch(() => ({ ok: false as const, message: 'The products could not be loaded. Please try again.' }))
+const readProducts = (q: string, from: number) => pickerProductsAction(q, from).catch((error: unknown) => noAnswer(error, 'The products could not be loaded. Please try again.'))
 
 /**
  * An ordered list of products from the shop (a home page's look, the gifts, "Shop the story", a

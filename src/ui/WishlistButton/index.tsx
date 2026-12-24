@@ -5,6 +5,7 @@ import { setWishlistAction } from '@/app/actions/wishlist'
 import { wishlistKey } from '@/lib/wishlist'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { toast } from '@/ui/Toast'
 import { ask, knownState, seed, subscribe } from './record'
@@ -95,8 +96,8 @@ export function WishlistButton({
         // An undo is confirmed without offering to undo it again. One taken out goes back with the size it had.
         action: undoing ? undefined : { label: 'Undo', onClick: () => void change(!answer.saved, answer.saved ? null : answer.size, true) },
       })
-    } catch {
-      tell('Your wishlist could not be updated. Please try again.')
+    } catch (error) {
+      tell(oldPage(error) ?? 'Your wishlist could not be updated. Please try again.')
     }
   }
 

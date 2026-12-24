@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { cropStyle } from '@/lib/images'
 import { NO_LONGER_AVAILABLE_HEADING } from '@/lib/no-longer-available'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
 import styles from './NoLongerAvailable.module.css'
@@ -93,8 +94,8 @@ function Row({ row, onRemove }: { row: UnavailableRow; onRemove: NoLongerAvailab
       try {
         const message = await onRemove(row)
         if (message) setError(message)
-      } catch {
-        setError('Something went wrong. Please try again.')
+      } catch (error) {
+        setError(oldPage(error) ?? 'Something went wrong. Please try again.')
       }
     })
   }

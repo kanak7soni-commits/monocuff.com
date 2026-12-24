@@ -25,7 +25,7 @@ export async function writeToCustomerAction(_previous: AdminResult | null, form:
 export async function sendMessageAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('messages.send')
   if (!access.ok) return { ok: false, message: access.message }
-  const result = await sameAnswer(form, () => sendMessageAgain(access.staff, String(form.get('id') ?? '')))
+  const result = await sameAnswer(form, () => sendMessageAgain(access.staff, String(form.get('id') ?? '')), { kept: 'The message has been sent.' })
   // A refusal changes what the list says of the message too, but may take it out of the list, and the dialog that says why with it: the list is read again as that closes (SendMessage).
   if (result.ok) refresh()
   return result
