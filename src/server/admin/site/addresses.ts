@@ -28,7 +28,7 @@ import { lockCollection } from './collections'
 import { conflictFor, settleLocked, staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { linkChoices, takenAddresses } from './paths'
 import { rewriteContent } from './rewrite'
-import { placesOf, placesSentence } from './usage'
+import { linksTo, placesOf, placesSentence } from './usage'
 
 /*
  * Changing an address (Site, Pages and Journal; Site, Collections; Catalogue, Categories, Fabrics and
@@ -55,7 +55,7 @@ export function expireAddresses(): void {
 
 /** An address that moved, with what followed it. */
 interface Moved extends AddressMove {
-  /** How many documents, pages and stories were changed with it, of those a screen shows. */
+  /** How many documents, pages and stories that linked to it were changed with it, of those a screen shows. */
   links: number
   /** Whether the old address sends its visitors to the new one. */
   redirected: boolean
@@ -74,11 +74,18 @@ export async function moveAddress(tx: Tx, actor: Actor, move: AddressMove, out: 
   // The words left at the new address by a collection the shop no longer has are not this one's.
   const collection = /^\/men\/(.+)$/.exec(to)?.[1]
   const cleared = (value: unknown) => (value && collection ? wordsWithout(value as CollectionsDocument, { side: 'men', slug: collection }) : null) ?? value
-  const { changed, stayed } = await rewriteContent(tx, actor, (value, stays, { ref }) => withAddressesMoved(ref === 'collections' ? cleared(value) : value, [move], stays), {
-    action: 'links_followed',
-    note: `Links to ${from} now open ${to}`,
-    detail: { from, to },
-  })
+  // A collection's own words, kept by its address, follow it too; they link to it only where a text of theirs does.
+  let wordsLink = !collection
+  const { changed, stayed } = await rewriteContent(
+    tx,
+    actor,
+    (value, stays, { ref }) => {
+      if (ref !== 'collections') return withAddressesMoved(value, [move], stays)
+      wordsLink ||= linksTo(value, from)
+      return withAddressesMoved(cleared(value), [move], stays)
+    },
+    { action: 'links_followed', note: `Links to ${from} now open ${to}`, detail: { from, to } },
+  )
   await tx
     .update(oldAddresses)
     .set({ target: sql`${to} || substr(${oldAddresses.target}, ${from.length + 1})` })
@@ -93,7 +100,7 @@ export async function moveAddress(tx: Tx, actor: Actor, move: AddressMove, out: 
       .onConflictDoUpdate({ target: oldAddresses.path, set: { target: to, reason: 'moved', createdAt: new Date(), createdBy: actor.id } })
   }
   // The second home page, which no screen shows, follows too and is not counted.
-  const seen = changed.filter(({ kind, ref }) => !(kind === 'document' && isDocumentKey(ref) && documentDefinition(ref).dormant))
+  const seen = changed.filter(({ kind, ref }) => !(kind === 'document' && isDocumentKey(ref) && (documentDefinition(ref).dormant || (ref === 'collections' && !wordsLink))))
   return { ...move, links: seen.length, redirected, stayedIn: placesSentence(await placesOf(stayed)) }
 }
 

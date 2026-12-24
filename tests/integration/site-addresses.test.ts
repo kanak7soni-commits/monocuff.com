@@ -22,6 +22,7 @@ import { readDocument } from '@/server/admin/site/documents'
 import { editorContext } from '@/server/admin/site/editor'
 import { pageHistory } from '@/server/admin/site/pages'
 import { linkChoices, sitePathIndex } from '@/server/admin/site/paths'
+import { linkedPlaces, whereLinked } from '@/server/admin/site/usage'
 import { db } from '@/server/db/client'
 import { categories, contentPages, fabrics, journalStories, oldAddresses, orderLines, products, rateLimitHits, siteDocuments } from '@/server/db/schema'
 import { readPublishedPages, readStoredDocument } from '@/server/site/stored'
@@ -159,7 +160,12 @@ describe('a story, a category, a fabric and a product', () => {
   it('a category keeps its introduction, its links and what its items are called', async () => {
     const [row] = await db.select().from(categories).where(eq(categories.slug, 'linen-shirts'))
     expect(await change({ kind: 'category', id: row!.id, version: row!.version, slug: 'sale' })).toMatchObject({ ok: false, fieldErrors: { slug: expect.any(String) } })
-    expect((await change({ kind: 'category', id: row!.id, version: row!.version, slug: 'linen' })).ok).toBe(true)
+    // Its own words follow it too, and are no page that linked to it: the menus alone did.
+    expect(await change({ kind: 'category', id: row!.id, version: row!.version, slug: 'linen' })).toEqual({
+      ok: true,
+      version: row!.version + 1,
+      message: 'The web address is now /men/linen. One page or menu that linked to it was updated. Visitors who open /men/linen-shirts are sent to the new address.',
+    })
     const [now] = await db.select().from(categories).where(eq(categories.id, row!.id))
     expect(now!.itemName ?? garmentWord(now!.slug, 'one-size')).toBe('Shirt')
     expect(await visit('/men/linen-shirts?size=M')).toBe('/men/linen?size=M')
@@ -169,7 +175,10 @@ describe('a story, a category, a fabric and a product', () => {
 
   it('a fabric keeps its place on the home page and its history', async () => {
     const [row] = await db.select().from(fabrics).where(eq(fabrics.slug, 'oxford-cotton'))
-    expect((await change({ kind: 'fabric', id: row!.id, version: row!.version, slug: 'pima-oxford' })).ok).toBe(true)
+    // The home page alone linked to it: the second home page, which no screen shows, follows uncounted.
+    expect((await change({ kind: 'fabric', id: row!.id, version: row!.version, slug: 'pima-oxford' })).message).toBe(
+      'The web address is now /fabrics/pima-oxford. One page or menu that linked to it was updated. Visitors who open /fabrics/oxford-cotton are sent to the new address.',
+    )
     expect(await visit('/fabrics/oxford-cotton')).toBe('/fabrics/pima-oxford')
     expect(await previousAddresses('/fabrics/pima-oxford')).toEqual(['/fabrics/oxford-cotton'])
     expect((await listActions({ entity: 'fabric', entityId: ['pima-oxford', 'oxford-cotton'] })).map((a) => a.label)).toContain('Web address changed')
@@ -371,6 +380,37 @@ describe('a text with no room for a new name or address', () => {
     const row = await page('/offers/gifts-for-weddings')
     expect(await as('manager', () => savePageAction(null, form({ id: row.id, version: row.version, value: JSON.stringify(row.draft), intent: 'publish' })))).toMatchObject({ ok: true })
     expect(await visit('/offers/gifts')).toBe('/offers/gifts-for-weddings')
+  })
+
+  it('counts a link kept at an old address as one to the page it opens: before a page or an old address is removed, and in a rename', async () => {
+    const placeOf = async (href: string, name: string) => ({ label: `${name} (page)`, officeHref: `/admin/site/pages/${(await page(href)).id}` })
+    const weddings = await placeOf('/offers/weddings', 'Weddings')
+    const gifts = await page('/offers/gifts-for-weddings')
+    expect(await whereLinked('/offers/gifts-for-weddings')).toEqual([weddings])
+    // What the lists of pages and of old addresses name.
+    const linked = await linkedPlaces()
+    expect([linked.get('/offers/gifts-for-weddings'), linked.get('/offers/gifts')]).toEqual([[weddings], [weddings]])
+    expect(await as('manager', () => removePageAction(null, form({ id: gifts.id, version: gifts.version })))).toEqual({
+      ok: false,
+      message: '/offers/gifts-for-weddings cannot be removed while Weddings (page) links to it. Remove those links first.',
+    })
+
+    // A category's name is changed in the text that kept its old address too.
+    const office = await page('/offers/office-wear')
+    expect(await whereLinked('/men/formal-shirts-for-work')).toContainEqual(await placeOf('/offers/office-wear', 'Office wear'))
+    const row = await category('formal-shirts-for-work')
+    const renamed = await as('manager', () => updateCategoryAction(null, form({ id: row.id, version: row.version, name: 'Work shirts', description: row.description ?? '' })))
+    expect(renamed.message).toBe('Work shirts saved. Links named “Formal shirts” were also renamed in Menus and footer and Office wear (page).')
+    const shown = (await readPublishedPages()).find((one) => one.id === office.id)
+    expect(shown?.document.blocks).toEqual([
+      { type: 'note', text: upTo(398, '[Formal shirts](/men/formal-shirts)').replace('[Formal shirts]', '[Work shirts]') },
+      { type: 'p', text: 'See our [Work shirts](/men/formal-shirts-for-work).' },
+    ])
+
+    // Once the old address has a page of its own, the link opens that one, and the other is linked from nowhere.
+    await addPage('gifts', 'Gifts for him', [{ type: 'p', text: 'Shirts as gifts, for every occasion.' }])
+    expect([await whereLinked('/offers/gifts'), await whereLinked('/offers/gifts-for-weddings')]).toEqual([[weddings], []])
+    expect(await visit('/offers/gifts')).toBe('next')
   })
 
   it('takes the place of words kept at the new address for a collection the shop does not have', async () => {
