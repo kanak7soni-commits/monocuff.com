@@ -30,6 +30,7 @@ import { goneItem } from '@/lib/no-longer-available'
 import { galleryForColour } from '@/lib/product-photos'
 import type { CollectionsDocument } from '@/lib/site/content'
 import type { SizeCharts } from '@/lib/site/size-charts'
+import { NO_LINKS } from '@/lib/written-links'
 import { signInStaff } from '@/server/admin/auth'
 import { addImage, replaceImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -593,6 +594,12 @@ describe('a category’s settings for new products', () => {
     await db.update(categories).set({ newProduct: { ...(await db.select({ start: categories.newProduct }).from(categories).where(eq(categories.id, id)))[0]!.start, fabricId: 999_999 } }).where(eq(categories.id, id))
     expect(await as('manager', () => createProductAction(null, form({ name: 'The Short Kurta', categoryId: String(id), slug: 'the-short-kurta' })))).toMatchObject({ ok: true })
     expect((await getOfficeProduct('the-short-kurta'))!).toMatchObject({ hsn: '62114200', fabricId: null })
+    // Care written with a link before links were refused there stops no new product, whose form does not show it: its own details ask for it to be corrected.
+    const careNote = 'Dry in shade. See [fabric care](/help/care).'
+    await db.update(categories).set({ newProduct: { sizeSystem: 'shirt', care: [{ symbol: 'hand-wash', label: '[Hand wash](/help/care) cold' }], careNote } }).where(eq(categories.id, id))
+    expect(await as('manager', () => createProductAction(null, form({ name: 'The Summer Kurta', categoryId: String(id), slug: 'the-summer-kurta' })))).toMatchObject({ ok: true })
+    expect((await getOfficeProduct('the-summer-kurta'))!.details).toMatchObject({ care: [{ symbol: 'hand-wash', label: '[Hand wash](/help/care) cold' }], careNote })
+    expect(await as('manager', () => createProductAction(null, form({ name: 'The [Winter](/men) Kurta', categoryId: String(id), slug: 'the-winter-kurta' })))).toMatchObject({ ok: false, fieldErrors: { name: NO_LINKS } })
 
     // A product may have a word of its own.
     const own = await detailsFields({ name: 'The Linen Shirt', categoryId: String(id), styleCode: 'LN-201', genericName: 'Overshirt' })
