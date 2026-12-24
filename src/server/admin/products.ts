@@ -37,6 +37,7 @@ import type { SwatchesUsed } from '@/lib/colours'
 import { NOT_THERE } from '@/lib/site/copy-checks'
 import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import {
   categories,
@@ -1123,8 +1124,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
     if (input.photographs) {
       const images = await tx.select().from(productImages).where(eq(productImages.productId, product.id)).orderBy(asc(productImages.sort), asc(productImages.id))
       // "The Oxford Shirt" at the start of a description, "the Oxford Shirt" inside one.
-      const lower = (name: string) => name.replace(/^The /, 'the ')
-      const named = (text: string) => text.split(product.name).map((part) => part.split(lower(product.name)).join(lower(input.name))).join(input.name)
+      const named = (text: string) => text.split(product.name).map((part) => part.split(inSentence(product.name)).join(inSentence(input.name))).join(input.name)
       if (images.length) {
         await tx.insert(productImages).values(
           images.map(({ src, width, height, role, credit, position, sort, ...image }) => ({
@@ -1138,7 +1138,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
       }
     }
     await recordAction(tx, staff, 'product.duplicated', 'product', input.slug, { productId: copy!.id, name: input.name, from: { productId: product.id, slug, name: product.name }, photographs: input.photographs })
-    return { ok: true as const, slug: input.slug, message: `${input.name} saved as a draft, copied from ${product.name}.` }
+    return { ok: true as const, slug: input.slug, message: `${input.name} saved as a draft, copied from ${inSentence(product.name)}.` }
   })
 }
 

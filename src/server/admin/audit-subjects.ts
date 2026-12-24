@@ -5,6 +5,7 @@ import { templateLabel } from '@/lib/admin-messages'
 import { variantTitle } from '@/lib/admin-products'
 import { auditSubjectHref } from '@/lib/admin-staff'
 import { documentDefinition, isDocumentKey } from '@/lib/site/documents'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile } from '../auth'
 import { db } from '../db/client'
 import { categories, collections, complaints, discounts, fabrics, media, orders, productColours, products, reviews, staff, users, variants } from '../db/schema'
@@ -161,7 +162,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
       case 'discount':
         return named(kept, discountRows.some((d) => d.id === Number(entityId)) ? `/admin/discounts/${id}` : null)
       case 'review':
-        return named(kept && `Review of ${kept}`, reviewRows.some((r) => r.id === Number(entityId)) ? `/admin/reviews/${id}` : null)
+        return named(kept && `Review of ${inSentence(kept)}`, reviewRows.some((r) => r.id === Number(entityId)) ? `/admin/reviews/${id}` : null)
       default:
         return null
     }

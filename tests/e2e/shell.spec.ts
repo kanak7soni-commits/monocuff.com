@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './base'
 import postgres from 'postgres'
-import { expectProfessionalCopy } from './helpers'
+import { expectProfessionalCopy, interactive } from './helpers'
 
 /*
  * The site shell: header, navigation, search dialog, phone menu, bag drawer and full-page bag,
@@ -352,6 +352,24 @@ test.describe('bag', () => {
     await page.goto('/products/the-poplin-shirt')
     await expect(check.getByText('Delivering to 781001, Guwahati', { exact: true })).toBeVisible()
     await bagAgrees()
+  })
+
+  test('a quantity is pressed on as soon as the new one shows, before the page around it has been drawn', async ({ page }) => {
+    await sessionWithBag(page)
+    await page.goto('/bag', { waitUntil: 'networkidle' })
+    const more = page.getByRole('button', { name: 'Increase quantity of the Linen Shirt' })
+    await interactive(more)
+    await more.evaluate((button: HTMLElement) => {
+      const quantity = button.parentElement!.querySelector('[aria-live]')!
+      const once = new MutationObserver(() => {
+        once.disconnect()
+        button.click()
+      })
+      once.observe(quantity, { childList: true, characterData: true, subtree: true })
+      button.click()
+    })
+    await expect(page.getByText('Quantity of the Linen Shirt in Sand: 3')).toBeAttached()
+    await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Your bag (4)')
   })
 
   test('a size bought by others while the bag is open is shown as sold out, without a reload', async ({ page }) => {

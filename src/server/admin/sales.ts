@@ -8,6 +8,7 @@ import type { GstRule } from '@/lib/gst'
 import { formatINR, type Paise } from '@/lib/money'
 import type { OfferedPrice } from '@/lib/prior-price'
 import { saleEnd, salePriceOf, saleProblem, saleSeen, type SaleInput, type SaleProduct, type SaleToCome } from '@/lib/sale'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { db } from '../db/client'
 import { categories, products } from '../db/schema'
 import { recordedPrices, recordPrice } from '../price-history'
@@ -85,7 +86,7 @@ export async function setSale(staff: Staff, slugs: readonly string[], { offer, s
 /** The refusal of a step whose page showed another price or sale of the product (`seen`: `saleSeen` of each, by address), or null. */
 function saleChangedSince(product: typeof products.$inferSelect, seen: Readonly<Record<string, string>> | undefined): Omit<ProductOutcome, 'slug'> | null {
   if (!seen || seen[product.slug] === saleSeen(pricesNow(product))) return null
-  return { name: product.name, ok: false, conflict: true, message: `The price or sale of ${product.name} has changed since you opened this page.` }
+  return { name: product.name, ok: false, conflict: true, message: `The price or sale of ${inSentence(product.name)} has changed since you opened this page.` }
 }
 
 /** Ends the sale each product is in, at its regular price again. A sale to come stays set, and one a colleague has set since the page was opened (`seen`) goes on. */
@@ -125,7 +126,7 @@ export async function clearSaleDates(staff: Staff, slug: string, seen?: Readonly
       if (!scheduled && !product.saleEndsAt) return { name, ok: true, message: `${name} has no sale dates.` }
       await tx.update(products).set({ nextSalePrice: null, saleStartsAt: null, saleEndsAt: null }).where(eq(products.id, product.id))
       await recordAction(tx, staff, scheduled ? 'product.sale_cancelled' : 'product.sale_end_removed', 'product', slug, { productId: product.id })
-      return { name, ok: true, message: scheduled ? `The scheduled sale of ${name} is cancelled.` : `${name} stays on sale until you end it.` }
+      return { name, ok: true, message: scheduled ? `The scheduled sale of ${inSentence(name)} is cancelled.` : `${name} stays on sale until you end it.` }
     }),
   )
   return outcome!

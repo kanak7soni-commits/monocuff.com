@@ -622,7 +622,7 @@ describe('a category’s settings for new products', () => {
 describe('a product copied, set aside or deleted', () => {
   it('copies a product into a draft of its own, with no stock and its photographs only when asked', async () => {
     const copied = await as('manager', () => duplicateProductAction(null, form({ product: 'the-oxford-shirt', name: 'The Oxford Overshirt', slug: 'the-oxford-overshirt', styleCode: 'OV-1', photographs: 'on' })))
-    expect(copied).toEqual({ ok: true, slug: 'the-oxford-overshirt', message: 'The Oxford Overshirt saved as a draft, copied from The Oxford Shirt.' })
+    expect(copied).toEqual({ ok: true, slug: 'the-oxford-overshirt', message: 'The Oxford Overshirt saved as a draft, copied from the Oxford Shirt.' })
     const [from, copy] = [(await getOfficeProduct('the-oxford-shirt'))!, (await getOfficeProduct('the-oxford-overshirt'))!]
     expect(copy).toMatchObject({ status: 'draft', price: from.price, salePrice: null, label: null, categoryId: from.categoryId, hsn: from.hsn, summary: from.summary, sizes: from.sizes, stockTotal: 0, everPublished: false })
     expect(copy.details).toEqual({ ...from.details, styleCode: 'OV-1' })
@@ -859,7 +859,7 @@ describe('the stock of a whole product at once', () => {
     await db.insert(notifyRequests).values({ variantId: m!.id, contact: 'waiting@example.in' })
     expect(await save(slug, { reason: 'received', note: 'Challan 118', [`quantity.${s!.id}`]: '4', [`quantity.${m!.id}`]: ' 6 ', [`quantity.${l!.id}`]: '' })).toEqual({
       ok: true,
-      message: 'Stock of The Delivered Shirt updated in 2 sizes. 1 message has been queued for a customer.',
+      message: 'Stock of the Delivered Shirt updated in 2 sizes. 1 message has been queued for a customer.',
     })
     expect(await stockOf(slug)).toEqual({ S: 4, M: 6, L: 0 })
     const { rows, total } = await listMovements({ q: 'Delivered Shirt' })
@@ -875,7 +875,7 @@ describe('the stock of a whole product at once', () => {
       fieldErrors: { [`quantity.${m!.id}`]: 'Only 6 in stock. Enter 6 or fewer.', [`quantity.${l!.id}`]: 'There is no stock to remove.' },
     })
     expect(await stockOf(slug)).toEqual({ S: 4, M: 6, L: 0 })
-    expect(await save(slug, { reason: 'given_out', note: 'Exhibition', [`quantity.${s!.id}`]: '1' })).toMatchObject({ ok: true, message: 'Stock of The Delivered Shirt updated in 1 size.' })
+    expect(await save(slug, { reason: 'given_out', note: 'Exhibition', [`quantity.${s!.id}`]: '1' })).toMatchObject({ ok: true, message: 'Stock of the Delivered Shirt updated in 1 size.' })
     expect((await listMovements({ q: 'Delivered Shirt', reason: 'given_out' })).rows).toMatchObject([{ delta: -1, stockAfter: 3, note: 'Exhibition' }])
     // The same reason for one size.
     expect(await as('assistant', () => adjustStockAction(null, form({ variantId: String(m!.id), reason: 'given_out', quantity: '2' })))).toMatchObject({ ok: true, stock: 4 })
@@ -885,7 +885,7 @@ describe('the stock of a whole product at once', () => {
     const slug = 'the-delivered-shirt'
     const [s, m, l] = await Promise.all(['S', 'M', 'L'].map((size) => variantOf(slug, 'Sky', size)))
     const seen = { [`expected.${s!.id}`]: '3', [`toPack.${s!.id}`]: '0', [`expected.${m!.id}`]: '4', [`toPack.${m!.id}`]: '0', [`expected.${l!.id}`]: '0', [`toPack.${l!.id}`]: '0' }
-    expect(await save(slug, { ...seen, reason: 'count', [`quantity.${s!.id}`]: '3', [`quantity.${m!.id}`]: '5', [`quantity.${l!.id}`]: '0' })).toEqual({ ok: true, message: 'Stock of The Delivered Shirt updated in 1 size.' })
+    expect(await save(slug, { ...seen, reason: 'count', [`quantity.${s!.id}`]: '3', [`quantity.${m!.id}`]: '5', [`quantity.${l!.id}`]: '0' })).toEqual({ ok: true, message: 'Stock of the Delivered Shirt updated in 1 size.' })
     expect(await stockOf(slug)).toEqual({ S: 3, M: 5, L: 0 })
     expect(await save(slug, { ...seen, reason: 'count', [`quantity.${m!.id}`]: '7' })).toMatchObject({ ok: false, fieldErrors: { [`quantity.${m!.id}`]: 'The stock is now 5. Enter the new quantity counted.' } })
     expect(await save(slug, { ...seen, reason: 'count', [`quantity.${s!.id}`]: '3' })).toEqual({ ok: false, message: 'The stock already matches your count. Nothing was changed.' })
@@ -907,9 +907,9 @@ describe('the stock of a whole product at once', () => {
     /** The shelf holds 3 of S, as the shop says, none of L, and this many of M. */
     const count = (medium: number, was: number) =>
       save(slug, Object.fromEntries([['reason', 'count'], ...[[s!.id, 3, 3], [m!.id, medium, was], [l!.id, 0, 0]].flatMap(([id, quantity, expected]) => [[`quantity.${id}`, String(quantity)], [`expected.${id}`, String(expected)], [`toPack.${id}`, '0']])]))
-    expect(await count(5, 6)).toEqual({ ok: true, message: 'Stock of The Counted Shirt updated in 1 size. 2 messages have been queued for customers.' })
+    expect(await count(5, 6)).toEqual({ ok: true, message: 'Stock of the Counted Shirt updated in 1 size. 2 messages have been queued for customers.' })
     expect(await told()).toEqual(['counted.m@example.in', 'counted.s@example.in'])
-    expect(await count(4, 5)).toEqual({ ok: true, message: 'Stock of The Counted Shirt updated in 1 size.' })
+    expect(await count(4, 5)).toEqual({ ok: true, message: 'Stock of the Counted Shirt updated in 1 size.' })
     expect(await told()).toHaveLength(2)
     await db.update(products).set({ status: 'draft' }).where(eq(products.slug, slug))
   })

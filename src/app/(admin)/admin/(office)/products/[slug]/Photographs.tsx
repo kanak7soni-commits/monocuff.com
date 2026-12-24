@@ -15,6 +15,7 @@ import { useRefresh } from '@/ui/admin/useRefresh'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
@@ -63,7 +64,7 @@ export function Photographs({ slug, productName, images, colours, editable, inSh
         </ul>
       ) : null}
       {images.length ? (
-        <ol className={styles.photoGrid} aria-label={`Photographs of ${productName}`}>
+        <ol className={styles.photoGrid} aria-label={`Photographs of ${inSentence(productName)}`}>
           {images.map((image, index) => (
             <PhotographCard
               key={image.id}

@@ -5,7 +5,7 @@ import { useRef } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { FORM_KEY, isShown, newFormKey } from '@/lib/form-key'
 import { noAnswer } from '@/ui/admin/no-answer'
-import { pageRead } from '@/ui/admin/PageRead'
+import { pageRead, readAgain } from '@/ui/admin/PageRead'
 
 /** What was filled in, apart from what the page showed. */
 const filledIn = (form: FormData) =>
@@ -27,23 +27,27 @@ function opensPage(error: unknown): boolean {
  * when the connection is lost, the change may have been made and only the answer lost, and pressing again then
  * brings that answer. It is another form, with another key, once
  *
- *   - it is about something else: `about` says what (Show in place of Hide; for a button or a dialog opened anew
- *     also when its page was read, `pageRead`, because a page read since shows what has become of the first);
- *   - it holds something else, on a page read again since.
+ *   - it is about something else: `about` says what (Show in place of Hide);
+ *   - it holds something else, on a page read again since;
+ *   - it is a button or a dialog, whose page was read again before it was pressed or opened anew: that page shows what
+ *     has become of the first. `opened` says when it was read (`pageRead`).
  *
  * A lost connection is answered here in place of the server, and so is a page opened before a deployment that took
  * the action away.
  */
 export function useSendOnce<Result extends AdminResult<object>>(
   action: (previous: Result | null, form: FormData) => Promise<Result>,
-  about: (form: FormData) => string = () => '',
+  { about = () => '', opened }: { about?: (form: FormData) => string; opened?: () => number } = {},
 ): (previous: Result | null, form: FormData) => Promise<Result> {
   const sent = useRef<{ key: string; about: string; filledIn: string; read: number } | null>(null)
   return async (previous, form) => {
-    const now = { about: about(form), filledIn: filledIn(form), read: pageRead() }
-    const first = sent.current
-    if (first?.about !== now.about || (first.filledIn !== now.filledIn && first.read !== now.read)) sent.current = { key: newFormKey(), ...now }
-    form.set(FORM_KEY, sent.current!.key)
+    const now = { about: about(form), filledIn: filledIn(form), read: (opened ?? pageRead)() }
+    let first = sent.current
+    if (!first || first.about !== now.about || (readAgain(first.read, now.read) && (opened || first.filledIn !== now.filledIn))) first = { key: newFormKey(), ...now }
+    // Pressed before its page had said when it was read: it is this one.
+    else first.read ||= now.read
+    sent.current = first
+    form.set(FORM_KEY, first.key)
     try {
       const result = await action(previous, form)
       if (result.ok) sent.current = null

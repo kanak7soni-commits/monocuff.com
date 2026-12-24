@@ -15,6 +15,7 @@ import { Pagination } from '@/ui/admin/Pagination'
 import { StatusChip, statusOptions } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 import { BulkActions, PickBox, type BulkChoice } from './BulkActions'
 import { DownloadProducts } from './DownloadProducts'
@@ -177,7 +178,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
             cell: (p) => (
               <span className={styles.stock}>
                 <Link href={hrefWith('/admin/stock', {}, { product: p.slug })} prefetch={false}>
-                  <Count n={p.stockTotal} /> in stock<span className="visually-hidden"> of {p.name}</span>
+                  <Count n={p.stockTotal} /> in stock<span className="visually-hidden"> of {inSentence(p.name)}</span>
                 </Link>
                 {p.soldOutSizes ? (
                   <span className={styles.soldOut}>

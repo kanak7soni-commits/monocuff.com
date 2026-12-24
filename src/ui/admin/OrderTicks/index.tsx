@@ -46,10 +46,7 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
   const focus = useFocusOnceDrawn()
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
-  const send = useSendOnce(
-    (_previous: TogetherResult | null, form: FormData) => markManyPackedAction(form),
-    () => String(pageRead()),
-  )
+  const send = useSendOnce((_previous: TogetherResult | null, form: FormData) => markManyPackedAction(form), { opened: pageRead })
   // Only what the page shows now: an order that has left the list since is no longer ticked.
   const ticked = orders.filter((o) => chosen.has(o.number))
   const numbers = ticked.map((o) => o.number)

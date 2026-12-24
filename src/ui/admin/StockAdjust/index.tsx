@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { Selvedge } from '@/ui/Selvedge'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -109,7 +110,7 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
       : change
 
   const body = (
-    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${title}`}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${inSentence(title)}`}>
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="expected" value={stock} />
       <input type="hidden" name="toPack" value={toPack.quantity} />
@@ -145,7 +146,7 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
       </Field>
       <FormAlert form={form} />
       <Button type="submit" variant={variant === 'open' ? 'primary' : 'secondary'} loading={form.pending} loadingLabel="Saving adjustment" className={styles.save}>
-        Save adjustment<span className="visually-hidden"> to {title}</span>
+        Save adjustment<span className="visually-hidden"> to {inSentence(title)}</span>
       </Button>
     </OfficeForm>
   )
@@ -173,7 +174,7 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
       }}
     >
       <summary ref={summaryRef} className={styles.summary} aria-expanded={open}>
-        Adjust<span className="visually-hidden"> the stock of {title}</span>
+        Adjust<span className="visually-hidden"> the stock of {inSentence(title)}</span>
       </summary>
       <div className={styles.panel}>
         <Selvedge className={styles.edge} />

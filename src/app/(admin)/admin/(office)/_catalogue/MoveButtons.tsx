@@ -38,7 +38,7 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
   const [placing, setPlacing] = useState(false)
   const placeRef = useRef<HTMLButtonElement>(null)
   const placed = useRef(false)
-  const send = useSendOnce(action, () => String(pageRead()))
+  const send = useSendOnce(action, { opened: pageRead })
   useWhenHidden(() => {
     setError(null)
     setPlacing(false)

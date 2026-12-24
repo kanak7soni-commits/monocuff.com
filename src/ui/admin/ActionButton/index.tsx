@@ -40,7 +40,7 @@ export interface ActionButtonProps {
 export function ActionButton({ label, pendingLabel, action, hidden, variant = 'primary', fullWidth, hiddenText, onDone }: ActionButtonProps) {
   const [refusal, setRefusal] = useState<Extract<AdminResult, { ok: false }> | null>(null)
   useWhenHidden(() => setRefusal(null))
-  const send = useSendOnce(action, () => `${pageRead()} ${subjectOf(label, hidden)}`)
+  const send = useSendOnce(action, { about: () => subjectOf(label, hidden), opened: pageRead })
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
 

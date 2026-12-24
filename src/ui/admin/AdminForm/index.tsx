@@ -70,7 +70,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   const [shownByField, setShownByField] = useState(false)
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
-  const send = useSendOnce(action, options.about)
+  const send = useSendOnce(action, { about: options.about })
   const finished = useFinished()
   // Each sending is numbered, and the fields changed since it are noted at once (by name): what the
   // server judged is no longer what those fields hold, so their problems are not shown. A field

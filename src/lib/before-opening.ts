@@ -12,6 +12,7 @@
 
 import type { FlatForm } from '@/lib/site/settings-forms'
 import type { Permission } from '@/server/admin/permissions'
+import { pieceList } from '@/ui/ShopTheLook/words'
 import { countLabel } from './admin-format'
 import { listed } from './pay-methods'
 
@@ -215,7 +216,7 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
   'product-photographs': ({ illustrated: n }) => (n ? `${countLabel(n, 'product')} in the shop ${are(n)} shown with illustrations. Upload photographs, so that customers see what they will receive.` : null),
   'starting-sale': ({ startingSales: sales }) =>
     sales.length
-      ? `${listed(sales.map((product) => product.name), 'and')} ${sales.length === 1 ? 'shows' : 'show'} an earlier price that no customer was charged, which consumer law does not allow. Remove the sale price.`
+      ? `${pieceList(sales.map((product) => product.name))} ${sales.length === 1 ? 'shows' : 'show'} an earlier price that no customer was charged, which consumer law does not allow. Remove the sale price.`
       : undefined,
   'site-photographs': ({ sitePictures: n }) => (n ? `${countLabel(n, 'picture')} on the site came with the shop: illustrations, and photographs of other makers’ clothing. Replace ${them(n)} with your own.` : null),
   'journal-author': ({ signedStories: n, startingAuthor }) =>

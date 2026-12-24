@@ -9,6 +9,7 @@ import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Price } from '@/ui/Price'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import styles from '../../_catalogue/catalogue.module.css'
 
 /** Whether customers see it in Sale, and if not why. */
@@ -101,8 +102,8 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
                     <span className={styles.buttons}>
                       {row.salePrice !== null ? (
                         <ConfirmDialog
-                          trigger={{ label: 'End the sale', hiddenText: ` of ${row.name}` }}
-                          title={`End the sale of ${row.name}?`}
+                          trigger={{ label: 'End the sale', hiddenText: ` of ${inSentence(row.name)}` }}
+                          title={`End the sale of ${inSentence(row.name)}?`}
                           confirmLabel="End the sale"
                           pendingLabel="Ending sale"
                           cancelLabel="Keep the sale"

@@ -50,7 +50,11 @@ test.describe('in the office', () => {
       await row(page, id).locator('summary').click()
       await quantity(id).fill(pieces)
     }
-    const save = (id: number) => row(page, id).getByRole('button', { name: /^Save adjustment/ }).click()
+    /** Saves, and closes the form, which covers the rows below it on a computer. */
+    const save = async (id: number) => {
+      await row(page, id).getByRole('button', { name: /^Save adjustment/ }).click()
+      await page.keyboard.press('Escape')
+    }
 
     await start(first!.id, '6')
     const saved = await holdNext(page)
@@ -74,7 +78,7 @@ test.describe('in the office', () => {
   })
 
   test('a price refused once another form of the product is being filled in is named in a message', async ({ page }) => {
-    await openOffice(page, '/admin/products/the-everyday-oxford-15')
+    await openOffice(page, '/admin/products/the-everyday-oxford-13')
     const price = main(page).getByRole('form', { name: 'Price' })
     await price.getByLabel('Price', { exact: true }).fill('1.5')
     const held = await holdNext(page)
@@ -170,7 +174,9 @@ test.describe('in the shop', () => {
     const held = await holdNext(page)
     await join.click()
     await held.asked
-    await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).click()
+    const open = page.getByRole('banner').getByRole('button', { name: /^Search/ }).filter({ visible: true }).first()
+    await interactive(open)
+    await open.click()
     const search = page.getByRole('dialog', { name: 'Search' }).getByRole('searchbox')
     await search.fill('lin')
     held.answer()

@@ -30,6 +30,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { stillIn } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
@@ -192,7 +193,7 @@ export function useFormInPlace() {
 function useRowAction(action: RowAction) {
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
-  const send = useSendOnce(action, () => String(pageRead()))
+  const send = useSendOnce(action, { opened: pageRead })
   function run(fields: Record<string, string>) {
     if (pending) return
     const data = new FormData()
@@ -551,16 +552,16 @@ export function SkuForm({ slug, variantId, sku, title }: { slug: string; variant
       <span className={styles.skuText}>
         <span>{sku}</span>
         <Button ref={openerRef} variant="text" onClick={edit} className={styles.skuChange}>
-          Change<span className="visually-hidden"> the SKU of {title}</span>
+          Change<span className="visually-hidden"> the SKU of {inSentence(title)}</span>
         </Button>
       </span>
     )
   }
   return (
-    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.skuForm} aria-label={`SKU of ${title}`}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.skuForm} aria-label={`SKU of ${inSentence(title)}`}>
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="variantId" value={variantId} />
-      <Field id={`${id}-sku`} label={<span className="visually-hidden">SKU of {title}</span>} error={form.errors.sku}>
+      <Field id={`${id}-sku`} label={<span className="visually-hidden">SKU of {inSentence(title)}</span>} error={form.errors.sku}>
         {(field) => (
           <TextInput
             {...field}
@@ -578,7 +579,7 @@ export function SkuForm({ slug, variantId, sku, title }: { slug: string; variant
       </Field>
       <span className={styles.skuButtons}>
         <Button type="submit" variant="text" loading={form.pending} loadingLabel="Saving" className={styles.skuSave}>
-          Save<span className="visually-hidden"> the SKU of {title}</span>
+          Save<span className="visually-hidden"> the SKU of {inSentence(title)}</span>
         </Button>
         <Button variant="text" onClick={done} className={styles.skuSave}>
           Cancel

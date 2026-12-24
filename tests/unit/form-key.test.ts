@@ -11,7 +11,7 @@ import { useSendOnce } from '@/ui/admin/useSendOnce'
 
 /** When the page on the screen was read. */
 const page = vi.hoisted(() => ({ read: 0 }))
-vi.mock('@/ui/admin/PageRead', () => ({ pageRead: () => page.read }))
+vi.mock('@/ui/admin/PageRead', async (load) => ({ ...(await load<object>()), pageRead: () => page.read }))
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -59,7 +59,7 @@ describe('the key a form is sent with (useSendOnce)', () => {
   const LOST = new Error('Failed to fetch')
 
   /** A form of the office: what `send` answers, and the key each sending had. */
-  function formOf(about?: (form: FormData) => string) {
+  function formOf(options?: Parameters<typeof useSendOnce>[1]) {
     const keys: string[] = []
     let next: Answer = LOST
     const held: { send?: ReturnType<typeof useSendOnce<AdminResult>> } = {}
@@ -68,7 +68,7 @@ describe('the key a form is sent with (useSendOnce)', () => {
         keys.push(String(form.get(FORM_KEY)))
         if (next instanceof Error) throw next
         return next
-      }, about)
+      }, options)
       return null
     }
     renderToString(createElement(Form))
@@ -115,14 +115,28 @@ describe('the key a form is sent with (useSendOnce)', () => {
   })
 
   it('is another for another subject, and for one that is taken up again from a page read since, if its form says so', async () => {
-    const show = formOf((form) => String(form.get('step')))
+    const show = formOf({ about: (form) => String(form.get('step')) })
     for (const step of ['hide', 'hide', 'show', 'hide']) await show.send(LOST, { step })
     expect(pattern(show.keys)).toBe('aabc')
-    const button = formOf(() => String(page.read))
+    const button = formOf({ opened: () => page.read })
     await button.send(LOST, { orders: 'SF-0421' })
     await button.send(LOST, { orders: 'SF-0421' })
     page.read = 2
     await button.send(LOST, { orders: 'SF-0421' })
+    expect(pattern(button.keys)).toBe('aab')
+  })
+
+  it('stays when the page had not said yet when it was read, as somebody pressed at once', async () => {
+    page.read = 0
+    const form = formOf()
+    const button = formOf({ opened: () => page.read })
+    for (const { send } of [form, button]) await send(LOST, { title: 'The mill at Karur' })
+    page.read = 5
+    for (const { send } of [form, button]) await send(LOST, { title: 'The mill at Karur, in the rain' })
+    // Read again since, and from then on told apart.
+    page.read = 6
+    for (const { send } of [form, button]) await send(LOST, { title: 'The mill at Karur, in the sun' })
+    expect(pattern(form.keys)).toBe('aab')
     expect(pattern(button.keys)).toBe('aab')
   })
 

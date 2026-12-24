@@ -430,7 +430,7 @@ test.describe('stock', () => {
       for (const size of sizes) await form.locator(`input[name="quantity.${size.id}"]`).fill('2')
       await axe(page)
       await form.getByRole('button', { name: 'Save 2 sizes' }).click()
-      await expect(page.getByText('Stock of The Chambray Shirt updated in 2 sizes.').first()).toBeVisible()
+      await expect(page.getByText('Stock of the Chambray Shirt updated in 2 sizes.').first()).toBeVisible()
       for (const size of sizes) expect((await db<{ stock: number }[]>`select stock from variants where id = ${size.id}`)[0]!.stock).toBe(size.stock + 2)
       await page.goto('/admin/stock/movements?reason=received')
       await expect(page.getByRole('table', { name: 'Stock changes' }).getByText(note)).toHaveCount(2)
@@ -532,7 +532,7 @@ test.describe('what an assistant may do', () => {
     await expect(page.getByRole('button', { name: /^(Publish|Archive|Move to draft)$/ })).toHaveCount(0)
     await expect(page.getByRole('form', { name: 'Upload photographs' })).toHaveCount(0)
     // Stock is theirs to adjust.
-    await expect(page.locator('summary', { hasText: 'the stock of The Linen Shirt in White, size M' })).toBeVisible()
+    await expect(page.locator('summary', { hasText: 'the stock of the Linen Shirt in White, size M' })).toBeVisible()
 
     await page.goto('/admin/products')
     await expect(page.getByRole('link', { name: 'Add product' })).toHaveCount(0)

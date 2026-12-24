@@ -17,6 +17,7 @@ import { KeyValue } from '@/ui/admin/KeyValue'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Chip, StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 import { movementColumns } from '../movement-columns'
 import styles from '../stock.module.css'
@@ -25,7 +26,7 @@ type Params = Promise<{ variantId: string }>
 
 /** Named in the browser tab, so several open at once can be told apart. */
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  return titleOf('size', (await params).variantId, 'Stock history', (name) => `Stock of ${name}`)
+  return titleOf('size', (await params).variantId, 'Stock history', (name) => `Stock of ${inSentence(name)}`)
 }
 
 /**
@@ -126,7 +127,7 @@ async function StockVariant({ params }: { params: Params }) {
         </div>
         <AdminSection title="History" description="Every change to this size’s stock, newest first.">
           <DataTable<StockMovementEntry>
-            caption={`Stock history of ${title}`}
+            caption={`Stock history of ${inSentence(title)}`}
             rows={variant.movements}
             rowKey={(m) => m.id}
             columns={movementColumns(now)}

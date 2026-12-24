@@ -31,6 +31,7 @@ import { StockAdjust } from '@/ui/admin/StockAdjust'
 import { Timeline } from '@/ui/admin/Timeline'
 import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 import { productHistoryDetail } from '@/lib/product-history'
 import { saleSeen } from '@/lib/sale'
@@ -244,7 +245,7 @@ async function ProductOffice({ params }: { params: Params }) {
             actions={
               may.edit ? (
                 <Link href={`/admin/products/${product.slug}/details`}>
-                  Edit details<span className="visually-hidden"> of {product.name}</span>
+                  Edit details<span className="visually-hidden"> of {inSentence(product.name)}</span>
                 </Link>
               ) : null
             }
@@ -443,7 +444,7 @@ function VariantsTable({ product, low, mayEdit, mayAdjust, shopOpen }: { product
   return (
     <DataTable<OfficeVariant>
       className={styles.adjustable}
-      caption={`Sizes and stock of ${product.name}`}
+      caption={`Sizes and stock of ${inSentence(product.name)}`}
       rows={rows}
       rowKey={(v) => v.id}
       columns={[
@@ -465,7 +466,7 @@ function VariantsTable({ product, low, mayEdit, mayAdjust, shopOpen }: { product
               <span className={styles.stockCell}>
                 <Link href={`/admin/stock/${v.id}`} prefetch={false} className={styles.stockLink}>
                   <Count n={v.stock} />
-                  <span className="visually-hidden"> in stock, history of {title(v)}</span>
+                  <span className="visually-hidden"> in stock, history of {inSentence(title(v))}</span>
                 </Link>
                 {stockStatus(v.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock, low)} />}
               </span>
@@ -554,7 +555,7 @@ function PriceRecord({ name, prices, now }: { name: string; prices: readonly Rec
   return (
     <>
       <DataTable<RecordedPrice>
-        caption={`Price history of ${name}`}
+        caption={`Price history of ${inSentence(name)}`}
         rows={prices.slice(0, PRICES_SHOWN)}
         rowKey={(p) => `${p.from.getTime()}-${p.price}-${p.until?.getTime() ?? 'now'}`}
         columns={[

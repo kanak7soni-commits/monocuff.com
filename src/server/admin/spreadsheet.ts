@@ -7,6 +7,7 @@ import type { ProductOutcome } from '@/lib/admin-result'
 import { formatINR } from '@/lib/money'
 import { changedSinceDownload, pricesAsked, readSheet, type OfficePrices, type SheetLine, type SheetProblem, type SheetRow } from '@/lib/product-sheet'
 import { statusChip } from '@/ui/admin/StatusChip'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { db } from '../db/client'
 import { categories, fabrics, productColours, products, variants } from '../db/schema'
 import { settleSales } from '../sale-dates'
@@ -142,7 +143,7 @@ export async function planSheet(text: string): Promise<SheetPlanned> {
     const to = asked.prices
     if (to.price === from.price && to.salePrice === from.salePrice) continue
     if (row.nextSalePrice !== null && row.nextSalePrice >= to.price) {
-      problems.push({ row: lines[0]!.row, message: `A sale of ${row.name} at ${formatINR(row.nextSalePrice)} is set to start. Enter a higher price, or cancel that sale first.` })
+      problems.push({ row: lines[0]!.row, message: `A sale of ${inSentence(row.name)} at ${formatINR(row.nextSalePrice)} is set to start. Enter a higher price, or cancel that sale first.` })
       continue
     }
     prices.push({ slug: row.slug, name: row.name, from, to })

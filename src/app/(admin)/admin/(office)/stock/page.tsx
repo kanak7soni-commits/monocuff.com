@@ -15,6 +15,7 @@ import { Pagination } from '@/ui/admin/Pagination'
 import { Chip, StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
 import { Button } from '@/ui/Button'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './stock.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
@@ -158,7 +159,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
             header: 'History',
             cell: (r) => (
               <Link href={`/admin/stock/${r.variantId}`} prefetch={false} className={styles.oneWord}>
-                History<span className="visually-hidden"> of {variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}</span>
+                History<span className="visually-hidden"> of {inSentence(variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null))}</span>
               </Link>
             ),
           },

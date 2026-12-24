@@ -47,7 +47,8 @@ export function inSentence(name: string): string {
  * row says it by itself ("Size M is sold out. Please remove this item to continue."), there.
  */
 export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
-  const [pending, startSending] = useSending()
+  // Until the answer: the new quantity is shown at once, and is pressed on from there.
+  const [, startSending, pending] = useSending()
   const [error, setError] = useState<string | null>(null)
   // With its colour when it comes in more than one: two of them can be in the bag.
   const name = inSentence(line.title)

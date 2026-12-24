@@ -81,7 +81,7 @@ export function FormDialog({
   const editedRef = useRef(false)
   // Kept here, not in the dialog: closed after a lost connection and opened again, it is still the same form,
   // unless the page has been read again meanwhile.
-  const send = useSendOnce(action, () => `${form.read} ${form.about}`)
+  const send = useSendOnce(action, { about: () => form.about, opened: () => form.read })
 
   function close() {
     setLeft(false)

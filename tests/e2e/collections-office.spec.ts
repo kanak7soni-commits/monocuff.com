@@ -275,7 +275,7 @@ test('a sold-out item last in its category, or in its place once the owner turns
     await form.getByLabel('Reason').selectOption({ label: reason })
     await form.locator(`input[name="quantity.${one!.id}"]`).fill('1')
     await form.getByRole('button', { name: 'Save 1 size' }).click()
-    await expect(page.getByText('Stock of The Poplin Shirt updated in 1 size.').first()).toBeVisible()
+    await expect(page.getByText('Stock of the Poplin Shirt updated in 1 size.').first()).toBeVisible()
   }
   const last = page.getByRole('switch', { name: 'Show sold-out items last' })
   const publish = async () => {

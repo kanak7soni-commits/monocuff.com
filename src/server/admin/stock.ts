@@ -5,6 +5,7 @@ import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminResult } from '@/lib/admin-result'
 import { ledgerReason, shortShelfLine, stockDelta, variantTitle, type AdjustReason, type ProductStockInput, type StockAdjustInput, type ToPack } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import { categories, notifyRequests, orderLines, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
 import { notifyBackInStock, queuedMessages, requestsWaiting as waitingCount, requestsWaitingForSms as waitingForSms } from '../back-in-stock'
@@ -440,7 +441,7 @@ export async function adjustProductStock(staffMember: Staff, slug: string, input
     const notified = await notifyBackInStock(tx, ids)
     const short = changes.flatMap((c) => c.change.short ?? [])
     const parts = [
-      `Stock of ${rows[0]!.name} updated in ${changed.length === 1 ? '1 size' : `${changed.length} sizes`}.`,
+      `Stock of ${inSentence(rows[0]!.name)} updated in ${changed.length === 1 ? '1 size' : `${changed.length} sizes`}.`,
       ...short,
       notified ? `${queuedMessages(notified)}.` : null,
     ]

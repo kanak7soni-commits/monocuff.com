@@ -180,7 +180,7 @@ describe('a sale on several products', () => {
   it('is ended or cancelled only as the page showed it', async () => {
     await start()
     const { price } = await row(OXFORD)
-    const changed = 'The price or sale of The Oxford Shirt has changed since you opened this page.'
+    const changed = 'The price or sale of the Oxford Shirt has changed since you opened this page.'
     const [starts, ends] = [hours(1), hours(30)]
     await act(setSaleAction, { products: OXFORD, kind: 'price', price: String((price - 200_00) / 100), ...at('start', starts), ...at('end', ends) })
     const planned = await salesSeen([OXFORD])
@@ -273,7 +273,7 @@ describe('a sale on several products', () => {
     await duplicateProduct(actor!, OXFORD, { name: 'The Copy', slug: 'the-copy', styleCode: '', photographs: false })
     expect(await row('the-copy')).toMatchObject({ price, nextSalePrice: null, saleStartsAt: null, saleEndsAt: null })
     expect((await getOfficeProduct(OXFORD))!.nextSale).toMatchObject({ startsAt: starts, endsAt: null })
-    expect(await act(clearSaleDatesAction, { products: OXFORD })).toMatchObject({ ok: true, message: 'The scheduled sale of The Oxford Shirt is cancelled.' })
+    expect(await act(clearSaleDatesAction, { products: OXFORD })).toMatchObject({ ok: true, message: 'The scheduled sale of the Oxford Shirt is cancelled.' })
     expect(await row(OXFORD)).toMatchObject({ price, nextSalePrice: null, saleStartsAt: null })
 
     // On sale until a set time: a sale to come would replace that end, so it is refused.

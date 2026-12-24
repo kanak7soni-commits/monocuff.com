@@ -65,7 +65,8 @@ test.describe('The shop', () => {
     await press(main(page).getByRole('link', { name: /^The Everyday Oxford/ }).last())
     await expect(heading(page, /^The Everyday Oxford/)).toBeFocused()
     const footer = page.getByRole('contentinfo')
-    if (isPhone(page)) await footer.locator('summary', { hasText: 'Customer care' }).press('Enter')
+    // By touch: Enter so soon after the page has moved the focus is taken for the press that opened the page (steady-press.ts).
+    if (isPhone(page)) await footer.locator('summary', { hasText: 'Customer care' }).click()
     await press(footer.getByRole('link', { name: 'Contact us' }).filter({ visible: true }).first())
     await expect(heading(page, 'Contact us')).toBeFocused()
     await expect(heading(page, 'Contact us')).toBeInViewport()
@@ -282,7 +283,7 @@ test.describe('The office', () => {
   test('a form that opens in its row has the keyboard, and gives it back to its button', async ({ page }) => {
     await openOffice(page, '/admin/products/the-oxford-shirt')
     await expect(page).toHaveTitle(/^The Oxford Shirt \|/)
-    for (const name of [/^Edit White$/, /^Rename size S$/, /^Change the SKU of The Oxford Shirt in White, size S$/, /^Edit photograph 1$/]) {
+    for (const name of [/^Edit White$/, /^Rename size S$/, /^Change the SKU of the Oxford Shirt in White, size S$/, /^Edit photograph 1$/]) {
       const opener = main(page).getByRole('button', { name }).first()
       await press(opener)
       await expect(opener).toBeHidden()

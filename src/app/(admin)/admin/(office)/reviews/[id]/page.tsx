@@ -15,6 +15,7 @@ import { ActionButton } from '@/ui/admin/ActionButton'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { Stamp } from '@/ui/admin/Stamp'
 import { Timeline } from '@/ui/admin/Timeline'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stars } from '@/ui/Stars'
 import { Typeset } from '@/ui/Typeset'
@@ -26,7 +27,7 @@ import { RejectReview } from './RejectReview'
 
 /** Named in the browser tab, so several open at once can be told apart. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  return titleOf('review', (await params).id, 'Review', (name) => `Review of ${name}`)
+  return titleOf('review', (await params).id, 'Review', (name) => `Review of ${inSentence(name)}`)
 }
 
 /**

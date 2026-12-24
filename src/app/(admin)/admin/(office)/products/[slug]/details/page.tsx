@@ -7,6 +7,7 @@ import { titleOf } from '@/server/admin/titles'
 import { pickedProducts } from '@/server/admin/site/products'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { StatusChip } from '@/ui/admin/StatusChip'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 import { valuesFor } from '../../form-values'
 import { ProductDetailsForm } from '../../ProductDetailsForm'
@@ -15,7 +16,7 @@ type Params = Promise<{ slug: string }>
 
 /** Named in the browser tab, so several open at once can be told apart. */
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  return titleOf('product', (await params).slug, 'Product details', (name) => `Details of ${name}`)
+  return titleOf('product', (await params).slug, 'Product details', (name) => `Details of ${inSentence(name)}`)
 }
 
 /**
