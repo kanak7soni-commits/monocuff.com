@@ -27,7 +27,7 @@ import { wordsWithout } from './categories'
 import { lockCollection } from './collections'
 import { conflictFor, settleLocked, staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { linkChoices, takenAddresses } from './paths'
-import { rewriteContent } from './rewrite'
+import { lockContent, rewriteContent } from './rewrite'
 import { linksTo, placesOf, placesSentence } from './usage'
 
 /*
@@ -140,6 +140,7 @@ export async function changePageAddress(actor: Actor, id: number, input: { secti
   const slug = addressPart('the web address').safeParse(input.slug)
   if (!slug.success) return slugProblem(slug.error.issues[0]!.message)
   const result = await db.transaction(async (tx): Promise<SiteResult<{ href?: string }>> => {
+    await lockContent(tx)
     const [stored] = await tx.select().from(contentPages).where(eq(contentPages.id, id)).for('update')
     // As it stands now: a page whose time has come was out, though no save has written that down yet.
     const row = await settleLocked(tx, stored, 'page', String(id), (now) => tx.update(contentPages).set(now).where(eq(contentPages.id, id)))
@@ -179,6 +180,7 @@ export async function changeStoryAddress(actor: Actor, id: number, typed: string
   const slug = addressPart('the web address').safeParse(typed)
   if (!slug.success) return slugProblem(slug.error.issues[0]!.message)
   const result = await db.transaction(async (tx): Promise<SiteResult<{ slug?: string }>> => {
+    await lockContent(tx)
     const [stored] = await tx.select().from(journalStories).where(eq(journalStories.id, id)).for('update')
     const row = await settleLocked(tx, stored, 'story', String(id), (now) => tx.update(journalStories).set(now).where(eq(journalStories.id, id)))
     if (!row) return refused(GONE_MESSAGE)

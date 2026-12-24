@@ -24,6 +24,17 @@ export interface Rewriting {
 }
 
 /**
+ * Keeps everything written in the office for this change, always in one order, so that two changes across the site at
+ * the same moment wait for one another. A step that needs a page or a story of its own takes everything with this
+ * first: holding only that, it would wait for a change that waits for it, and one of the two would fail.
+ */
+export async function lockContent(tx: Tx): Promise<void> {
+  await tx.select({ key: siteDocuments.key }).from(siteDocuments).orderBy(siteDocuments.key).for('update')
+  await tx.select({ id: contentPages.id }).from(contentPages).orderBy(contentPages.id).for('update')
+  await tx.select({ id: journalStories.id }).from(journalStories).orderBy(journalStories.id).for('update')
+}
+
+/**
  * One change made to everything written in the office at once (an address that moved, a collection
  * renamed, a photograph replaced): `change` gets each stored document, page and story, published and draft in turn, and
  * answers the same value when there is nothing to change in it. What it alters stays published or a
@@ -37,6 +48,7 @@ export async function rewriteContent(
   change: (value: unknown, stays: (path: string) => boolean, item: Rewritten) => unknown,
   { action, note, detail }: { action: 'links_followed' | 'links_renamed' | 'photograph_replaced'; note: string; detail: Record<string, unknown> },
 ): Promise<Rewriting> {
+  await lockContent(tx)
   const tables: { kind: RevisionKind; rows: { ref: string; entityId: string; version: number; shown: boolean; schema: z.ZodType; published: unknown; draft: unknown }[]; write: (ref: string, change: Record<string, unknown>) => Promise<unknown> }[] = [
     {
       kind: 'document',
