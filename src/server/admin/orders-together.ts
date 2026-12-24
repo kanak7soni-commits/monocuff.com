@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { eq } from 'drizzle-orm'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import { countLabel } from '@/lib/admin-format'
 import { normaliseAwb } from '@/lib/admin-orders'
 import { refused, type AdminResult, type AdminSuccess } from '@/lib/admin-result'
@@ -87,8 +87,21 @@ export interface DispatchRow {
   code?: string
 }
 
-/** `errors`: each order that could not be dispatched, with the problem of each of its fields. `noLongerPacked`: those of them that are not on the table any more. */
-export type DispatchResult = AdminResult & { errors?: Record<string, Record<string, string>>; noLongerPacked?: string[] }
+/** An order not dispatched because it had left the table before the table was sent: put on hold (`onHold`), cancelled, or dispatched with another AWB. */
+export interface OrderGone {
+  number: string
+  why: string
+  onHold: boolean
+}
+
+/** What became of the orders not dispatched: `errors` for those still on the table, with the problem of each field, and `gone` for the others. */
+export type DispatchResult = AdminResult & { errors?: Record<string, Record<string, string>>; gone?: OrderGone[] }
+
+/** The packed orders on hold, which are not on the table until they are released. */
+export async function ordersOnHold(): Promise<string[]> {
+  const rows = await db.select({ number: orders.number }).from(orders).where(and(eq(orders.status, 'packed'), isNotNull(orders.heldAt)))
+  return rows.map((o) => o.number)
+}
 
 /**
  * An order that has left already, exactly as the row says: the table was sent before, and the connection was lost,
@@ -132,8 +145,11 @@ export async function dispatchMany(actor: Actor, rows: readonly DispatchRow[], n
     for (const fact of result.byPhone) byPhone.add(fact)
   }
   const notDone = Object.keys(errors)
-  const waiting = new Set(notDone.length ? (await ordersToDispatch(notDone)).map((o) => o.number) : [])
-  const noLongerPacked = notDone.filter((number) => !waiting.has(number))
-  if (!done) return { ok: false, message: 'No orders were marked as dispatched. Please check the details marked.', errors, noLongerPacked }
-  return { ok: true, message: `${countLabel(done, 'order')} marked as dispatched. ${customersTold(done, unreached, [...byPhone])}`, errors, noLongerPacked }
+  const [waiting, onHold] = notDone.length ? await Promise.all([ordersToDispatch(notDone), ordersOnHold()]) : [[], []]
+  const gone = notDone
+    .filter((number) => !waiting.some((o) => o.number === number))
+    .map((number) => ({ number, why: Object.values(errors[number]!).join(' '), onHold: onHold.includes(number) }))
+  for (const { number } of gone) delete errors[number]
+  if (!done) return { ok: false, message: 'No orders were marked as dispatched. Please check the details marked.', errors, gone }
+  return { ok: true, message: `${countLabel(done, 'order')} marked as dispatched. ${customersTold(done, unreached, [...byPhone])}`, errors, gone }
 }
