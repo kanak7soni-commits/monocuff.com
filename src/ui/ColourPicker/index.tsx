@@ -1,5 +1,6 @@
 'use client'
 
+import { getImageProps } from 'next/image'
 import type { CSSProperties } from 'react'
 import styles from './ColourPicker.module.css'
 
@@ -23,6 +24,12 @@ export interface ColourPickerProps {
   className?: string
 }
 
+/** Half the width the picture is drawn at on a screen of twice the density: a swatch shows a piece of it, 420 px wide (.cloth). */
+const CLOTH = 414
+
+/** The fabric's photograph as the swatches need it, through the image service: as it was uploaded, it is up to thirty times as heavy. */
+const clothPicture = (src: string) => getImageProps({ src, alt: '', width: CLOTH, height: CLOTH, quality: 60 }).props.src
+
 function Check() {
   return (
     <span className={styles.check} aria-hidden="true">
@@ -45,7 +52,7 @@ export function ColourPicker({ colours, value, onChange, swatchImage, className 
   const cloth = (colour: ColourOption) =>
     ({
       '--dye': colour.hex,
-      ...(swatchImage ? { '--cloth': `url("${swatchImage}")` } : {}),
+      ...(swatchImage ? { '--cloth': `url("${clothPicture(swatchImage)}")` } : {}),
     }) as CSSProperties
 
   const classes = className ? `${styles.picker} ${className}` : styles.picker

@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { sentenceName } from '@/lib/listing'
-import { cardImageSizes, stockLine, type LowStock } from '@/lib/product-display'
+import { cardImageSizes, nameWithFabric, stockLine, type LowStock } from '@/lib/product-display'
 import { swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import type { HomeDocument } from '@/lib/site/content'
 import { fabricStoryFor, itemsRowForm, type HomeWord } from '@/lib/site/home'
@@ -489,7 +489,7 @@ function ProductFeature({ product, position }: { product: NonNullable<Awaited<Re
         {/* A generated flat-lay says it is an illustration (STITCHFORD.md §2.7). */}
         <span>
           <i className={styles.heroTitle}>
-            <Typeset text={`${product.name} ${product.fabricLine}.`} />
+            <Typeset text={`${nameWithFabric(product.name, product.fabricLine)}.`} />
           </i>
           {isIllustration(image.src) ? <> {ILLUSTRATION_NOTE}</> : null}
         </span>

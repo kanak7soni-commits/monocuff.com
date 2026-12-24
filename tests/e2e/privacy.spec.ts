@@ -97,3 +97,14 @@ test('a newsletter somebody joined with an address is not the account’s that o
   await expect(main(page).getByText('Subscribed', { exact: true })).toBeVisible()
   await db`delete from newsletter_subscribers where email = ${asha.email}`
 })
+
+test('the office says that a period changed on the privacy page is changed in the shop too', async ({ page }) => {
+  const [policy] = await db<{ id: number }[]>`select id from content_pages where section = 'legal' and slug = 'privacy'`
+  await openOffice(page, `/admin/site/pages/${policy!.id}`, 'manager')
+  await expect(main(page).getByText('If you change a period here, please ask a developer to change it in the shop as well.')).toBeVisible()
+  // Every other page has only what its sections may hold.
+  const [cookies] = await db<{ id: number }[]>`select id from content_pages where section = 'legal' and slug = 'cookies'`
+  await openOffice(page, `/admin/site/pages/${cookies!.id}`, 'manager')
+  await expect(main(page).getByText('Open a section to edit it.')).toBeVisible()
+  await expect(main(page).getByText('ask a developer')).toHaveCount(0)
+})

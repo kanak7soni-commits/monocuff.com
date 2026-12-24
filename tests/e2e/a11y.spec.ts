@@ -629,6 +629,40 @@ test.describe('performance', () => {
     }
   })
 
+  test('a page fetches the italics only when it has an italic word, and finds them for both typefaces', async ({ page }) => {
+    const italics = () => page.evaluate(async () => {
+      await document.fonts.ready
+      return [...document.fonts].filter((face) => face.style === 'italic' && face.status !== 'unloaded').map((face) => face.family.replaceAll('"', ''))
+    })
+    await page.goto('/sign-in')
+    await settled(page)
+    expect(await italics()).toEqual([])
+    // The names of the two faces lead to real italics, not to letters the browser slants by itself.
+    const styles = await page.evaluate(async () => {
+      const faceOf = (selector: string) => getComputedStyle(document.querySelector(selector)!).fontFamily.split(',')[0]
+      return Promise.all(['h1', 'body'].map(async (selector) => (await document.fonts.load(`italic 16px ${faceOf(selector)}`, 'Oxford')).map((face) => face.style)))
+    })
+    expect(styles).toEqual([['italic'], ['italic']])
+    // "in Oxford cotton", under the name of the shirt.
+    await page.goto('/products/the-oxford-shirt')
+    await settled(page)
+    await expect.poll(italics).toEqual(['Albert Sans'])
+  })
+
+  test('the swatches of a product show its fabric from a small picture, not from the photograph as it was uploaded', async ({ page }) => {
+    const sent: { address: string; bytes: number }[] = []
+    page.on('response', async (response) => {
+      if (/fabrics(\/|%2F)/i.test(response.url())) sent.push({ address: new URL(response.url()).pathname, bytes: (await response.body()).length })
+    })
+    await page.goto('/products/the-chambray-shirt')
+    await settled(page)
+    await expect.poll(() => sent.length).toBeGreaterThan(0)
+    for (const { address, bytes } of sent) {
+      expect(address).toBe('/_next/image')
+      expect(bytes).toBeLessThan(60_000)
+    }
+  })
+
   test('the largest photograph above the fold is fetched at once', async ({ page }) => {
     await page.addInitScript(() => {
       new PerformanceObserver((list) => {

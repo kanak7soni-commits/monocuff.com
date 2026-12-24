@@ -35,6 +35,10 @@ import { ChangeAddress } from '../../_shell/ChangeAddress'
 import { AddressLine, CreditsWarning, Duplicate, PageLinks, TakeOff, Unpublish, useShiftingErrors } from './editor-parts'
 import styles from './pages.module.css'
 
+const SECTIONS_HINT = 'Text, photographs, products, questions and more, in order. Open a section to edit it.'
+/** The scheduled job deletes by src/lib/retention.ts, and does not read the page. */
+const PERIODS_HINT = 'Personal data is deleted after the periods in this policy. If you change a period here, please ask a developer to change it in the shop as well.'
+
 /** What each part of the page is called in notes and problems. */
 const LABELS: Record<string, string> = {
   title: 'Title',
@@ -401,7 +405,7 @@ export function PageEditor(props: PageEditorProps) {
 
         <BlockEditor
           legend="Sections"
-          hint="Text, photographs, products, questions and more, in order. Open a section to edit it."
+          hint={href === '/legal/privacy' ? `${SECTIONS_HINT} ${PERIODS_HINT}` : SECTIONS_HINT}
           blocks={value.blocks as Block[]}
           onChange={(blocks, order) => {
             reorder('blocks', order)

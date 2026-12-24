@@ -22,6 +22,7 @@ import {
   freeDeliveryLine,
   freeDeliveryPhrase,
   nameInColour,
+  nameWithFabric,
   pinCheckDelivery,
   stockBySize,
   stockLine,
@@ -76,6 +77,15 @@ describe('colour summary', () => {
     expect(nameInColour('The Oxford Shirt', 'Pink', 4)).toBe('The Oxford Shirt in Pink')
     expect(nameInColour('The Denim Shirt', 'Indigo', 1)).toBe('The Denim Shirt')
     expect(nameInColour('The Oxford Shirt', null, 4)).toBe('The Oxford Shirt')
+  })
+
+  it('names a product with its fabric, unless its name has said it', () => {
+    expect(nameWithFabric('The Oxford Shirt', 'in Oxford cotton')).toBe('The Oxford Shirt in Oxford cotton')
+    expect(nameWithFabric('The Denim Shirt', 'in denim')).toBe('The Denim Shirt')
+    expect(nameWithFabric('The Chambray Shirt', ' in chambray ')).toBe('The Chambray Shirt')
+    expect(nameWithFabric('The Denim Shirt', 'in washed denim')).toBe('The Denim Shirt in washed denim')
+    expect(nameWithFabric('The Linen-Blend Shirt', 'in linen')).toBe('The Linen-Blend Shirt in linen')
+    expect(nameWithFabric('The Poplin Shirt', '')).toBe('The Poplin Shirt')
   })
 })
 

@@ -9,6 +9,8 @@
  * of every other stylesheet (and so the shop's look) exactly as it was. next/font needs each face
  * named in code, so offering a different face means editing this file, faces.ts and
  * house-faces.ts together; amounts stay in the shop face whichever is chosen.
+ *
+ * Every page asks for these upright letters at once; the italics are in src/theme/italics.ts.
  */
 
 import { Albert_Sans, Schibsted_Grotesk } from 'next/font/google'
@@ -17,7 +19,7 @@ import { Albert_Sans, Schibsted_Grotesk } from 'next/font/google'
 export const houseFont = Albert_Sans({
   subsets: ['latin'],
   weight: 'variable',
-  style: ['normal', 'italic'],
+  style: 'normal',
   display: 'swap',
   variable: '--font-house',
   fallback: ['system-ui', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'],
@@ -27,7 +29,7 @@ export const houseFont = Albert_Sans({
 export const shopFont = Schibsted_Grotesk({
   subsets: ['latin', 'latin-ext'],
   weight: 'variable',
-  style: ['normal', 'italic'],
+  style: 'normal',
   display: 'swap',
   variable: '--font-shop',
   fallback: ['system-ui', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'],

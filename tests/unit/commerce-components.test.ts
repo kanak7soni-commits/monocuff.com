@@ -245,6 +245,25 @@ describe('ColourPicker', () => {
     expect(html).toContain('Sold out')
   })
 
+  it('asks for the fabric’s photograph at the size its swatches show, never as it was uploaded', () => {
+    const colours = [
+      { id: 1, name: 'Ink', hex: '#22273A' },
+      { id: 2, name: 'Olive', hex: '#5B5E45' },
+    ]
+    const picture = (swatchImage: string) => {
+      const html = renderToStaticMarkup(h(ColourPicker, { colours, value: 1, onChange: () => {}, swatchImage }))
+      return new Set([...html.matchAll(/--cloth:url\(&quot;(.*?)&quot;\)/g)].map((found) => found[1]!.replaceAll('&amp;', '&')))
+    }
+    const [asked, ...others] = picture('/images/fabrics/oxford-cotton.jpg')
+    expect(others).toEqual([])
+    const address = new URL(asked!, 'http://shop.test')
+    expect(address.pathname).toBe('/_next/image')
+    expect(address.searchParams.get('url')).toBe('/images/fabrics/oxford-cotton.jpg')
+    expect(Number(address.searchParams.get('w'))).toBeLessThanOrEqual(828)
+    // A drawing is sent as it is: the image service takes photographs only.
+    expect([...picture('/images/fabrics/weave.svg')]).toEqual(['/images/fabrics/weave.svg'])
+  })
+
   it('shows one colour without a control', () => {
     const html = renderToStaticMarkup(h(ColourPicker, { colours: [{ id: 9, name: 'Olive', hex: '#5B5E45' }], value: 9, onChange: () => {} }))
     expect(html).not.toContain('<button')

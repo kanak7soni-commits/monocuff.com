@@ -744,7 +744,7 @@ Besides store.ts, these are fixed in code on purpose:
   drawing in the header. A new drawing, mark or share image means editing those files.
 - **How long personal data is kept** (src/lib/retention.ts): the scheduled job deletes by it
   (src/server/old-data.ts), and the starting privacy policy's words are made from it. The page can be edited in
-  the office, and the job does not read it: change a period in both.
+  the office, and the job does not read it: change a period in both (the page's editor asks for it).
 - **The fixed pages** (`FIXED_PAGES`): /about and /credits, /legal/terms, /legal/privacy,
   /help/delivery, /help/returns, /help/contact and /help/size-guide. Checkout, sign in, the bag,
   product pages and other screens link to them by address, so they can be edited but never

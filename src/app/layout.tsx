@@ -9,9 +9,10 @@ import { store } from '@/theme/store'
 import { houseFont, shopFont } from '@/theme/fonts'
 import { BrandProvider } from '@/ui/Brand'
 import './globals.css'
-// After globals.css on purpose: the faces the office may choose instead of Albert Sans add their
-// stylesheets at the end, so every stylesheet the shop had keeps its place in the order.
+// After globals.css on purpose: the faces the office may choose instead of Albert Sans, and the
+// italics, add their stylesheets at the end, so every other stylesheet keeps its place in the order.
 import { otherHouseFaceClasses } from '@/theme/house-faces'
+import { italicFaceClasses } from '@/theme/italics'
 
 /**
  * The site's defaults from the store's live settings (Settings, Store details): the description,
@@ -39,7 +40,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const book = getDyeBook()
   const appearance = book ? appearanceStyle(settings.appearance, book) : {}
   return (
-    <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable} ${otherHouseFaceClasses}`} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
+    <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable} ${otherHouseFaceClasses} ${italicFaceClasses}`} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
       <body>
         <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref }} words={settings.words}>
           {children}

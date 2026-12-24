@@ -527,6 +527,16 @@ describe('the house typeface', () => {
     expect(at("import { houseFont, shopFont } from '@/theme/fonts'")).toBeGreaterThan(-1)
     expect(at("import './globals.css'")).toBeGreaterThan(at("import { houseFont, shopFont } from '@/theme/fonts'"))
     expect(at("from '@/theme/house-faces'")).toBeGreaterThan(at("import './globals.css'"))
+    expect(at("from '@/theme/italics'")).toBeGreaterThan(at("import './globals.css'"))
+  })
+
+  it('lets a page fetch the italics where it meets the first italic word, not at once', () => {
+    const source = (file: string) => readFileSync(join(root, 'src', 'theme', file), 'utf8')
+    const [starting, italics] = [source('fonts.ts'), source('italics.ts')]
+    for (const face of ['Albert_Sans(', 'Schibsted_Grotesk(']) for (const file of [starting, italics]) expect(file).toContain(face)
+    expect(starting).not.toContain("'italic'")
+    expect(italics.match(/style: 'italic'/g)).toHaveLength(2)
+    expect(italics.match(/preload: false/g)).toHaveLength(2)
   })
 
   it('keeps tokens.css drawing every house heading through one variable the root layout can point elsewhere', () => {

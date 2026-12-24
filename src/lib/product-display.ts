@@ -69,6 +69,13 @@ export function nameInColour(name: string, colour: string | null | undefined, co
   return colour && colours > 1 ? `${name} in ${colour}` : name
 }
 
+/** "The Oxford Shirt in Oxford cotton", as a page's title or a caption has it; "The Denim Shirt" alone, whose name says its fabric already. */
+export function nameWithFabric(name: string, fabricLine: string): string {
+  const fabric = fabricLine.trim().replace(/^in\s+/i, '')
+  const said = ` ${name} `.toLowerCase().includes(` ${fabric.toLowerCase()} `)
+  return !fabric || said ? name : `${name} ${fabricLine.trim()}`
+}
+
 /* ───────────────────────── Stock ───────────────────────── */
 
 export interface SizeStock {
