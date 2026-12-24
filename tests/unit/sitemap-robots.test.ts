@@ -111,6 +111,13 @@ describe('sitemap', () => {
     expect((await sitemap()).filter((entry) => entry.url.includes('/journal'))).toEqual([])
   })
 
+  it('leaves the journal’s page out while no story is published: it has nothing to find yet', async () => {
+    site.listStories.mockResolvedValueOnce([])
+    const urls = (await sitemap()).map((entry) => entry.url)
+    expect(urls.filter((url) => url.includes('/journal'))).toEqual([])
+    expect(urls).toContain(`${BASE}/fabrics`)
+  })
+
   it('falls back to the navigation when the categories cannot be read', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     catalog.getCategories.mockImplementation(async () => {

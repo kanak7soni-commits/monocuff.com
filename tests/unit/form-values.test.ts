@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { detailsFromForm, productDetailsSchema } from '@/lib/admin-products'
 import { formValues, textFields } from '@/lib/form-values'
 
 /*
@@ -20,6 +21,16 @@ describe('the fields of a form', () => {
     expect(formValues(form).note).toBe(typed)
     expect(textFields(form).note).toBe(typed)
     expect(textFields(form).note).toHaveLength(typed.length)
+  })
+
+  it('of a product too: a note that fills its field fits, however many lines it has', () => {
+    // 300 characters as the field counts them, in 20 lines: 319 as the browser sends them.
+    const note = Array.from({ length: 20 }, () => 'Slim fit, true.').join('\n').slice(0, 300).padEnd(300, '.')
+    const details = (typed: string) =>
+      productDetailsSchema.safeParse(detailsFromForm(sent([['name', 'The Camp Shirt'], ['categoryId', '1'], ['sizeSystem', 'shirt'], ['gstKind', 'apparel'], ['fit', typed.replaceAll('\n', '\r\n')], ['description', 'One.\r\n\r\nTwo,\r\non two lines.']])))
+    expect(note).toHaveLength(300)
+    expect(details(note).data).toMatchObject({ fit: note, description: ['One.', 'Two,\non two lines.'] })
+    expect(details(`${note}.`).error?.issues.map((issue) => issue.path.join('.'))).toEqual(['fit'])
   })
 
   it('of one name: the last of every kind, or the first of the text alone', () => {

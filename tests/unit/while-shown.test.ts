@@ -48,6 +48,8 @@ const HOME: [string, (shown: boolean) => HomeDocument, string[]][] = [
   ['a heading of the journal section', own('journal', { words: { journal: '{{nonsense}}' } as HomeDocument['words'] }), ['words.journal']],
   ['New in', (shown) => ({ ...home, newIn: { shown }, words: { newIn: LONG } as HomeDocument['words'] }), ['words.newIn']],
   ['size assistance', (shown) => ({ ...home, services: { ...home.services!, assistance: { shown, text: LONG, whatsappLink: 'Chat {{' } }, words: { assistance: LONG } as HomeDocument['words'] }), ['services.assistance.text', 'words.assistance']],
+  // The link to Shop the look shows while two products or more are chosen for it (src/server/site/home.ts).
+  ['the link text of Shop the look', (shown) => ({ ...home, look: shown ? ['the-oxford-shirt', 'the-linen-shirt'] : ['the-oxford-shirt'], words: { look: LONG } as HomeDocument['words'] }), ['words.look']],
 ]
 
 const UNWRITTEN = { label: '', href: '' }

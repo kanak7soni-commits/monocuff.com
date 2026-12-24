@@ -51,8 +51,22 @@ describe('what an editor holds', () => {
     expect(save(arrived, opened, 4)).toMatchObject({ value: { title: 'As stored, tidied by the server' }, version: 4, edited: false })
   })
 
+  it('takes the version another step beside the form gave it, and keeps every word typed as it is, still unsaved', () => {
+    // Unpublish with words typed: they are saved on the version it made, not refused as a conflict with oneself.
+    const typed = type(opened, 'Typed')
+    const moved = changeEditor(typed, { type: 'moved', version: 4 })
+    expect(moved).toEqual({ ...typed, version: 4 })
+    expect(save(moved, moved, 5)).toMatchObject({ value: { title: 'Typed' }, version: 5, edited: false })
+    // Pressed while a save is on its way: what was sent is saved when it comes back, and what was typed since is not.
+    const since = type(moved, 'Typed since')
+    expect(save(since, typed, 5)).toMatchObject({ value: { title: 'Typed since' }, version: 5, edited: true })
+    // With nothing typed there is nothing unsaved, and the fields that keep their own value stay as they are.
+    expect(changeEditor(opened, { type: 'moved', version: 4 })).toMatchObject({ version: 4, loaded: 3, edited: false })
+  })
+
   it('never goes back to an earlier version', () => {
     expect(save(opened, opened, 2).version).toBe(3)
+    expect(changeEditor(opened, { type: 'moved', version: 2 }).version).toBe(3)
     expect(changeEditor(opened, { type: 'replaced', value: { title: 'Older' }, version: 2 }).version).toBe(3)
   })
 })

@@ -197,6 +197,25 @@ describe('content blocks', () => {
     expect(html).toContain('<th scope="col"')
   })
 
+  it('gives every question, table and row of products an id of its own, in any script', () => {
+    const blocks: Block[] = [
+      { type: 'h2', id: 'delivery', text: 'Delivery' },
+      { type: 'faq', items: [{ question: 'Delivery', answer: 'Five working days.' }, { question: 'डिलीवरी कब होगी?', answer: 'पाँच दिन।' }, { question: 'वापसी कैसे करें?', answer: 'खाते से।' }] },
+      { type: 'faq', items: [{ question: 'Delivery', answer: 'By courier.' }, { question: 'क्या मैं बदल सकता हूँ?', answer: 'हाँ।' }] },
+      { type: 'table', caption: 'समय', head: ['शहर', 'दिन'], rows: [['मुंबई', '3']] },
+      { type: 'table', caption: 'वापसी', head: ['शहर', 'दिन'], rows: [['दिल्ली', '4']] },
+      { type: 'table', caption: 'Times', head: ['City', 'Days'], rows: [['Mumbai', '3']] },
+      { type: 'table', caption: 'Times', head: ['City', 'Days'], rows: [['Delhi', '4']] },
+    ]
+    for (const variant of ['page', 'story'] as const) {
+      const html = render(h(ContentBlocks, { blocks, variant }))
+      const ids = [...html.matchAll(/ id="([^"]*)"/g)].map((match) => match[1])
+      expect(ids).toEqual(['delivery', 'delivery-2', 'question-2', 'question-3', 'delivery-3', 'question-5', 'table-1', 'table-2', 'table-times', 'table-times-2'])
+      // Each table is named by its own caption.
+      expect([...html.matchAll(/aria-labelledby="([^"]*)"/g)].map((match) => match[1])).toEqual(['table-1', 'table-2', 'table-times', 'table-times-2'])
+    }
+  })
+
   it('sets a story’s first paragraph with the drop cap and its asides beside the text', () => {
     const blocks: Block[] = [
       { type: 'p', text: 'One.' },

@@ -609,6 +609,19 @@ describe('the settings forms', () => {
     expect(Object.keys(policiesToForm(startingSettings.policies)).filter((name) => /emi/i.test(name))).toEqual([])
   })
 
+  it('leaves the WhatsApp number alone while WhatsApp is not offered: one typed only in part goes, a whole one is kept', () => {
+    const whatsapp = (on: string, phone: string) => {
+      const result = contactSettingsSchema.safeParse(contactFromForm({ ...contactToForm(startingSettings.contact), 'whatsapp.on': on, 'whatsapp.phone': phone }))
+      return result.success ? result.data.whatsapp : result.error.issues.map((issue) => issue.path.join('.'))
+    }
+    // The field is off the screen then, so nothing in it may stop the save (or be said beside a field nobody sees).
+    expect(whatsapp('off', '+91 98')).toEqual({ on: false, phone: '' })
+    expect(whatsapp('off', '')).toEqual({ on: false, phone: '' })
+    expect(whatsapp('off', '+91 98200 04180')).toEqual({ on: false, phone: '+91 98200 04180' })
+    expect(whatsapp('on', '+91 98')).toEqual(['whatsapp.phone'])
+    expect(whatsapp('on', '+91 98200 04180')).toEqual({ on: true, phone: '+91 98200 04180' })
+  })
+
   it('puts a problem with one item of a list under the list’s field', () => {
     expect(errorsByField({ 'expressPrefixes.2': 'Enter only the first 2 to 6 digits of each PIN code.', 'expressPrefixes.4': 'Other', returnDays: 'Enter the days.' })).toEqual({
       expressPrefixes: 'Enter only the first 2 to 6 digits of each PIN code.',

@@ -21,6 +21,7 @@ import {
   messageKind,
   messagePartLabel,
   messagesNotInUse,
+  messagesToCorrect,
   messageTextProblem,
   messageProblems,
   messagesChanged,
@@ -37,6 +38,7 @@ import {
   type MessageSettings,
 } from '@/lib/site/messages'
 import { startingSettings } from '@/lib/site/starting-settings'
+import { NO_LINKS_IN_MESSAGES } from '@/lib/written-links'
 
 /*
  * The owner's words for the shop's messages (src/lib/site/messages.ts): the kinds and their details, how
@@ -265,6 +267,25 @@ describe('what a save refuses', () => {
 
   it('a detail of one message in the closing words or the foot line', () => {
     expect(messageProblems({ kinds: {}, signOff: 'About {{orderNumber}}', footer: '{{legalName}}' })).toEqual({ signOff: expect.stringContaining('“Order number” cannot be used in this text.') })
+  })
+
+  it('a link written in square brackets, which customers would read as it is typed, wherever it stands', () => {
+    const linked: MessageSettings = {
+      kinds: { 'order-delivered': { subject: 'Delivered', email: 'Order {{orderNumber}} has been delivered. See our [size guide](/help/size-guide).' }, 'notify-me': { mobile: '{{item}} is back: [shop now](https://www.stitchford.com).' } },
+      signOff: 'Write to [customer care](mailto:care@stitchford.com)',
+      footer: 'An address on its own opens: https://www.stitchford.com/help/care (in full).',
+    }
+    expect(messagesToCorrect(linked)).toEqual({
+      'kinds.order-delivered.email': NO_LINKS_IN_MESSAGES,
+      'kinds.notify-me.mobile': NO_LINKS_IN_MESSAGES,
+      signOff: NO_LINKS_IN_MESSAGES,
+    })
+    // Words published before with such a link are still the ones sent: only a save refuses it.
+    expect(messageProblems(linked)).toEqual({})
+    expect(wordsFor(linked, 'order-delivered').email).toContain('[size guide](/help/size-guide)')
+    expect(messagesNotInUse(linked)).toEqual([])
+    // What stops the text from being sent at all is said first.
+    expect(messagesToCorrect(withMessage(linked, 'order-delivered', { email: 'See our [size guide](/help/size-guide).' }))['kinds.order-delivered.email']).toContain('must stay in this text')
   })
 
   it('a blank or overlong text, by the field’s name', () => {
