@@ -7,6 +7,7 @@
 
 import { z } from 'zod'
 import images from '@/data/images.json'
+import { asSeen } from '@/lib/admin-products'
 import type { BuiltInImage } from '@/lib/images'
 import { altSchema, line, photoSrcSchema } from './fields'
 
@@ -24,6 +25,9 @@ export const mediaDetailsSchema = z.object({
     .transform((value) => (value ? value : null)),
 })
 export type MediaDetails = z.output<typeof mediaDetailsSchema>
+
+/** A photograph's details as a form was opened with them, sent back with it as `seen`: a change saved since is not written over. */
+export const mediaDetailsSeen = ({ name, alt, credit }: MediaDetails): string => asSeen(name, alt, credit)
 
 /** What an upload must come with: a name (its file's, to start with). Its description may follow (Site, Photographs: several at once). */
 export const mediaUploadSchema = mediaDetailsSchema.extend({ alt: z.union([z.string().trim().length(0), altSchema]) })

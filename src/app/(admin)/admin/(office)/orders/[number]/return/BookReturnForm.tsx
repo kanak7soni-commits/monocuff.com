@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { bookReturnAction } from '@/app/actions/admin/returns'
 import { formatINR } from '@/lib/money'
@@ -10,6 +9,7 @@ import { AdminSection } from '@/ui/admin/AdminSection'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -74,7 +74,7 @@ export interface BookReturnFormProps {
 /** The items, why each comes back and what is given for it, then how the parcel reaches us. */
 export function BookReturnForm({ number, lines, reasons, terms, refundable, pickupDates, firstPickup, closedOn, mayExcept, customer, hasAddress, replaces, returnTo, told }: BookReturnFormProps) {
   const id = useId()
-  const router = useRouter()
+  const router = useRouterHere()
   const [chosen, setChosen] = useState<Record<number, Chosen>>({})
   // It starts with what the order promised; staff can choose either.
   const [sentBy, setSentBy] = useState<'pickup' | 'customer'>(hasAddress ? terms.by : 'customer')

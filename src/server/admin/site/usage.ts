@@ -12,6 +12,7 @@ import { factsIn } from '@/lib/site/facts'
 import { db } from '../../db/client'
 import { categories, fabrics, productImages, products } from '../../db/schema'
 import { readPickedCollections, readStandingCollections } from '../../listing-paths'
+import { readAddressesThrough } from '../../open-addresses'
 import { documentRows, pageRows, storyRows } from '../../site/rows'
 import { readStoredSettings } from '../../site/stored'
 import { currentFacts, readableTitle } from './engine'
@@ -86,31 +87,32 @@ function categoryChosen(path: string, text: string): string | null {
 
 /**
  * Everything that links to a page of the site ("/help/returns"), published or in a draft: menus,
- * the footer, buttons, the announcement and other pages' and stories' words; for a category, also a
- * row of its newest products. `except` leaves out the page or story itself.
+ * the footer, buttons, the announcement and other pages' and stories' words, a link at an old address
+ * that opens the page included; for a category, also a row of its newest products. `except` leaves out the page or story itself.
  */
 export async function whereLinked(href: string, except?: { kind: 'page' | 'story'; ref: string }): Promise<Place[]> {
   const target = pagePath(href)
-  return (await scanSite()).filter((item) => !(except && item.owner.kind === except.kind && item.owner.ref === except.ref) && addressesIn(item.value).has(target)).map((item) => item.place)
+  const [items, through] = await Promise.all([scanSite(), readAddressesThrough()])
+  return items.filter((item) => !(except && item.owner.kind === except.kind && item.owner.ref === except.ref) && addressesIn(item.value, through).has(target)).map((item) => item.place)
 }
 
-/** Every address a document, a page or a story links to. */
-function addressesIn(value: unknown): Set<string> {
+/** Every address a document, a page or a story links to, with those each is sent on to (`readAddressesThrough`). */
+function addressesIn(value: unknown, through: (path: string) => string[]): Set<string> {
   return new Set(
     stringsIn(value).flatMap(({ path, text }) => {
       const category = categoryChosen(path, text)
-      return category ? [category] : linkedPaths(path, text)
+      return category ? [category] : linkedPaths(path, text).flatMap(through)
     }),
   )
 }
 
-/** whereLinked for every address at once, for a list: what links to each. A page that links only to itself is not in it. */
+/** whereLinked for every address at once, for a list: what links to each, old addresses included. A page that links only to itself is not in it. */
 export async function linkedPlaces(): Promise<Map<string, Place[]>> {
-  const [items, pages] = await Promise.all([scanSite(), pageRows()])
+  const [items, pages, through] = await Promise.all([scanSite(), pageRows(), readAddressesThrough()])
   const own = new Map(pages.map((page) => [String(page.id), page.href]))
   const linked = new Map<string, Place[]>()
   for (const item of items) {
-    for (const address of addressesIn(item.value)) {
+    for (const address of addressesIn(item.value, through)) {
       if (item.owner.kind === 'page' && own.get(item.owner.ref) === address) continue
       linked.set(address, [...(linked.get(address) ?? []), item.place])
     }

@@ -10,12 +10,14 @@ import { z } from 'zod'
 import type { CareInstruction, NewProductDefaults } from '@/server/db/schema'
 import { COLOUR_FAMILY_NAMES } from './colours'
 import { compositionProblem } from './composition'
+import { textFields } from './form-values'
 import type { GstRule } from './gst'
 import { withoutSeparators, type Paise } from './money'
 import { listed } from './pay-methods'
 import { garmentWord } from './product-page'
 import type { BodyCharts } from './size-chart'
 import { isSizeSystem, LONGEST_SIZE, SIZE_PATTERN, type SizeSystem } from './sizes'
+import { NO_LINKS, whereWrittenAsLink } from './written-links'
 
 /** How an item can be sent back, as staff choose it. A faulty, late or incorrect one always can be. */
 export const PRODUCT_RETURNS = [
@@ -555,6 +557,7 @@ export const productDetailsSchema = z
     if (value.manufactureMonth && value.importMonth) {
       ctx.addIssue({ code: 'custom', path: ['importMonth'], message: 'Enter either the month of manufacture or the month of import, not both.' })
     }
+    for (const path of whereWrittenAsLink(value)) ctx.addIssue({ code: 'custom', path, message: NO_LINKS })
   })
 export type ProductDetailsInput = z.output<typeof productDetailsSchema>
 
@@ -572,6 +575,7 @@ export const newProductSchema = z
   })
   .superRefine((value, ctx) => {
     if (gstRateMissing(value)) ctx.addIssue({ code: 'custom', path: ['gstRate'], message: GST_RATE })
+    for (const path of whereWrittenAsLink(value)) ctx.addIssue({ code: 'custom', path, message: NO_LINKS })
   })
   .transform(
     (value): NewProductDefaults => ({
@@ -646,10 +650,8 @@ export const MEASUREMENT_ROWS = 6
  * `alsoLike` (one for each product, in order), `isNew` (ticked).
  */
 export function detailsFromForm(form: FormData): Record<string, unknown> {
-  const text = (name: string) => {
-    const value = form.get(name)
-    return typeof value === 'string' ? value : undefined
-  }
+  const fields = textFields(form)
+  const text = (name: string): string | undefined => fields[name]
   const care = CARE_SYMBOLS.filter((c) => form.get(`care.${c.symbol}`) != null).map((c) => ({
     symbol: c.symbol,
     label: text(`careLabel.${c.symbol}`)?.trim() || c.label,
@@ -896,6 +898,8 @@ export const imageDetailsSchema = z.object({
     .transform((v) => (!v || v === '50% 50%' ? null : v)),
   /** Its place among the product's photographs, from 1; left out to keep it. */
   place: z.coerce.number().int().min(1).optional().catch(undefined),
+  /** The place the page showed. */
+  seenPlace: z.coerce.number().int().min(1).optional().catch(undefined),
 })
 export type ImageDetailsInput = Omit<z.output<typeof imageDetailsSchema>, 'position'> & { position?: string | null }
 
@@ -1007,7 +1011,8 @@ export interface ProductStockInput {
  * are left as they are. Errors are by field name.
  */
 export function productStockFrom(form: FormData): { ok: true; input: ProductStockInput } | { ok: false; errors: Record<string, string> } {
-  const text = (name: string) => String(form.get(name) ?? '').trim()
+  const fields = textFields(form)
+  const text = (name: string) => (fields[name] ?? '').trim()
   const whole = (name: string) => (/^\d+$/.test(text(name)) ? Number(text(name)) : null)
   const errors: Record<string, string> = {}
   const reason = adjustReason.safeParse(form.get('reason'))

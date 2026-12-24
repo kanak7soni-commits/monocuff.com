@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { startTransition, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { refusalSummary, type AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
@@ -11,9 +11,11 @@ import { toast } from '@/ui/Toast'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { subjectOf } from '@/ui/admin/ConfirmDialog/subject'
 import { useHiddenAsOpened } from '@/ui/admin/ConfirmDialog/useHiddenAsOpened'
-import { useLateRefusal } from '@/ui/admin/ConfirmDialog/useLateRefusal'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { nowInFields, pageRead } from '@/ui/admin/PageRead'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
+import { useSending } from '@/ui/useSending'
 import styles from './FormDialog.module.css'
 
 export interface FormDialogFieldsProps {
@@ -21,6 +23,8 @@ export interface FormDialogFieldsProps {
   errors: Record<string, string>
   /** True while the action runs: fields should be disabled. */
   pending: boolean
+  /** The moment the dialog was opened, as a date and a date and time field hold it: what such a field begins with. */
+  opened: { date: string; dateTime: string }
 }
 
 export interface FormDialogProps {
@@ -67,17 +71,20 @@ export function FormDialog({
   onOpen,
   onDone,
 }: FormDialogProps) {
-  const [open, setOpen] = useState(false)
-  const [generation, setGeneration] = useState(0)
-  // A form left with something filled in, by Esc or a press beside it, is taken up again at the next opening.
-  const [left, setLeft] = useState<string | null>(null)
-  const editedRef = useRef(false)
   const subject = subjectOf(title, hidden)
-  // Kept here, not in the dialog: closed after a lost connection and opened again, it is still the same form.
-  const send = useSendOnce(action)
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ generation: 0, about: subject, read: 0 })
+  // A form left with something filled in, by Esc or a press beside it, is taken up again at the next opening,
+  // unless what it is about has changed since; one still being saved, in any case, until the answer has come.
+  const [left, setLeft] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const editedRef = useRef(false)
+  // Kept here, not in the dialog: closed after a lost connection and opened again, it is still the same form,
+  // unless the page has been read again meanwhile.
+  const send = useSendOnce(action, () => `${form.read} ${form.about}`)
 
   function close() {
-    setLeft(null)
+    setLeft(false)
     setOpen(false)
   }
   useWhenHidden(close)
@@ -89,11 +96,11 @@ export function FormDialog({
         fullWidth={trigger.fullWidth}
         aria-haspopup="dialog"
         onClick={() => {
-          if (left !== subject) {
+          if (!saving && (!left || form.about !== subject)) {
             onOpen?.()
-            setGeneration((n) => n + 1)
+            setForm({ generation: form.generation + 1, about: subject, read: pageRead() })
           }
-          setLeft(null)
+          setLeft(false)
           setOpen(true)
         }}
       >
@@ -104,15 +111,15 @@ export function FormDialog({
         open={open}
         onClose={() => {
           close()
-          if (editedRef.current) setLeft(subject)
+          setLeft(editedRef.current)
         }}
         title={title}
         side="bottom"
         width={520}
       >
-        {generation > 0 ? (
+        {form.generation > 0 ? (
           <DialogForm
-            key={generation}
+            key={form.generation}
             confirmLabel={confirmLabel}
             pendingLabel={pendingLabel}
             cancelLabel={cancelLabel}
@@ -120,6 +127,7 @@ export function FormDialog({
             shown={open}
             editedRef={editedRef}
             action={send}
+            onSaving={setSaving}
             intro={intro}
             fieldNames={fieldNames}
             onCancel={close}
@@ -147,6 +155,8 @@ interface DialogFormProps {
   /** Something has been filled in. */
   editedRef: RefObject<boolean>
   action: ConfirmAction
+  /** As it is sent, and again with the answer. */
+  onSaving: (saving: boolean) => void
   intro?: ReactNode
   fieldNames: readonly string[]
   onCancel: () => void
@@ -154,14 +164,15 @@ interface DialogFormProps {
   children: (props: FormDialogFieldsProps) => ReactNode
 }
 
-function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, shown, editedRef, action, intro, fieldNames, onCancel, onSuccess, children }: DialogFormProps) {
+function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, shown, editedRef, action, onSaving, intro, fieldNames, onCancel, onSuccess, children }: DialogFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const conflictRef = useRef<HTMLDivElement>(null)
   const sent = useHiddenAsOpened(hidden)
-  const tellLate = useLateRefusal(shown)
+  const [opened] = useState(nowInFields)
+  const late = useLateRefusal(shown)
   const [result, setResult] = useState<AdminResult | null>(null)
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
 
   useEffect(() => {
@@ -181,12 +192,15 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, shown, ed
     event.preventDefault()
     if (pending) return
     const data = new FormData(event.currentTarget)
-    startTransition(async () => {
+    const from = late.madeOn()
+    onSaving(true)
+    startSending(async () => {
       const next = await action(result, data)
       startTransition(() => {
+        onSaving(false)
         setResult(next)
         if (next.ok) onSuccess(next)
-        else tellLate(next)
+        else late.tell(next, from)
       })
     })
   }
@@ -201,7 +215,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, shown, ed
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {intro ? <div className={styles.intro}>{intro}</div> : null}
-      <div className={styles.fields}>{children({ errors, pending })}</div>
+      <div className={styles.fields}>{children({ errors, pending, opened })}</div>
       {conflict ? (
         <div ref={conflictRef} tabIndex={-1} className={styles.conflict}>
           <ConflictNotice message={conflict} />

@@ -1,6 +1,7 @@
 /**
- * What a dialog is about: its title and the hidden fields that say what it changes. What was typed for one order is
- * never offered for another by a dialog that serves both. What the page showed (`seen…`) may have changed since.
+ * What a dialog is about: its title, what it changes, what the page shows of it (`seen…`) and what its fields begin
+ * with. Words typed for one order are never offered for another by a dialog that serves both, nor for an order that has
+ * changed since: the step would be refused, as made on what the page showed before.
  */
-export const subjectOf = (title: string, hidden: Record<string, string>): string =>
-  JSON.stringify([title, Object.entries(hidden).filter(([name]) => !name.startsWith('seen'))])
+export const subjectOf = (title: string, hidden: Record<string, string>, fields: readonly { name: string; defaultValue?: string }[] = []): string =>
+  JSON.stringify([title, hidden, fields.map(({ name, defaultValue }) => [name, defaultValue])])

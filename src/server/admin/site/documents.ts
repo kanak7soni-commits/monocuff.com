@@ -1,7 +1,10 @@
 import 'server-only'
 
+import { isDeepStrictEqual } from 'node:util'
 import { eq } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
+import { SPECIAL_COLLECTIONS } from '@/lib/listing'
+import type { CollectionsDocument } from '@/lib/site/content'
 import { DOCUMENTS, documentTag, SETTINGS_TAG, STORIES_TAG, type DocumentDefinition, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import type { PathList } from '@/lib/catalogue-changes'
 import { asWritten } from '@/lib/site/read-by-part'
@@ -45,10 +48,12 @@ import {
   type VersionInfo,
 } from './engine'
 import { dateChangedPages } from './page-dates'
+import { takenAddresses } from './paths'
 import { appearanceProblems } from '@/lib/site/appearance'
 import { deliveryProblems, policiesProblems, type AppearanceSettings, type DeliverySettings, type PoliciesSettings } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ShopStatus } from '@/lib/site/shop-status'
+import { NO_LINKS, whereWrittenAsLink } from '@/lib/written-links'
 import { getDyeBook } from '../../site/dye-book'
 
 /*
@@ -119,9 +124,9 @@ export async function readDocument<K extends DocumentKey>(key: K): Promise<Edita
 }
 
 /** What a change is checked against: what is in the shop now, whose links never stop the change, and the refusal when a colleague saved since `version`. */
-async function storedNow(key: DocumentKey, version: number): Promise<{ before: unknown; conflict: SiteFailure | null }> {
+async function storedNow(key: DocumentKey, version: number, actor: Actor): Promise<{ before: unknown; conflict: SiteFailure | null }> {
   const row = await documentRow(key)
-  return { before: row?.published ?? startingDocument(key), conflict: row ? await conflictFor(db, row, version) : null }
+  return { before: row?.published ?? startingDocument(key), conflict: row ? await conflictFor(db, row, version, actor) : null }
 }
 
 /** The tags and path lists a change to a document expires. */
@@ -147,6 +152,13 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
  * Null when it passes.
  */
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
+  // The words of a settings screen draw no links; the checks of a document that says which of its words are which refuse them there.
+  const definition: DocumentDefinition = DOCUMENTS[key]
+  const linked = definition.copy || typeof definition.facts === 'function' ? [] : whereWrittenAsLink(value)
+  if (linked.length) {
+    const fields = linked.length === 1 ? 'the highlighted field' : `the ${linked.length} highlighted fields`
+    return { ok: false, message: `Please check ${fields}. Your changes have not been saved.`, fieldErrors: Object.fromEntries(linked.map((path) => [path.join('.'), NO_LINKS])) }
+  }
   if (key === 'settings.status') {
     const { mode, startsAt, opensAt } = value as ShopStatus
     const isPast = (at: string | null) => mode !== 'open' && at !== null && Date.parse(at) <= Date.now()
@@ -173,6 +185,31 @@ function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
   }
 }
 
+/** What the collections document holds for one collection of the men's side, by its address; null for nothing. */
+function wordsAt(words: Partial<CollectionsDocument> | null | undefined, slug: string): unknown {
+  const key = `men/${slug}`
+  const parts = [words?.introductions?.[key], words?.search?.[key], words?.pictures?.[key], words?.sorts?.[key]].map((part) => part || null)
+  const rows = (words?.lookRows ?? []).filter((row) => row.side === 'men' && row.slug === slug)
+  // As it is stored: what has no value is left out.
+  return rows.length || parts.some((part) => part !== null) ? JSON.parse(JSON.stringify({ parts, rows })) : null
+}
+
+/**
+ * Words written for a collection that is no longer at the address the screen was opened with: it has moved or has been
+ * removed since, and nobody would find them there. Those that were already stored there stop nothing.
+ */
+async function lostCollection(tx: Tx, words: CollectionsDocument, stored: unknown): Promise<SiteFailure | null> {
+  const keys = [words.introductions, words.search, words.pictures, words.sorts].flatMap((part) => Object.keys(part ?? {}))
+  const slugs = new Set([...keys.flatMap((key) => (key.startsWith('men/') ? [key.slice(4)] : [])), ...words.lookRows.flatMap((row) => (row.side === 'men' ? [row.slug] : []))])
+  const known = new Set<string>([...SPECIAL_COLLECTIONS, ...(await takenAddresses(tx))])
+  const lost = [...slugs].some((slug) => {
+    if (known.has(slug)) return false
+    const written = wordsAt(words, slug)
+    return written !== null && !isDeepStrictEqual(written, wordsAt(stored as Partial<CollectionsDocument> | null, slug))
+  })
+  return lost ? refused('This collection has been removed, or its web address has been changed, since you opened this screen. Your changes have not been saved. Copy any text you want to keep, then open the collection again from Collections.') : null
+}
+
 function permitted(actor: Actor, key: DocumentKey): string | null {
   const needed = DOCUMENTS[key].edit
   if (!can(actor.role, needed)) return refusalFor(needed)
@@ -194,7 +231,7 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
   const live = publish || !definition.drafts
   const late = timeRefusal(at)
   if (late) return late
-  const { before, conflict: newer } = await storedNow(key, version)
+  const { before, conflict: newer } = await storedNow(key, version, actor)
   if (newer) return newer
   const verdict = await checkFor({ publish: live, at }, definition.schema, input, { copy: definition.copy, factsAllowed: definition.facts, before })
   if (!verdict.ok) return verdict
@@ -205,10 +242,12 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
 
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockRow(tx, key)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     const inUse = key === 'size-charts' ? await removedChartProblem(tx, row.published, value as SizeCharts) : null
     if (inUse) return refused(`${inUse} Your changes have not been saved.`)
+    const lost = key === 'collections' ? await lostCollection(tx, value as CollectionsDocument, row.draft ?? row.published) : null
+    if (lost) return lost
     // Saving a draft that is already scheduled keeps its time, so it stays complete.
     const due = live ? null : (at ?? row.scheduledAt)
     if (due && !verdict.finished) return scheduledRefusal(due, verdict.missing)
@@ -298,7 +337,7 @@ export async function publishDocument(actor: Actor, key: DocumentKey, version: n
   const words = await wordsOfDatedPages()
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockRow(tx, key)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (row.draft == null) return refused('There are no unpublished changes to publish.')
     // Checked again: the facts, the pages linked to and the products may have changed since the draft was saved.
@@ -328,7 +367,7 @@ export async function unscheduleDocument(actor: Actor, key: DocumentKey, version
   if (denied) return refused(denied)
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockRow(tx, key)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (!row.scheduledAt) return refused(NOTHING_SCHEDULED)
     const next = row.version + 1
@@ -347,7 +386,7 @@ export async function discardDocumentDraft(actor: Actor, key: DocumentKey, versi
   const definition = documentDefinition(key)
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockRow(tx, key)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (row.draft == null) return refused('There are no unpublished changes to discard.')
     const next = row.version + 1
@@ -384,7 +423,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   const definition = documentDefinition(key)
   const revision = await revisionById('document', key, revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
-  const { before, conflict: newer } = await storedNow(key, version)
+  const { before, conflict: newer } = await storedNow(key, version, actor)
   if (newer) return newer
   const snapshot = await withAddressesNow(definition.schema, key === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
   const live = !definition.drafts
@@ -403,7 +442,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   const words = live ? await wordsOfDatedPages() : null
   const result = await db.transaction(async (tx): Promise<SiteResult<{ value?: unknown }>> => {
     const row = await lockRow(tx, key)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     const inUse = key === 'size-charts' ? await removedChartProblem(tx, row.published, verdict.value as SizeCharts) : null
     if (inUse) return refused(`This version cannot be restored. ${inUse} The shop has not changed.`)

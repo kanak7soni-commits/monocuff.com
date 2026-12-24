@@ -186,11 +186,7 @@ export function PageEditor(props: PageEditorProps) {
     <>
       {id && href ? (
         <AddressLine href={href} note={fixed ? (closable ? 'This is a fixed page. It can be edited, but its web address cannot be changed.' : 'This is a fixed page. It can be edited, but not unpublished, removed or moved.') : null}>
-          {readOnly || fixed ? null : doc.edited ? (
-            'Save your changes to change the web address.'
-          ) : (
-            <ChangeAddress kind="page" id={id} version={doc.version} prefix={prefix} slug={href.slice(prefix.length)} section={props.section} wasPublished={props.isPublished} />
-          )}
+          {readOnly || fixed ? null : <ChangeAddress kind="page" id={id} version={doc.version} prefix={prefix} slug={href.slice(prefix.length)} section={props.section} wasPublished={props.isPublished} />}
         </AddressLine>
       ) : null}
       {readOnly ? null : <KeptWords id={`page-${id ?? 'new'}`} doc={doc} />}
@@ -461,13 +457,14 @@ export function PageEditor(props: PageEditorProps) {
           linkedFrom={linkedFrom}
           hidden={{ id: String(id), version: String(doc.version) }}
           unpublish={unpublishPageAction}
+          onUnpublished={doc.moved}
           remove={removePageAction}
           listHref="/admin/site/pages"
         />
       ) : null}
 
       {id && href && !readOnly && fixed && closable && props.isPublished ? (
-        <Unpublish href={href} linkedFrom={linkedFrom} hidden={{ id: String(id), version: String(doc.version) }} unpublish={unpublishPageAction}>
+        <Unpublish href={href} linkedFrom={linkedFrom} hidden={{ id: String(id), version: String(doc.version) }} unpublish={unpublishPageAction} onUnpublished={doc.moved}>
           {href === CREDITS_PAGE ? <CreditsWarning photographs={props.credited ?? []} /> : null}
         </Unpublish>
       ) : null}

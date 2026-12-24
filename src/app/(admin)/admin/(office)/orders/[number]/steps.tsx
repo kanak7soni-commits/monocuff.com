@@ -34,7 +34,7 @@ import {
 import { asSeen } from '@/lib/admin-products'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatINR } from '@/lib/money'
-import { COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/office-orders'
+import { cashToCollect, COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/office-orders'
 import { itemSeen, itemsSeen, parcelSeen } from '@/lib/order-changes'
 import { arrivalLabel } from '@/lib/order-summary'
 import { isDispatched } from '@/lib/order-status'
@@ -141,8 +141,6 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
   const back = shipment?.state === 'back' && order.status === 'packed'
   const comingBack = shipment?.state === 'coming_back' && canMarkDelivered(order.status)
   const step = held ? null : nextOrderStep(order.status)
-  const today = istDateValue(now)
-  const arrives = daysBetween(today, order.estimatedDelivery) >= 0 ? order.estimatedDelivery : today
   const refund = refundsBack(ownPayment(detail))
   const papers = papersFor(detail)
   const reach = await reachOf(order)
@@ -196,7 +194,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               name: 'arrives',
               label: 'Delivery date',
               kind: 'date',
-              defaultValue: arrives,
+              defaultValue: order.estimatedDelivery,
+              fromToday: true,
               hint: `The customer was given ${arrivalLabel(order.estimatedDelivery)}. ${reached ? 'The dispatch message states the date entered here.' : 'Please tell them by phone if it changes.'}`,
             },
             { name: 'collectedAt', label: 'Collected at', kind: 'datetime-local', optional: true, hint: 'When the courier collected it. Leave blank to use the current time.' },
@@ -239,7 +238,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             action={markDeliveredAction}
             fields={[
               { name: 'at', label: 'Delivered at', kind: 'datetime-local', optional: true, hint: 'As confirmed by the courier. Leave blank to use the current time.' },
-              ...(order.paymentMethod === 'cod'
+              ...(cashToCollect(order)
                 ? ([
                     { name: 'collectedAs', label: 'Payment collected', kind: 'select', options: COLLECTED_AS, defaultValue: 'cash' },
                     { name: 'collected', label: 'Amount collected', inputMode: 'decimal', defaultValue: rupeesInput(order.total), hint: `In rupees. The order total is ${formatINR(order.total)}.` },
@@ -520,10 +519,16 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
 
 /* ───────────────────────── An item ───────────────────────── */
 
-/** Cancel an item and change its size, in the item's row, until the order is dispatched for the first time. */
+/** A credit note has been issued against the order's invoice, so its items stay as they are (src/server/admin/order-changes.ts). */
+export const isCredited = ({ order, creditNotes }: OrderDetail): boolean => order.invoiceNumber !== null && creditNotes.length > 0
+
+/** Its items can be cancelled and change size: until it is dispatched for the first time. */
+export const itemsCanChange = (detail: OrderDetail): boolean => canCancelOrder(detail.order.status) && !detail.shipment
+
+/** Cancel an item and change its size, in the item's row, while the order's items can change. */
 export function ItemSteps({ detail, line, sizes, role, reach }: { detail: OrderDetail; line: Line; sizes: readonly OfficeItem[]; role: StaffRole; reach: Reach }) {
-  const { order, shipment, money } = detail
-  if (!canCancelOrder(order.status) || shipment) return null
+  const { order, money } = detail
+  if (!itemsCanChange(detail) || isCredited(detail)) return null
   const only = detail.lines.length === 1 && line.quantity === 1
   const others = sizes.filter((s) => s.variantId !== line.variantId)
   const available = others.filter((s) => s.stock > 0)

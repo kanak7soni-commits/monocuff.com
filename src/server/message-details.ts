@@ -284,7 +284,7 @@ export interface ItemsChanged {
 
 export function orderItemsChanged(s: SiteSettings, input: ItemsChanged): Written {
   const total = input.total === null ? '' : `The new total is ${formatINR(input.total)}`
-  const newTotalSentence = total && (input.refund ? `${total}. ${willRefund(s, input.refund)}` : `${total}${and(input.cashOnDelivery, ', payable on delivery')}.`)
+  const newTotalSentence = total && (input.refund ? `${total}. ${willRefund(s, input.refund)}` : `${total}${and(input.cashOnDelivery && input.total, ', payable on delivery')}.`)
   return { kind: 'order-items-changed', details: { orderNumber: input.orderNumber, changes: input.change, newTotalSentence } }
 }
 
@@ -669,6 +669,7 @@ export interface Received {
 
 export function returnReceived(s: SiteSettings, input: Received): Written {
   const { newSizes, refund, missing, refused } = input
+  const pieces = refused.reduce((sum, item) => sum + (item.quantity ?? 1), 0)
   const following = input.sizesFollow && newSizes.length
   const newSizeSentence = and(following, sizesFollowing(newSizesInWords(newSizes)))
   const about = { returnNumber: input.returnNumber, returnKind: kindOf(newSizes, input.exchangeOnly), newSizeSentence }
@@ -676,7 +677,7 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
     const notAccepted = [
       ...missing.map((m) => notInParcel(itemInFull(m), m.received, m.booked)),
       ...refused.map((r) => `We could not accept ${itemInFull(r)}: ${sentenceOf(r.reason)}`),
-      ...(refused.length ? [`We will send ${refused.length > 1 ? 'these items' : 'this item'} back to you and share the tracking details.`] : []),
+      ...(refused.length ? [`We will send ${refused.length > 1 ? 'these items' : pieces > 1 ? `the ${pieces} items` : 'this item'} back to you and share the tracking details.`] : []),
     ].join(' ')
     const refundSentence = refund ? willRefund(s, refund) : ''
     // Named with its item, a new size is not taken for that of one missing or not accepted.

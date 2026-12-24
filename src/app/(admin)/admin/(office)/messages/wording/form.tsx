@@ -5,7 +5,7 @@ import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from 'rea
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, unscheduleDocumentAction } from '@/app/actions/admin/site/documents'
 import { schemaProblems } from '@/lib/site/checks'
 import type { DocumentPart } from '@/lib/site/kept-words'
-import { messageFieldLabel, messagePartLabel, messageProblems, messageSettingsSchema, SHOP_DETAILS, type DetailOption, type MessageKindKey, type MessageSettings } from '@/lib/site/messages'
+import { messageFieldLabel, messagePartLabel, messageSettingsSchema, messagesToCorrect, SHOP_DETAILS, type DetailOption, type MessageKindKey, type MessageSettings } from '@/lib/site/messages'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
@@ -65,7 +65,7 @@ export function WordingEditor<Part>({ screen, part, words, fields, preview }: Wo
   const failed = form.result && !form.result.ok ? form.result : null
   const missing = useMemo(() => {
     const parsed = messageSettingsSchema.safeParse(doc.value)
-    return parsed.success ? messageProblems(parsed.data) : schemaProblems(parsed.error)
+    return parsed.success ? messagesToCorrect(parsed.data) : schemaProblems(parsed.error)
   }, [doc.value])
   const others = screen.waiting.filter((other) => other !== part)
   const hidden = { key: KEY, version: String(doc.version) }

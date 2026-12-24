@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { createProductAction } from '@/app/actions/admin/products'
 import { DEFAULT_SWATCH, parseRupees, sizeList, sizesFor, slugify, SWATCH_HINT, type ChartSizeNames } from '@/lib/admin-products'
@@ -9,6 +8,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -38,7 +38,7 @@ export interface NewProductFormProps {
  */
 export function NewProductForm({ categories, chartSizes, sizeSystems, swatches, categoryId }: NewProductFormProps) {
   const id = useId()
-  const router = useRouter()
+  const router = useRouterHere()
   const [name, setName] = useState('')
   const [slug, setSlug] = useState<string | null>(null)
   const [category, setCategory] = useState(categoryId ? String(categoryId) : '')

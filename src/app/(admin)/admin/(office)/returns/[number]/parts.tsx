@@ -20,7 +20,6 @@ import {
   exchangedOf,
   inReturn,
   inSentence,
-  istDateValue,
   itemsToSendBack,
   lineTitle,
   newSizeGone,
@@ -33,14 +32,14 @@ import { OWN_DELIVERY } from '@/lib/courier'
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { itemNames, piecesInSentence } from '@/lib/order-summary'
-import { accountInFull, feesBeside, feesInWords, maskedAccount } from '@/lib/refunds'
+import { accountInFull, feesBeside, feesInWords, maskedAccount, REFUND_BEING_PAID } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { eachNewSize, forNewSize, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { hasAddress, itemSeen, pickupSeen } from '@/server/admin/return-changes'
-import { accountMark, newSizesSeen, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
+import { accountMark, newSizesSeen, outcomesSeen, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
 import { returnReach } from '@/server/customer-reach'
 import { staffPickupDates } from '@/server/returns'
@@ -127,7 +126,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           pendingLabel="Saving"
           hidden={{ number: n, seen: newSizesSeen(ret, lines) }}
           action={markPickedUpAction}
-          fields={[{ name: 'collectedOn', label: 'Date collected', kind: 'date', defaultValue: istDateValue(now), hint: order.userId ? 'The customer sees this date in their account.' : undefined }]}
+          fields={[{ name: 'collectedOn', label: 'Date collected', kind: 'date', startsNow: true, hint: order.userId ? 'The customer sees this date in their account.' : undefined }]}
         >
           <p>
             Confirm only after the courier has collected the return.
@@ -161,7 +160,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           pendingLabel="Saving"
           hidden={{ number: n, seen: newSizesSeen(ret, lines) }}
           action={sendNewSizeAction}
-          fields={[...parcelFields(settings), { name: 'sentOn', label: 'Date sent', kind: 'date', defaultValue: istDateValue(now) }]}
+          fields={[...parcelFields(settings), { name: 'sentOn', label: 'Date sent', kind: 'date', startsNow: true }]}
         >
           <p>
             {exchanges
@@ -174,14 +173,17 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
       ) : null}
       {ret.status === 'received' && ret.refundAmount > 0 ? (
         can(role, 'refunds.issue') ? (
-          waiting ? (
+          waiting?.asked === 'waiting' ? (
+            <p className={styles.muted}>{REFUND_BEING_PAID}</p>
+          ) : waiting ? (
             <PayRefundDialog
               refundId={waiting.id}
               amount={waiting.amount}
               variant={refundFirst}
               {...order.refundsBack}
               cashOnDelivery={order.paymentMethod === 'cod'}
-              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded. ${refundTold(reach, order.refundsBack.byHand)}`}
+              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))}${waiting.asked ? '' : ' and has not been paid'}. Once it is paid, the return is marked as refunded. ${refundTold(reach, order.refundsBack.byHand)}`}
+              unconfirmed={waiting.asked === 'unconfirmed'}
             />
           ) : left > 0 ? (
             <RefundDialog
@@ -190,7 +192,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               title="Refund return"
               confirmLabel={`Refund return ${n}`}
               trigger={{ label: `Refund ${formatINR(amount)}`, variant: refundFirst }}
-              hidden={{ number: n }}
+              hidden={{ number: n, seen: outcomesSeen(lines), seenAmount: String(ret.refundAmount) }}
               action={refundReturnAction}
               amount={amount}
               max={max}

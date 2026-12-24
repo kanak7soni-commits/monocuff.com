@@ -1,11 +1,11 @@
 'use server'
 
-import { z } from 'zod'
 import { refused } from '@/lib/admin-result'
 import { authorizeStaff } from '@/server/admin/session'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { createStory, discardStoryDraft, duplicateStory, publishStory, readStory, removeStory, restoreStory, saveStory, unpublishStory, unscheduleStory } from '@/server/admin/site/stories'
-import { done, idField, publicationOf, RELOAD, versionField } from './shared'
+import { lostAnswer } from '@/server/once'
+import { done, idAndVersion, idField, publicationOf, RELOAD, versionIn } from './shared'
 
 /*
  * The Server Actions of Site, Journal's stories (the journal's own page words use the documents'
@@ -33,77 +33,76 @@ export async function saveStoryAction(_previous: unknown, form: FormData): Promi
   const asked = publicationOf(form)
   if (!asked.ok) return asked
   const { publication } = asked
-  const rawId = form.get('id')
+  // The form has added its story, and only the answer was lost: what has been typed since is saved to that story.
+  const added = form.get('id') ? null : ((await lostAnswer(form)) as { id?: number; slug?: string } | null)
+  const rawId = form.get('id') || added?.id
 
   if (!rawId) {
-    const created = await createStory(access.staff, { slug: String(form.get('slug') ?? ''), document: value, publication })
-    if (!created.ok || (!publication.publish && !publication.at)) return done(created)
-    const published = publication.at
-      ? await saveStory(access.staff, created.id, value, created.version, publication)
-      : await publishStory(access.staff, created.id, created.version)
-    return done(
-      published.ok
+    return done(form, async (): Promise<StoryActionResult> => {
+      const created = await createStory(access.staff, { slug: String(form.get('slug') ?? ''), document: value, publication })
+      if (!created.ok || (!publication.publish && !publication.at)) return created
+      const published = publication.at
+        ? await saveStory(access.staff, created.id, value, created.version, publication)
+        : await publishStory(access.staff, created.id, created.version)
+      return published.ok
         ? { ...published, id: created.id, slug: created.slug, message: publication.at ? published.message : 'Story added and published.' }
-        : { ...created, message: `The story was saved as a draft but could not be published. ${published.message}` },
-    )
+        : { ...created, message: `The story was saved as a draft but could not be published. ${published.message}` }
+    })
   }
 
   const id = idField.safeParse(rawId)
-  const at = versionField.safeParse(form.get('version'))
+  const at = await versionIn(form)
   if (!id.success || !at.success) return refused(RELOAD)
-  return done(await saveStory(access.staff, id.data, value, at.data, publication))
+  return done(form, () => saveStory(access.staff, id.data, value, at.data, publication))
 }
-
-const ids = z.object({ id: idField, version: versionField })
-const idsOf = (form: FormData) => ids.safeParse({ id: form.get('id'), version: form.get('version') })
 
 /** Sets the story's draft aside: the journal is unchanged and the draft stays in the history. */
 export async function discardStoryDraftAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await discardStoryDraft(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => discardStoryDraft(access.staff, at.id, at.version))
 }
 
 /** Takes back the time the story was to go on the shop; its draft stays. */
 export async function unscheduleStoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await unscheduleStory(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => unscheduleStory(access.staff, at.id, at.version))
 }
 
 /** Takes the story off the journal (its address answers 404 at once); its words are kept as a draft. */
 export async function unpublishStoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await unpublishStory(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => unpublishStory(access.staff, at.id, at.version))
 }
 
 /** Removes the story (refused while anything links to it or offers it, saying where). */
 export async function removeStoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await removeStory(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => removeStory(access.staff, at.id, at.version))
 }
 
 /** Restores a kept version (`revision`) as the story's draft; the result carries the restored words. */
 export async function restoreStoryAction(_previous: unknown, form: FormData): Promise<StoryActionResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
+  const at = await idAndVersion(form)
   const revision = idField.safeParse(form.get('revision'))
-  if (!parsed.success || !revision.success) return refused(RELOAD)
-  const result = await restoreStory(access.staff, parsed.data.id, revision.data, parsed.data.version)
-  if (!result.ok) return result
-  const story = await readStory(parsed.data.id)
-  return done({ ...result, value: story?.value })
+  if (!at || !revision.success) return refused(RELOAD)
+  return done(form, async (): Promise<StoryActionResult> => {
+    const result = await restoreStory(access.staff, at.id, revision.data, at.version)
+    return result.ok ? { ...result, value: (await readStory(at.id))?.value } : result
+  })
 }
 
 /** Adds a copy of the story as a draft, at an address of its own. */
@@ -112,5 +111,5 @@ export async function duplicateStoryAction(_previous: unknown, form: FormData): 
   if (!access.ok) return refused(access.message)
   const id = idField.safeParse(form.get('id'))
   if (!id.success) return refused(RELOAD)
-  return done(await duplicateStory(access.staff, id.data))
+  return done(form, () => duplicateStory(access.staff, id.data, form))
 }

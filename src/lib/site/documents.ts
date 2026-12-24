@@ -17,7 +17,7 @@ import { collectionsDocumentSchema, fabricsIndexSchema, homeDocumentSchema, jour
 import type { CopyField } from './copy-checks'
 import { announcementFields, collectionsFields, fabricsIndexFields, homeFields, journalIndexFields, menusFields, storeFields, wordingFields } from './copy-fields'
 import { STORE_PATHS_WITH_FACTS } from './facts'
-import { messageProblems, messageSettingsSchema } from './messages'
+import { messageSettingsSchema, messagesToCorrect } from './messages'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
@@ -224,7 +224,7 @@ export const DOCUMENTS = {
     changes: 'The wording of the shop’s emails, SMS and WhatsApp messages, which of them are sent, and how every email is signed.',
     shopHref: '/',
     drafts: true,
-    facts: messageProblems,
+    facts: messagesToCorrect,
     edit: 'content.edit',
     schema: messageSettingsSchema,
     officeHref: '/admin/messages/wording',

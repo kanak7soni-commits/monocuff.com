@@ -88,7 +88,7 @@ describe('the order of an order’s steps', () => {
   })
 
   it('takes a return from pickup to refund, or to exchanged when nothing is refunded', () => {
-    const line = { exchangeSize: null as string | null, accepted: null as boolean | null, quantity: 1, receivedQuantity: null as number | null }
+    const line = { exchangeSize: null as string | null, accepted: null as boolean | null, quantity: 1, receivedQuantity: null as number | null, newSizeQuantity: null as number | null }
     const refund: ReturnFacts = { status: 'pickup_scheduled', sentBy: 'pickup', refundAmount: 14_500_00, exchangeAt: 'pickup', exchangeSentOn: null, sentBackAt: null, notWantedAt: null, lines: [line] }
     const exchange: ReturnFacts = { ...refund, refundAmount: 0, lines: [{ ...line, exchangeSize: 'M' }] }
     expect(nextReturnStep(refund)).toBe('pick_up')
@@ -129,20 +129,24 @@ describe('the order of an order’s steps', () => {
       expect(nextReturnStep({ ...checked, lines: [notAccepted!, notSent!] }), exchangeAt).toBe('send_back')
       expect(nextReturnStep({ ...checked, sentBackAt: new Date(), lines: [notAccepted!, notSent!] }), exchangeAt).toBe('close')
       expect(nextReturnStep({ ...checked, exchangeSentOn: '2026-10-30', sentBackAt: new Date(), lines: [came!, notAccepted!, notSent!] }), exchangeAt).toBe('exchange')
+      // Unless its new size had been given before the parcel was opened: the exchange has been made.
+      expect(nextReturnStep({ ...checked, lines: [{ ...notSent!, newSizeQuantity: 1 }] }), exchangeAt).toBe('exchange')
     }
     expect(canCancelReturn('pickup_scheduled')).toBe(true)
     expect(canCancelReturn('picked_up')).toBe(false)
   })
 
   it('exchanges what is booked, and once the parcel is opened what came of it and was accepted', () => {
-    const [two, tie] = [{ exchangeSize: 'L', quantity: 2 }, { exchangeSize: 'One size', quantity: 2 }]
-    expect(exchangedOf([two, { exchangeSize: null, quantity: 1 }, { ...tie, accepted: null, receivedQuantity: null }])).toEqual([{ size: 'L', quantity: 2 }, { size: 'One size', quantity: 2 }])
+    const [two, tie] = [{ exchangeSize: 'L', quantity: 2 }, { exchangeSize: 'One size', quantity: 2 }].map((item) => ({ ...item, accepted: null as boolean | null, receivedQuantity: null as number | null, newSizeQuantity: null as number | null }))
+    expect(exchangedOf([two!, { ...two!, exchangeSize: null, quantity: 1 }, tie!])).toEqual([{ size: 'L', quantity: 2 }, { size: 'One size', quantity: 2 }])
     const checked = [
-      { ...tie, accepted: true, receivedQuantity: 1 },
-      { ...two, accepted: false, receivedQuantity: 2 },
-      { ...two, accepted: true, receivedQuantity: 0 },
+      { ...tie!, accepted: true, receivedQuantity: 1 },
+      { ...two!, accepted: false, receivedQuantity: 2 },
+      { ...two!, accepted: true, receivedQuantity: 0 },
     ]
     expect(exchangedOf(checked)).toEqual([{ size: 'One size', quantity: 1 }])
+    // Once the new sizes have gone to the customer, they stay exchanged, whatever comes.
+    expect(exchangedOf([{ ...two!, accepted: true, receivedQuantity: 0, newSizeQuantity: 2 }, { ...tie!, accepted: true, receivedQuantity: 1, newSizeQuantity: 2 }])).toEqual([{ size: 'L', quantity: 2 }, { size: 'One size', quantity: 2 }])
   })
 
   it('says what a return gave the customer: nothing when it was closed or cancelled', () => {
@@ -161,7 +165,7 @@ describe('the order of an order’s steps', () => {
   })
 
   it('knows which items each refund of a return is for', () => {
-    const item = (id: number, more: object = {}) => ({ id, exchangeSize: null as string | null, accepted: true, quantity: 1, receivedQuantity: 1, refundId: null as string | null, ...more })
+    const item = (id: number, more: object = {}) => ({ id, exchangeSize: null as string | null, accepted: true, quantity: 1, receivedQuantity: 1, newSizeQuantity: null as number | null, refundId: null as string | null, ...more })
     const ids = (lines: readonly { id: number }[]) => lines.map((l) => l.id)
     const others = [item(8, { exchangeSize: 'M' }), item(9, { accepted: false }), item(10, { receivedQuantity: 0 })]
     // One refund: every item refunded, whether it is still due or paid.

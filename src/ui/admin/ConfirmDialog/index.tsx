@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { startTransition, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { refusalSummary, type AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Drawer } from '@/ui/Drawer'
 import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { nowInFields, pageRead } from '@/ui/admin/PageRead'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Field } from '@/ui/Field'
@@ -15,9 +17,9 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
+import { useSending } from '@/ui/useSending'
 import { subjectOf } from './subject'
 import { useHiddenAsOpened } from './useHiddenAsOpened'
-import { useLateRefusal } from './useLateRefusal'
 import styles from './ConfirmDialog.module.css'
 
 /** A Server Action from src/app/actions/admin/*: (previous result, the form's fields) → result. */
@@ -34,6 +36,10 @@ export interface ConfirmField {
   hint?: string
   optional?: boolean
   defaultValue?: string
+  /** For a date, or a date and time: it begins with the moment the dialog is opened. */
+  startsNow?: boolean
+  /** For a date: a `defaultValue` that has gone by the time the dialog is opened gives way to that day. */
+  fromToday?: boolean
   inputMode?: 'text' | 'numeric' | 'decimal' | 'email' | 'tel'
   autoComplete?: string
   maxLength?: number
@@ -84,7 +90,8 @@ export interface ConfirmDialogProps {
  * beside the field, and the dialog stays open with what was typed; success closes it. When someone
  * else changed first what the dialog shows (`conflict`), it says who and when, with a button that
  * opens the latest version. Filled in and then closed by Esc or a press beside it, it opens again with
- * what was typed; Cancel gives that up.
+ * what was typed, unless what it is about has changed since; Cancel gives that up. Closed while its step is
+ * still being saved, it opens again as it is until the answer has come: that answer would close a second form.
  *
  *   <ConfirmDialog
  *     trigger={{ label: 'Cancel order', variant: 'secondary' }}
@@ -118,31 +125,33 @@ export function ConfirmDialog({
   const open = controlled ? openProp : ownOpen
   // A fresh form (no old answer, default values) each time the dialog opens; the old one stays
   // in place while the dialog slides away. One left with something filled in is taken up again.
+  const subject = subjectOf(title, hidden, fields)
   const [wasOpen, setWasOpen] = useState(open)
-  const [generation, setGeneration] = useState(open ? 1 : 0)
-  const [left, setLeft] = useState<string | null>(null)
+  const [form, setForm] = useState(() => ({ generation: open ? 1 : 0, about: subject, read: pageRead() }))
+  const [left, setLeft] = useState(false)
+  const [saving, setSaving] = useState(false)
   const editedRef = useRef(false)
-  const subject = subjectOf(title, hidden)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      if (left !== subject) setGeneration((n) => n + 1)
-      setLeft(null)
+      if (!saving && (!left || form.about !== subject)) setForm({ generation: form.generation + 1, about: subject, read: pageRead() })
+      setLeft(false)
     }
   }
 
-  // Kept here, not in the dialog: closed after a lost connection and opened again, it is still the same form.
-  const send = useSendOnce(action)
+  // Kept here, not in the dialog: closed after a lost connection and opened again, it is still the same form,
+  // unless the page has been read again meanwhile.
+  const send = useSendOnce(action, () => `${form.read} ${form.about}`)
 
   function close() {
-    setLeft(null)
+    setLeft(false)
     if (controlled) onClose?.()
     else setOwnOpen(false)
   }
 
   function leave() {
     close()
-    if (editedRef.current) setLeft(subject)
+    setLeft(editedRef.current)
   }
 
   // The router keeps a page that is left in the document, hidden: a confirmation left open there
@@ -164,9 +173,9 @@ export function ConfirmDialog({
         </Button>
       ) : null}
       <Drawer open={open} onClose={leave} title={title} side="bottom" width={460}>
-        {generation > 0 ? (
+        {form.generation > 0 ? (
           <ConfirmForm
-            key={generation}
+            key={form.generation}
             confirmLabel={confirmLabel}
             pendingLabel={pendingLabel}
             cancelLabel={cancelLabel}
@@ -175,6 +184,7 @@ export function ConfirmDialog({
             shown={open}
             editedRef={editedRef}
             action={send}
+            onSaving={setSaving}
             onCancel={close}
             onSuccess={(result) => {
               close()
@@ -201,20 +211,23 @@ interface ConfirmFormProps {
   /** Something has been filled in. */
   editedRef: RefObject<boolean>
   action: ConfirmAction
+  /** As it is sent, and again with the answer. */
+  onSaving: (saving: boolean) => void
   onCancel: () => void
   onSuccess: (result: Extract<AdminResult, { ok: true }>) => void
   children?: ReactNode
 }
 
-function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, shown, editedRef, action, onCancel, onSuccess, children }: ConfirmFormProps) {
+function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, shown, editedRef, action, onSaving, onCancel, onSuccess, children }: ConfirmFormProps) {
   const id = useId()
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const conflictRef = useRef<HTMLDivElement>(null)
   const sent = useHiddenAsOpened(hidden)
-  const tellLate = useLateRefusal(shown)
+  const [opened] = useState(nowInFields)
+  const late = useLateRefusal(shown)
   const [result, setResult] = useState<AdminResult | null>(null)
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
 
   useEffect(() => {
@@ -236,14 +249,17 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
     event.preventDefault()
     if (pending) return
     const data = new FormData(event.currentTarget)
-    startTransition(async () => {
+    const from = late.madeOn()
+    onSaving(true)
+    startSending(async () => {
       const next = await action(result, data)
       // Updates after an await need their own transition, so they land with the end of `pending`
       // (the fields are enabled again by the time focus moves to the first one with a problem).
       startTransition(() => {
+        onSaving(false)
         setResult(next)
         if (next.ok) onSuccess(next)
-        else tellLate(next)
+        else late.tell(next, from)
       })
     })
   }
@@ -267,7 +283,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
             <ConfirmFieldControl
               key={field.name}
               id={`${id}-${field.name}`}
-              field={field}
+              field={field.startsNow || (field.fromToday && (field.defaultValue ?? '') < opened.date) ? { ...field, defaultValue: field.kind === 'date' ? opened.date : opened.dateTime } : field}
               error={errors[field.name]}
               disabled={pending}
               autoFocus={index === 0}

@@ -11,7 +11,8 @@ import { fromThisSite, readBody } from '@/server/admin/uploads'
  * the photograph picker's "Upload photograph"), as a multipart form sent with fetch: `file`,
  * `name` (its file's when there is none), `alt` (which may follow) and `credit`. A route handler rather than a Server Action, because a photograph can
  * be up to 15 MB; src/proxy.ts leaves this address out so the body is not held twice, and the staff
- * session and role are checked here (content.edit).
+ * session and role are checked here (content.edit). Sent again with its `formKey`, after a lost
+ * connection, it is added once (src/server/once.ts).
  *
  * Answers `{ ok: true, message, photo: { kind, id, src, width, height, name, alt, credit } }`, or
  * `{ ok: false, message, fieldErrors }` by field (file, name, alt, credit).
@@ -44,5 +45,5 @@ export async function POST(request: NextRequest) {
     return answer({ ok: false, message, fieldErrors: { ...problems, file: message } })
   }
   if (!details.success) return answer(invalid(details.error))
-  return answer(await uploadPhotograph(access.staff, new Uint8Array(await file.arrayBuffer()), details.data))
+  return answer(await uploadPhotograph(access.staff, new Uint8Array(await file.arrayBuffer()), details.data, form))
 }

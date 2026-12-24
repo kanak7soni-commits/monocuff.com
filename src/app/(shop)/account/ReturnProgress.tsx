@@ -40,8 +40,7 @@ const withinOf = (ret: AccountReturn, p: Promised) => refundWithin(returnRefundT
 /** With no refund due: every item is exchanged, was not accepted or was not in the parcel, or all that was paid for the order is refunded without it. */
 const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || ret.refundAmount === 0
 const refusedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.accepted === false)
-/** The items whose new size is the customer's: sent for those that came and were accepted, or handed over at the pickup, before the parcel was opened. */
-const exchangedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.exchangeSize && (l.inReturn || ret.exchangeAt === 'pickup'))
+const exchangedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.newSizes)
 
 /** A stored day, "2026-10-20", as a date to write out. */
 function dayOf(date: string | null): Date | null {
@@ -56,8 +55,7 @@ function items(lines: AccountReturn['lines']): string {
 /** Once the parcel has left the customer: collected, or received when they sent it themselves. */
 const collectedBy = (status: AccountReturn['status']) => status !== 'requested' && status !== 'pickup_scheduled' && status !== 'cancelled'
 
-/** What is sent for them. Handed over at the pickup, it is for every item booked, whatever the parcel turns out to hold. */
-const exchangedFor = (ret: AccountReturn): Exchanged[] => exchangedLines(ret).map((l) => ({ size: l.exchangeSize!, quantity: ret.exchangeAt === 'pickup' ? l.booked : l.quantity }))
+const exchangedFor = (ret: AccountReturn): Exchanged[] => exchangedLines(ret).map((l) => ({ size: l.exchangeSize!, quantity: l.newSizes }))
 
 /** "Size M", "Replacement", "New sizes": what an exchange sends. */
 function newSizeLabel(ret: AccountReturn): string {
@@ -190,7 +188,7 @@ function NewSize({ ret }: { ret: AccountReturn }) {
       </>
     )
   }
-  if (collectedBy(ret.status)) return <> We will dispatch {sizes} and send you the tracking details.</>
+  if (collectedBy(ret.status)) return ret.reached ? <> We will dispatch {sizes} and send you the tracking details.</> : <> We will dispatch {sizes}. The tracking details will be shown here.</>
   return <> We will dispatch {sizes} once {ret.sentBy === 'customer' ? 'we have received your parcel' : 'the courier has collected your parcel'}.</>
 }
 
@@ -214,6 +212,7 @@ function CourierPaid({ ret }: { ret: AccountReturn }) {
 /** What did not come in the parcel, the items not accepted, each with the reason given to the customer, and the parcel they are sent back in. */
 function NotAccepted({ ret }: { ret: AccountReturn }) {
   const refused = refusedLines(ret)
+  const pieces = refused.reduce((n, l) => n + l.quantity, 0)
   return (
     <>
       {ret.lines.map((l) => {
@@ -236,7 +235,7 @@ function NotAccepted({ ret }: { ret: AccountReturn }) {
       {ret.sentBack ? (
         <>
           {' '}
-          We dispatched {refused.length > 1 ? 'them' : 'it'} back to you on {formatShortDate(ret.sentBack.at)}
+          We dispatched {refused.length > 1 ? 'them' : pieces > 1 ? `the ${pieces} items` : 'it'} back to you on {formatShortDate(ret.sentBack.at)}
           <Parcel parcel={ret.sentBack.parcel} />.
         </>
       ) : null}
@@ -356,7 +355,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     case 'exchanged':
       return (
         <>
-          We have received {what}.
+          {accepted.length ? <>We have received {what}.</> : null}
           <CourierPaid ret={ret} />
           <NotAccepted ret={ret} />
           <NewSize ret={ret} />
@@ -397,7 +396,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
 
 /** A return that has ended, in one line on its order's page: what became of each item. `free` for a replacement, of which nothing is ever refunded. */
 export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolean }) {
-  const exchanged = ret.lines.filter((l) => l.inReturn && l.exchangeSize)
+  const exchanged = exchangedLines(ret)
   const exchange = ret.status === 'exchanged' ? 'exchange completed for' : ' Exchange completed for'
   return (
     <>

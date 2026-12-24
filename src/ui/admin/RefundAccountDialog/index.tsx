@@ -8,9 +8,10 @@ import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 
 /**
  * The UPI ID or bank account a customer gives for a return's refund, kept until the refund is paid.
- * Once saved it is shown masked, so replacing it starts from empty fields.
+ * Once saved it is shown masked, so replacing it starts from empty fields. `saved` says which one is kept now
+ * (`accountMark`, src/server/admin/returns.ts), so that one the customer or a colleague gives meanwhile is never written over.
  */
-export function RefundAccountDialog({ number, saved, action }: { number: string; saved: boolean; action: ConfirmAction }) {
+export function RefundAccountDialog({ number, saved, action }: { number: string; saved: string | null; action: ConfirmAction }) {
   const id = useId()
   const [method, setMethod] = useState<'upi' | 'bank'>('upi')
   return (
@@ -19,7 +20,7 @@ export function RefundAccountDialog({ number, saved, action }: { number: string;
       confirmLabel="Save account"
       pendingLabel="Saving"
       trigger={{ label: saved ? 'Change account' : 'Add account', variant: 'secondary' }}
-      hidden={{ number }}
+      hidden={{ number, seen: saved ?? '' }}
       action={action}
       fieldNames={ACCOUNT_FIELD_NAMES}
       onOpen={() => setMethod('upi')}

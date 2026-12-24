@@ -9,9 +9,10 @@ import { rupees, sum, type Paise } from '@/lib/money'
 import { stateByCode } from '@/lib/states'
 import { formatMobile } from '../auth'
 import { codBlocked, codContacts } from '../cod-blocks'
-import { customerPerson, guestOrdersOf, guestOrdersOfAccounts, whoseNumber } from '../customer-data'
+import { customerPerson, guestOrdersOf, guestOrdersOfAccounts, heldForTyped, whoseNumber } from '../customer-data'
 import { db } from '../db/client'
 import { addresses, customerNotes, newsletterSubscribers, notifyRequests, orders, productColours, products, returnLines, returns, staff, users, variants } from '../db/schema'
+import { accountNewsletter } from '../newsletter'
 import { refundedOffTotals } from './refunds'
 
 /*
@@ -73,7 +74,8 @@ const people = sql`(
   select u.id::text as id, 'account' as kind, u.name, u.email, u.mobile, u.created_at as joined,
     coalesce(o.orders, 0)::int as orders, coalesce(o.spent, 0)::bigint as spent, o.last_order,
     coalesce((select a.city from addresses a where a.user_id = u.id order by a.is_default desc, a.created_at desc limit 1), o.city) as city,
-    (select string_agg(f.contact, ' ') from jsonb_to_recordset(u.former_contacts) as f(contact text)) as former
+    (select string_agg(f.contact, ' ') from jsonb_to_recordset(u.former_contacts) as f(contact text)) as former,
+    case when u.email_verified_at is not null or u.marketing_email_consent_at is not null then lower(u.email) end as subscriber
   from users u
   left join lateral (
     select count(*) filter (where source <> 'replacement') as orders, sum(total) filter (where status <> 'cancelled') as spent, max(placed_at) filter (where source <> 'replacement') as last_order,
@@ -83,13 +85,14 @@ const people = sql`(
   union all
   select substr(o.mobile, 2), 'guest', (array_agg(o.shipping_address->>'fullName' order by o.placed_at desc))[1], (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1], o.mobile, min(o.placed_at),
     (count(*) filter (where o.source <> 'replacement'))::int, coalesce(sum(o.total) filter (where o.status <> 'cancelled'), 0)::bigint, max(o.placed_at) filter (where o.source <> 'replacement'),
-    (array_agg(o.shipping_address->>'city' order by o.placed_at desc) filter (where o.shipping_address->>'city' <> ''))[1], null
+    (array_agg(o.shipping_address->>'city' order by o.placed_at desc) filter (where o.shipping_address->>'city' <> ''))[1], null, (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1]
   from orders o
   where o.user_id is null and o.placed_at is not null and o.customer_erased_at is null
     and o.id not in (select a.order_id from ${guestOrdersOfAccounts()} a)
   group by o.mobile
 )`
-const subscribedNow = sql`exists (select 1 from newsletter_subscribers n where n.email = lower(p.email) and n.unsubscribed_at is null)`
+/** Whether they receive the newsletter: an account at an address it signs in with or joined with, as its own page says (`accountNewsletter`); one it only typed may be somebody else's. */
+const subscribedNow = sql`exists (select 1 from newsletter_subscribers n where n.email = p.subscriber and n.unsubscribed_at is null)`
 
 function conditions(filter: CustomerFilter): SQL {
   const where: SQL[] = []
@@ -363,8 +366,11 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
   const email = (user ? user.email : latest?.email)?.toLowerCase() || null
   const contacts = [mobile, email].filter((c): c is string => Boolean(c))
 
-  const [[subscriber], notify, notes, blocked] = await Promise.all([
-    email ? db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)).limit(1) : [],
+  // An address the account only typed may be somebody else's, and so is what the newsletter's list says of it.
+  const known = !user || user.emailVerifiedAt !== null || user.marketingEmailConsentAt !== null
+  const [[subscriber], joined, notify, notes, blocked] = await Promise.all([
+    email && known ? db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)).limit(1) : [],
+    user ? accountNewsletter(db, user) : null,
     notifyRequestsOf(contacts, 50),
     customerNotesFor(user?.id ?? null, mobile),
     customerPerson(db, user ? { userId: user.id } : { mobile: mobile! }).then((person) => person !== null && codBlocked(codContacts(person))),
@@ -409,7 +415,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
       whatsappUpdates: user?.marketingWhatsappConsentAt ? { since: user.marketingWhatsappConsentAt } : null,
       newsletter:
         subscriber && !subscriber.unsubscribedAt
-          ? { subscribed: true, since: subscriber.consentAt, source: subscriber.source }
+          ? { subscribed: true, since: joined?.since ?? subscriber.consentAt, source: joined?.source ?? subscriber.source }
           : { subscribed: false, unsubscribedAt: subscriber?.unsubscribedAt ?? null },
     },
     addresses: saved.map((a) => ({
@@ -452,8 +458,13 @@ export async function notifyRequestsOf(contacts: string[], limit?: number): Prom
   return (await (limit ? found.limit(limit) : found)).map((n) => ({ id: n.id, item: variantTitle(n.name, n.size, n.colour), createdAt: n.createdAt, notifiedAt: n.notifiedAt }))
 }
 
-/** Whether another customer gave the same email address (src/server/customer-data.ts): what else it receives then stays when this customer's data is erased. */
-export async function sharesEmail({ userId, mobile, email }: CustomerDetail): Promise<boolean> {
-  const person = email ? await customerPerson(db, userId ? { userId } : { mobile: mobile! }) : null
-  return Boolean(person?.shared.includes(email!))
+/**
+ * What is left out of this customer's file, and stays when their data is erased, because it may be another person's
+ * (src/server/customer-data.ts): whether another customer gave the same email address, and the numbers and addresses
+ * they only typed for which more is held.
+ */
+export async function heldApart({ userId, mobile, email }: CustomerDetail): Promise<{ emailShared: boolean; typed: string[] }> {
+  const person = await customerPerson(db, userId ? { userId } : { mobile: mobile! })
+  if (!person) return { emailShared: false, typed: [] }
+  return { emailShared: email !== null && person.shared.includes(email), typed: (await heldForTyped(db, person)).map((contact) => (contact.includes('@') ? contact : formatMobile(contact))) }
 }

@@ -8,10 +8,12 @@ import { addCustomerNote, addOrderToCustomer, editCustomer, eraseByStaff, findOr
 import type { Permission } from '@/server/admin/permissions'
 import { clearSampleData } from '@/server/admin/sample-data'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
+import { sameAnswer } from '@/server/once'
 
 /*
  * What staff change on a customer's page (src/app/(admin)/admin/(office)/customers/[id]). Each step
- * checks who is signed in and their permission here, then again in src/server/admin/customer-changes.ts.
+ * checks who is signed in and their permission here, then again in src/server/admin/customer-changes.ts;
+ * a form sent again after a lost connection is given the answer it had (src/server/once.ts).
  */
 
 async function run(permission: Permission, form: FormData, step: (staff: StaffViewer, input: Record<string, FormDataEntryValue>) => Promise<AdminResult>): Promise<AdminResult> {
@@ -19,7 +21,7 @@ async function run(permission: Permission, form: FormData, step: (staff: StaffVi
   if (!access.ok) return access
   let result: AdminResult
   try {
-    result = await step(access.staff, formValues(form))
+    result = await sameAnswer(form, () => step(access.staff, formValues(form)))
   } catch (error) {
     console.error('[admin/customers] a step failed', error)
     return { ok: false, message: 'Your changes could not be saved. Please try again.' }

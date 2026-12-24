@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState, useTransition } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
   addColourAction,
   addSizeAction,
@@ -14,7 +14,7 @@ import {
   updateSkuAction,
 } from '@/app/actions/admin/products'
 import { asSeen, DEFAULT_SWATCH, parseRupees, rupeesForField, sizeList, SWATCH_HINT } from '@/lib/admin-products'
-import { NO_ANSWER, type AdminResult } from '@/lib/admin-result'
+import type { AdminResult } from '@/lib/admin-result'
 import { COLOUR_FAMILIES, swatchFor, type SwatchesUsed } from '@/lib/colours'
 import type { Paise } from '@/lib/money'
 import { wasPriceIfSaved } from '@/lib/prior-price'
@@ -23,6 +23,9 @@ import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { ConflictNotice } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Chip } from '@/ui/admin/StatusChip'
+import { pageRead } from '@/ui/admin/PageRead'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -30,6 +33,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
+import { useSending } from '@/ui/useSending'
 import { OpeningStock } from '../OpeningStock'
 import { priceOutcome, type PriceState } from '../price-words'
 import styles from './product.module.css'
@@ -48,6 +52,7 @@ export function PriceForm({
   name,
   price,
   salePrice,
+  until,
   priorPrice,
   lowest,
   state,
@@ -56,6 +61,8 @@ export function PriceForm({
   name: string
   price: Paise
   salePrice: Paise | null
+  /** When a sale begins or ends next, as an ISO time; blank when none is set. */
+  until: string
   /** The "was" price shown beside the sale price now, or once it is published. */
   priorPrice: Paise | null
   /** The lowest price it was offered at in the last 30 days; null when it was not published. */
@@ -68,10 +75,10 @@ export function PriceForm({
   const [priceText, setPriceText] = useState(texts.price)
   const [saleText, setSaleText] = useState(texts.sale)
   const stored = asSeen(price, salePrice)
-  const [seen, setSeen] = useState(stored)
+  const [seen, setSeen] = useState({ prices: stored, until })
   const [edited, setEdited] = useState(false)
-  if (seen !== stored && !edited) {
-    setSeen(stored)
+  if ((seen.prices !== stored || seen.until !== until) && !edited) {
+    setSeen({ prices: stored, until })
     setPriceText(texts.price)
     setSaleText(texts.sale)
   }
@@ -101,7 +108,8 @@ export function PriceForm({
   return (
     <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
       <input type="hidden" name="product" value={slug} />
-      <input type="hidden" name="seen" value={seen} />
+      <input type="hidden" name="seen" value={seen.prices} />
+      <input type="hidden" name="seenUntil" value={seen.until} />
       <div className={styles.pair}>
         <Field id={`${id}-price`} label="Price" hint="The MRP in rupees, including GST." error={form.errors.price}>
           {(field) => (
@@ -181,18 +189,17 @@ export function useFormInPlace() {
  * The button keeps the keyboard meanwhile, and another press does nothing.
  */
 function useRowAction(action: RowAction) {
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
+  const late = useLateRefusal()
+  const send = useSendOnce(action, () => String(pageRead()))
   function run(fields: Record<string, string>) {
     if (pending) return
     const data = new FormData()
     for (const [name, value] of Object.entries(fields)) data.set(name, value)
-    startTransition(async () => {
-      let result: AdminResult
-      try {
-        result = await action(null, data)
-      } catch {
-        result = { ok: false, message: NO_ANSWER }
-      }
+    const from = late.madeOn()
+    startSending(async () => {
+      const result = await send(null, data)
+      if (!result.ok && late.tell(result, from)) return
       if (result.message) toast({ message: result.message, tone: result.ok ? 'success' : 'info' })
     })
   }

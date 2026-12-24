@@ -3,7 +3,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { and, count, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { hashPassword } from '@/lib/password'
+import { hashPassword, verifyPassword } from '@/lib/password'
 import { generateRecoveryCode, staffPasswordSchema } from '@/lib/staff-account'
 import { db } from '../db/client'
 import { staff, staffRecoveryCodes } from '../db/schema'
@@ -60,7 +60,8 @@ export type RecoverResult = { ok: true } | { ok: false; message: string; fieldEr
  * Forgotten password: an active owner's email address, one of their codes and a new password. Uses
  * up the code, signs them out everywhere else and signs this browser in. Limited as signing in is, by
  * a count of its own, and with one message for an unknown address, a wrong code and an account that is
- * no owner's.
+ * no owner's. The form sent again, after its first answer was lost, finds its code used up and its password
+ * in place: it signs this browser in as it would have.
  */
 export async function recoverWithCode(raw: unknown, options: { userAgent?: string | null } = {}): Promise<RecoverResult> {
   const parsed = recoverSchema.safeParse(raw)
@@ -84,10 +85,15 @@ export async function recoverWithCode(raw: unknown, options: { userAgent?: strin
       .set({ usedAt: sql`now()` })
       .where(and(eq(staffRecoveryCodes.codeHash, codeHash(code)), eq(staffRecoveryCodes.staffId, owner.id), isNull(staffRecoveryCodes.usedAt)))
       .returning()
-    if (!used) return null
-    await tx.update(staff).set({ passwordHash, mustChangePassword: false, lastSignInAt: sql`now()` }).where(eq(staff.id, owner.id))
-    await endStaffSessions(tx, owner.id)
-    await recordAction(tx, owner, 'staff.recovered', 'staff', owner.id)
+    if (!used) {
+      const [spent] = await tx.select({ usedAt: staffRecoveryCodes.usedAt }).from(staffRecoveryCodes).where(and(eq(staffRecoveryCodes.codeHash, codeHash(code)), eq(staffRecoveryCodes.staffId, owner.id)))
+      if (!spent || !(await verifyPassword(password, owner.passwordHash))) return null
+    }
+    await tx.update(staff).set({ ...(used ? { passwordHash, mustChangePassword: false } : {}), lastSignInAt: sql`now()` }).where(eq(staff.id, owner.id))
+    if (used) {
+      await endStaffSessions(tx, owner.id)
+      await recordAction(tx, owner, 'staff.recovered', 'staff', owner.id)
+    }
     return startStaffSession(tx, owner.id, { userAgent: options.userAgent })
   })
   if (!token) return { ok: false, message: 'Please check the details.', fieldErrors: { code: RECOVERY_FAILED } }

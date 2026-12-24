@@ -2,7 +2,6 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useId, useState, type ReactNode } from 'react'
 import { changePricesAction, type BulkResult } from '@/app/actions/admin/bulk'
 import { countLabel } from '@/lib/admin-format'
@@ -14,6 +13,7 @@ import type { SaleCandidate } from '@/server/admin/sales'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { DataTable } from '@/ui/admin/DataTable'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Price } from '@/ui/Price'
@@ -29,7 +29,7 @@ import styles from '../products.module.css'
 
 /** The change and, for each product, its price now, the new one and what follows from it, kept in step with the form. */
 export function PriceChangeForm({ products, clothing, now }: { products: readonly SaleCandidate[]; clothing: ClothingRates; now: Date }) {
-  const router = useRouter()
+  const router = useRouterHere()
   const id = useId()
   const [value, setValue] = useState<PriceChangeValue>(NEW_PRICE_CHANGE)
   const [failed, setFailed] = useState<readonly ProductOutcome[]>([])

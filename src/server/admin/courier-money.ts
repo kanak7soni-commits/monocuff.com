@@ -27,7 +27,7 @@ const HELD_BY_COURIER = ['cash', 'upi'] as const satisfies readonly CollectedAs[
 
 /** SQL, for a query on `orders`: a courier collected this order's cash and has not paid it to the shop yet. */
 export function courierHoldsCash(): SQL {
-  return sql`exists (select 1 from ${payments} cp join ${shipments} cs on cs.order_id = cp.order_id where cp.order_id = "orders"."id" and cp.method = 'cod' and cp.status = 'captured' and cp.collected_as in ('cash', 'upi') and cp.courier_payment_id is null and cs.carrier <> ${OWN_DELIVERY})`
+  return sql`exists (select 1 from ${payments} cp join ${shipments} cs on cs.order_id = cp.order_id where cp.order_id = "orders"."id" and cp.method = 'cod' and cp.status = 'captured' and cp.collected_as in ('cash', 'upi') and cp.amount > 0 and cp.courier_payment_id is null and cs.carrier <> ${OWN_DELIVERY})`
 }
 
 export interface CourierCashOrder {

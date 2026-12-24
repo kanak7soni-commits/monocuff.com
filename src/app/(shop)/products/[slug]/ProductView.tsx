@@ -152,7 +152,9 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
                   {sideCrumbs.map((crumb, index) => (
                     <span key={crumb.label}>
                       {index > 0 ? <span aria-hidden="true"> / </span> : null}
-                      <Link href={crumb.href ?? '/'}>{crumb.label}</Link>
+                      <Link href={crumb.href ?? '/'}>
+                        <Typeset text={crumb.label} />
+                      </Link>
                     </span>
                   ))}
                 </nav>
@@ -252,7 +254,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
               </h2>
               {alsoLike.category ? (
                 <Link href={alsoLike.category.href} className={styles.railLink}>
-                  {alsoLike.category.label}
+                  <Typeset text={alsoLike.category.label} />
                 </Link>
               ) : null}
             </div>
@@ -481,7 +483,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
               {measured.map((m) => (
                 <div key={m.point} className={styles.measure}>
                   <dt>
-                    {m.label}
+                    <Typeset text={m.label} />
                     {measuredSize === ONE_SIZE ? '' : `, size ${measuredSize}`}
                   </dt>
                   <dd>
@@ -527,7 +529,9 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           {makerRows(d, contact).map((row) => (
             <div key={row.term}>
               <dt>{row.term}</dt>
-              <dd>{row.text}</dd>
+              <dd>
+                <Typeset text={row.text} />
+              </dd>
             </div>
           ))}
           <div>
@@ -569,7 +573,9 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           </div>
           {d.facts?.map((fact, index) => (
             <div key={index}>
-              <dt>{fact.label}</dt>
+              <dt>
+                <Typeset text={fact.label} />
+              </dt>
               <dd>
                 <Typeset text={fact.text} />
               </dd>

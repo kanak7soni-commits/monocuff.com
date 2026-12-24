@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, Fragment, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 /**
  * Runs `callback` when the component's page is hidden or left. The router keeps recently visited
@@ -30,6 +30,18 @@ export function useWhenHidden(callback: () => void): void {
   }, [])
 }
 
+/** Whether the component is on the screen: its page may have been left (it stays in the document, hidden) before an answer comes. */
+export function useOnScreen(): RefObject<boolean> {
+  const onScreen = useRef(false)
+  useLayoutEffect(() => {
+    onScreen.current = true
+    return () => {
+      onScreen.current = false
+    }
+  }, [])
+  return onScreen
+}
+
 /**
  * For a form that answers in its own place once it has been sent ("Your pickup is booked"). A visited
  * page is kept as it was, so without this the next visit would still show the answer. Give the form
@@ -39,14 +51,17 @@ export function useWhenHidden(callback: () => void): void {
 export function useFreshVisit(): { visit: number; finish: () => void } {
   const [visit, setVisit] = useState(0)
   const finished = useRef(false)
+  const onScreen = useOnScreen()
   useWhenHidden(() => {
     if (!finished.current) return
     finished.current = false
     setVisit((n) => n + 1)
   })
   const finish = useCallback(() => {
+    // Left already, before its answer came.
+    if (!onScreen.current) return setVisit((n) => n + 1)
     finished.current = true
-  }, [])
+  }, [onScreen])
   return { visit, finish }
 }
 

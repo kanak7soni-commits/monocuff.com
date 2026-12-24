@@ -44,6 +44,11 @@ export function isReplacement(order: { source: OrderSource }): boolean {
   return order.source === 'replacement'
 }
 
+/** Nothing is paid for it: a replacement, or an order that a discount covers in full. */
+export function freeOfCharge(order: { source: OrderSource; total: number }): boolean {
+  return isReplacement(order) || order.total === 0
+}
+
 /** What the courier collects at the door: the total of a cash on delivery order until it is delivered; null when nothing is due. */
 export function cashToCollect(order: { paymentMethod: PaymentMethod | null; status: OrderStatus; total: number }): number | null {
   return order.paymentMethod === 'cod' && order.status !== 'delivered' && order.total > 0 ? order.total : null

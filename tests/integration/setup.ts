@@ -48,6 +48,9 @@ vi.mock('next/headers', () => {
   }
 })
 
+// A page drawn in a test is drawn for a visit: what waits for one goes on at once.
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: async () => {} }))
+
 vi.mock('next/cache', () => ({
   cacheLife: () => {},
   cacheTag: () => {},

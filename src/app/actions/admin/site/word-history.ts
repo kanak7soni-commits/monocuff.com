@@ -22,5 +22,5 @@ export async function putWordBackAction(_previous: unknown, form: FormData): Pro
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
   const { entity, entityId, entry, field } = sent.data
-  return done(await putWordBack(access.staff, entity, entityId, entry, field))
+  return done(form, () => putWordBack(access.staff, entity, entityId, entry, field))
 }

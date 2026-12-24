@@ -1,11 +1,13 @@
 'use client'
 
-import { startTransition as notUrgent, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { AdminFailure, AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
+import { useSending } from '@/ui/useSending'
 import { useFinished } from '@/ui/useWhenHidden'
 import styles from './AdminForm.module.css'
 
@@ -28,6 +30,8 @@ export interface UseAdminFormOptions<Result extends AdminResult<object>> {
   onSuccess?: (result: Extract<Result, { ok: true }>) => void
   /** Empty the form after a success (an adjustment, a new colour), so it is ready for the next. */
   resetOnSuccess?: boolean
+  /** What makes a form that is sent again another one, not the first corrected (useSendOnce): the words of a note. */
+  about?: (form: FormData) => string
 }
 
 export interface AdminForm<Result extends AdminResult<object>> {
@@ -47,7 +51,8 @@ export interface AdminForm<Result extends AdminResult<object>> {
  * by name to show beside it, focus moves to the first field with a problem (or to the message),
  * a field's problem clears as soon as that field is changed (and a field changed while the form
  * was on its way gets none: what was judged is no longer there), the form cannot be sent twice while
- * it is working, and a success is confirmed in a toast.
+ * it is working, and a success is confirmed in a toast. A refusal that comes after its page has been left is
+ * told in one too, with the way back.
  *
  *   const form = useAdminForm(updatePriceAction)
  *   <OfficeForm onSubmit={form.onSubmit} noValidate>
@@ -62,8 +67,9 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   const [result, setResult] = useState<Result | null>(null)
   // Whether a field of this form shows one of the refusal's problems (then the message is not repeated).
   const [shownByField, setShownByField] = useState(false)
-  const [pending, startTransition] = useTransition()
-  const send = useSendOnce(action)
+  const [pending, startSending] = useSending()
+  const late = useLateRefusal()
+  const send = useSendOnce(action, options.about)
   const finished = useFinished()
   // Each sending is numbered, and the fields changed since it are noted at once (by name): what the
   // server judged is no longer what those fields hold, so their problems are not shown. A field
@@ -95,7 +101,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
       // Not urgent: an urgent update from this listener renders before React's own change handler has
       // read the keystroke, and the field (controlled by the same component) would lose it. An update
       // function, so it adds to whatever the result's own note holds, in whichever order they render.
-      notUrgent(() =>
+      startTransition(() =>
         setEdited((current) => {
           const names = current.sending === number ? current.names : new Set<string>()
           return names.has(name) ? current : { sending: number, names: new Set([...names, name]) }
@@ -143,7 +149,8 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
     // The button pressed is sent too when it has a name ("Save draft" and "Publish" in one form send `intent`).
     const submitter = (event.nativeEvent as SubmitEvent).submitter
     const data = new FormData(form, submitter && submitter.getAttribute('name') ? submitter : undefined)
-    startTransition(async () => {
+    const from = late.madeOn()
+    startSending(async () => {
       const next = await send(result, data)
       // The fields changed while it was on its way (by name).
       const changed = new Set(sending.current.number === number ? sending.current.changed : [])
@@ -163,7 +170,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
           if (options.resetOnSuccess) formRef.current?.reset()
           if (options.onSuccess) options.onSuccess(next as Extract<Result, { ok: true }>)
           else if (next.message) toast({ message: next.message })
-        }
+        } else late.tell(next, from)
       })
     })
   }

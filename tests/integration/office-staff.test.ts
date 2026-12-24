@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { actor } from './office-orders'
-import { recordAction } from '@/server/admin/audit'
+import { listActions, recordAction } from '@/server/admin/audit'
 import { changeOwnPassword, signInStaff } from '@/server/admin/auth'
 import { exportHistory, historyPeople, listHistory } from '@/server/admin/history'
 import { createRecoveryCodes, recoverWithCode, recoveryCodesLeft } from '@/server/admin/recovery'
@@ -67,9 +67,15 @@ describe('recovery codes', () => {
     expect(await use({ code: made.codes[0]!.toUpperCase().replace(/-/g, ' ') })).toEqual({ ok: true })
     expect((await asBrowser(here, () => getStaff()))?.id).toBe(id)
     expect(await asBrowser(elsewhere, () => getStaff())).toBeNull()
-    expect(await use({})).toMatchObject({ ok: false })
     expect(await recoveryCodesLeft(id)).toBe(9)
     expect((await signInStaff(PRIYA, PASSWORD)).ok).toBe(false)
+
+    // The code sets no second password. The same form, sent again because its answer was lost, signs in with the first.
+    expect(await use({ password: 'a-new-long-password-2' })).toMatchObject({ ok: false, fieldErrors: { code: 'Incorrect email address or recovery code.' } })
+    expect(await use({})).toEqual({ ok: true })
+    expect((await asBrowser(here, () => getStaff()))?.id).toBe(id)
+    expect(await recoveryCodesLeft(id)).toBe(9)
+    expect((await listActions({ entity: 'staff', entityId: id })).filter((a) => a.action === 'staff.recovered')).toHaveLength(1)
     expect(await asBrowser(here, () => changeOwnPassword('a-new-long-password-1', PASSWORD))).toEqual({ ok: true })
   })
 
@@ -84,6 +90,23 @@ describe('recovery codes', () => {
     // The new password signs in at once: the wrong ones were tries at the old one.
     expect((await asBrowser(newBrowser(network), () => signInStaff(PRIYA, 'a-new-long-password-1'))).ok).toBe(true)
     expect(await asBrowser(here, () => changeOwnPassword('a-new-long-password-1', PASSWORD))).toEqual({ ok: true })
+  })
+
+  it('and the change of a password are told done when the form is sent again, and wrong only when it is', async () => {
+    const [here, elsewhere] = [await office(PRIYA), await office(PRIYA)]
+    const { id } = await actor('owner')
+    const changes = async () => (await listActions({ entity: 'staff', entityId: id })).filter((a) => a.action === 'staff.password_changed').length
+    const before = await changes()
+    const next = 'a-new-long-password-3'
+    const change = (current: string, to: string) => asBrowser(here, () => changeOwnPassword(current, to))
+    // The answer to the first was lost: the current password typed there is no longer right, and the new one is in place.
+    for (let n = 0; n < 3; n++) expect(await change(PASSWORD, next)).toEqual({ ok: true })
+    expect(await changes()).toBe(before + 1)
+    expect(await asBrowser(elsewhere, () => getStaff())).toBeNull()
+    expect((await asBrowser(here, () => getStaff()))?.id).toBe(id)
+    // Another password with the old one as the current: that is wrong, and counted.
+    expect(await change(PASSWORD, 'a-new-long-password-4')).toMatchObject({ ok: false, fieldErrors: { current: 'Incorrect current password.' } })
+    expect(await change(next, PASSWORD)).toEqual({ ok: true })
   })
 
   it('stop after five wrong tries, and end with the account', async () => {
@@ -113,7 +136,7 @@ describe('a staff member’s details and devices', () => {
     expect(await updateStaff(priya, { id: neha.id, seen, name: 'Neha Rao', email: 'neha.rao@stitchford.com' })).toEqual({
       ok: false,
       conflict: true,
-      message: expect.stringMatching(/^Priya Nair changed these details at .+\. Open the latest version to see their changes\.$/),
+      message: expect.stringMatching(/^You changed these details at .+\. Open the latest version to see your changes\.$/),
     })
     expect((await getStaffMember(priya, neha.id))!.email).toBe('neha@stitchford.com')
     // An owner edits their own too.

@@ -80,12 +80,12 @@ export const PARCEL_STEPS = ['order.parcel_changed', 'order.shipped'] as const
 const CONTENT_STEPS = ['order.details_changed', ...ITEM_STEPS] as const
 
 /** The refusal for a form on an order's page that was opened before the change it would undo (./changed-since.ts). */
-export const changedSince = (tx: Tx, order: OrderRow, steps: readonly string[]): Promise<AdminFailure> => changedSinceOpened(tx, 'order', order.number, steps)
+export const changedSince = (tx: Tx, actor: Actor, order: OrderRow, steps: readonly string[]): Promise<AdminFailure> => changedSinceOpened(tx, actor, 'order', order.number, steps)
 
 /** The same for a delivery date a form was opened with (`seen`): sent back as it was, it would put the old date in place of the one the customer has been given since. */
-export async function dateChangedSince(tx: Tx, order: OrderRow, input: { arrives: string; seen?: string }): Promise<AdminFailure | null> {
+export async function dateChangedSince(tx: Tx, actor: Actor, order: OrderRow, input: { arrives: string; seen?: string }): Promise<AdminFailure | null> {
   if (input.seen === undefined || input.seen === order.estimatedDelivery || input.arrives === order.estimatedDelivery) return null
-  return { ...(await changedSince(tx, order, DETAIL_STEPS)), fieldErrors: { arrives: `The delivery date is now ${arrivalLabel(order.estimatedDelivery)}.` } }
+  return { ...(await changedSince(tx, actor, order, DETAIL_STEPS)), fieldErrors: { arrives: `The delivery date is now ${arrivalLabel(order.estimatedDelivery)}.` } }
 }
 
 /**
@@ -93,10 +93,10 @@ export async function dateChangedSince(tx: Tx, order: OrderRow, input: { arrives
  * (`seenParcel`): with a size or an address changed since, the wrong item would be sent, or to the
  * wrong place.
  */
-export async function parcelChangedSince(tx: Tx, order: OrderRow, seenParcel: string | undefined): Promise<AdminFailure | null> {
+export async function parcelChangedSince(tx: Tx, actor: Actor, order: OrderRow, seenParcel: string | undefined): Promise<AdminFailure | null> {
   if (seenParcel === undefined) return null
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id))
-  return seenParcel === parcelSeen(order, lines) ? null : changedSince(tx, order, CONTENT_STEPS)
+  return seenParcel === parcelSeen(order, lines) ? null : changedSince(tx, actor, order, CONTENT_STEPS)
 }
 
 /** Updates go by email, and by WhatsApp when the customer chose it for this order or for their account, otherwise by SMS. */

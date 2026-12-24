@@ -10,10 +10,10 @@ import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { formatINR } from '@/lib/money'
 import { updateDetails } from '@/server/account'
 import { listActions } from '@/server/admin/audit'
-import { recordComplaint } from '@/server/admin/complaints'
+import { answerComplaint, recordComplaint } from '@/server/admin/complaints'
 import { addCustomerNote, addOrderToCustomer, editCustomer, eraseByStaff, findOrderToAdd, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
 import { customerFile } from '@/server/admin/customer-file'
-import { customerNotesFor, exportCustomers, getCustomer, listCustomers } from '@/server/admin/customers'
+import { customerNotesFor, exportCustomers, getCustomer, heldApart, listCustomers } from '@/server/admin/customers'
 import { messagesAbout, mobilesOf, writeToCustomer } from '@/server/admin/messages'
 import { correctOrder } from '@/server/admin/order-changes'
 import { cancelOrder, getOrderDetail } from '@/server/admin/orders'
@@ -21,7 +21,7 @@ import { bookReturn, saveRefundAccount } from '@/server/admin/return-changes'
 import { addToBag } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
 import { db } from '@/server/db/client'
-import { addresses, carts, codBlocks, customerNotes, newsletterSubscribers, notifyRequests, orderLines, orders, otpChallenges, outbox, productColours, products, rateLimitHits, reviews, sessions, users, wishlistItems } from '@/server/db/schema'
+import { addresses, carts, codBlocks, complaints, customerNotes, newsletterSubscribers, notifyRequests, orderLines, orders, otpChallenges, outbox, productColours, products, rateLimitHits, reviews, sessions, users, wishlistItems } from '@/server/db/schema'
 import { leaveNewsletter, subscribe } from '@/server/newsletter'
 import { placeOrder } from '@/server/orders'
 import { recountReviews } from '@/server/reviews'
@@ -658,9 +658,11 @@ describe('a number or address two customers have', () => {
     expect(await db.select().from(notifyRequests).where(eq(notifyRequests.contact, family))).toHaveLength(1)
     expect((await getCustomer(ravi.ref))?.guestOrders.map((o) => o.number)).toEqual([ravi.number])
 
-    // Nobody else has the address now: it is his, with everything under it.
+    // Nobody else has the address now, but he only typed it: he joined the newsletter with his order, and the rest may be another person's.
     expect(await customerFile(ravi.ref)).toContain('Newsletter')
-    expect(await eraseByStaff(arjun, { customer: ravi.ref })).toMatchObject({ ok: true })
+    expect(await heldApart((await getCustomer(ravi.ref))!)).toEqual({ emailShared: false, typed: [family] })
+    // Staff know that it is his: everything under it goes too.
+    expect(await eraseByStaff(arjun, { customer: ravi.ref, confirmed: 'on' })).toMatchObject({ ok: true })
     expect((await messagesTo(family)).map((m) => m.template)).toEqual(['account-closed'])
     expect(await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, family))).toHaveLength(0)
     expect(await db.select().from(notifyRequests).where(eq(notifyRequests.contact, family))).toHaveLength(0)
@@ -799,9 +801,133 @@ describe('a number or address an account had before', () => {
       expect(await updateDetails({ newsletter: true })).toMatchObject({ ok: true })
       expect(await updateDetails({ email: now.email })).toMatchObject({ ok: true })
     })
-    expect(await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))).toHaveLength(2)
+    const joined = async () => (await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))).map((n) => n.email).sort()
+    expect(await joined()).toEqual([customer.email, now.email].sort())
+    // They joined with the new address in their account. The old one joined at the foot of a page, where anybody can type it.
+    expect(await heldApart((await getCustomer(customer.id))!)).toEqual({ emailShared: false, typed: [customer.email] })
     expect(await eraseByStaff(await actor('manager'), { customer: customer.id })).toMatchObject({ ok: true })
-    expect(await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))).toHaveLength(0)
+    expect(await joined()).toEqual([customer.email])
+  })
+})
+
+describe('an address a customer only typed', () => {
+  const RASH = 'The shirt from your stall gave me a rash.'
+
+  /** Somebody with neither an account nor an order: their complaint and the message about it, their newsletter and a Notify me request. */
+  async function stranger() {
+    const { email } = contact()
+    const recorded = await recordComplaint(await actor('manager'), { name: 'Leela Menon', mobile: '', email, order: '', channel: 'email', received: istDateTimeValue(new Date(Date.now() - 60_000)), words: RASH, acknowledge: 'on' })
+    if (!recorded.ok) throw new Error(recorded.message)
+    await subscribe(db, email, 'footer')
+    await db.insert(notifyRequests).values({ variantId: oxford, contact: email })
+    const held = async () => ({
+      complaints: await db.$count(complaints, eq(complaints.email, email)),
+      messages: (await messagesTo(email)).map((m) => m.template).filter((template) => template !== 'account-closed'),
+      newsletter: await db.$count(newsletterSubscribers, eq(newsletterSubscribers.email, email)),
+      requests: await db.$count(notifyRequests, eq(notifyRequests.contact, email)),
+    })
+    return { email, number: recorded.number!, held }
+  }
+  const ALL = { complaints: 1, messages: ['complaint-acknowledged'], newsletter: 1, requests: 1 }
+  const clean = (file: string | null, who: { email: string; number: string }) => {
+    expect(file).not.toBeNull()
+    for (const theirs of [RASH, who.number, 'The Oxford Shirt', 'We have received your complaint']) expect(file).not.toContain(theirs)
+    expect(file).toContain('Not included')
+    expect(file).toContain(`Anything else held for ${who.email}, as this address has not been confirmed as yours. To receive it, please write to us from it.`)
+  }
+
+  it('in their account brings nothing of the person who has it: not into the file, not into what is erased', async () => {
+    const leela = await stranger()
+    const customer = await account({ name: 'Asha Nair', email: leela.email, emailVerifiedAt: null })
+    const arjun = await actor('manager')
+    clean(await customerFile(customer.id), leela)
+    expect(await heldApart((await getCustomer(customer.id))!)).toEqual({ emailShared: false, typed: [leela.email] })
+    // A stranger's complaint keeps nobody's account open.
+    expect(await eraseByStaff(arjun, { customer: customer.id })).toMatchObject({ ok: true, message: 'Account closed and personal data erased.' })
+    expect(await getCustomer(customer.id)).toBeNull()
+    expect(await leela.held()).toEqual(ALL)
+  })
+
+  it('stays the other person’s once the customer has put it right', async () => {
+    const leela = await stranger()
+    const customer = await account({ email: leela.email, emailVerifiedAt: null })
+    const right = contact().email
+    await asBrowser(customer.browser, async () => expect(await updateDetails({ email: right })).toMatchObject({ ok: true }))
+    const file = await customerFile(customer.id)
+    expect(file).not.toContain(RASH)
+    expect(file).not.toContain(leela.number)
+    expect(file).toContain(`Anything else held for ${right} and ${leela.email}, as these addresses have not been confirmed as yours. To receive it, please write to us from each of them.`)
+    expect(await eraseByStaff(await actor('manager'), { customer: customer.id })).toMatchObject({ ok: true })
+    expect(await leela.held()).toEqual(ALL)
+  })
+
+  it('at checkout brings a guest their orders’ messages, and nothing else of that address', async () => {
+    const leela = await stranger()
+    const ravi = await delivered(leela.email)
+    const file = await customerFile(ravi.ref)
+    expect(file).toContain(`Your Stitchford order ${ravi.number} was delivered`)
+    for (const theirs of [RASH, leela.number]) expect(file).not.toContain(theirs)
+    const about = async () => (await messagesTo(leela.email)).filter((m) => m.text.includes(ravi.number)).length
+    expect(await about()).toBeGreaterThan(1)
+    expect(await eraseByStaff(await actor('manager'), { customer: ravi.ref })).toMatchObject({ ok: true })
+    expect(await about()).toBe(0)
+    expect(await leela.held()).toEqual(ALL)
+  })
+
+  it('or a friend’s number on an order, holds the friend’s complaint apart', async () => {
+    const friend = contact()
+    const customer = await account()
+    const gift = await order({ ...customer, typed: friend.typed }, 'cod')
+    if (!gift.ok) throw new Error(gift.message)
+    await packAndShip(gift.orderNumber, nextAwb())
+    await deliver(gift.orderNumber)
+    const arjun = await actor('manager')
+    const received = istDateTimeValue(new Date(Date.now() - 60_000))
+    expect(await recordComplaint(arjun, { name: 'A friend', mobile: friend.typed, email: '', order: '', channel: 'phone', received, words: 'The courier shouted at my mother.' })).toMatchObject({ ok: true })
+    // What the friend says of the gift itself is about the customer's order.
+    expect(await recordComplaint(arjun, { name: 'A friend', mobile: friend.typed, email: '', order: gift.orderNumber, channel: 'phone', received, words: 'The gift arrived with a loose button.' })).toMatchObject({ ok: true })
+    const file = await customerFile(customer.id)
+    expect(file).toContain('loose button')
+    expect(file).not.toContain('shouted at my mother')
+    expect(await heldApart((await getCustomer(customer.id))!)).toMatchObject({ emailShared: false, typed: [expect.stringMatching(/^\+91 \d{5} \d{5}$/)] })
+  })
+
+  it('is theirs for what is about their account, and altogether when staff know that it is', async () => {
+    const leela = await stranger()
+    const customer = await account({ email: null, emailVerifiedAt: null })
+    const arjun = await actor('manager')
+    // Told of the change at the address itself: about the account, so it is in the file.
+    expect(await editCustomer(arjun, { customer: customer.id, name: 'Leela Menon', mobile: customer.typed, email: leela.email, reason: 'Asked by phone' })).toMatchObject({ ok: true })
+    const notices = (await leela.held()).messages.filter((template) => template !== 'complaint-acknowledged')
+    expect(notices).toEqual(['email-changed'])
+
+    const confirmed = await customerFile(customer.id, { confirmed: true })
+    for (const theirs of [RASH, leela.number, 'The Oxford Shirt']) expect(confirmed).toContain(theirs)
+    expect(confirmed).not.toContain('Not included')
+
+    // Their own complaint is still to be answered.
+    const erase = () => eraseByStaff(arjun, { customer: customer.id, confirmed: 'on' })
+    expect(await erase()).toMatchObject({ ok: false, message: `Complaint ${leela.number} has not been answered. Please erase the data once it is complete.` })
+    expect(await answerComplaint(arjun, { number: leela.number, answer: 'We have refunded the shirt and written to you.' })).toMatchObject({ ok: true })
+    expect(await erase()).toMatchObject({ ok: true })
+    // The answered complaint is kept, as the law asks; everything else has gone.
+    expect(await leela.held()).toEqual({ complaints: 1, messages: [], newsletter: 0, requests: 0 })
+    const [entry] = await listActions({ entity: 'customer', entityId: customer.id })
+    expect(auditDetail(entry!.action, entry!.detail)).toContain('With everything held for contact details the customer had not confirmed.')
+  })
+
+  it('needs no question when nothing more is held for it', async () => {
+    const customer = await account({ emailVerifiedAt: null })
+    const placed = await order(customer, 'cod', true)
+    if (!placed.ok) throw new Error(placed.message)
+    await packAndShip(placed.orderNumber, nextAwb())
+    await deliver(placed.orderNumber)
+    // The newsletter they joined with the order, and its messages, are theirs for certain.
+    expect(await heldApart((await getCustomer(customer.id))!)).toEqual({ emailShared: false, typed: [] })
+    expect(await customerFile(customer.id)).toContain('Newsletter')
+    expect(await eraseByStaff(await actor('manager'), { customer: customer.id })).toMatchObject({ ok: true })
+    expect((await messagesTo(customer.email)).map((m) => m.template)).toEqual(['account-closed'])
+    expect(await db.$count(newsletterSubscribers, eq(newsletterSubscribers.email, customer.email))).toBe(0)
   })
 })
 

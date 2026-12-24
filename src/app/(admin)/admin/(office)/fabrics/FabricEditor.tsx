@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
 import { addFabricAction, updateFabricAction } from '@/app/actions/admin/site/fabrics'
 import { CATEGORY_ADDRESS_MAX, fabricAddressProblem, fabricFields, suggestedCategoryAddress, type FabricValue } from '@/lib/site/catalogue'
@@ -13,6 +12,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -60,7 +60,7 @@ export interface FabricEditorProps {
  * one side. Saved at once: /fabrics, its page, Shop by fabric, the menus and search follow.
  */
 export function FabricEditor({ id, slug: storedSlug, value: stored, version, taken, canUpload, readOnly }: FabricEditorProps) {
-  const router = useRouter()
+  const router = useRouterHere()
   const formId = useId()
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
@@ -99,7 +99,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
         <div className={styles.addressLine}>
           <span className={styles.muted}>Web address</span>
           <span className={styles.address}>/fabrics/{storedSlug}</span>
-          {readOnly ? null : doc.edited ? <span className={styles.muted}>Save your changes to change the web address.</span> : <ChangeAddress kind="fabric" id={id} version={doc.version} prefix="/fabrics/" slug={storedSlug} wasPublished />}
+          {readOnly ? null : <ChangeAddress kind="fabric" id={id} version={doc.version} prefix="/fabrics/" slug={storedSlug} wasPublished />}
         </div>
       ) : null}
       <OfficeForm id={`${formId}-form`} onSubmit={form.onSubmit} noValidate className={styles.form}>

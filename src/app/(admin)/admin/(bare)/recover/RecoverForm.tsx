@@ -1,19 +1,24 @@
 'use client'
 
-import { useActionState, useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { recoverAction, type RecoverState } from '@/app/actions/admin/auth'
+import { OLD_PAGE } from '@/lib/admin-result'
 import { STAFF_PASSWORD_MIN } from '@/lib/staff-account'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
+import { useFormAnswer } from '@/ui/useFormAnswer'
+import { PASSWORD_LOST } from '../password/ChangePasswordForm'
 import styles from '../password/password.module.css'
+
+const lost = (reload: boolean): RecoverState => ({ ok: false, message: reload ? OLD_PAGE.message : PASSWORD_LOST, email: '' })
 
 /** Email address, recovery code and the new password. A form action, so it works before the page is interactive. */
 export function RecoverForm() {
   const id = useId()
   const formRef = useRef<HTMLFormElement>(null)
-  const [state, formAction, pending] = useActionState<RecoverState | null, FormData>(recoverAction, null)
+  const { state, posted, pending, form } = useFormAnswer<RecoverState>(recoverAction, lost)
   const errors = state?.fieldErrors ?? {}
 
   useEffect(() => {
@@ -21,9 +26,9 @@ export function RecoverForm() {
   }, [state])
 
   return (
-    <form ref={formRef} action={formAction} className={styles.form} noValidate>
+    <form ref={formRef} {...form} className={styles.form} noValidate>
       <Field id={`${id}-email`} label="Email address" error={errors.email}>
-        {(field) => <TextInput {...field} name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required defaultValue={state?.email ?? ''} />}
+        {(field) => <TextInput {...field} name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required defaultValue={posted?.email ?? ''} />}
       </Field>
       <Field id={`${id}-code`} label="Recovery code" hint="Each code can be used once." error={errors.code}>
         {(field) => <TextInput {...field} name="code" autoComplete="off" autoCapitalize="none" spellCheck={false} required maxLength={60} />}

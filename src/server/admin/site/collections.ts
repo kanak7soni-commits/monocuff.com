@@ -13,10 +13,10 @@ import { readListingItems } from '../../listing'
 import { readPickedCollections, readStandingCollections, type StandingCollection } from '../../listing-paths'
 import { settleSales } from '../../sale-dates'
 import { recordAction } from '../audit'
-import { conflict, expireCollections, permitted } from './categories'
+import { expireCollections, permitted } from './categories'
 import { linksFound } from './menu-links'
 import { renameLinks } from './renamed-links'
-import type { Actor, SiteResult } from './engine'
+import { conflictFor, type Actor, type SiteResult } from './engine'
 
 /*
  * The collections besides the categories as the owner sets them (a name, Show or Hide): New in, Sale,
@@ -76,7 +76,7 @@ export async function renameCollection(actor: Actor, slug: string, input: unknow
   const result = await db.transaction(async (tx): Promise<SiteResult<{ before?: string }>> => {
     const row = await lockCollection(tx, slug)
     if (!row) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflictFor(tx, row, version, actor)
     if (clash) return clash
     const changed: Record<string, { from: unknown; to: unknown }> = {}
     if (row.name !== name) changed.name = { from: row.name, to: name }

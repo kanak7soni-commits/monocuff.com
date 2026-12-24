@@ -92,7 +92,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
         />
       ) : (
         <Link href={pieces[0]!.href} className={styles.shopOne}>
-          Shop {inSentence(pieces[0]!.name)}
+          <Typeset text={`Shop ${inSentence(pieces[0]!.name)}`} />
         </Link>
       )}
     </>
@@ -122,7 +122,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
         <header className={`page-width ${styles.storyHeader}`}>
           <div className={styles.storyTitleBlock}>
             <Link href="/journal" className={styles.kicker}>
-              {journalLabel(story, only)}
+              <Typeset text={journalLabel(story, only)} />
             </Link>
             <h1 className={styles.storyTitle}>
               <Typeset text={story.title} />
@@ -132,7 +132,9 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
                 <Typeset text={story.standfirst} />
               </p>
               <div className={styles.byline}>
-                <span>{byline(story)}</span>
+                <span>
+                  <Typeset text={byline(story)} />
+                </span>
                 <span>
                   <time dateTime={story.date}>{contentDate(story.date)}</time>
                 </span>

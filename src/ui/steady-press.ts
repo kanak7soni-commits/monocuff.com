@@ -1,0 +1,77 @@
+/*
+ * A key pressed on, or held down, presses only the control it was meant for.
+ *
+ * A key held down presses a button about thirty times a second: one long press put five shirts in the bag. And a step
+ * confirmed in a dialog gives the focus back to the button that opened it, so whoever kept pressing Enter opened the
+ * dialog again with the next press and sent it with the one after: ₹100 was refunded, and then all that was left.
+ *
+ * So a key held down presses once. And where the page has moved the focus since the last press (a dialog has opened or
+ * closed), a press that follows at once was meant for what had it before, and does nothing: neither does the next, until
+ * the series has ended. Another key, a tap or a change in a form ends it too, and so does an Enter that the page has
+ * answered itself, such as the one that goes from an order's AWB to the next.
+ */
+
+/** In milliseconds: as a dialog closes over the control that was pressed, and wherever else the page has moved the focus. */
+const AFTER_CLOSING = 1000
+const AFTER_MOVING = 500
+
+/** What is asked of an element, so that the rule can be tested without a page. */
+type Control = Pick<Element, 'closest'>
+
+/** Tells a press that was meant from one too many. */
+export function pressesInARow() {
+  let last: { control: Control; dialog: Element | null; at: number } | null = null
+  return {
+    isOneTooMany(control: Control, at: number): boolean {
+      const moved = last !== null && last.control !== control
+      if (moved && at - last!.at < (last!.dialog?.contains(control as Element) === false ? AFTER_CLOSING : AFTER_MOVING)) {
+        last!.at = at
+        return true
+      }
+      last = { control, dialog: control.closest('dialog'), at }
+      return false
+    },
+    end() {
+      last = null
+    },
+  }
+}
+
+/** Enter anywhere but where it begins a new line, and the space bar on a button. */
+function presses({ key, target, isComposing, ctrlKey, metaKey, altKey }: KeyboardEvent): boolean {
+  if (!(target instanceof Element) || isComposing || ctrlKey || metaKey || altKey) return false
+  return key === 'Enter' ? !target.closest('textarea') : key === ' ' && Boolean(target.closest('button, summary'))
+}
+
+export function steadyPress(): void {
+  const series = pressesInARow()
+  let dropped = false
+  addEventListener(
+    'keydown',
+    (event) => {
+      if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return
+      if (!presses(event)) return series.end()
+      // The space bar held down presses once by itself, as it comes up.
+      const held = event.repeat && event.key === 'Enter'
+      if (!series.isOneTooMany(event.target as Element, event.timeStamp) && !held) return
+      dropped = event.key === ' '
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    true,
+  )
+  // Firefox presses a button as the space bar comes up, whatever became of its going down.
+  addEventListener(
+    'keyup',
+    (event) => {
+      if (event.key !== ' ') return
+      if (dropped) event.preventDefault()
+      dropped = false
+    },
+    true,
+  )
+  for (const meant of ['pointerdown', 'input']) addEventListener(meant, series.end, true)
+  addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) series.end()
+  })
+}

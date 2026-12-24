@@ -159,6 +159,7 @@ async function ProductOffice({ params }: { params: Params }) {
                   name={product.name}
                   price={product.price}
                   salePrice={product.salePrice}
+                  until={(product.nextSale?.startsAt ?? product.saleEndsAt)?.toISOString() ?? ''}
                   priorPrice={product.priorPrice}
                   lowest={product.lowestRecentPrice}
                   state={priceState({ status: product.status, categoryHidden: product.category.hidden })}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { enterCodeAction, removeCodeAction } from '@/app/actions/bag'
 import type { CodeOutcome, ShownCode } from '@/lib/discounts'
 import type { CartView } from '@/server/cart'
@@ -9,6 +9,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
+import { useSending } from '@/ui/useSending'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './DiscountCode.module.css'
 
@@ -25,7 +26,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [pending, start] = useTransition()
+  const [pending, startSending] = useSending()
   const [focus, setFocus] = useState<'input' | 'code' | 'add' | null>(null)
   const root = useRef<HTMLDivElement>(null)
 
@@ -53,7 +54,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
   function enter(entered: string, fromField: boolean) {
     if (pending) return
     setError(null)
-    start(async () => {
+    startSending(async () => {
       try {
         const result = await enterCodeAction(entered)
         if (!result.ok) {
@@ -74,7 +75,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
   function remove() {
     if (pending) return
     setError(null)
-    start(async () => {
+    startSending(async () => {
       try {
         const result = await removeCodeAction()
         if (!result.ok) {

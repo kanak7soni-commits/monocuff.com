@@ -101,20 +101,23 @@ export async function signInStaff(rawEmail: unknown, rawPassword: unknown, optio
 
 /* ───────────────────────── Choosing a new password ───────────────────────── */
 
-/**
- * Whether what was typed is the signed-in staff member's password: null when it is, and otherwise the
- * refusal. Five wrong ones in fifteen minutes stop further tries, for changing the password and for
- * making recovery codes together.
- */
+/** Five wrong passwords in fifteen minutes stop further tries, for changing the password and for making recovery codes together. */
+const ownPasswordRules = (staffId: string): RateRule[] => [{ bucket: 'staff-password-change', key: staffId, max: 5, windowSeconds: 15 * 60 }]
+
+async function isPasswordOf(staffId: string, typed: string): Promise<boolean> {
+  const [member] = await db.select({ passwordHash: staff.passwordHash }).from(staff).where(eq(staff.id, staffId)).limit(1)
+  return member !== undefined && typed.length <= 256 && (await verifyPassword(typed, member.passwordHash))
+}
+
+/** Whether what was typed is the signed-in staff member's password: null when it is, and otherwise the refusal. */
 export async function checkOwnPassword(staffId: string, rawCurrent: unknown): Promise<{ ok: false; message: string; fieldErrors?: { current: string } } | null> {
   const wrong = (current: string) => ({ ok: false as const, message: 'Please check the passwords.', fieldErrors: { current } })
   if (typeof rawCurrent !== 'string' || !rawCurrent) return wrong('Enter your current password.')
-  const rules: RateRule[] = [{ bucket: 'staff-password-change', key: staffId, max: 5, windowSeconds: 15 * 60 }]
+  const rules = ownPasswordRules(staffId)
   const attemptAt = new Date()
   const allowed = await takeRate(rules, attemptAt)
   if (!allowed.ok) return { ok: false, message: `Too many attempts. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
-  const [member] = await db.select({ passwordHash: staff.passwordHash }).from(staff).where(eq(staff.id, staffId)).limit(1)
-  if (!member || rawCurrent.length > 256 || !(await verifyPassword(rawCurrent, member.passwordHash))) return wrong('Incorrect current password.')
+  if (!(await isPasswordOf(staffId, rawCurrent))) return wrong('Incorrect current password.')
   await releaseRate(rules, attemptAt)
   return null
 }
@@ -129,7 +132,8 @@ export type ChangePasswordResult = { ok: true } | { ok: false; message: string; 
 /**
  * The signed-in staff member chooses a new password (required after a temporary one). Their other
  * sessions end; this browser stays signed in. Five wrong current passwords in fifteen minutes
- * stop further tries for a while, so a browser left signed in cannot be used to guess it.
+ * stop further tries for a while, so a browser left signed in cannot be used to guess it. The form
+ * sent again, after its first answer was lost, finds its new password in place and is told the same.
  */
 export async function changeOwnPassword(rawCurrent: unknown, rawNext: unknown): Promise<ChangePasswordResult> {
   const viewer = await getStaff()
@@ -149,12 +153,14 @@ export async function changeOwnPassword(rawCurrent: unknown, rawNext: unknown): 
   }
 
   const problem = await checkOwnPassword(viewer.id, current)
-  if (problem) return problem
-  const hash = await hashPassword(next)
+  const changedBefore = Boolean(problem?.fieldErrors) && (await isPasswordOf(viewer.id, next))
+  if (problem && !changedBefore) return problem
+  if (changedBefore) await clearRate(ownPasswordRules(viewer.id))
+  const hash = changedBefore ? null : await hashPassword(next)
   await db.transaction(async (tx) => {
-    await tx.update(staff).set({ passwordHash: hash, mustChangePassword: false }).where(eq(staff.id, viewer.id))
+    if (hash) await tx.update(staff).set({ passwordHash: hash, mustChangePassword: false }).where(eq(staff.id, viewer.id))
     await endStaffSessions(tx, viewer.id, viewer.sessionId)
-    await recordAction(tx, viewer, 'staff.password_changed', 'staff', viewer.id)
+    if (hash) await recordAction(tx, viewer, 'staff.password_changed', 'staff', viewer.id)
   })
   return { ok: true }
 }

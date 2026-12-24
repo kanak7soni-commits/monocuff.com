@@ -148,11 +148,13 @@ export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; cre
     ? `Reason: ${refundReasonLabel(credit.reason).toLowerCase()}.`
     : order.status === 'cancelled'
       ? 'The order was cancelled, and a credit note issued against this invoice.'
-      : order.paymentMethod === 'cod'
-        ? order.status === 'delivered'
-          ? `Paid ${paidOnDelivery(order.payments)}.`
-          : 'To be paid in cash on delivery.'
-        : `Paid ${paidBy(order.paymentMethod)} on ${formatFullDate(placed)}${paid?.providerRef ? `, payment reference ${paid.providerRef}` : ''}.`
+      : !order.total && !paid
+        ? 'No payment is due.'
+        : order.paymentMethod === 'cod'
+          ? order.status === 'delivered'
+            ? `Paid ${paidOnDelivery(order.payments)}.`
+            : 'To be paid in cash on delivery.'
+          : `Paid ${paidBy(order.paymentMethod)} on ${formatFullDate(placed)}${paid?.providerRef ? `, payment reference ${paid.providerRef}` : ''}.`
   const money = (amount: number) => <span className="price">{formatInvoiceAmount(amount)}</span>
 
   return (

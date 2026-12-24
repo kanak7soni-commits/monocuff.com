@@ -191,7 +191,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
   const entered = { ...input, expectedTotal: null, expectedArrives: null, address: handedOver ? null : address.data }
   const before = await firstAnswer<{ number?: string }>(sent, entered)
   if (before?.same) return before.answer
-  if (before?.answer.ok) return { ...refused(`Order ${before.answer.number} had already been placed, without the changes made since. Open the order to make them there.`), number: before.answer.number }
+  if (before?.answer.ok) return { ...refused(`Order ${before.answer.number} had already been placed, without the changes made since. Open the order to make them there, or ${input.source === 'replacement' ? 'send' : 'place'} this as another ${input.source === 'replacement' ? 'replacement' : 'order'}.`), number: before.answer.number }
   const free = isReplacement(input)
   const cod = !free && input.payment === 'cod'
   const mobile = normaliseMobile(input.mobile)!
@@ -268,8 +268,9 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
         email: input.email,
         mobile,
         status: handedOver ? 'delivered' : 'confirmed',
-        paymentStatus: cod ? 'cash_on_delivery' : 'paid',
-        paymentMethod: free ? null : input.payment,
+        // Nothing is paid for a replacement, nor for an order the discount covers in full: at the door, or before.
+        paymentStatus: cod && t.total ? 'cash_on_delivery' : 'paid',
+        paymentMethod: free || !t.total ? null : input.payment,
         deliveryMethod: t.delivery,
         deliveryFee: t.deliveryFee,
         codFee: t.codFee,
@@ -341,9 +342,9 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
       }
     }
 
-    if (cod) {
+    if (cod && t.total) {
       await tx.insert(payments).values({ orderId: order.id, provider: paymentProvider().id, method: 'cod', amount: t.total, status: 'created', events: [{ at: now.toISOString(), type: 'created' }] })
-    } else if (!free && input.payment !== 'cod') {
+    } else if (!free && t.total && input.payment !== 'cod') {
       await recordOfficePayment(tx, order.id, { paidBy: input.payment, reference: needsReference(input.payment) ? input.reference : input.reference || null, amount: t.total }, now)
     }
 
@@ -390,7 +391,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
           codFee: t.codFee,
           arrives: arrivalLabel(arrives),
           replaces: first?.number ?? null,
-          cashOnDelivery: cod,
+          cashOnDelivery: cod && t.total > 0,
           returns,
         },
         tx,

@@ -3,7 +3,7 @@ import { connection } from 'next/server'
 import { absoluteUrl } from '@/lib/metadata'
 import { getCategories, getFabrics, getProductSlugs } from '@/server/catalog'
 import { getListingItems } from '@/server/listing'
-import { getDocument, getSettings, listPages, listStories } from '@/server/site'
+import { getSettings, listPages, listStories } from '@/server/site'
 import { getShopScope, getSidesChanges } from '@/server/site/sides'
 import { getStandingCollections } from '@/server/standing-collections'
 import type { ShopScope } from '@/lib/sides'
@@ -12,7 +12,7 @@ import type { Side } from '@/theme/store'
 /**
  * /sitemap.xml: the pages worth indexing. Answered at request time, so its addresses are
  * those of the running shop and not of the build; the catalogue reads are cached ('use cache'). An
- * empty category and the Fabrics page without a fabric are left out until they have something in them.
+ * empty category, the Fabrics page without a fabric and the journal without a story are left out until they have something in them.
  * Dates are given only where the content records them (journal stories, legal pages).
  *
  * If the category read fails, the error is logged and that side's navigation links stand in for
@@ -25,18 +25,17 @@ import type { Side } from '@/theme/store'
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection()
   const [scope, changes] = await Promise.all([getShopScope(), getSidesChanges()])
-  const [categoriesBySide, productSlugs, fabrics, stories, pages, settings, standing, journal] = await Promise.all([
+  const [categoriesBySide, productSlugs, fabrics, stories, pages, settings, standing] = await Promise.all([
     Promise.all(scope.open.map(async (side) => ({ side, categories: await categoriesOf(side, scope) }))),
     getProductSlugs(scope),
     // Each fabric's own page, as /fabrics lists them (none while the Fabrics section is hidden).
     getFabrics(scope),
-    // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
+    // The stories (none while the journal is hidden) and written pages as published in the office (cached, tagged site:stories and site:pages).
     listStories(),
     listPages(),
     // The menus, which stand in for the categories when they cannot be read.
     getSettings(),
     getStandingCollections(),
-    getDocument('journal.index'),
   ])
   const nav = settings.menus.nav
 
@@ -67,7 +66,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (fabrics.length) add('/fabrics')
   for (const fabric of fabrics) add(`/fabrics/${fabric.slug}`)
-  if (journal.shown) add('/journal')
+  if (stories.length) add('/journal')
   for (const story of stories) add(story.href, { lastModified: story.date })
 
   for (const page of pages) add(page.href, page.updated ? { lastModified: page.updated } : {})

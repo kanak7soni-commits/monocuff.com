@@ -16,6 +16,7 @@ import { recordCourierPayment, removeCourierPayment } from '@/server/admin/couri
 import { cancelItem, changeItemSize, correctOrder, holdOrder, markPaidAnotherWay, releaseHold, removeOrderNote } from '@/server/admin/order-changes'
 import { changeParcel, markReturnedToUs, recordAttempt, removeTrackingUpdate, reportLost, undoDelivered, undoPacked } from '@/server/admin/order-parcels'
 import { issueRefund, payRefund, withdrawRefund } from '@/server/admin/refunds'
+import { sameAnswer } from '@/server/once'
 import { seenOfEach } from '@/server/admin/seen-of-each'
 import { authorizeStaff } from '@/server/admin/session'
 import type { Permission } from '@/server/admin/permissions'
@@ -29,7 +30,8 @@ import type { StaffViewer } from '@/server/admin/session'
  * shop are refreshed: stock that moved is revalidated, and refresh() re-renders the pages that read
  * the order (the customer's account and Track an order read it at request time).
  *
- * Every action has the ConfirmDialog's shape: (previous result, the form's fields) → result.
+ * Every action has the ConfirmDialog's shape: (previous result, the form's fields) → result. A form sent
+ * again after a lost connection is given the answer it had (src/server/once.ts).
  */
 
 const dispatchRows = z.array(z.object({ number: z.string(), carrier: z.string(), awb: z.string(), arrives: z.string(), seen: z.string().optional(), seenParcel: z.string().optional(), code: z.string().optional() })).max(MOST_AT_ONCE)
@@ -41,7 +43,7 @@ async function run(permission: Permission, form: FormData, step: Step, options: 
   if (!access.ok) return access
   let result: AdminResult
   try {
-    result = await step(access.staff, textFields(form))
+    result = await sameAnswer(form, () => step(access.staff, textFields(form)))
   } catch (error) {
     console.error('[admin/orders] a step failed', error)
     return { ok: false, message: 'Your changes could not be saved. Please try again.' }
@@ -207,7 +209,7 @@ export async function markManyPackedAction(form: FormData): Promise<TogetherResu
   const seen = seenOfEach.safeParse(form.get('seen'))
   if (!seen.success) return { ok: false, message: 'Please reload the page and try again.' }
   try {
-    const result = await markManyPacked(access.staff, numbersFrom(String(form.get('orders') ?? '')) ?? [], seen.data)
+    const result = await sameAnswer(form, () => markManyPacked(access.staff, numbersFrom(String(form.get('orders') ?? '')) ?? [], seen.data))
     refresh()
     return result
   } catch (error) {
@@ -216,14 +218,14 @@ export async function markManyPackedAction(form: FormData): Promise<TogetherResu
   }
 }
 
-/** Dispatch the packed orders with an AWB on the dispatch table (orders.fulfil). */
-export async function dispatchManyAction(rows: DispatchRow[]): Promise<DispatchResult> {
+/** Dispatch the packed orders with an AWB on the dispatch table (orders.fulfil). `key` is the table's own (`useSendOnce`). */
+export async function dispatchManyAction(rows: DispatchRow[], key?: unknown): Promise<DispatchResult> {
   const access = await authorizeStaff('orders.fulfil')
   if (!access.ok) return access
   const parsed = dispatchRows.safeParse(rows)
   if (!parsed.success) return { ok: false, message: NOT_SAVED }
   try {
-    const result = await dispatchMany(access.staff, parsed.data)
+    const result = await sameAnswer({ [FORM_KEY]: key, rows: parsed.data }, () => dispatchMany(access.staff, parsed.data))
     refresh()
     return result
   } catch (error) {

@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useState, useTransition, type Ref } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { searchItemsAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
 import type { ItemsFound, OfficeItem } from '@/server/admin/order-items'
@@ -11,6 +11,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { TextInput } from '@/ui/TextInput'
+import { useSending } from '@/ui/useSending'
 import styles from './new-order.module.css'
 
 /** The items on sale as staff type a name, colour or SKU, each with its sizes and what is in stock: a size pressed goes into the order. */
@@ -19,7 +20,7 @@ export function ItemSearch({ ref, inOrder, onAdd }: { /** The button that opens 
   const [q, setQ] = useState('')
   const [answered, setAnswered] = useState<ItemsFound | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const [, startSearch] = useTransition()
+  const [, startSearch] = useSending()
   const added = [...inOrder.values()].reduce((n, quantity) => n + quantity, 0)
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function ItemSearch({ ref, inOrder, onAdd }: { /** The button that opens 
       current = false
       window.clearTimeout(timer)
     }
-  }, [open, q])
+  }, [open, q, startSearch])
 
   const found = q.trim() ? answered : null
   const items = found?.items ?? []

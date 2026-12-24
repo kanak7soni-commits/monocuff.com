@@ -4,7 +4,7 @@ import { asc, eq, inArray, sql } from 'drizzle-orm'
 import { addressInline } from '@/lib/address'
 import { arrivalDate, orderDiscountLabel, paymentChoice } from '@/lib/order-summary'
 import { istDateValue, returnOutcome } from '@/lib/admin-orders'
-import { grouped, orderSourceLabel } from '@/lib/office-orders'
+import { freeOfCharge, grouped, orderSourceLabel } from '@/lib/office-orders'
 import type { OrderCells, ReturnCells } from '@/lib/office-downloads'
 import { returnStatus, statusChip } from '@/ui/admin/StatusChip'
 import { db } from '../db/client'
@@ -59,7 +59,7 @@ export async function exportOrders(filter: OrderFilter): Promise<OrderCells[]> {
       codFee: o.codFee,
       total: o.total,
       gst: o.taxTotal,
-      paymentMethod: o.source === 'replacement' ? 'Free of charge' : o.paymentMethod ? paymentChoice(o.paymentMethod) : '',
+      paymentMethod: o.paymentMethod ? paymentChoice(o.paymentMethod) : freeOfCharge(o) ? 'Free of charge' : '',
       paymentStatus: o.source === 'replacement' ? '' : statusChip('payment', o.paymentStatus).label,
       test: isTestPaid(paymentsOf.get(o.id) ?? []),
       refunded: refunded.get(o.id) ?? 0,

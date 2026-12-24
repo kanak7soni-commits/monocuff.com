@@ -57,6 +57,35 @@ export function quoteLines(text: string): string[] {
     .filter(Boolean)
 }
 
+/**
+ * The ids of a page's questions, tables and rows of products: each from its words, or its number on the page where
+ * they have no letters of the Latin alphabet, and a number after one the page has already.
+ */
+export function blockIds(blocks: readonly Block[]): Map<Block, string[]> {
+  const taken = new Set(blocks.flatMap((block) => (block.type === 'h2' || block.type === 'h3' ? [block.id] : [])))
+  const numbers: Record<string, number> = {}
+  const idFor = (kind: string, words: string, prefix = '') => {
+    numbers[kind] = (numbers[kind] ?? 0) + 1
+    const word = slugify(words)
+    const own = word ? `${prefix}${word}` : `${kind}-${numbers[kind]}`
+    let id = own
+    for (let n = 2; taken.has(id); n++) id = `${own}-${n}`
+    taken.add(id)
+    return id
+  }
+  return new Map(
+    blocks.flatMap((block): [Block, string[]][] =>
+      block.type === 'faq'
+        ? [[block, block.items.map((item) => idFor('question', item.question))]]
+        : block.type === 'table'
+          ? [[block, [idFor('table', block.caption, 'table-')]]]
+          : block.type === 'products' && block.title
+            ? [[block, [idFor('products', block.title, 'products-')]]]
+            : [],
+    ),
+  )
+}
+
 /** A stable anchor for a question ("How long does delivery take?" → "how-long-does-delivery-take"). */
 export function slugify(text: string): string {
   return text
@@ -80,13 +109,14 @@ const isWide = (block: Block) =>
 export function ContentBlocks({ blocks: given, variant = 'page', products = {}, sizeCharts, roomy = false, className }: ContentBlocksProps) {
   // A size chart is drawn as the table it stands for: from the charts given, or read live where it is drawn (LiveSizeChart).
   const blocks = sizeCharts && given.some((b) => b.type === 'sizeChart') ? given.map((b) => (b.type === 'sizeChart' ? sizeChartTable(sizeCharts, b.chart, b.unit) : b)) : given
-  if (variant === 'story') return <StoryBlocks blocks={blocks} products={products} className={className} />
+  const ids = blockIds(blocks)
+  if (variant === 'story') return <StoryBlocks blocks={blocks} ids={ids} products={products} className={className} />
   // A photograph among the first few blocks is on screen as the page opens (the About page's).
   const leadImage = blocks.findIndex((block) => block.type === 'image')
   return (
     <div className={[styles.page, roomy ? styles.roomy : null, className].filter(Boolean).join(' ')}>
       {blocks.map((block, index) => (
-        <BlockView key={index} block={block} variant="page" products={products} roomy={roomy} eager={index === leadImage && index < 3} />
+        <BlockView key={index} block={block} ids={ids.get(block)} variant="page" products={products} roomy={roomy} eager={index === leadImage && index < 3} />
       ))}
     </div>
   )
@@ -97,7 +127,7 @@ export function ContentBlocks({ blocks: given, variant = 'page', products = {}, 
  * photograph or the product) in the column beside them; galleries, wide photographs and the pull
  * quote break across the page between runs, as on the Journal board.
  */
-function StoryBlocks({ blocks, products, className }: { blocks: Block[]; products: Record<string, ProductCardData>; className?: string }) {
+function StoryBlocks({ blocks, ids, products, className }: { blocks: Block[]; ids: Map<Block, string[]>; products: Record<string, ProductCardData>; className?: string }) {
   const segments: { wide: boolean; blocks: Block[] }[] = []
   for (const block of blocks) {
     const last = segments.at(-1)
@@ -114,7 +144,7 @@ function StoryBlocks({ blocks, products, className }: { blocks: Block[]; product
         if (segment.wide) {
           const block = segment.blocks[0]!
           const uneven = block.type === 'gallery' ? gallery++ % 2 === 1 : false
-          return <BlockView key={segmentIndex} block={block} variant="story" products={products} uneven={uneven} roomy />
+          return <BlockView key={segmentIndex} block={block} ids={ids.get(block)} variant="story" products={products} uneven={uneven} roomy />
         }
         const textCount = segment.blocks.filter((b) => !isAside(b)).length
         let textBefore = 0
@@ -136,7 +166,7 @@ function StoryBlocks({ blocks, products, className }: { blocks: Block[]; product
               textBefore += 1
               const lede = block.type === 'p' && firstParagraph
               if (lede) firstParagraph = false
-              return <BlockView key={index} block={block} variant="story" products={products} lede={lede} />
+              return <BlockView key={index} block={block} ids={ids.get(block)} variant="story" products={products} lede={lede} />
             })}
           </div>
         )
@@ -147,6 +177,8 @@ function StoryBlocks({ blocks, products, className }: { blocks: Block[]; product
 
 interface BlockViewProps {
   block: Block
+  /** Its ids on the page (`blockIds`). */
+  ids?: string[]
   variant: 'page' | 'story'
   products: Record<string, ProductCardData>
   lede?: boolean
@@ -156,7 +188,7 @@ interface BlockViewProps {
   eager?: boolean
 }
 
-function BlockView({ block, variant, products, lede = false, uneven = false, roomy = false, eager = false }: BlockViewProps) {
+function BlockView({ block, ids = [], variant, products, lede = false, uneven = false, roomy = false, eager = false }: BlockViewProps) {
   const story = variant === 'story'
   switch (block.type) {
     case 'p':
@@ -186,7 +218,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, roo
       return block.ordered ? <ol className={styles.list}>{items}</ol> : <ul className={styles.list}>{items}</ul>
     }
     case 'table':
-      return <ContentTable block={block} />
+      return <ContentTable block={block} id={ids[0]} />
     case 'sizeChart':
       // The size charts as they are now (Catalogue, Size guide in the office).
       return <LiveSizeChart chart={block.chart} unit={block.unit} />
@@ -201,7 +233,9 @@ function BlockView({ block, variant, products, lede = false, uneven = false, roo
         <dl className={styles.dl}>
           {block.items.map((item, i) => (
             <div key={i} className={styles.dlRow}>
-              <dt>{item.term}</dt>
+              <dt>
+                <Typeset text={item.term} />
+              </dt>
               <dd>
                 <InlineText text={item.text} />
               </dd>
@@ -213,8 +247,8 @@ function BlockView({ block, variant, products, lede = false, uneven = false, roo
       return (
         <Accordion
           className={styles.faq}
-          items={block.items.map((item) => ({
-            id: slugify(item.question),
+          items={block.items.map((item, i) => ({
+            id: ids[i] ?? slugify(item.question),
             title: item.question,
             content: (
               <p className={styles.answer}>
@@ -286,7 +320,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, roo
         </p>
       )
     case 'products':
-      return <LiveProducts block={block} roomy={roomy} />
+      return <LiveProducts block={block} id={ids[0]} roomy={roomy} />
     case 'product': {
       const product = products[block.slug]
       if (!product) return null
@@ -300,12 +334,16 @@ function BlockView({ block, variant, products, lede = false, uneven = false, roo
           </Link>
           <div className={styles.productBody}>
             <p className={styles.productTitle}>
-              <span className={styles.productName}>{product.name}</span>
-              <span className={styles.productFabric}>{product.fabricLine}</span>
+              <span className={styles.productName}>
+                <Typeset text={product.name} />
+              </span>
+              <span className={styles.productFabric}>
+                <Typeset text={product.fabricLine} />
+              </span>
             </p>
             <Price amount={product.price} was={product.priorPrice} />
             <Button href={product.href} variant={story ? 'primary' : 'secondary'} fullWidth className={styles.productButton}>
-              {shopLabel(product.name)}
+              <Typeset text={shopLabel(product.name)} />
             </Button>
           </div>
         </aside>
@@ -331,7 +369,7 @@ async function LiveSizeChart({ chart, unit }: { chart: SizeChartKey; unit?: 'cm'
  * A row of products as the shop sells them now: the ones chosen, in order, or the newest of a
  * collection, with their stock lines. Nothing, its title included, while none of them is in the shop.
  */
-async function LiveProducts({ block, roomy }: { block: Extract<Block, { type: 'products' }>; roomy: boolean }) {
+async function LiveProducts({ block, id, roomy }: { block: Extract<Block, { type: 'products' }>; id?: string; roomy: boolean }) {
   const [{ listProducts }, { getCardStock }, { getSettings }] = await Promise.all([import('@/server/catalog'), import('@/server/editorial'), import('@/server/site')])
   const products = await listProducts(productsFilter(block))
   if (!products.length) return null
@@ -339,9 +377,9 @@ async function LiveProducts({ block, roomy }: { block: Extract<Block, { type: 'p
   const low = lowStockOf(settings.policies)
   const columns = productsColumns(products.length, roomy)
   return (
-    <section className={styles.products} aria-label={block.title ? undefined : 'Products'} aria-labelledby={block.title ? `products-${slugify(block.title)}` : undefined}>
+    <section className={styles.products} aria-label={block.title ? undefined : 'Products'} aria-labelledby={block.title ? id : undefined}>
       {block.title ? (
-        <h2 id={`products-${slugify(block.title)}`} className={styles.h2}>
+        <h2 id={id} className={styles.h2}>
           <Typeset text={block.title} />
         </h2>
       ) : null}
@@ -371,8 +409,8 @@ function productsColumns(count: number, roomy: boolean) {
   return { phone: count === 1 ? 1 : 2, tablet: narrow, desktop: roomy ? (three || count < 3 ? 3 : 4) : narrow } as const
 }
 
-function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
-  const captionId = `table-${slugify(block.caption)}`
+function ContentTable({ block, id }: { block: Extract<Block, { type: 'table' }>; id?: string }) {
+  const captionId = id ?? `table-${slugify(block.caption)}`
   const numeric = (i: number) => Boolean(block.numeric?.[i])
   // A table of measurements or of two columns keeps its natural width, so it scrolls on a phone only
   // when its columns do not fit; more columns of sentences keep a minimum width to stay readable.
@@ -382,13 +420,13 @@ function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
     <div className={styles.tableScroll} role="region" aria-labelledby={captionId} tabIndex={0}>
       <table className={natural ? `${styles.table} ${styles.natural}` : styles.table}>
         <caption id={captionId} className={styles.caption}>
-          {block.caption}
+          <Typeset text={block.caption} />
         </caption>
         <thead>
           <tr>
             {block.head.map((cell, i) => (
               <th key={i} scope="col" className={numeric(i) ? styles.numeric : undefined}>
-                {cell}
+                <Typeset text={cell} />
               </th>
             ))}
           </tr>

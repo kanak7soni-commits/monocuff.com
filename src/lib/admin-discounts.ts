@@ -212,7 +212,8 @@ const shape = z.object({
   price: text,
   buy: text,
   free: text,
-  goods: text,
+  // However long: `GOODS` says what it may be, and one left out here would pass as blank.
+  goods: z.string().catch(''),
   minimumGoods: text,
   onlineOnly: z.boolean().catch(false),
   firstOrderOnly: z.boolean().catch(false),

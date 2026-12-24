@@ -63,7 +63,7 @@ import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { sizeSystemProblem } from './size-charts'
 import { givePhotographsTo } from './images'
 import { can, type Permission } from './permissions'
-import { changedSince, type ProductResult } from './product-changes'
+import { changedSince, type ProductFailure, type ProductResult } from './product-changes'
 import { Refusal, transact } from './tx'
 import { refusalFor, type StaffViewer } from './session'
 import { queuedMessages, requestsWaiting, requestsWaitingForSms } from '../back-in-stock'
@@ -826,13 +826,13 @@ export async function updateProductDetails(
   slug: string,
   input: ProductDetailsInput & { newSlug?: string },
   version: number,
-): Promise<ProductResult<{ slug: string }>> {
+): Promise<ProductResult<{ slug: string; version: number }>> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   const result = await db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
-    if (product.version !== version) return changedSince(tx, product.id, DETAILS_CHANGED)
+    if (product.version !== version) return changedSince(tx, staff, product.id, DETAILS_CHANGED)
     const sizes = await sizesOf(tx, product.id)
     const errors = await checkChoices(
       tx,
@@ -863,7 +863,7 @@ export async function updateProductDetails(
     const previewDetails = previewsWithout(staff.id, product.previewDetails)
     if (!changed.length && nextSlug === slug) {
       if (product.previewDetails) await tx.update(products).set({ previewDetails, ...unchangedTime }).where(eq(products.id, product.id))
-      return { ok: true as const, slug, message: 'No changes to save.' }
+      return { ok: true as const, slug, version: product.version, message: 'No changes to save.' }
     }
     await tx
       .update(products)
@@ -879,7 +879,7 @@ export async function updateProductDetails(
       ...(nextSlug !== slug ? { slug: { from: slug, to: nextSlug } } : {}),
       ...(notified ? { notified } : {}),
     })
-    return { ok: true as const, slug: nextSlug, message: `${input.name} saved.${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}${moved?.stayedIn ? movedLine(moved) : ''}` }
+    return { ok: true as const, slug: nextSlug, version: product.version + 1, message: `${input.name} saved.${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}${moved?.stayedIn ? movedLine(moved) : ''}` }
   })
   if (result.ok && result.slug !== slug) expireAddresses()
   return result
@@ -925,7 +925,7 @@ export async function changeProductAddress(staff: Staff, slug: string, typed: st
   const result = await db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
-    if (product.version !== version) return changedSince(tx, product.id, DETAILS_CHANGED)
+    if (product.version !== version) return changedSince(tx, staff, product.id, DETAILS_CHANGED)
     if (next.data === slug) return problem('This is the address it has now. Enter another.')
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, next.data))
     if (taken) return problem('This web address is already in use. Please choose another.')
@@ -939,12 +939,23 @@ export async function changeProductAddress(staff: Staff, slug: string, typed: st
   return result
 }
 
+/** The refusal of a price typed on a page opened before a sale began or ended as it was set (`until`), which nobody in the office did then; null when it was somebody's change. */
+function saleTurnedSince(seen: string, until: Date | null, now: { price: number; salePrice: number | null }): ProductFailure | null {
+  if (!until || until > new Date() || seen.split(',')[0] !== asSeen(now.price, null).split(',')[0]) return null
+  const turned =
+    now.salePrice === null
+      ? `The sale ended as scheduled after you opened this page, so the price is now ${formatINR(now.price)}.`
+      : `The sale began as scheduled after you opened this page, so the sale price is now ${formatINR(now.salePrice)}.`
+  return { ok: false, conflict: true, message: `${turned} Open the latest version to change it.` }
+}
+
 /**
  * Sets the price and sale price, with the "was" price the shop may show and the record of prices
  * offered (../price-history.ts). `seen` is the price and sale price the form was opened with
- * (`asSeen`): refused when someone has changed them since. Needs products.price.
+ * (`asSeen`): refused when someone has changed them since, or a sale has begun or ended as set
+ * (`seenUntil`, the next such moment then). Needs products.price.
  */
-export async function updateProductPrice(staff: Staff, slug: string, input: PriceInput, seen?: string): Promise<ProductResult> {
+export async function updateProductPrice(staff: Staff, slug: string, input: PriceInput, seen?: string, seenUntil?: Date | null): Promise<ProductResult> {
   const refusal = denied(staff, 'products.price') ?? priceRefusal(input)
   if (refusal) return refusal
   return db.transaction(async (tx) => {
@@ -955,7 +966,9 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
       return { ok: false as const, message: 'Please check the price.', fieldErrors: { price: `A sale at ${formatINR(product.nextSalePrice)} is set to start. Enter a higher price, or cancel that sale first.` } }
     }
     if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'No changes to save.' }
-    if (seen !== undefined && seen !== asSeen(before.price, before.salePrice)) return changedSince(tx, product.id, eq(staffActions.action, 'product.price_changed'))
+    if (seen !== undefined && seen !== asSeen(before.price, before.salePrice)) {
+      return saleTurnedSince(seen, seenUntil ?? null, before) ?? changedSince(tx, staff, product.id, inArray(staffActions.action, ['product.price_changed', 'product.sale_ended']))
+    }
     // With no sale price there is nothing left to end by itself.
     if (input.salePrice == null && !product.saleStartsAt) await tx.update(products).set({ saleEndsAt: null }).where(eq(products.id, product.id))
     const reduction = await recordPrice(tx, product, storedPrices(input.price, input.salePrice))
@@ -1191,7 +1204,7 @@ export async function updateColour(staff: Staff, slug: string, colourId: number,
     if (!current) return refused('This colour could not be found. Please reload the page.')
     if (current.name === colour.name && current.hex === colour.hex && current.family === colour.family) return { ok: true as const, message: 'No changes to save.' }
     if (seen !== undefined && seen !== asSeen(current.name, current.hex, current.family)) {
-      return changedSince(tx, product.id, and(eq(staffActions.action, 'product.colour_changed'), sql`${staffActions.detail}->'to'->>'name' = ${current.name}`)!)
+      return changedSince(tx, staff, product.id, and(eq(staffActions.action, 'product.colour_changed'), sql`${staffActions.detail}->'to'->>'name' = ${current.name}`)!)
     }
     if (colours.some((c) => c.id !== colourId && c.name.toLowerCase() === colour.name.toLowerCase())) {
       return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `This product already has the colour ${colour.name}.` } }

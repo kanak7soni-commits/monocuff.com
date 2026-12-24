@@ -2,17 +2,19 @@
 
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { removePhotographAction, replacePhotographAction, savePhotographDetailsAction, updatePhotographAction } from '@/app/actions/admin/site/photographs'
 import { IMAGE_MIN_WIDTH } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
+import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
-import { nameFromFile, type LibraryPhoto } from '@/lib/site/media'
+import { mediaDetailsSchema, mediaDetailsSeen, nameFromFile, type LibraryPhoto } from '@/lib/site/media'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PHOTO_UPLOAD_PATH, PhotoPicker, type PickedPhoto } from '@/ui/admin/PhotoPicker'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
@@ -24,8 +26,8 @@ const NAME_HINT = 'Used to find it in the library.'
 const ALT_HINT = 'What the photograph shows, for customers who cannot see it. You can change it on each page that uses the photograph.'
 const CREDIT_HINT = 'Shown under the photograph on the home page. To add the name to the Credits page, edit it in Site, Pages.'
 
-/** A photograph just uploaded, with its details as they are typed. */
-type Added = Pick<LibraryPhoto, 'src' | 'width' | 'height'> & { id: number; name: string; alt: string; credit: string }
+/** A photograph just uploaded, with its details as they are typed, and as they were uploaded (`seen`). */
+type Added = Pick<LibraryPhoto, 'src' | 'width' | 'height'> & { id: number; name: string; alt: string; credit: string; seen: string }
 
 /**
  * The library's upload: one photograph or several, sent as soon as they are chosen, each reduced in
@@ -38,6 +40,8 @@ export function UploadSection() {
   const [added, setAdded] = useState<Added[]>([])
   const [rejected, setRejected] = useState<{ name: string; message: string }[]>([])
   const [working, setWorking] = useState<string | null>(null)
+  // A file keeps its key until it is in the library: chosen again after a lost connection, it is added once.
+  const keys = useRef(new Map<string, string>())
   const form = useAdminForm<AdminResult>(savePhotographDetailsAction, {
     onSuccess: (result) => {
       // Those sent are done. One added since, or with its details changed since, stays for the next save.
@@ -59,7 +63,11 @@ export function UploadSection() {
         refused.push({ name: file.name, message: prepared.message })
         continue
       }
+      const same = [file.name, file.size, file.lastModified].join('/')
+      const key = keys.current.get(same) ?? newFormKey()
+      keys.current.set(same, key)
       const data = new FormData()
+      data.set(FORM_KEY, key)
       data.set('name', nameFromFile(file.name))
       data.set('file', prepared.file)
       const result = await sendPhotograph<{ photo: LibraryPhoto }>(PHOTO_UPLOAD_PATH, data)
@@ -68,8 +76,9 @@ export function UploadSection() {
         continue
       }
       sent++
+      keys.current.delete(same)
       const { photo } = result
-      setAdded((all) => [...all, { id: photo.id!, src: photo.src, width: photo.width, height: photo.height, name: photo.name, alt: photo.alt, credit: photo.credit ?? '' }])
+      setAdded((all) => [...all, { id: photo.id!, src: photo.src, width: photo.width, height: photo.height, name: photo.name, alt: photo.alt, credit: photo.credit ?? '', seen: mediaDetailsSeen(photo) }])
     }
     setRejected(refused)
     setWorking(null)
@@ -119,7 +128,7 @@ export function UploadSection() {
       ) : null}
       {added.length ? (
         <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
-          <input type="hidden" name="photos" value={JSON.stringify(added.map(({ id: photo, name, alt, credit }) => ({ id: photo, name, alt, credit })))} />
+          <input type="hidden" name="photos" value={JSON.stringify(added.map(({ id: photo, name, alt, credit, seen }) => ({ id: photo, name, alt, credit, seen })))} />
           <p>{added.length === 1 ? 'The photograph is in the library. Add its description now, or later from its own page.' : 'The photographs are in the library. Add their descriptions now, or later from each photograph’s own page.'}</p>
           <ul className={styles.added} aria-label="Photographs added">
             {added.map((photo, index) => (
@@ -207,21 +216,53 @@ export function ReplacePhotograph({ src, name, places }: { src: string; name: st
   )
 }
 
-/** An uploaded photograph's name, suggested description and credit. */
+type Typed = { name: string; alt: string; credit: string }
+
+/** What is typed, as it would be saved. */
+function asSaved(typed: Typed): string {
+  const read = mediaDetailsSchema.safeParse(typed)
+  return mediaDetailsSeen(read.success ? read.data : { ...typed, credit: typed.credit || null })
+}
+
+/**
+ * An uploaded photograph's name, suggested description and credit. What is typed stays when the page is read again,
+ * and is sent with the details it began with (`seen`), so that a change someone else has saved since is not written over.
+ */
 export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; name: string; alt: string; credit: string | null }) {
-  const form = useAdminForm<AdminResult>(updatePhotographAction)
+  const stored = mediaDetailsSeen({ name, alt, credit })
+  const [read, setRead] = useState(stored)
+  const [seen, setSeen] = useState(stored)
+  const [typed, setTyped] = useState<Typed>({ name, alt, credit: credit ?? '' })
+  const now = asSaved(typed)
+  if (read !== stored) {
+    setRead(stored)
+    if (now === seen || now === stored) {
+      setSeen(stored)
+      setTyped({ name, alt, credit: credit ?? '' })
+    }
+  }
+  const form = useAdminForm<AdminResult>(updatePhotographAction, {
+    onSuccess: (result) => {
+      // As it was sent: something typed since is the next change.
+      setSeen(now)
+      toast({ message: result.message ?? 'Photograph details saved.' })
+    },
+  })
+  const change = (fields: Partial<Typed>) => setTyped((all) => ({ ...all, ...fields }))
   return (
     <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
       <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="seen" value={seen} />
       <Field id="photo-name" label="Name" hint={NAME_HINT} error={form.errors.name}>
-        {(p) => <TextInput {...p} name="name" defaultValue={name} maxLength={80} />}
+        {(p) => <TextInput {...p} name="name" value={typed.name} maxLength={80} autoComplete="off" onChange={(e) => change({ name: e.target.value })} />}
       </Field>
       <Field id="photo-alt" label="Description" hint={ALT_HINT} error={form.errors.alt}>
-        {(p) => <Textarea {...p} name="alt" defaultValue={alt} rows={3} maxLength={300} />}
+        {(p) => <Textarea {...p} name="alt" value={typed.alt} rows={3} maxLength={300} onChange={(e) => change({ alt: e.target.value })} />}
       </Field>
       <Field id="photo-credit" label="Photograph by" optional hint={CREDIT_HINT} error={form.errors.credit}>
-        {(p) => <TextInput {...p} name="credit" defaultValue={credit ?? ''} maxLength={80} />}
+        {(p) => <TextInput {...p} name="credit" value={typed.credit} maxLength={80} autoComplete="off" onChange={(e) => change({ credit: e.target.value })} />}
       </Field>
+      <LeaveGuard active={now !== seen} />
       <FormAlert form={form} />
       <div>
         <Button type="submit" loading={form.pending} loadingLabel="Saving details">
@@ -234,7 +275,7 @@ export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; n
 
 /** Remove photograph, asked first; refused while the photograph is used (the server checks again). */
 export function RemovePhotograph({ id, name }: { id: number; name: string }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <ConfirmDialog
       title={`Remove ${name} from the library?`}

@@ -971,7 +971,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             sent ? 'Send us the parcel by tracked courier, with the return number inside.' : `A ${props.carrier} courier will collect your parcel on ${pickupLabel}, ${props.pickupHours}.`,
             allExchange
               ? after
-                ? `${sent ? 'Once we have received it, we will' : 'We will then'} dispatch the new ${exchanges.length > 1 ? 'sizes' : 'size'} and send you the tracking details.`
+                ? `${sent ? 'Once we have received it, we will' : 'We will then'} dispatch the new ${exchanges.length > 1 ? 'sizes' : 'size'}${confirmedBy ? ' and send you the tracking details.' : '. You will find the tracking details in your account.'}`
                 : `The courier will deliver the new ${exchanges.length > 1 ? 'sizes' : 'size'} at the same time.`
               : refundStep,
           ]}

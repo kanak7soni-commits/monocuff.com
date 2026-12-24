@@ -164,7 +164,7 @@ export function returnNotes(order: Pick<AccountOrder, 'status' | 'returns' | 're
     if (ret.status === 'requested' || ret.status === 'pickup_scheduled') return named(`${ret.resolution === 'exchange' ? 'exchange' : 'return'} booked`, () => true)
     return [
       ...named('returned', (l) => l.inReturn && !l.exchangeSize),
-      ...named('exchanged', (l) => l.inReturn && l.exchangeSize),
+      ...named('exchanged', (l) => l.newSizes),
       ...named('not accepted for return', (l) => l.accepted === false),
       ...named('not in the return parcel', (l) => l.quantity === 0),
     ]

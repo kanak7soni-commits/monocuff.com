@@ -5,7 +5,8 @@
  *   draftLine(…)     "Draft saved at 3:40 pm by Arjun Shah, not yet published.", or "Scheduled by Arjun
  *                    Shah to be published on Thursday 29 October at 10 am."
  *   changedLine(…)   "Last changed today at 3:40 pm by Priya Nair."
- *   conflictMessage  "Priya Nair saved this at 3:40 pm. Open the latest version to see their changes."
+ *   conflictMessage  "Priya Nair saved this at 3:40 pm. Open the latest version to see their changes.", or
+ *                    "You saved this at 3:40 pm. …" when it was the same person, in another tab
  */
 
 import { formatStamp } from '@/lib/admin-format'
@@ -36,17 +37,17 @@ export function whenStandalone(date: Date, now: Date): string {
   return phrase.startsWith('at ') ? `today ${phrase}` : phrase
 }
 
-/** The refusal when the version on screen is no longer the latest. */
-export function conflictMessage(by: string | null, at: Date, now: Date = new Date()): string {
-  const who = by ?? 'Another member of staff'
-  return `${who} saved this ${whenPhrase(at, now)}. Open the latest version to see their changes.`
+/** The refusal when the version on screen is no longer the latest; `own` when the person refused saved that one too, in another tab. */
+export function conflictMessage(by: string | null, at: Date, now: Date = new Date(), own = false): string {
+  const who = own ? 'You' : (by ?? 'Another member of staff')
+  return `${who} saved this ${whenPhrase(at, now)}. Open the latest version to see ${own ? 'your' : 'their'} changes.`
 }
 
 /** The note on version 1 of everything loaded from the starting content (src/server/site/load.ts). */
 export const STARTING_CONTENT_NOTE = 'Starting content'
 
-/** The refusal when the thing being changed was removed by someone else. */
-export const GONE_MESSAGE = 'This was removed by another member of staff. Please go back to the list.'
+/** The refusal when the thing being changed has been removed, by whomever. */
+export const GONE_MESSAGE = 'This has been removed since you opened it. Please go back to the list.'
 
 export interface VersionState {
   /** A draft is waiting to be published. */

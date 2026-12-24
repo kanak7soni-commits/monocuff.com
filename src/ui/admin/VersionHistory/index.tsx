@@ -1,12 +1,14 @@
 'use client'
 
-import { useId, useState, useTransition } from 'react'
+import { useId, useState } from 'react'
 import { olderVersionsAction } from '@/app/actions/admin/site/versions'
 import type { AdminResult } from '@/lib/admin-result'
 import { HISTORY_PAGE, type HistoryRow } from '@/lib/site/versions'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { useUnsavedOnScreen } from '@/ui/admin/DraftBar'
 import { Button } from '@/ui/Button'
 import { toast } from '@/ui/Toast'
+import { useSending } from '@/ui/useSending'
 import { RestoreChanges } from './RestoreChanges'
 import styles from './VersionHistory.module.css'
 
@@ -48,11 +50,12 @@ export interface VersionHistoryProps {
  */
 export function VersionHistory({ versions, of, viewHref, restore, outcome, title = 'Version history', initial = 10 }: VersionHistoryProps) {
   const [all, setAll] = useState(false)
+  const unsaved = useUnsavedOnScreen()
   // Made for this list: the office keeps the editor it left mounted but hidden, so a fixed id would be on the page twice.
   const titleId = useId()
   // The older versions asked for, kept while the page refreshes the latest ones above them.
   const [older, setOlder] = useState<{ rows: HistoryRow[]; done: boolean }>({ rows: [], done: false })
-  const [loading, startLoading] = useTransition()
+  const [loading, startLoading] = useSending()
   const rows = [...versions, ...older.rows.filter((row) => !versions.some((v) => v.id === row.id))]
   const more = !older.done && versions.length >= HISTORY_PAGE
   const shown = all ? rows : rows.slice(0, initial)
@@ -107,6 +110,7 @@ export function VersionHistory({ versions, of, viewHref, restore, outcome, title
                   <p>
                     {row.sentence}, will be restored as a new version. {outcome} The current version stays in the history.
                   </p>
+                  {unsaved ? <p>Your unsaved changes on this screen will be lost.</p> : null}
                   {of.ref.startsWith('settings.') || of.ref === 'size-charts' || of.ref === 'messages' ? <RestoreChanges documentKey={of.ref} revision={row.id} /> : null}
                 </ConfirmDialog>
               ) : null}

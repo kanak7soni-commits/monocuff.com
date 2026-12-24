@@ -9,6 +9,7 @@ import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { answerBy, answerDue, COMPLAINT_CHANNELS, complaintNumberFor, complaintSeen, isComplaintNumber, type ComplaintState } from '@/lib/complaints'
 import { isOrderNumber } from '@/lib/ids'
 import { customerTold, isReached } from '@/lib/updates'
+import { NO_LINKS_IN_MESSAGES, writtenAsLink } from '@/lib/written-links'
 import { normaliseMobile } from '../auth'
 import { complaintReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
@@ -215,7 +216,7 @@ export async function updateComplaint(actor: Actor, raw: unknown, now = new Date
     const { seen } = parsed.data
     if (seen !== undefined) {
       const [order] = complaint.orderId ? await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, complaint.orderId)) : []
-      if (seen !== complaintSeen({ ...complaint, orderNumber: order?.number ?? null })) return changedSince(tx, 'complaint', complaint.number, ['complaint.updated'])
+      if (seen !== complaintSeen({ ...complaint, orderNumber: order?.number ?? null })) return changedSince(tx, actor, 'complaint', complaint.number, ['complaint.updated'])
     }
     const checked = await check(tx, parsed.data, now)
     if (!checked.ok) return checked
@@ -239,7 +240,7 @@ export async function acknowledgeComplaint(actor: Actor, raw: { number?: unknown
   })
 }
 
-const answerSchema = z.object({ number: z.string(), answer: z.string().trim().min(10, 'Enter the action taken and the reasons.').max(6000, 'Use 6,000 characters or fewer.') })
+const answerSchema = z.object({ number: z.string(), answer: z.string().trim().min(10, 'Enter the action taken and the reasons.').max(6000, 'Use 6,000 characters or fewer.').refine((text) => !writtenAsLink(text), NO_LINKS_IN_MESSAGES) })
 
 /** The shop's answer, sent to the customer in writing (managers and owners). It closes the complaint. When no message reaches the customer, staff are to send it themselves. */
 export async function answerComplaint(actor: Actor, raw: unknown): Promise<AdminResult> {

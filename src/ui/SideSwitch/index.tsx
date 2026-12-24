@@ -54,7 +54,8 @@ export function SideSwitch({ variant = 'compact', value, onChange, className }: 
       return
     }
     rememberSide(side)
-    void setSideAction(side)
+    // Kept for the next visit when it arrives; the choice made here stands without it.
+    setSideAction(side).catch(() => {})
     if (onChange) onChange(side)
     else router.push(`/${side}`)
   }

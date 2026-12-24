@@ -7,17 +7,20 @@ import { editorialImage, isBuiltInImage } from '@/lib/images'
 import { refused, type AdminResult } from '@/lib/admin-result'
 import { DEFAULT_SHARE_SRC } from '@/lib/metadata'
 import { DOCUMENT_KEYS, documentTag, MEDIA_TAG, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
-import { builtInPhotos, isProductPicture, matchesSearch, mediaKey, withPhotographReplaced, type LibraryKind, type LibraryPhoto, type MediaDetails, type Replacement } from '@/lib/site/media'
+import { builtInPhotos, isProductPicture, matchesSearch, mediaDetailsSeen, mediaKey, withPhotographReplaced, type LibraryKind, type LibraryPhoto, type MediaDetails, type Replacement } from '@/lib/site/media'
 import { stringsIn } from '@/lib/site/checks'
 import { db } from '../../db/client'
 import { fabrics, media, productColours, productImages, products } from '../../db/schema'
 import { documentRows, pageRows, storyRows } from '../../site/rows'
+import { fileMark, sentBefore, transactOnce } from '../../once'
 import { fileStorage, storeFile } from '../../storage'
 import { recordAction } from '../audit'
+import { changedSince } from '../changed-since'
 import { processPhotograph } from '../images'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
+import { Refusal, transact } from '../tx'
 import { staffNames, type Actor } from './engine'
 import { rewriteContent } from './rewrite'
 import { photographUsage, placesSentence, type Place } from './usage'
@@ -149,52 +152,79 @@ export async function getUploadedPhotograph(id: number): Promise<LibraryEntry | 
 
 export type UploadResult = AdminResult<{ photo: LibraryPhoto }>
 
-/** Uploads a photograph to the library: checked, made 2,000 px wide, stored, recorded. Needs content.edit. */
-export async function uploadPhotograph(actor: Actor, bytes: Uint8Array, details: MediaDetails): Promise<UploadResult> {
+/** Uploads a photograph to the library: checked, made 2,000 px wide, stored, recorded; once for its `form`, however often it is sent (../../once.ts). Needs content.edit. */
+export async function uploadPhotograph(actor: Actor, bytes: Uint8Array, details: MediaDetails, form?: unknown): Promise<UploadResult> {
   if (!can(actor.role, 'content.edit')) return refused(refusalFor('content.edit'))
+  const entered = { ...details, file: fileMark(bytes) }
+  const before = await sentBefore<{ photo: LibraryPhoto }>(form, entered)
+  if (before) return before
   const processed = await processPhotograph(bytes)
   if (!processed.ok) return { ok: false, message: processed.message, fieldErrors: { file: processed.message } }
   const key = mediaKey(randomUUID())
   const stored = await storeFile(key, processed.photo.data, 'image/jpeg')
   if (!stored.ok) return stored
   const { url } = stored
+  // Nothing points at the file unless it is recorded: take it away again.
+  const discard = () =>
+    fileStorage()
+      .remove(key)
+      .catch(() => {})
   try {
-    const photo = await db.transaction(async (tx) => {
+    const result = await transactOnce(form, entered, async (tx): Promise<UploadResult> => {
       const [row] = await tx
         .insert(media)
         .values({ key, url, width: processed.photo.width, height: processed.photo.height, bytes: processed.photo.data.byteLength, name: details.name, alt: details.alt, credit: details.credit, uploadedBy: actor.id })
         .returning()
-      await recordAction(tx, actor, 'media.uploaded', 'media', row!.id, { name: details.name, src: url })
-      return row!
+      const photo = row!
+      await recordAction(tx, actor, 'media.uploaded', 'media', photo.id, { name: details.name, src: url })
+      return {
+        ok: true,
+        message: `${details.name} added to the library.`,
+        photo: { kind: 'uploaded', id: photo.id, src: photo.url, width: photo.width, height: photo.height, name: photo.name, alt: photo.alt, credit: photo.credit },
+      }
     })
-    expireSiteContent([MEDIA_TAG])
-    return {
-      ok: true,
-      message: `${details.name} added to the library.`,
-      photo: { kind: 'uploaded', id: photo.id, src: photo.url, width: photo.width, height: photo.height, name: photo.name, alt: photo.alt, credit: photo.credit },
-    }
+    // Refused, or answered for the same form that was still being saved.
+    if (!result.ok || result.photo.src !== url) await discard()
+    if (result.ok) expireSiteContent([MEDIA_TAG])
+    return result
   } catch (error) {
-    // Nothing points at the file unless it is recorded: take it away again.
-    await fileStorage()
-      .remove(key)
-      .catch(() => {})
+    await discard()
     throw error
   }
 }
 
-/** Changes an uploaded photograph's name, suggested description or credit (each use keeps its own description). */
-export async function updatePhotograph(actor: Actor, id: number, details: MediaDetails): Promise<AdminResult> {
+/** The details typed for an uploaded photograph, and those its form was opened with (`mediaDetailsSeen`). */
+export interface PhotographChange {
+  id: number
+  details: MediaDetails
+  seen?: string
+}
+
+/**
+ * Changes uploaded photographs' names, suggested descriptions and credits (each use keeps its own description): all of
+ * them, or none when one has been removed or changed by someone else since its form was opened.
+ */
+export async function updatePhotographs(actor: Actor, changes: readonly PhotographChange[]): Promise<AdminResult> {
   if (!can(actor.role, 'content.edit')) return refused(refusalFor('content.edit'))
-  const result = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(media).where(eq(media.id, id)).for('update')
-    if (!row) return refused('This photograph could not be found. It may have been removed. Please go back to Photographs.')
-    await tx.update(media).set({ name: details.name, alt: details.alt, credit: details.credit, updatedAt: new Date() }).where(eq(media.id, id))
-    await recordAction(tx, actor, 'media.changed', 'media', id, {
-      ...(row.name !== details.name ? { name: { from: row.name, to: details.name } } : {}),
-      ...(row.alt !== details.alt ? { alt: true } : {}),
-      ...(row.credit !== details.credit ? { credit: { from: row.credit, to: details.credit } } : {}),
-    })
-    return { ok: true as const, message: 'Photograph details saved.' }
+  const several = changes.length > 1
+  const result = await transact(async (tx): Promise<AdminResult> => {
+    for (const { id, details, seen } of [...changes].sort((a, b) => a.id - b.id)) {
+      const [row] = await tx.select().from(media).where(eq(media.id, id)).for('update')
+      if (!row) throw new Refusal(refused(`${several ? 'One of these photographs' : 'This photograph'} could not be found. It may have been removed. Please go back to Photographs.`))
+      const now = mediaDetailsSeen(row)
+      if (now === mediaDetailsSeen(details)) continue
+      if (seen !== undefined && seen !== now) {
+        const changed = await changedSince(tx, actor, 'media', String(id), ['media.changed'])
+        throw new Refusal(several ? { ...changed, message: `${row.name}: ${changed.message}` } : changed)
+      }
+      await tx.update(media).set({ name: details.name, alt: details.alt, credit: details.credit, updatedAt: new Date() }).where(eq(media.id, id))
+      await recordAction(tx, actor, 'media.changed', 'media', id, {
+        ...(row.name !== details.name ? { name: { from: row.name, to: details.name } } : {}),
+        ...(row.alt !== details.alt ? { alt: true } : {}),
+        ...(row.credit !== details.credit ? { credit: { from: row.credit, to: details.credit } } : {}),
+      })
+    }
+    return { ok: true, message: several ? `Details of ${changes.length} photographs saved.` : 'Photograph details saved.' }
   })
   if (result.ok) expireSiteContent([MEDIA_TAG])
   return result

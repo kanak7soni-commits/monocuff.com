@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react'
+import { useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { subscribeAction } from '@/app/actions/subscriptions'
 import { Icon } from '@/ui/Icon'
 import { Typeset } from '@/ui/Typeset'
+import { useSending } from '@/ui/useSending'
 import styles from './SiteFooter.module.css'
 
 const subscribeNothing = () => () => {}
@@ -27,7 +28,7 @@ export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Sit
     () => true,
     () => false,
   )
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
   const [result, setResult] = useState<Awaited<ReturnType<typeof subscribeAction>> | null>(null)
 
   const fieldId = `${id}-email`
@@ -39,7 +40,7 @@ export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Sit
     event.preventDefault()
     if (pending) return
     const email = inputRef.current?.value ?? ''
-    startTransition(async () => {
+    startSending(async () => {
       try {
         const outcome = await subscribeAction(email)
         setResult(outcome)

@@ -13,7 +13,7 @@ import { env } from './env'
  */
 
 /** Since when an address (lower case) receives the newsletter and where that was agreed, or null when it does not. */
-async function entryOf(tx: Tx | typeof db, address: string): Promise<{ since: Date; source: string } | null> {
+async function entryOf(tx: Pick<Tx, 'select'>, address: string): Promise<{ since: Date; source: string } | null> {
   const [entry] = await tx
     .select({ since: newsletterSubscribers.consentAt, source: newsletterSubscribers.source })
     .from(newsletterSubscribers)
@@ -90,7 +90,7 @@ type Account = Pick<typeof users.$inferSelect, 'id' | 'email' | 'emailVerifiedAt
  * only when that made it.
  */
 export async function accountNewsletter(
-  tx: Tx | typeof db,
+  tx: Pick<Tx, 'select'>,
   { email, emailVerifiedAt, marketingEmailConsentAt: agreed }: Account,
 ): Promise<{ since: Date; source: string; theirs: boolean } | null> {
   if (!email || !(emailVerifiedAt || agreed)) return null

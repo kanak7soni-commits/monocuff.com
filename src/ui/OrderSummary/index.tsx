@@ -126,55 +126,56 @@ export function OrderSummary<L extends SummaryLine>({
         </ul>
       ) : null}
 
-      <div className={styles.perforation} aria-hidden="true" />
-
-      <dl className={styles.totals}>
-        <div className={styles.row}>
-          <dt>Subtotal</dt>
-          <dd>
-            <Price amount={totals.subtotal} size="sm" className={styles.amount} />
-          </dd>
-        </div>
-        {totals.discount > 0 ? (
+      <div className={styles.sum}>
+        <div className={styles.perforation} aria-hidden="true" />
+        <dl className={styles.totals}>
           <div className={styles.row}>
+            <dt>Subtotal</dt>
+            <dd>
+              <Price amount={totals.subtotal} size="sm" className={styles.amount} />
+            </dd>
+          </div>
+          {totals.discount > 0 ? (
+            <div className={styles.row}>
+              <dt>
+                <Typeset text={discountLabel || 'Discount'} />
+              </dt>
+              <dd>
+                <Price amount={-totals.discount} size="sm" className={styles.amount} />
+              </dd>
+            </div>
+          ) : null}
+          <div className={`${styles.row} ${styles.muted}`}>
             <dt>
-              <Typeset text={discountLabel || 'Discount'} />
+              {deliveryLabel}
+              {totals.deliveryDiscount > 0 && discountLabel ? (
+                <span className={styles.why}>
+                  <Typeset text={discountLabel} />
+                </span>
+              ) : null}
             </dt>
             <dd>
-              <Price amount={-totals.discount} size="sm" className={styles.amount} />
+              {/* Free when it costs nothing (DESIGN.md §13). */}
+              <Price amount={totals.deliveryFee} size="sm" className={styles.amount} />
             </dd>
           </div>
-        ) : null}
-        <div className={`${styles.row} ${styles.muted}`}>
-          <dt>
-            {deliveryLabel}
-            {totals.deliveryDiscount > 0 && discountLabel ? (
-              <span className={styles.why}>
-                <Typeset text={discountLabel} />
-              </span>
-            ) : null}
-          </dt>
-          <dd>
-            {/* Free when it costs nothing (DESIGN.md §13). */}
-            <Price amount={totals.deliveryFee} size="sm" className={styles.amount} />
-          </dd>
-        </div>
-        {totals.codFee > 0 ? (
-          <div className={`${styles.row} ${styles.muted}`}>
-            <dt>Cash on delivery fee</dt>
-            <dd>
-              <Price amount={totals.codFee} size="sm" className={styles.amount} />
-            </dd>
-          </div>
-        ) : null}
+          {totals.codFee > 0 ? (
+            <div className={`${styles.row} ${styles.muted}`}>
+              <dt>Cash on delivery fee</dt>
+              <dd>
+                <Price amount={totals.codFee} size="sm" className={styles.amount} />
+              </dd>
+            </div>
+          ) : null}
 
-        <div className={`${styles.row} ${styles.total}`}>
-          <dt>Total</dt>
-          <dd>
-            <Price amount={totals.total} className={styles.totalAmount} />
-          </dd>
-        </div>
-      </dl>
+          <div className={`${styles.row} ${styles.total}`}>
+            <dt>Total</dt>
+            <dd>
+              <Price amount={totals.total} className={styles.totalAmount} />
+            </dd>
+          </div>
+        </dl>
+      </div>
       {freeDeliveryProgress ? (
         // Always in the page, so a change of quantity that crosses the threshold is read out, and
         // read out whole (aria-atomic: not just the amount that changed). Once delivery is free the

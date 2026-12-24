@@ -3,6 +3,7 @@
  *
  * - **problems** block saving, each shown beside its field: a link that is not a site address,
  *   https, tel or mailto, words written like a link that no reader takes for one (`unreadLink`),
+ *   a link in words that draw none (../written-links.ts),
  *   a fact inside an address that could later move it (`addressFactsProblem`),
  *   a site address with no page, a photograph without a description, a description for search
  *   engines over 160 characters, a fact that does not exist, a product that does not exist, an
@@ -22,6 +23,7 @@
 
 import { linksIn, parseInline, unreadLink } from '@/content/text'
 import { isBuiltInImage } from '@/lib/images'
+import { NO_LINKS, writtenAsLink } from '@/lib/written-links'
 import { altProblem, HREF_PROBLEM, tidyHref } from './fields'
 import { linkKind } from './link-kind'
 import { addressFactsProblem, factDefinition, strayBraces, tokenFacts, unknownFacts, withFacts, type FactValues } from './facts'
@@ -306,8 +308,8 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
           if (found?.message) problem(field.path, `The link “${found.link.text}”: ${found.message.charAt(0).toLowerCase()}${found.message.slice(1)}`)
           const unread = unreadLink(text)
           if (unread) problem(field.path, unreadProblem(unread, field.links))
-        } else if (linksIn(text).length || unreadLink(text)) {
-          notes.push({ path: field.path, message: 'Links cannot be used in this field. The square brackets will be shown as text.' })
+        } else if (writtenAsLink(text)) {
+          problem(field.path, NO_LINKS)
         } else if (parseInline(text).some((run) => run.kind === 'text' && (run.bold || run.italic))) {
           notes.push({ path: field.path, message: 'Bold and italic cannot be used in this field. The marks will be shown as text.' })
         }

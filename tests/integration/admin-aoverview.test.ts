@@ -364,7 +364,10 @@ describe('customers', () => {
     const customer = (await getCustomer(user.id))!
     expect(customer).toMatchObject({ name: 'Ananya Rao', email: 'ananya.rao@gmail.com', mobile: '+919820041873', emailSignsIn: false })
     expect(customer.consents.whatsappUpdates).toEqual({ since })
-    expect(customer.consents.newsletter).toMatchObject({ subscribed: true, source: 'checkout' })
+    // Somebody has joined with this address, which the account has only typed: not her newsletter, until she agrees to it herself.
+    expect(customer.consents.newsletter).toMatchObject({ subscribed: false })
+    await db.update(users).set({ marketingEmailConsentAt: since }).where(eq(users.id, user.id))
+    expect((await getCustomer(user.id))!.consents.newsletter).toMatchObject({ subscribed: true, source: 'checkout' })
     expect(customer.addresses).toHaveLength(1)
     expect(customer.addresses[0]).toMatchObject({ city: 'Mumbai', stateName: 'Maharashtra', isDefault: true })
     expect(customer.orders.map((o) => o.number)).toEqual(expect.arrayContaining(['SF-0287', 'SF-0322', 'SF-0371', 'SF-0396']))

@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useId, useState, type ReactNode } from 'react'
 import { addDiscountAction, updateDiscountAction } from '@/app/actions/admin/discounts'
 import { coveredBy, COVERS, DISCOUNT_TYPES, discountEffect, fewestItems, MAX_ITEMS, MAX_PERCENT, namesItems, readDiscount, type DiscountFormValue } from '@/lib/admin-discounts'
@@ -18,6 +17,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, LeaveGuard, useDocumentState } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -51,7 +51,7 @@ type TextField = { [K in keyof DiscountFormValue]: DiscountFormValue[K] extends 
  * for 9%) is seen before it is saved.
  */
 export function DiscountEditor({ id, value: stored, version, options, chosen = [], readOnly }: DiscountEditorProps) {
-  const router = useRouter()
+  const router = useRouterHere()
   const formId = useId()
   const adding = id === null
   const doc = useDocumentState(stored, version)
@@ -86,7 +86,8 @@ export function DiscountEditor({ id, value: stored, version, options, chosen = [
             prefix={props.rupees ? '₹' : undefined}
             inputMode={props.rupees || props.unit ? 'numeric' : undefined}
             autoCapitalize={props.capitals ? 'characters' : undefined}
-            spellCheck={false}
+            // What the items are called is a word, read and counted as one; the rest are codes and figures.
+            spellCheck={name === 'goods' ? undefined : false}
             autoComplete="off"
             maxLength={props.maxLength}
             placeholder={props.placeholder}

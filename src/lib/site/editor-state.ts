@@ -26,6 +26,8 @@ export type EditorChange<T> =
    * in what the save itself changed ("Last updated").
    */
   | { type: 'saved'; version: number; sentAt: number; apply?: (value: T) => T }
+  /** Another step on the same screen gave it a version and left its words alone (Unpublish): what is typed can still be saved. */
+  | { type: 'moved'; version: number }
   /** Another stored value takes the place of what is on screen: a restored version, or a newer one that reached the page. */
   | { type: 'replaced'; value: T; version: number }
 
@@ -44,6 +46,8 @@ export function changeEditor<T>(state: EditorState<T>, change: EditorChange<T>):
         version: Math.max(state.version, change.version),
         edited: state.changes !== change.sentAt,
       }
+    case 'moved':
+      return { ...state, version: Math.max(state.version, change.version) }
     case 'replaced':
       return { ...state, value: change.value, version: Math.max(state.version, change.version), loaded: change.version, edited: false }
   }

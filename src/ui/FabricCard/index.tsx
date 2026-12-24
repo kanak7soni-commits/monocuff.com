@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { swatchAlt } from '@/lib/site/catalogue'
 import { keepUnits } from '@/lib/typeset'
+import { Typeset } from '@/ui/Typeset'
 import styles from './FabricCard.module.css'
 
 export interface FabricCardData {
@@ -74,7 +75,7 @@ export function FabricCard({
       <div className={styles.words}>
         <Heading className={styles.name}>
           <Link href={`/fabrics/${fabric.slug}`} className={styles.link}>
-            {fabric.name}
+            <Typeset text={fabric.name} />
           </Link>
         </Heading>
         <p className={styles.facts}>{fabricFacts(fabric)}</p>
@@ -83,7 +84,9 @@ export function FabricCard({
       {fabric.count > 0 ? (
         <p className={styles.meta}>
           <span>{itemCount(fabric.count)}</span>
-          {fabric.usedFor ? <span className={styles.usedFor}>{fabric.usedFor}</span> : null}
+          {fabric.usedFor ? <span className={styles.usedFor}>
+              <Typeset text={fabric.usedFor} />
+            </span> : null}
         </p>
       ) : null}
     </article>

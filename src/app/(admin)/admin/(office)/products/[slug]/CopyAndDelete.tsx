@@ -1,11 +1,11 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { deleteProductAction, duplicateProductAction } from '@/app/actions/admin/products'
 import { slugify } from '@/lib/admin-products'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { FormDialog, type FormDialogFieldsProps } from '@/ui/admin/FormDialog'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
@@ -13,7 +13,7 @@ import { toast } from '@/ui/Toast'
 
 /** Duplicate: a new draft with this product's words, price, colours and sizes, under a name of its own. Opens the copy. */
 export function DuplicateProduct({ slug, name, photographs }: { slug: string; name: string; photographs: number }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <FormDialog
       title={`Duplicate ${name}`}
@@ -58,7 +58,7 @@ function DuplicateFields({ errors, pending, photographs }: FormDialogFieldsProps
 
 /** Delete, asked first; then back to the list (this product's page has nothing left to show). */
 export function DeleteProduct({ slug, name }: { slug: string; name: string }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <ConfirmDialog
       title={`Delete ${name}?`}

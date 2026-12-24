@@ -12,6 +12,8 @@ export interface DocumentState<T> extends Omit<EditorState<T>, 'changes'> {
    * `apply` puts in what the save itself changed ("Last updated").
    */
   saved: (result: { version: number }, apply?: (value: T) => T) => void
+  /** Call with the version that a step beside the form gave it without touching its words (Unpublish): saving them is then no conflict with oneself. */
+  moved: (version: number) => void
   /** Shows a value the server sent back (a restored version, VersionHistory's `onRestored`) at its version. */
   replace: (value: T, version: number) => void
   /** Marks it edited: for a field that keeps its own value, or is sent beside the document. */
@@ -44,6 +46,7 @@ export function useDocumentState<T>(stored: T, storedVersion: number): DocumentS
     setValue: (next) => change({ type: 'changed', next: typeof next === 'function' ? (next as (current: T) => T) : () => next }),
     touch: () => change({ type: 'changed' }),
     saved: (result, apply) => change({ type: 'saved', version: result.version, sentAt, apply }),
+    moved: (version) => change({ type: 'moved', version }),
     replace: (value, version) => change({ type: 'replaced', value, version }),
   }
 }

@@ -1,10 +1,12 @@
 'use client'
 
 import Image from 'next/image'
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { cropStyle } from '@/lib/images'
 import { NO_LONGER_AVAILABLE_HEADING } from '@/lib/no-longer-available'
 import { Icon } from '@/ui/Icon'
+import { Typeset } from '@/ui/Typeset'
+import { useSending } from '@/ui/useSending'
 import styles from './NoLongerAvailable.module.css'
 
 /*
@@ -81,13 +83,13 @@ export function NoLongerAvailable({ id, rows, sentence, onRemove, headingLevel =
 }
 
 function Row({ row, onRemove }: { row: UnavailableRow; onRemove: NoLongerAvailableProps['onRemove'] }) {
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
   const [error, setError] = useState<string | null>(null)
 
   function remove() {
     if (pending) return
     setError(null)
-    startTransition(async () => {
+    startSending(async () => {
       try {
         const message = await onRemove(row)
         if (message) setError(message)
@@ -101,8 +103,12 @@ function Row({ row, onRemove }: { row: UnavailableRow; onRemove: NoLongerAvailab
     <div className={styles.row} aria-busy={pending || undefined}>
       <Image src={row.image.src} style={cropStyle(row.image)} alt="" width={48} height={60} sizes="48px" className={styles.image} />
       <div className={styles.text}>
-        <span className={styles.name}>{row.name}</span>
-        <span className={styles.fabric}>{row.fabricLine}</span>
+        <span className={styles.name}>
+          <Typeset text={row.name} />
+        </span>
+        <span className={styles.fabric}>
+          <Typeset text={row.fabricLine} />
+        </span>
         {row.detail ? <span className={styles.detail}>{row.detail}</span> : null}
         <button type="button" className={styles.remove} aria-label={`Remove ${inSentence(row.title)}`} aria-disabled={pending || undefined} onClick={remove}>
           Remove

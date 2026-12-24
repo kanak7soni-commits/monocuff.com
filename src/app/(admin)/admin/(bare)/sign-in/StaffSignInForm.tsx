@@ -1,17 +1,25 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useActionState, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { staffSessionAction, staffSignInAction, type StaffSignInState } from '@/app/actions/admin/auth'
 import { safeAdminPath } from '@/lib/admin-paths'
+import { OLD_PAGE } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
+import { typeAgain, useFormAnswer } from '@/ui/useFormAnswer'
 import styles from './sign-in.module.css'
 
 /** The form's id: the page puts `next` in a hidden field outside it (`form=`), once it has read the address. */
 export const STAFF_SIGN_IN_FORM = 'staff-sign-in'
+
+const lost = (reload: boolean): StaffSignInState => ({
+  ok: false,
+  message: reload ? OLD_PAGE.message : 'The connection was lost before you were signed in. Please check your connection and try again.',
+  email: '',
+})
 
 /**
  * Email address and password. A form action, so it works as soon as the page arrives, before it
@@ -21,7 +29,7 @@ export const STAFF_SIGN_IN_FORM = 'staff-sign-in'
 export function StaffSignInForm() {
   const id = useId()
   const router = useRouter()
-  const [state, formAction, pending] = useActionState<StaffSignInState | null, FormData>(staffSignInAction, null)
+  const { state, posted, pending, form } = useFormAnswer<StaffSignInState>(staffSignInAction, lost)
   const [showPassword, setShowPassword] = useState(false)
   // A refusal goes once something is typed, so that the next one is new on the page and is read out again.
   const [answered, setAnswered] = useState<StaffSignInState | null>(null)
@@ -53,12 +61,12 @@ export function StaffSignInForm() {
 
   // After a refusal, focus moves to the field concerned (the password, to type it again).
   useEffect(() => {
-    if (!failed) return
-    ;(emailError ? emailRef : passwordRef).current?.focus()
-  }, [failed, emailError])
+    if (emailError) emailRef.current?.focus()
+    else if (passwordError) typeAgain(passwordRef.current)
+  }, [failed, emailError, passwordError])
 
   return (
-    <form id={STAFF_SIGN_IN_FORM} action={formAction} onInput={() => setAnswered(state)} className={styles.form} noValidate>
+    <form id={STAFF_SIGN_IN_FORM} {...form} onInput={() => setAnswered(state)} className={styles.form} noValidate>
       <Field id={`${id}-email`} label="Email address" error={emailError}>
         {(field) => (
           <TextInput
@@ -71,7 +79,7 @@ export function StaffSignInForm() {
             autoCapitalize="none"
             spellCheck={false}
             required
-            defaultValue={state && !state.ok ? state.email : ''}
+            defaultValue={posted && !posted.ok ? posted.email : ''}
           />
         )}
       </Field>

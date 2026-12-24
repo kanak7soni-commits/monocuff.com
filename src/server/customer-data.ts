@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { and, eq, inArray, isNotNull, isNull, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { SECRET_TEMPLATES } from '@/lib/admin-format'
 import { db, type Tx } from './db/client'
 import {
   carts,
@@ -20,6 +21,7 @@ import {
   users,
 } from './db/schema'
 import { sendAccountClosed } from './messages'
+import { accountNewsletter, setAccountNewsletter } from './newsletter'
 import { returnOpen } from './returns'
 import { recountReviews } from './reviews'
 
@@ -89,21 +91,30 @@ export interface CustomerPerson {
   /** The account signs in with the email address (a code sent to it was confirmed); until then it may have been mistyped. */
   emailSignsIn: boolean
   /**
-   * The mobile numbers and email addresses that are theirs alone: what they sign in with (a guest's
-   * mobile number), and any other on their account, now or before, or on their orders while nobody else
-   * has it (another account, or an order that is not theirs and whose customer has not been erased).
+   * The mobile numbers and email addresses that are theirs: what they sign in with (a guest's mobile number),
+   * and what they signed in with before, while nobody else has it (another account, or an order that is not
+   * theirs and whose customer has not been erased).
    */
   contacts: string[]
+  /**
+   * The others on their account, now or before, or on their orders, which nobody else has either. They were only
+   * typed, and one mistyped is somebody else's: a newsletter subscription, a Notify me request, a complaint or a
+   * message there is theirs only when it is about their account, their orders or their returns.
+   */
+  typed: string[]
   /** The others they gave, which somebody else has too: only what names one of their orders or returns is theirs. */
   shared: string[]
   /** Their orders: placed signed in, or as a guest with what they sign in with. */
   orderIds: string[]
-  /** The numbers of their orders and returns, when a contact is shared. */
+  /** The numbers of their orders and returns, when a contact is shared or was only typed. */
   references: string[]
 }
 
-/** Everything that belongs to an account, or to a guest's mobile number. Null when there is no such account or guest order. */
-export async function customerPerson(tx: Reader, who: { userId: string } | { mobile: string }): Promise<CustomerPerson | null> {
+/**
+ * Everything that belongs to an account, or to a guest's mobile number. Null when there is no such account or guest
+ * order. `confirmed`: staff know that what they only typed is their own, so all that is held for it is theirs too.
+ */
+export async function customerPerson(tx: Reader, who: { userId: string } | { mobile: string }, { confirmed = false }: { confirmed?: boolean } = {}): Promise<CustomerPerson | null> {
   const [user] = 'userId' in who ? await tx.select().from(users).where(eq(users.id, who.userId)) : []
   if ('userId' in who && !user) return null
   const mobile = user ? user.mobile : 'mobile' in who ? who.mobile : null
@@ -120,15 +131,18 @@ export async function customerPerson(tx: Reader, who: { userId: string } | { mob
   const theirs = (contact: string) => contact === mobile || contact === confirmedEmail
   const taken = await hadByOthers(tx, known.filter((c) => !theirs(c)), user?.id ?? null, orderIds)
   const shared = known.filter((c) => taken.has(c))
+  const before = new Set(user?.formerContacts.filter((c) => c.signedIn).map((c) => c.contact.toLowerCase()))
+  const typed = confirmed ? [] : known.filter((c) => !taken.has(c) && !theirs(c) && !before.has(c))
   return {
     userId: user?.id ?? null,
     mobile,
     email: user ? user.email : (placed.at(-1)?.email.toLowerCase() || null),
     emailSignsIn: confirmedEmail !== null,
-    contacts: known.filter((c) => !taken.has(c)),
+    contacts: known.filter((c) => !taken.has(c) && !typed.includes(c)),
+    typed,
     shared,
     orderIds,
-    references: shared.length ? [...placed.map((o) => o.number), ...(await returnNumbers(tx, orderIds))] : [],
+    references: shared.length || typed.length ? [...placed.map((o) => o.number), ...(await returnNumbers(tx, orderIds))] : [],
   }
 }
 
@@ -155,22 +169,76 @@ const returnNumbers = async (tx: Reader, orderIds: string[]) =>
 /** The subject or text of a message names one of these orders or returns: SF-0419, and not SF-04190. */
 const names = (references: readonly string[]) => sql`concat_ws(' ', ${outbox.subject}, ${outbox.body}) ~ ${`\\m(${references.join('|')})\\M`}`
 
-/** The messages that are theirs: all that was sent to a contact of their own, and what a contact they share was sent about their orders and returns. */
-export function messagesOf({ contacts, shared, references }: Pick<CustomerPerson, 'contacts' | 'shared' | 'references'>): SQL {
+/** What an account is told about itself: that its number or address has changed, that it is to be closed. */
+const ACCOUNT_NOTICES = ['mobile-changed', 'email-changed', 'account-closing']
+
+/**
+ * The messages that are theirs: all that was sent to a contact of their own, what one they share or only typed was
+ * sent about their orders and returns, and what one only typed, which no other account has, was sent about the account.
+ */
+export function messagesOf({ contacts, typed, shared, references }: Pick<CustomerPerson, 'contacts' | 'typed' | 'shared' | 'references'>): SQL {
   const recipient = sql`lower(${outbox.recipient})`
-  return or(contacts.length ? inArray(recipient, contacts) : undefined, shared.length && references.length ? and(inArray(recipient, shared), names(references)) : undefined) ?? sql`false`
+  const others = [...typed, ...shared]
+  return (
+    or(
+      contacts.length ? inArray(recipient, contacts) : undefined,
+      others.length && references.length ? and(inArray(recipient, others), names(references)) : undefined,
+      typed.length ? and(inArray(recipient, typed), inArray(outbox.template, ACCOUNT_NOTICES)) : undefined,
+    ) ?? sql`false`
+  )
 }
 
-/** The complaints that are theirs: made with a contact of their own, or with one they share about one of their orders. */
-export function complaintsOf({ contacts, shared, orderIds }: Pick<CustomerPerson, 'contacts' | 'shared' | 'orderIds'>): SQL {
-  const madeWith = (list: string[]) => or(inArray(complaints.mobile, list), inArray(complaints.email, list))
-  return or(contacts.length ? madeWith(contacts) : undefined, shared.length && orderIds.length ? and(inArray(complaints.orderId, orderIds), madeWith(shared)) : undefined) ?? sql`false`
+const madeWith = (contacts: string[]) => or(inArray(complaints.mobile, contacts), inArray(complaints.email, contacts))
+
+/** The complaints that are theirs: made with a contact of their own, or about one of their orders with one they share or only typed. */
+export function complaintsOf({ contacts, typed, shared, orderIds }: Pick<CustomerPerson, 'contacts' | 'typed' | 'shared' | 'orderIds'>): SQL {
+  const others = [...typed, ...shared]
+  return or(contacts.length ? madeWith(contacts) : undefined, others.length && orderIds.length ? and(inArray(complaints.orderId, orderIds), madeWith(others)) : undefined) ?? sql`false`
+}
+
+/** The addresses on the newsletter's list that joined it beside one of these orders, with the tick at checkout: the order placed nearest to that moment is one of them. */
+export const joinedWithOrders = (emails: string[], orderIds: string[]): SQL =>
+  emails.length && orderIds.length
+    ? and(
+        inArray(newsletterSubscribers.email, emails),
+        eq(newsletterSubscribers.source, 'checkout'),
+        inArray(
+          sql`(select o.id from orders o where lower(o.email) = ${newsletterSubscribers.email} and ${newsletterSubscribers.consentAt} between o.created_at - interval '1 minute' and o.created_at + interval '1 minute'
+            order by abs(extract(epoch from o.created_at - ${newsletterSubscribers.consentAt})) limit 1)`,
+          orderIds,
+        ),
+      )!
+    : sql`false`
+
+/** Not theirs for certain. A complaint without an order, or a message without a subject, compares as null in SQL: that is no. */
+const apart = (theirs: SQL) => sql`not coalesce(${theirs}, false)`
+
+/**
+ * The numbers and addresses they only typed for which more is held than is theirs for certain: a newsletter
+ * subscription, a Notify me request, a complaint, another message. It may be another person's, so it stays out of
+ * their file and is not erased with their data unless staff know that the contact is their own (`confirmed` above).
+ */
+export async function heldForTyped(tx: Reader, person: CustomerPerson): Promise<string[]> {
+  const { typed, orderIds, userId } = person
+  if (!typed.length) return []
+  const recipient = sql<string>`lower(${outbox.recipient})`
+  const [account] = userId ? await tx.select().from(users).where(eq(users.id, userId)) : []
+  const own = account && (await accountNewsletter(tx, account))?.theirs ? account.email!.toLowerCase() : null
+  const joined = await tx
+    .select({ contact: newsletterSubscribers.email })
+    .from(newsletterSubscribers)
+    .where(and(inArray(newsletterSubscribers.email, typed), apart(joinedWithOrders(typed, orderIds))))
+  const asked = await tx.selectDistinct({ contact: notifyRequests.contact }).from(notifyRequests).where(inArray(notifyRequests.contact, typed))
+  const raised = await tx.select({ mobile: complaints.mobile, email: complaints.email }).from(complaints).where(and(madeWith(typed), apart(complaintsOf(person))))
+  const written = await tx.selectDistinct({ contact: recipient }).from(outbox).where(and(inArray(recipient, typed), notInArray(outbox.template, [...SECRET_TEMPLATES]), apart(messagesOf(person))))
+  const held = new Set([...joined.map((n) => n.contact).filter((c) => c !== own), ...[...asked, ...written].map((c) => c.contact), ...raised.flatMap((c) => [c.mobile, c.email])])
+  return typed.filter((c) => held.has(c))
 }
 
 /* ───────────────────────── Erasing it ───────────────────────── */
 
 /** Why the data is still needed, in a sentence: an order on its way, a return, refund or parcel to settle, a complaint to answer. Null when it can be erased. */
-export async function stillNeeded(tx: Reader, person: Pick<CustomerPerson, 'orderIds' | 'contacts' | 'shared'>): Promise<string | null> {
+export async function stillNeeded(tx: Reader, person: Pick<CustomerPerson, 'orderIds' | 'contacts' | 'typed' | 'shared'>): Promise<string | null> {
   const { orderIds } = person
   if (orderIds.length) {
     const [order] = await tx.select({ number: orders.number }).from(orders).where(and(inArray(orders.id, orderIds), notInArray(orders.status, ['delivered', 'cancelled']))).limit(1)
@@ -192,7 +260,7 @@ const withoutAccount = { refundAccount: null, updatedAt: sql`${returns.updatedAt
  * first, in the same transaction. True when a published review went (the caller redraws the shop's pages).
  */
 export async function eraseCustomer(tx: Tx, person: CustomerPerson, maskedRef: string): Promise<boolean> {
-  const { userId, contacts, orderIds } = person
+  const { userId, contacts, typed, orderIds } = person
   let reviewed: number[] = []
   if (orderIds.length) {
     // A guest's bag and wishlist are kept by the browser session that placed the order: one that another customer orders with stays theirs.
@@ -227,13 +295,21 @@ export async function eraseCustomer(tx: Tx, person: CustomerPerson, maskedRef: s
     await tx.delete(notifyRequests).where(inArray(notifyRequests.contact, contacts))
     await tx.delete(newsletterSubscribers).where(inArray(newsletterSubscribers.email, contacts))
     await tx.delete(otpChallenges).where(or(inArray(otpChallenges.mobile, contacts), inArray(otpChallenges.email, contacts)))
-    await tx.delete(codBlocks).where(inArray(codBlocks.contact, contacts))
-    await tx.delete(customerNotes).where(inArray(customerNotes.mobile, contacts))
+  }
+  // The newsletter of an address they only typed ends when they joined it themselves: in their account, or beside one of their orders.
+  await tx.delete(newsletterSubscribers).where(joinedWithOrders(typed, orderIds))
+  const [account] = userId ? await tx.select().from(users).where(eq(users.id, userId)) : []
+  if (account) await setAccountNewsletter(tx, account, { email: null, now: new Date() })
+  // What staff wrote about them is kept by the number or address on their orders, whoever typed it.
+  const given = [...contacts, ...typed]
+  if (given.length) {
+    await tx.delete(codBlocks).where(inArray(codBlocks.contact, given))
+    await tx.delete(customerNotes).where(inArray(customerNotes.mobile, given))
     // A guest is named in History by their number: it is masked there too.
     await tx
       .update(staffActions)
       .set({ entityId: maskedRef })
-      .where(and(eq(staffActions.entity, 'customer'), inArray(staffActions.entityId, contacts.map((c) => c.replace(/^\+/, '')))))
+      .where(and(eq(staffActions.entity, 'customer'), inArray(staffActions.entityId, given.map((c) => c.replace(/^\+/, '')))))
   }
   if (userId) {
     // The sessions, addresses, bag, wishlist and notes go with the account.
@@ -272,7 +348,7 @@ export async function forgetErasedOrders(): Promise<void> {
       // Asked again under the order's lock, as every step on it is: nothing opens it, or writes about it, meanwhile.
       await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, id)).for('update')
       const [order] = await found(tx, sql`id = ${id}`)
-      const theirs = order && { orderIds: [id], contacts: [], shared: [order.mobile, order.email.toLowerCase()], references: [order.number, ...(await returnNumbers(tx, [id]))] }
+      const theirs = order && { orderIds: [id], contacts: [], typed: [], shared: [order.mobile, order.email.toLowerCase()], references: [order.number, ...(await returnNumbers(tx, [id]))] }
       if (!theirs || (await stillNeeded(tx, theirs))) return
       await tx.delete(outbox).where(messagesOf(theirs))
       await tx.update(returns).set(withoutAccount).where(and(eq(returns.orderId, id), isNotNull(returns.refundAccount)))

@@ -185,7 +185,9 @@ export async function EmptyCollection({ collection, words, scope }: { collection
             {categories.map((c) => (
               <li key={c.slug}>
                 <Link href={`/${collection.side}/${c.slug}`} className={styles.emptyLink}>
-                  <span>{c.name}</span>
+                  <span>
+                    <Typeset text={c.name} />
+                  </span>
                   <span className={`num ${styles.emptyCount}`}>
                     {c.count}
                     <span className="visually-hidden">{c.count === 1 ? ' item' : ' items'}</span>
@@ -252,8 +254,12 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
             <li key={card.id}>
               <Link href={card.href} className={styles.lookPiece}>
                 <span className={styles.lookName}>
-                  <span className={styles.lookPieceName}>{card.name}</span>
-                  <span className={styles.lookFabric}>{card.fabricLine}</span>
+                  <span className={styles.lookPieceName}>
+                    <Typeset text={card.name} />
+                  </span>
+                  <span className={styles.lookFabric}>
+                    <Typeset text={card.fabricLine} />
+                  </span>
                 </span>
                 <Price amount={card.price} was={card.priorPrice} />
               </Link>

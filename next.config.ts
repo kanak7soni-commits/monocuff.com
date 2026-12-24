@@ -1,6 +1,8 @@
+import { createHmac } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import type { NextConfig } from 'next'
+import { PHASE_PRODUCTION_BUILD } from 'next/constants'
 import { hostSiteUrl } from './src/lib/hosting'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -116,4 +118,17 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default nextConfig
+/**
+ * The key the framework names the Server Actions with, made from the shop's own secret. Left to itself it takes a
+ * new one for every build without the last one's cache, and at the latest every 14 days: on a page open since before
+ * such a deployment, no button would work any more. It is written into the build, so only the build sets it.
+ */
+function nameActions() {
+  const { NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: given, SESSION_SECRET: secret } = process.env
+  if (!given && secret) process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY = createHmac('sha256', secret).update('server-actions').digest('base64')
+}
+
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) nameActions()
+  return nextConfig
+}

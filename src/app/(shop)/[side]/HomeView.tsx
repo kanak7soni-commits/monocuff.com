@@ -110,7 +110,7 @@ export async function HomeView({ side, home, settings }: HomeViewProps) {
                 />
               ) : lookPieces[0] ? (
                 <Link href={lookPieces[0].href} className={styles.captionLink}>
-                  Shop {inSentence(lookPieces[0].name)}
+                  <Typeset text={`Shop ${inSentence(lookPieces[0].name)}`} />
                 </Link>
               ) : null}
             </figcaption>
@@ -132,12 +132,12 @@ export async function HomeView({ side, home, settings }: HomeViewProps) {
             <div className={styles.introActions}>
               {picks.primary ? (
                 <Button href={picks.primary.href} variant="secondary" className={styles.primary}>
-                  {picks.primary.label}
+                  <Typeset text={picks.primary.label} />
                 </Button>
               ) : null}
               {picks.secondary ? (
                 <Link href={picks.secondary.href} className={styles.textLink}>
-                  {picks.secondary.label}
+                  <Typeset text={picks.secondary.label} />
                 </Link>
               ) : null}
             </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { moreReviewsAction } from '@/app/actions/reviews'
 import { formatFullDate } from '@/lib/dates'
 import { FIT_LABELS } from '@/lib/review-words'
@@ -10,13 +10,14 @@ import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { Stars } from '@/ui/Stars'
 import { Typeset } from '@/ui/Typeset'
+import { useSending } from '@/ui/useSending'
 import styles from './Reviews.module.css'
 
 /** The reviews shown and "Show more reviews": each press adds older ones, and focus moves to the first of them. */
 export function ReviewList({ slug, first }: { slug: string; first: ReviewPage }) {
   const [older, setOlder] = useState<ReviewPage | null>(null)
   const [failed, setFailed] = useState(false)
-  const [pending, start] = useTransition()
+  const [pending, startLoading] = useSending()
   const [focus, setFocus] = useState<number | null>(null)
   const list = useRef<HTMLUListElement>(null)
   const shown = [...first.reviews, ...(older?.reviews ?? [])]
@@ -38,7 +39,7 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
     const last = shown.at(-1)
     if (pending || !last) return
     setFailed(false)
-    start(async () => {
+    startLoading(async () => {
       try {
         const next = await moreReviewsAction(slug, last.id)
         setOlder({ reviews: [...(older?.reviews ?? []), ...next.reviews], more: next.more })

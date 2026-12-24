@@ -13,7 +13,8 @@ import { fromThisSite, readBody } from '@/server/admin/uploads'
  * that limit would raise it for every action in the shop). src/proxy.ts leaves this address out,
  * so the body is not held in memory twice; the staff session and the role are checked here.
  *
- * With `replaces` (a photograph's id) and the file alone, the file takes that photograph's place.
+ * With `replaces` (a photograph's id) and the file alone, the file takes that photograph's place. A
+ * photograph sent again with its `formKey`, after a lost connection, is added once (src/server/once.ts).
  *
  * Answers with an AdminResult as JSON, as the office's Server Actions do: `{ ok: true, id,
  * message }`, or `{ ok: false, message, fieldErrors }` with the problem by field name (file,
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   })
   if (!details.success) return answer(invalid(details.error))
 
-  const result = await addImage(access.staff, slug, bytes, details.data)
+  const result = await addImage(access.staff, slug, bytes, details.data, form)
   if (result.ok) expireCatalogue()
   return answer(result)
 }

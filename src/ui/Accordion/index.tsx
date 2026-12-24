@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
+import { Typeset } from '@/ui/Typeset'
 import styles from './Accordion.module.css'
 
 export interface AccordionItem {
@@ -25,7 +26,9 @@ export function Accordion({ items, className }: AccordionProps) {
       {items.map((item) => (
         <details key={item.id} id={item.id} className={styles.item} open={item.defaultOpen}>
           <summary className={styles.summary}>
-            <span className={styles.title}>{item.title}</span>
+            <span className={styles.title}>
+              <Typeset text={item.title} />
+            </span>
             <span className={styles.marker}>
               <Icon name="plus" size={18} className={styles.plus} />
               <Icon name="minus" size={18} className={styles.minus} />

@@ -21,6 +21,7 @@ import { railPlan } from '@/lib/rails'
 import { railParts, railSection } from '@/ui/RailForms'
 import { getShopScope } from '@/server/site/sides'
 import { shopLink } from '@/server/standing-collections'
+import { Typeset } from '@/ui/Typeset'
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
@@ -137,7 +138,7 @@ async function AlsoLike() {
         </h2>
         {link ? (
           <Link href={link.href} className={styles.railLink}>
-            {link.label}
+            <Typeset text={link.label} />
           </Link>
         ) : null}
       </div>

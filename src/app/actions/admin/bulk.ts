@@ -16,13 +16,15 @@ import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 import { expireCatalogue } from '@/server/admin/shop-cache'
 import { dateChangedPages } from '@/server/admin/site/page-dates'
 import { addToPickedCollection } from '@/server/admin/site/picked-collections'
+import { sameAnswer } from '@/server/once'
 import { wordsOfDatedPages } from '@/server/site'
 
 /*
  * One change to several products (Catalogue, Products; Set a sale; Change price; the Sale and New in
  * collections). `products` holds their addresses, separated by commas. Each product is changed or
  * refused on its own, so an action answers with what became of each (`outcomes`), and with ok: false
- * only when nothing was tried.
+ * only when nothing was tried. The same form sent again after a lost connection is given that answer
+ * (src/server/once.ts): done once more, it would raise a price twice.
  */
 
 export type BulkResult = AdminResult<{ outcomes?: ProductOutcome[] }>
@@ -43,11 +45,17 @@ async function run(permission: Permission, form: FormData, change: (staff: Staff
   const access = await authorizeStaff(permission)
   if (!access.ok) return refused(access.message)
   const words = await wordsOfDatedPages()
-  const result = await change(access.staff, slugs.data)
+  const result = await sameAnswer(form, async () => told(await change(access.staff, slugs.data)))
   if (!result.ok) return result
   expireCatalogue()
   await dateChangedPages(words)
   refresh()
+  return result
+}
+
+/** What the page is told of it. */
+function told(result: Changed): BulkResult {
+  if (!result.ok) return result
   const { outcomes, done, already, named } = result
   // One product says exactly what happened; several are counted, the ones that were so already apart.
   if (outcomes.length === 1 && outcomes[0]!.ok) return { ok: true, outcomes, message: outcomeLine(outcomes[0]!) }
@@ -120,11 +128,13 @@ export async function changeProductsAction(_previous: unknown, form: FormData): 
 
 /** Sets a sale on the products: `kind` with `percent` or `price`, `startDate`, `startTime`, `endDate` and `endTime` in Indian time, or blank, and `seen`, the prices and sales the page was opened with. */
 export async function setSaleAction(_previous: unknown, form: FormData): Promise<BulkResult> {
-  const read = readSale(saleFormSchema.parse(formValues(form)), new Date())
-  if (!read.ok) return { ok: false, message: 'Please check the details.', fieldErrors: read.errors }
   const seen = seenOfEach.safeParse(form.get('seen'))
   if (!seen.success) return refused(RELOAD)
-  return run('products.price', form, async (staff, slugs) => ({ ok: true, outcomes: await setSale(staff, slugs, read.sale, seen.data), done: read.sale.startsAt ? 'set to go on sale' : 'now on sale' }))
+  return run('products.price', form, async (staff, slugs) => {
+    const read = readSale(saleFormSchema.parse(formValues(form)), new Date())
+    if (!read.ok) return { ok: false, message: 'Please check the details.', fieldErrors: read.errors }
+    return { ok: true, outcomes: await setSale(staff, slugs, read.sale, seen.data), done: read.sale.startsAt ? 'set to go on sale' : 'now on sale' }
+  })
 }
 
 /** Raises or lowers the prices of the products: `direction`, `kind` with `percent` or `amount`, `ending`, and `seen`, the prices the page was opened with. */

@@ -489,7 +489,7 @@ function ProductFeature({ product, position }: { product: NonNullable<Awaited<Re
         {/* A generated flat-lay says it is an illustration (STITCHFORD.md §2.7). */}
         <span>
           <i className={styles.heroTitle}>
-            {product.name} {product.fabricLine}.
+            <Typeset text={`${product.name} ${product.fabricLine}.`} />
           </i>
           {isIllustration(image.src) ? <> {ILLUSTRATION_NOTE}</> : null}
         </span>

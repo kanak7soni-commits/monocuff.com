@@ -10,6 +10,7 @@ import { Icon } from '@/ui/Icon'
 import { SideSwitch } from '@/ui/SideSwitch'
 import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
 import { SocialLinks } from '@/ui/SocialLinks'
+import { Typeset } from '@/ui/Typeset'
 import { Wordmark } from '@/ui/Wordmark'
 import styles from './MobileMenu.module.css'
 
@@ -147,7 +148,9 @@ export function MobileMenu({ sections, links, social, bag, account, brand, regio
                   className={entry.sale ? `${styles.section} ${styles.sale}` : styles.section}
                   aria-current={isCurrentPath(entry.href, pathname) ? 'page' : undefined}
                 >
-                  <span>{entry.label}</span>
+                  <span>
+                    <Typeset text={entry.label} />
+                  </span>
                   {entry.count ? (
                     <span className={styles.count}>
                       {entry.count} {entry.count === 1 ? 'item' : 'items'}
@@ -165,11 +168,11 @@ export function MobileMenu({ sections, links, social, bag, account, brand, regio
               <li key={index}>
                 {entry.href.startsWith('/') ? (
                   <Link href={entry.href} className={styles.smallLink}>
-                    {entry.label}
+                    <Typeset text={entry.label} />
                   </Link>
                 ) : (
                   <a href={entry.href} className={styles.smallLink}>
-                    {entry.label}
+                    <Typeset text={entry.label} />
                   </a>
                 )}
               </li>

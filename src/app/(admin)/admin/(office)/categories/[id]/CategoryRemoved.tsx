@@ -1,13 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { removeCategoryAction } from '@/app/actions/admin/site/categories'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { toast } from '@/ui/Toast'
 
 /** Remove, asked first; once removed, back to the list (this category's screen has nothing left to show). */
 export function CategoryRemoved({ id, name, version, path, menus }: { id: number; name: string; version: number; path: string | null; menus: readonly string[] }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <ConfirmDialog
       title={`Remove ${name}?`}

@@ -926,7 +926,11 @@ const navList = <Link extends z.ZodType>(what: string, link: Link, max: number) 
 const SOCIAL_KEYS = Object.keys(SOCIAL_SERVICES) as [SocialService, ...SocialService[]]
 
 const socialSchema = z
-  .object({
+  // The name is asked for with another service only: one typed before a service was chosen from the list stops nothing.
+  .preprocess((link) => {
+    const { service } = (link ?? {}) as { service?: unknown }
+    return service && service !== 'other' ? { ...(link as object), name: '' } : link
+  }, z.object({
     service: z.enum(SOCIAL_KEYS, { error: 'Choose the service.' }),
     /** The service's name when it is none of the list ("Threads"). */
     name: z.string().trim().max(24, 'Keep the name to 24 characters.').default(''),
@@ -938,11 +942,10 @@ const socialSchema = z
       // An address copied without its start ("www.instagram.com/stitchford") is completed.
       .transform((value) => (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(value) ? `https://${value}` : value.replace(/^http:\/\//i, 'https://')))
       .refine((value) => linkKind(value) === 'https', 'Enter the full address of your page, for example https://www.instagram.com/yourstore.'),
-  })
+  }))
   .superRefine((value, ctx) => {
     if (value.service === 'other' && !value.name) ctx.addIssue({ code: 'custom', path: ['name'], message: 'Enter the name of the service, for example Threads.' })
   })
-  .transform((value) => ({ ...value, name: value.service === 'other' ? value.name : '' }))
 export type SocialLink = z.output<typeof socialSchema>
 
 /*

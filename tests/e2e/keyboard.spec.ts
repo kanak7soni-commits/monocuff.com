@@ -30,7 +30,7 @@ async function press(control: Locator, key = 'Enter') {
 test.describe('The shop', () => {
   test('a page opened from a card or from the footer begins at its heading, and Back returns to the card', async ({ page }) => {
     await page.goto('/men/oxford-shirts')
-    const card = main(page).getByRole('link', { name: /^The Oxford Shirt/ }).first()
+    const card = main(page).getByRole('link', { name: /The Oxford Shirt in Oxford cotton/ })
     await press(card)
     await expect(heading(page, /^The Oxford Shirt/)).toBeFocused()
     await page.keyboard.press('Tab')
@@ -43,7 +43,7 @@ test.describe('The shop', () => {
     await press(main(page).getByRole('link', { name: /^The Everyday Oxford/ }).last())
     await expect(heading(page, /^The Everyday Oxford/)).toBeFocused()
     const footer = page.getByRole('contentinfo')
-    if (isPhone(page)) await footer.getByText('Help', { exact: true }).click()
+    if (isPhone(page)) await footer.locator('summary', { hasText: 'Customer care' }).press('Enter')
     await press(footer.getByRole('link', { name: 'Contact us' }).filter({ visible: true }).first())
     await expect(heading(page, 'Contact us')).toBeFocused()
     await expect(heading(page, 'Contact us')).toBeInViewport()
@@ -73,7 +73,7 @@ test.describe('The shop', () => {
     const search = page.getByRole('dialog')
     await search.getByRole('searchbox').fill('linen')
     await expect(search.getByRole('link', { name: /^See all \d+ results?$/ })).toBeVisible()
-    const order = await search.getByRole('link').evaluateAll((links) => links.filter((link) => link.getClientRects().length).map((link) => ({ text: link.textContent, top: link.getBoundingClientRect().top })))
+    const order = await search.getByRole('region').getByRole('link').evaluateAll((links) => links.filter((link) => link.getClientRects().length).map((link) => ({ text: link.textContent, top: link.getBoundingClientRect().top })))
     expect(order[0]!.text).toMatch(/^See all/)
     // On a phone everything is one under the other, in the order Tab goes through it.
     if (isPhone(page)) expect(order.map(({ top }) => top)).toEqual(order.map(({ top }) => top).sort((a, b) => a - b))
@@ -123,12 +123,12 @@ test.describe('The shop', () => {
     if (isPhone(page)) {
       await press(main(page).getByRole('button', { name: /^Filter/ }).first())
       const sheet = page.getByRole('dialog')
-      await sheet.getByRole('button', { name: /^M\b/ }).first().press('Enter')
+      await sheet.getByRole('checkbox', { name: 'M', exact: true }).press('Space')
       await expect(sheet.getByRole('status')).toHaveText(/\d+ items?/)
       return
     }
-    const size = main(page).locator('summary').filter({ hasText: 'Size' })
-    const panel = main(page).locator('details').filter({ has: size })
+    const panel = main(page).locator('details').filter({ has: page.locator('summary', { hasText: 'Size' }) })
+    const size = panel.locator('summary')
     await expect(async () => {
       await size.press('Enter')
       await expect(panel).toHaveAttribute('open', '', { timeout: 500 })
@@ -190,12 +190,16 @@ test.describe('The office', () => {
 
   test('a row that is moved keeps the button pressed, and a row removed is brought back by the next Tab', async ({ page }) => {
     await openOffice(page, '/admin/categories')
-    const down = position(page, 'Move Linen shirts down')
+    const down = position(page, 'Move Oxford shirts down')
     await press(down)
-    await expect(toast(page, /^Linen shirts moved to position 2 of \d+\.$/)).toBeVisible()
+    await expect(toast(page, /^Oxford shirts moved to position 2 of \d+\.$/)).toBeVisible()
     await expect(down).toBeFocused()
-    await position(page, 'Move Linen shirts up').press('Enter')
-    await expect(toast(page, /^Linen shirts moved to position 1 of \d+\.$/)).toBeVisible()
+    await expect(down).not.toHaveAttribute('aria-disabled')
+    await position(page, 'Move Oxford shirts up').press('Enter')
+    await expect(toast(page, /^Oxford shirts moved to position 1 of \d+\.$/)).toBeVisible()
+    // At the top there is no way further up: the row itself has the focus, and the next Tab goes on from it.
+    await expect(position(page, 'Move Oxford shirts up')).toBeDisabled()
+    await expect(main(page).getByRole('row', { name: /^Oxford shirts/ })).toBeFocused()
 
     await openOffice(page, '/admin/site/menus')
     const remove = position(page, 'Remove New in').first()
@@ -234,7 +238,7 @@ test.describe('The office', () => {
     await main(page).getByRole('radio', { name: /^Closed/ }).evaluate((radio: HTMLInputElement) => radio.click())
     const from = main(page).getByLabel(/^From/)
     await from.focus()
-    await page.keyboard.type('28122026')
+    await page.keyboard.type('28122030')
     await main(page).getByRole('button', { name: 'Save changes', exact: true }).press('Enter')
     await expect(main(page).getByRole('alert').filter({ hasText: 'Enter a valid date and time in full, or leave the field blank.' })).toBeVisible()
     await expect(from).toBeFocused()
@@ -247,6 +251,5 @@ test.describe('The office', () => {
     await press(position(page, 'Add a holiday'))
     await page.keyboard.type('New Year')
     expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value)).toBe('New Year')
-    // Nothing is saved.
   })
 })

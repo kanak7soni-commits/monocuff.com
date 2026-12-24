@@ -84,6 +84,7 @@ const LABELS: Record<string, string> = {
   'refund.issued': 'Refund recorded',
   'refund.processed': 'Refund paid',
   'refund.withdrawn': 'Refund withdrawn',
+  'refund.also_sent': 'Refund also made by the payment provider',
   'return.booked': 'Return booked for the customer',
   'return.item_changed': 'Item changed',
   'return.pickup_changed': 'Pickup changed',

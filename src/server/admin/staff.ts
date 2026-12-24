@@ -299,7 +299,7 @@ export async function updateStaff(actor: Actor, raw: unknown): Promise<AdminResu
   try {
     return await transact(async (tx) => {
       const { target } = await lockFor(tx, actor, id)
-      if (seen !== undefined && seen !== staffSeen(target)) return changedSince(tx, 'staff', id, ['staff.updated'])
+      if (seen !== undefined && seen !== staffSeen(target)) return changedSince(tx, actor, 'staff', id, ['staff.updated'])
       if (target.name === name && target.email === email) return refused('No details have been changed.')
       const [other] = target.email === email ? [] : await tx.select({ name: staff.name, active: staff.active }).from(staff).where(eq(staff.email, email))
       if (other) return emailTaken(other)

@@ -385,7 +385,10 @@ describe('two people, versions and the history', () => {
     expect((await saveSettings('owner', 'policies', { returnDays: '40' }, version)).ok).toBe(true)
     const late = await saveSettings('owner', 'policies', { returnDays: '20' }, version)
     expect(late).toMatchObject({ ok: false, conflict: true })
-    if (!late.ok) expect(late.message).toMatch(/Priya Nair saved this at .+\. Open the latest version to see their changes\./)
+    if (!late.ok) expect(late.message).toMatch(/^You saved this at .+\. Open the latest version to see your changes\.$/)
+    // A colleague's page, opened before it as well: who it was.
+    const colleague = await saveSettings('manager', 'policies', { returnDays: '20' }, version)
+    expect(colleague).toMatchObject({ ok: false, conflict: true, message: expect.stringMatching(/^Priya Nair saved this at .+\. Open the latest version to see their changes\.$/) })
     expect((await getSettings()).policies.returnDays).toBe(40)
   })
 

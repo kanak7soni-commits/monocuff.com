@@ -2,6 +2,7 @@
 
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
+import { Typeset } from '@/ui/Typeset'
 import styles from './DraftBar.module.css'
 
 /**
@@ -12,7 +13,9 @@ import styles from './DraftBar.module.css'
 export function ConflictNotice({ message }: { message: string }) {
   return (
     <Notice tone="error" title="Your changes were not saved.">
-      <p>{message} Copy any text you want to keep first.</p>
+      <p>
+        <Typeset text={`${message} Copy any text you want to keep first.`} />
+      </p>
       <div className={styles.conflictActions}>
         <Button type="button" variant="secondary" onClick={() => window.location.reload()}>
           Open latest version

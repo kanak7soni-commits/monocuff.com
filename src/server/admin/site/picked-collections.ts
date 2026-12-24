@@ -13,10 +13,10 @@ import type { PickedCollection } from '../../listing-paths'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
 import { discountsOfCollection } from '../discounts'
-import { conflict, expireCollections, permitted, wordsWithout } from './categories'
+import { expireCollections, permitted, wordsWithout } from './categories'
 import { lockCollection, pickedSlugs, type Direction } from './collections'
 import { amendDocument } from './documents'
-import type { Actor, SiteResult } from './engine'
+import { conflictFor, type Actor, type SiteResult } from './engine'
 import { addMenuLink, changeMenus } from './menu-links'
 import { takenAddresses } from './paths'
 import { placesSentence, whereLinked, type Place } from './usage'
@@ -72,7 +72,7 @@ export async function collectionLinks(slug: string): Promise<Place[]> {
   return (await whereLinked(path(slug))).filter((place) => place.officeHref !== '/admin/site/menus')
 }
 
-/** Adds a hand-picked collection with no products yet: they are chosen on its page. */
+/** Adds a hand-picked collection with no products yet: they are chosen on its page. Words left at its address by a collection the shop no longer has are not this one's, and go. */
 export async function addPickedCollection(actor: Actor, input: unknown): Promise<SiteResult<{ slug?: string }>> {
   const denied = permitted(actor)
   if (denied) return denied
@@ -101,7 +101,10 @@ export async function addPickedCollection(actor: Actor, input: unknown): Promise
     return { ok: true, version: 1, slug, notes: report.notes, message: hidden ? `${name} added. It is hidden until you show it.` : `${name} added at ${path(slug)}.` }
   })
   if (!result.ok) return result
-  if (introduction) await amendDocument(actor, 'collections', (words) => ({ ...words, introductions: { ...words.introductions, [key]: introduction } }))
+  await amendDocument(actor, 'collections', (words) => {
+    const own = wordsWithout(words, { side: 'men', slug })
+    return introduction ? { ...(own ?? words), introductions: { ...(own ?? words).introductions, [key]: introduction } } : own
+  })
   expireCollections()
   if (!addToMenu) return result
   const menu = await addMenuLink(actor, { label: name, href: path(slug) }, 'menu')
@@ -207,7 +210,7 @@ export async function removePickedCollection(actor: Actor, slug: string, version
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockCollection(tx, slug)
     if (!row?.picked) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflictFor(tx, row, version, actor)
     if (clash) return clash
     if (links.length) {
       return refused(`${row.name} cannot be removed while ${placesSentence(links)} ${links.length === 1 ? 'links' : 'link'} to it. Change ${links.length === 1 ? 'that link' : 'those links'} first, or hide the collection instead.`)

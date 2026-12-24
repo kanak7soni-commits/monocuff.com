@@ -6,10 +6,11 @@ import { refused, type AdminResult } from '@/lib/admin-result'
 import { formValues } from '@/lib/form-values'
 import { addSubscriber, recordLeavers, removeSubscriber } from '@/server/admin/newsletter'
 import { authorizeStaff } from '@/server/admin/session'
+import { sameAnswer } from '@/server/once'
 
 const emailField = z.string().trim().toLowerCase().max(254).email()
 
-/** Removes one subscriber (`email`), asked first on Shop, Newsletter. Owners and managers (newsletter.manage). */
+/** Removes one subscriber (`email`), asked first on Shop, Newsletter. Owners and managers (newsletter.manage). The answer names the address, so it is not kept with the form as the others are (src/server/once.ts). */
 export async function removeSubscriberAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('newsletter.manage')
   if (!access.ok) return access
@@ -24,7 +25,7 @@ export async function removeSubscriberAction(_previous: unknown, form: FormData)
 export async function addSubscriberAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('newsletter.manage')
   if (!access.ok) return access
-  const result = await addSubscriber(access.staff, formValues(form))
+  const result = await sameAnswer(form, () => addSubscriber(access.staff, formValues(form)))
   if (result.ok) refresh()
   return result
 }
@@ -33,7 +34,7 @@ export async function addSubscriberAction(_previous: unknown, form: FormData): P
 export async function recordLeaversAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   const access = await authorizeStaff('newsletter.manage')
   if (!access.ok) return access
-  const result = await recordLeavers(access.staff, String(form.get('emails') ?? ''))
+  const result = await sameAnswer(form, () => recordLeavers(access.staff, String(form.get('emails') ?? '')))
   if (result.ok) refresh()
   return result
 }

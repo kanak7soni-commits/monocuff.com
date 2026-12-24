@@ -3,11 +3,13 @@ import 'server-only'
 import { and, desc, eq, inArray, lt, max, sql } from 'drizzle-orm'
 import type { AdminFailure, AdminSuccess } from '@/lib/admin-result'
 import { formatMoment } from '@/lib/dates'
+import { siteUrl } from '@/lib/metadata'
 import { checkValue, type CheckOptions } from '@/lib/site/checks'
 import { missingIn, type CopyContext, type CopyIssue } from '@/lib/site/copy-checks'
 import { DRAFT_MAX, editorShape, unsafeAddresses } from '@/lib/site/drafts'
 import { factValues, withFacts, type FactValues } from '@/lib/site/facts'
 import type { SitePathIndex } from '@/lib/site/links'
+import { withOwnLinks } from '@/lib/site/own-links'
 import { readByPart } from '@/lib/site/read-by-part'
 import { isDue, settled, type ScheduledRow } from '@/lib/site/schedule'
 import { conflictMessage, HISTORY_PAGE, type RevisionState } from '@/lib/site/versions'
@@ -146,14 +148,15 @@ async function versionJustPublished(kind: RevisionKind, ref: string): Promise<nu
 
 /**
  * The refusal when the form was opened at an older version than the one stored: "Priya Nair saved
- * this at 3:40 pm. Open the latest version to see their changes." Null when the versions agree. Asked
+ * this at 3:40 pm. Open the latest version to see their changes.", or "You saved this …" when it was the
+ * person refused (`actor`). Null when the versions agree. Asked
  * before a save is checked too (with `db`): the checks go by what is published now, and would blame the
  * second person for what the first one changed.
  */
-export async function conflictFor(tx: Tx | typeof db, row: Pick<VersionedRow, 'version' | 'updatedAt' | 'updatedBy'>, version: number): Promise<SiteFailure | null> {
+export async function conflictFor(tx: Tx | typeof db, row: Pick<VersionedRow, 'version' | 'updatedAt' | 'updatedBy'>, version: number, actor: { id: string }): Promise<SiteFailure | null> {
   if (row.version === version) return null
   const name = row.updatedBy ? ((await staffNames([row.updatedBy], tx)).get(row.updatedBy) ?? null) : null
-  return { ok: false, conflict: true, message: conflictMessage(name, row.updatedAt) }
+  return { ok: false, conflict: true, message: conflictMessage(name, row.updatedAt, new Date(), row.updatedBy === actor.id) }
 }
 
 /** Keeps a version (every save, publish and restore). */
@@ -273,7 +276,7 @@ export async function checkForSave<Schema extends z.ZodType>(
 ): Promise<{ ok: true; value: z.output<Schema>; notes: CopyIssue[] } | SiteFailure> {
   const context = await checkContext()
   const sitePaths = { ...context.sitePaths, missing: missingBefore(schema, { before, copy }, context.sitePaths) }
-  const result = checkValue(schema, input, { copy, factsAllowed, context: { ...context, sitePaths } })
+  const result = checkValue(schema, withOwnLinks(input, siteUrl()), { copy, factsAllowed, context: { ...context, sitePaths } })
   if (result.ok) return result
   const count = Object.keys(result.problems).length
   return {
@@ -317,9 +320,10 @@ export async function checkFor<Schema extends z.ZodType>(
  */
 export async function checkForDraft<Schema extends z.ZodType>(
   schema: Schema,
-  input: unknown,
+  typed: unknown,
   { titled = false, ...options }: SaveChecks<z.output<Schema>> & { titled?: boolean },
 ): Promise<DraftVerdict<z.output<Schema>> | SiteFailure> {
+  const input = withOwnLinks(typed, siteUrl())
   const verdict = await checkForSave(schema, input, options)
   if (verdict.ok) return { ...verdict, finished: true, missing: {} }
   const problems = unsafeAddresses(input)

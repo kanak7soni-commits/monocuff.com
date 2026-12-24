@@ -16,8 +16,6 @@ import styles from './CourierPaymentForm.module.css'
 export interface CourierPaymentFormProps {
   carrier: string
   orders: readonly { number: string; customer: string; delivered: string | null; collectedAs: CollectedAs; amount: Paise }[]
-  /** Today in India ("2026-10-31"): the date offered, and the latest one. */
-  today: string
   /** Staff without the right see the orders only. */
   canRecord: boolean
 }
@@ -26,7 +24,7 @@ export interface CourierPaymentFormProps {
  * The cash one courier still has, with a tick for each order, and Record the courier's payment for
  * those ticked: the total to check against the bank, the date and the reference.
  */
-export function CourierPaymentForm({ carrier, orders, today, canRecord }: CourierPaymentFormProps) {
+export function CourierPaymentForm({ carrier, orders, canRecord }: CourierPaymentFormProps) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const chosen = orders.filter((o) => ticked.has(o.number))
   const total = chosen.reduce((t, o) => t + o.amount, 0)
@@ -100,10 +98,10 @@ export function CourierPaymentForm({ carrier, orders, today, canRecord }: Courie
                 </p>
               }
             >
-              {({ errors, pending }) => (
+              {({ errors, pending, opened }) => (
                 <>
                   <Field id="courier-paid-on" label="Payment date" error={errors.paidOn}>
-                    {(p) => <TextInput {...p} data-autofocus name="paidOn" type="date" max={today} defaultValue={today} disabled={pending} />}
+                    {(p) => <TextInput {...p} data-autofocus name="paidOn" type="date" max={opened.date} defaultValue={opened.date} disabled={pending} />}
                   </Field>
                   <Field id="courier-reference" label="Payment reference (UTR)" hint="From the courier’s statement or your bank." error={errors.reference}>
                     {(p) => <TextInput {...p} name="reference" autoComplete="off" spellCheck={false} maxLength={64} disabled={pending} />}

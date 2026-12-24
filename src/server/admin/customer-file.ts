@@ -7,14 +7,15 @@ import { SECRET_TEMPLATES } from '@/lib/admin-format'
 import { CHANNEL_LABELS, templateLabel } from '@/lib/admin-messages'
 import { variantTitle } from '@/lib/admin-products'
 import { formatFullDate, formatTime } from '@/lib/dates'
+import { listed } from '@/lib/pay-methods'
 import { formatINR } from '@/lib/money'
 import { isReplacement } from '@/lib/office-orders'
 import { paymentChoice } from '@/lib/order-summary'
 import { maskedAccount } from '@/lib/refunds'
 import { formatMobile } from '../auth'
-import { complaintsOf, customerPerson, messagesOf } from '../customer-data'
+import { complaintsOf, customerPerson, joinedWithOrders, messagesOf } from '../customer-data'
 import { db } from '../db/client'
-import { cartLines, carts, complaints, orderLines, orders, outbox, productColours, products, refunds, returnLines, returns, reviews, variants, wishlistItems, type AddressSnapshot } from '../db/schema'
+import { cartLines, carts, complaints, newsletterSubscribers, orderLines, orders, outbox, productColours, products, refunds, returnLines, returns, reviews, variants, wishlistItems, type AddressSnapshot } from '../db/schema'
 import { getSettings } from '../site'
 import { getCustomer, notifyRequestsOf } from './customers'
 import { statusChip } from '@/ui/admin/StatusChip'
@@ -29,14 +30,18 @@ const addressText = (a: Omit<AddressSnapshot, 'stateCode'>) =>
  * rights"): their details, orders, returns, reviews, saved items, requests and messages. An account
  * given for a refund is shown in part, as the file goes by email. Internal notes and one-time codes are
  * not in it. Null for an unknown customer.
+ *
+ * An address they only typed may be somebody else's: what is held for it apart from their account and their
+ * orders is left out, and the file says so, unless staff know that it is theirs (`confirmed`).
  */
-export async function customerFile(id: string, now: Date = new Date()): Promise<string | null> {
+export async function customerFile(id: string, { confirmed = false, now = new Date() }: { confirmed?: boolean; now?: Date } = {}): Promise<string | null> {
   const customer = await getCustomer(id)
-  const person = customer ? await customerPerson(db, customer.userId ? { userId: customer.userId } : { mobile: customer.mobile! }) : null
+  const person = customer ? await customerPerson(db, customer.userId ? { userId: customer.userId } : { mobile: customer.mobile! }, { confirmed }) : null
   if (!customer || !person) return null
-  const { orderIds, contacts, userId } = person
-  // An address somebody else gave too receives what is not theirs: the file does not speak for it.
-  const theirEmail = !customer.email || contacts.includes(customer.email)
+  const { orderIds, contacts, typed, userId } = person
+  // An account's newsletter is as its own page says. A guest's address receives what may not be theirs: the file speaks for it only when they joined with an order.
+  const theirNewsletter = Boolean(userId) || !customer.email || contacts.includes(customer.email) || (await db.$count(newsletterSubscribers, joinedWithOrders([customer.email], orderIds))) > 0
+  const unconfirmed = typed.filter((contact) => contact.includes('@'))
   const [settings, placed, lines, sentBack, sentBackItems, paidBack, written, sent, saved, bag, notify, raised] = await Promise.all([
     getSettings(),
     orderIds.length ? db.select().from(orders).where(inArray(orders.id, orderIds)).orderBy(desc(orders.createdAt)) : [],
@@ -87,8 +92,11 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
         ...(customer.formerContacts.length ? ([['Previous contact details', customer.formerContacts.join('\n')]] as const) : []),
         ['Account', customer.kind === 'account' ? `Created ${day(customer.joinedAt)}` : 'None. Orders were placed as a guest.'],
         ...(customer.kind === 'account' ? ([['Signs in with', signInWays(customer)], ['Last signed in', customer.lastSignedInAt ? day(customer.lastSignedInAt) : 'Not recorded']] as const) : []),
-        ...(theirEmail ? ([['Newsletter', newsletter.subscribed ? yes(newsletter.since) : newsletter.unsubscribedAt ? `Unsubscribed ${day(newsletter.unsubscribedAt)}` : 'No']] as const) : []),
+        ...(theirNewsletter ? ([['Newsletter', newsletter.subscribed ? yes(newsletter.since) : newsletter.unsubscribedAt ? `Unsubscribed ${day(newsletter.unsubscribedAt)}` : 'No']] as const) : []),
         ['Order updates on WhatsApp', yes(whatsappUpdates?.since)],
+        ...(unconfirmed.length
+          ? ([['Not included', `Anything else held for ${listed(unconfirmed, 'and')}, as ${unconfirmed.length > 1 ? 'these addresses have' : 'this address has'} not been confirmed as yours. To receive it, please write to us from ${unconfirmed.length > 1 ? 'each of them' : 'it'}.`]] as const)
+          : []),
       ],
     },
     { title: 'Saved addresses', head: ['Address'], rows: customer.addresses.map((a) => [addressText(a)]), empty: 'None.' },

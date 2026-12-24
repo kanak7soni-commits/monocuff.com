@@ -23,7 +23,7 @@ export async function publishReviewAction(_previous: unknown, form: FormData): P
   if (!id.success || !read.success) return refused(RELOAD)
   const access = await authorizeStaff('reviews.moderate')
   if (!access.ok) return refused(access.message)
-  return done(await publishReview(access.staff, id.data, read.data))
+  return done(form, () => publishReview(access.staff, id.data, read.data))
 }
 
 /** Does not publish it, for the `reason` chosen. */
@@ -33,5 +33,5 @@ export async function rejectReviewAction(_previous: unknown, form: FormData): Pr
   if (!id.success || !read.success) return refused(RELOAD)
   const access = await authorizeStaff('reviews.moderate')
   if (!access.ok) return refused(access.message)
-  return done(await rejectReview(access.staff, id.data, read.data, form.get('reason')))
+  return done(form, () => rejectReview(access.staff, id.data, read.data, form.get('reason')))
 }

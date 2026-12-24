@@ -133,7 +133,7 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
     const found = await beforeDispatch(tx, input.number, 'its details can no longer be changed')
     if (!found.ok) return found.result
     const { order } = found
-    if (input.seen !== undefined && input.seen !== detailsSeen(order)) return changedSince(tx, order, DETAIL_STEPS)
+    if (input.seen !== undefined && input.seen !== detailsSeen(order)) return changedSince(tx, actor, order, DETAIL_STEPS)
     const was = order.shippingAddress
     if (!input.email && order.email && order.source === 'shop') return fieldProblem('email', EMAIL_PROBLEM)
     if (input.arrives !== order.estimatedDelivery) {
@@ -235,7 +235,7 @@ const cancelItemSchema = z.object({
 })
 
 /** The line and its order, while its items can still be changed (never dispatched), and the line is still as the page showed it (`seen`). */
-async function changeableLine(tx: Tx, number: string, lineId: number, seen: string | undefined): Promise<{ ok: true; order: OrderRow; lines: LineRow[]; line: LineRow } | { ok: false; result: AdminResult }> {
+async function changeableLine(tx: Tx, actor: Actor, number: string, lineId: number, seen: string | undefined): Promise<{ ok: true; order: OrderRow; lines: LineRow[]; line: LineRow } | { ok: false; result: AdminResult }> {
   const found = await beforeDispatch(tx, number, 'its items can no longer be changed')
   if (!found.ok) return found
   const { order } = found
@@ -244,7 +244,7 @@ async function changeableLine(tx: Tx, number: string, lineId: number, seen: stri
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id))
   const line = lines.find((l) => l.id === lineId)
   if (!line) return { ok: false, result: refused('This item is no longer in the order. Please reload the page.') }
-  if (seen !== undefined && seen !== itemSeen(line)) return { ok: false, result: await changedSince(tx, order, ITEM_STEPS) }
+  if (seen !== undefined && seen !== itemSeen(line)) return { ok: false, result: await changedSince(tx, actor, order, ITEM_STEPS) }
   return { ok: true, order, lines, line }
 }
 
@@ -283,7 +283,7 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   return transact(async (tx): Promise<AdminResult> => {
-    const found = await changeableLine(tx, input.number, input.line, input.seen)
+    const found = await changeableLine(tx, actor, input.number, input.line, input.seen)
     if (!found.ok) return found.result
     const { order, lines, line } = found
     if (input.quantity > line.quantity) return fieldProblem('quantity', `The order has ${line.quantity} of this item.`)
@@ -327,7 +327,7 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
       },
       tx,
     )
-    const money = back ? ` A refund of ${formatINR(back.amount)} is due. Pay it under Payment and refunds.` : order.paymentMethod === 'cod' ? ` The amount to collect is now ${formatINR(total)}.` : ''
+    const money = back ? ` A refund of ${formatINR(back.amount)} is due. Pay it under Payment and refunds.` : order.paymentMethod === 'cod' ? (total ? ` The amount to collect is now ${formatINR(total)}.` : ' Nothing is left to collect on delivery.') : ''
     return {
       ok: true,
       message: `${countLabel(input.quantity, 'item')} cancelled${restocked ? ' and returned to stock' : ', with nothing returned to stock'}.${money}${packAgain(order)} ${await toldAfter(to)}`,
@@ -375,7 +375,7 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   return transact(async (tx): Promise<AdminResult> => {
-    const found = await changeableLine(tx, input.number, input.line, input.seen)
+    const found = await changeableLine(tx, actor, input.number, input.line, input.seen)
     if (!found.ok) return found.result
     const { order, lines, line } = found
     if (input.quantity > line.quantity) return fieldProblem('quantity', `The order has ${line.quantity} of this item.`)

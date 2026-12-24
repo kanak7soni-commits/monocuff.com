@@ -3,6 +3,8 @@ import type { JournalStory } from '@/content/types'
 import { journalGrid } from '@/lib/journal-grid'
 import type { JournalIndexDocument } from '@/lib/site/content'
 import type { Side } from '@/lib/sides'
+import { Button } from '@/ui/Button'
+import { EmptyView } from '@/ui/EmptyView'
 import { journalLabel, StoryCard } from '@/ui/StoryCard'
 import { Typeset } from '@/ui/Typeset'
 import styles from './journal.module.css'
@@ -15,16 +17,19 @@ import styles from './journal.module.css'
  * The tiles' grid follows how many there are (spec/SIDES.md §11.1, `journalGrid`): no row is left
  * with an empty column, and from 1080 px no tile's photograph is taller than the lead's. Four tiles,
  * the journal with both sides open, are as built. `only`: the side the shop sells, when it sells
- * one; every kicker is then the story's category.
+ * one; every kicker is then the story's category. With no story published there is nothing to
+ * introduce: the page says so and leads on to the `shop`.
  */
 export function JournalIndexView({
   index,
   stories,
   only = null,
+  shop,
 }: {
   index: Pick<JournalIndexDocument, 'title' | 'intro'>
   stories: readonly JournalStory[]
   only?: Side | null
+  shop: { href: string; label: string }
 }) {
   const [lead, ...rest] = stories
   const grid = journalGrid(rest.length)
@@ -34,11 +39,19 @@ export function JournalIndexView({
         <h1 className={styles.indexTitle}>
           <Typeset text={index.title} />
         </h1>
-        <p className={styles.indexIntro}>
-          <Typeset text={index.intro} />
-        </p>
+        {lead ? (
+          <p className={styles.indexIntro}>
+            <Typeset text={index.intro} />
+          </p>
+        ) : null}
       </header>
-      {lead ? <StoryCard story={lead} variant="lead" kicker={journalLabel(lead, only)} headingLevel={2} standfirst preload className={styles.indexLead} /> : null}
+      {lead ? <StoryCard story={lead} variant="lead" kicker={journalLabel(lead, only)} headingLevel={2} standfirst preload className={styles.indexLead} /> : (
+        <EmptyView id="no-stories" title="No stories available" text="There are currently no stories in the journal. Please check back soon, or explore our collections.">
+          <Button href={shop.href} className={styles.wayOn}>
+            <Typeset text={shop.label} />
+          </Button>
+        </EmptyView>
+      )}
       {rest.length ? (
         <ul
           role="list"

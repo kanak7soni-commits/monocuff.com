@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { namedProductsAction, pickerProductsAction } from '@/app/actions/admin/site/products'
 import { countLabel } from '@/lib/admin-format'
 import type { PickedProduct } from '@/server/admin/site/products'
@@ -12,6 +12,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { TextInput } from '@/ui/TextInput'
+import { useSending } from '@/ui/useSending'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import styles from './ProductPicker.module.css'
 
@@ -56,7 +57,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
   const [found, setFound] = useState<{ q: string; products: PickedProduct[]; total: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [said, setSaid] = useState('')
-  const [searching, startSearch] = useTransition()
+  const [searching, startSearch] = useSending()
   const pickerRef = useRef<HTMLDivElement>(null)
   const resultsRef = useRef<HTMLUListElement>(null)
   /** The products the page knows only by address, as the server answered; null for one not in the catalogue. */
@@ -96,7 +97,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
       })
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [open, q])
+  }, [open, q, startSearch])
 
   // After "Show more", focus moves to the first product added below, in case that was the last of them.
   useEffect(() => {

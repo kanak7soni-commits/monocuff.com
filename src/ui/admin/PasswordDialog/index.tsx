@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
+import { startTransition, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { givenName } from '@/lib/given-name'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
@@ -10,6 +10,7 @@ import { Drawer } from '@/ui/Drawer'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
+import { useSending } from '@/ui/useSending'
 import styles from './PasswordDialog.module.css'
 
 /** What an action that makes a temporary password returns on success: the password, once, and whose it is. */
@@ -137,7 +138,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const [result, setResult] = useState<PasswordResult | null>(null)
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
 
   useEffect(() => {
@@ -157,7 +158,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     event.preventDefault()
     if (pending) return
     const data = new FormData(event.currentTarget)
-    startTransition(async () => {
+    startSending(async () => {
       const next = await action(result, data)
       startTransition(() => {
         setResult(next)

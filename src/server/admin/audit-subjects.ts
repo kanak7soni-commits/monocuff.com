@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, inArray, or, sql } from 'drizzle-orm'
 import { templateLabel } from '@/lib/admin-messages'
 import { variantTitle } from '@/lib/admin-products'
 import { auditSubjectHref } from '@/lib/admin-staff'
@@ -44,12 +44,13 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
   const read = <T>(wanted: readonly unknown[], query: () => PromiseLike<T[]>): PromiseLike<T[]> => (wanted.length ? query() : Promise.resolve([]))
 
   const slugs = ids('product')
+  const productIds = [...new Set(about('product').map((e) => Number(e.detail.productId)).filter((n) => Number.isSafeInteger(n) && n > 0))]
   const variantIds = numbers('variant')
   const staffIds = ids('staff').filter((id) => uuid.test(id))
   const accountIds = ids('customer').filter((id) => uuid.test(id))
   const guests = ids('customer').filter((id) => /^91\d{10}$/.test(id)).map((id) => `+${id}`)
   const [productRows, variantRows, staffRows, accountRows, guestRows, pages, stories, mediaRows, categoryRows, collectionRows, fabricRows, discountRows, reviewRows, complaintRows] = await Promise.all([
-    read(slugs, () => db.select({ slug: products.slug, name: products.name }).from(products).where(inArray(products.slug, slugs))),
+    read(slugs, () => db.select({ id: products.id, slug: products.slug, name: products.name }).from(products).where(or(inArray(products.slug, slugs), inArray(products.id, productIds)))),
     read(variantIds, () =>
       db
         .select({
@@ -106,8 +107,12 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
         return named(`Complaint ${entityId}`, complaintRows.some((c) => c.number === entityId) ? `/admin/complaints/${id}` : null)
       case 'message':
         return typeof detail.template === 'string' ? { name: templateLabel(detail.template), href: null } : null
-      case 'product':
-        return named(productRows.find((p) => p.slug === entityId)?.name) ?? { name: kept ?? entityId, href: null }
+      case 'product': {
+        // By the number the entry kept: its address may have changed since, or be another product's now.
+        const number = Number(detail.productId)
+        const product = productRows.find((p) => (number ? p.id === number : p.slug === entityId))
+        return product ? named(product.name, auditSubjectHref('product', product.slug)) : { name: kept ?? entityId, href: null }
+      }
       case 'variant': {
         const v = variantRows.find((row) => row.id === Number(entityId))
         return v ? named(variantTitle(v.productName, v.size, Number(v.colours) > 1 ? v.colourName : null)) : null

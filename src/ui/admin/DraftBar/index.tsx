@@ -18,6 +18,7 @@ export { ConflictNotice } from './ConflictNotice'
 export { KeptWords } from './KeptWords'
 export { LeaveGuard, markEdited, useUnsavedChanges } from './LeaveGuard'
 export { showInPreviewTab } from './preview-tab'
+export { useUnsavedOnScreen } from './unsaved'
 export { useDocumentState, type DocumentState } from './useDocumentState'
 export { useOpenAdded } from './useOpenAdded'
 

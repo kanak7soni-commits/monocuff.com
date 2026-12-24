@@ -37,10 +37,10 @@ export async function stopCod(tx: Tx, contacts: readonly (string | null | undefi
  * another by now. One they share says nothing of a step: it may have been stopped with somebody else,
  * whose own number stays stopped.
  */
-export async function offerCod(tx: Tx, person: Pick<CustomerPerson, 'mobile' | 'email' | 'contacts'>): Promise<void> {
-  const steps = tx.select({ createdAt: codBlocks.createdAt }).from(codBlocks).where(inArray(codBlocks.contact, asKept(person.contacts)))
+export async function offerCod(tx: Tx, person: Pick<CustomerPerson, 'mobile' | 'email' | 'contacts' | 'typed'>): Promise<void> {
+  const steps = tx.select({ createdAt: codBlocks.createdAt }).from(codBlocks).where(inArray(codBlocks.contact, asKept([...person.contacts, ...person.typed])))
   await tx.delete(codBlocks).where(or(inArray(codBlocks.contact, asKept(codContacts(person))), inArray(codBlocks.createdAt, steps)))
 }
 
 /** The numbers and addresses that say whether a customer is stopped, and that a stop is lifted from: what they use now, and any other that is theirs alone, as an earlier order may carry. */
-export const codContacts = ({ mobile, email, contacts }: Pick<CustomerPerson, 'mobile' | 'email' | 'contacts'>) => [mobile, email, ...contacts]
+export const codContacts = ({ mobile, email, contacts, typed }: Pick<CustomerPerson, 'mobile' | 'email' | 'contacts' | 'typed'>) => [mobile, email, ...contacts, ...typed]

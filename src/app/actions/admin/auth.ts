@@ -9,7 +9,7 @@ import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInStaff } from '@/server/a
 import { createRecoveryCodes, recoverWithCode, type RecoverResult, type RecoveryCodesResult } from '@/server/admin/recovery'
 import { getStaff } from '@/server/admin/session'
 
-/** The sign-in form's state between attempts (useActionState). The password is never sent back. */
+/** The sign-in form's state between attempts (useFormAnswer, src/ui). The password is never sent back. */
 export type StaffSignInState =
   | { ok: true }
   | { ok: false; message: string; fieldErrors?: { email?: string; password?: string }; email: string }

@@ -468,7 +468,7 @@ function Found({
                   <Link href={fabric.href} className={styles.row}>
                     <span className={styles.fabricName}>
                       <Image src={fabric.swatch} alt="" width={28} height={30} sizes="28px" className={styles.swatch} />
-                      {fabric.name}
+                      <Typeset text={fabric.name} />
                     </span>
                     <span className={styles.rowMeta}>Fabric guide</span>
                   </Link>
@@ -559,7 +559,7 @@ function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
         {popular.map((item, index) => (
           <li key={`${index}-${item.label}`}>
             <button type="button" className={styles.pill} onClick={() => onPick(item.query)}>
-              {item.label}
+              <Typeset text={item.label} />
             </button>
           </li>
         ))}
@@ -590,7 +590,9 @@ function CategoryList({ items, className }: { items: SearchCategory[]; className
       {items.map((category) => (
         <li key={category.href}>
           <Link href={category.href} className={styles.row}>
-            <span>{category.label}</span>
+            <span>
+              <Typeset text={category.label} />
+            </span>
             {category.count === undefined ? null : (
               <span className={`num ${styles.rowMeta}`}>
                 {category.count}

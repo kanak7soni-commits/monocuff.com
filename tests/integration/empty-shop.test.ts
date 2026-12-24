@@ -155,7 +155,7 @@ describe('the words it starts with', () => {
     expect(nav.length).toBe(menus.value.nav.men.length - 1)
     const without = { ...menus.value, nav: { ...menus.value.nav, men: nav } }
     expect(await saveDocument(first, 'settings.menus', without, opened, { publish: true })).toMatchObject({ ok: true })
-    const saidFirst = { ok: false, conflict: true, message: expect.stringMatching(/^Asha Rao saved this at .+ Open the latest version to see their changes\.$/) }
+    const saidFirst = { ok: false, conflict: true, message: expect.stringMatching(/^You saved this at .+ Open the latest version to see your changes\.$/) }
     expect(await saveDocument(first, 'settings.menus', { ...menus.value, popularSearches: ['khadi'] }, opened, { publish: true })).toMatchObject(saidFirst)
 
     // A story: the first person takes a product out that the shop does not have.

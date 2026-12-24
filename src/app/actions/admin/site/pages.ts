@@ -7,7 +7,8 @@ import { authorizeStaff } from '@/server/admin/session'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { linkPageInMenus } from '@/server/admin/site/menu-links'
 import { createPage, discardPageDraft, duplicatePage, publishPage, readPage, removePage, restorePage, savePage, unpublishPage, unschedulePage } from '@/server/admin/site/pages'
-import { done, idField, publicationOf, RELOAD, versionField } from './shared'
+import { lostAnswer } from '@/server/once'
+import { done, idAndVersion, idField, publicationOf, RELOAD, versionIn } from './shared'
 
 /*
  * The Server Actions of Site, Pages (src/server/site/README.md): every one checks content.edit here
@@ -43,69 +44,67 @@ export async function savePageAction(_previous: unknown, form: FormData): Promis
   // "Set Last updated to today": the day it is published, today or the day it is scheduled for.
   const dated = form.get('dateToday') === 'on' && (publication.publish || publication.at) ? { ...(parsed.value as Record<string, unknown>), updated: istDay(publication.at ?? new Date()) } : null
   const value = dated ?? parsed.value
-  const rawId = form.get('id')
+  // The form has added its page, and only the answer was lost: what has been typed since is saved to that page.
+  const added = form.get('id') ? null : ((await lostAnswer(form)) as { id?: number; href?: string } | null)
+  const rawId = form.get('id') || added?.id
 
   if (!rawId) {
-    const created = await createPage(access.staff, { section: String(form.get('section') ?? ''), slug: String(form.get('slug') ?? ''), document: value, publication })
-    if (!created.ok || (!publication.publish && !publication.at)) return done(created)
-    const published = publication.at
-      ? await savePage(access.staff, created.id, value, created.version, publication)
-      : await publishPage(access.staff, created.id, created.version)
-    // Added either way, so the editor moves to it; say so when publishing it did not follow.
-    return done(
-      published.ok
+    return done(form, async (): Promise<PageActionResult> => {
+      const created = await createPage(access.staff, { section: String(form.get('section') ?? ''), slug: String(form.get('slug') ?? ''), document: value, publication })
+      if (!created.ok || (!publication.publish && !publication.at)) return created
+      const published = publication.at
+        ? await savePage(access.staff, created.id, value, created.version, publication)
+        : await publishPage(access.staff, created.id, created.version)
+      // Added either way, so the editor moves to it; say so when publishing it did not follow.
+      return published.ok
         ? { ...published, id: created.id, href: created.href, message: publication.at ? published.message : `Page ${created.href} added and published.` }
-        : { ...created, message: `The page was saved as a draft but could not be published. ${published.message}` },
-    )
+        : { ...created, message: `The page was saved as a draft but could not be published. ${published.message}` }
+    })
   }
 
   const id = idField.safeParse(rawId)
-  const at = versionField.safeParse(form.get('version'))
+  const at = await versionIn(form)
   if (!id.success || !at.success) return refused(RELOAD)
-  const saved = await savePage(access.staff, id.data, value, at.data, publication)
-  return done(saved.ok && dated ? { ...saved, value: dated } : saved)
-}
-
-const ids = z.object({ id: idField, version: versionField })
-
-function idsOf(form: FormData) {
-  return ids.safeParse({ id: form.get('id'), version: form.get('version') })
+  return done(form, async (): Promise<PageActionResult> => {
+    const saved = await savePage(access.staff, id.data, value, at.data, publication)
+    return saved.ok ? { ...saved, ...(dated ? { value: dated } : {}), ...(added ? { id: id.data, href: added.href } : {}) } : saved
+  })
 }
 
 /** Sets the page's draft aside: the shop is unchanged and the draft stays in the history. */
 export async function discardPageDraftAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await discardPageDraft(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => discardPageDraft(access.staff, at.id, at.version))
 }
 
 /** Takes back the time the page was to go on the shop; its draft stays. */
 export async function unschedulePageAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await unschedulePage(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => unschedulePage(access.staff, at.id, at.version))
 }
 
 /** Takes the page off the shop (its address answers 404 at once); its words are kept as a draft. */
 export async function unpublishPageAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await unpublishPage(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => unpublishPage(access.staff, at.id, at.version))
 }
 
 /** Removes the page (refused for the fixed pages and while anything links to it, saying where). */
 export async function removePageAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await removePage(access.staff, parsed.data.id, parsed.data.version))
+  const at = await idAndVersion(form)
+  if (!at) return refused(RELOAD)
+  return done(form, () => removePage(access.staff, at.id, at.version))
 }
 
 /** Adds a link to the published page in the menu or the footer (`place`), under its title. */
@@ -114,20 +113,20 @@ export async function linkPageAction(_previous: unknown, form: FormData): Promis
   if (!access.ok) return refused(access.message)
   const parsed = z.object({ id: idField, place: z.enum(['menu', 'footer']) }).safeParse({ id: form.get('id'), place: form.get('place') })
   if (!parsed.success) return refused(RELOAD)
-  return done(await linkPageInMenus(access.staff, parsed.data.id, parsed.data.place))
+  return done(form, () => linkPageInMenus(access.staff, parsed.data.id, parsed.data.place))
 }
 
 /** Restores a kept version (`revision`) as the page's draft; the result carries the restored words for the editor. */
 export async function restorePageAction(_previous: unknown, form: FormData): Promise<PageActionResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
+  const at = await idAndVersion(form)
   const revision = idField.safeParse(form.get('revision'))
-  if (!parsed.success || !revision.success) return refused(RELOAD)
-  const result = await restorePage(access.staff, parsed.data.id, revision.data, parsed.data.version)
-  if (!result.ok) return result
-  const page = await readPage(parsed.data.id)
-  return done({ ...result, value: page?.value })
+  if (!at || !revision.success) return refused(RELOAD)
+  return done(form, async (): Promise<PageActionResult> => {
+    const result = await restorePage(access.staff, at.id, revision.data, at.version)
+    return result.ok ? { ...result, value: (await readPage(at.id))?.value } : result
+  })
 }
 
 /** Adds a copy of the page as a draft, at an address of its own. */
@@ -136,5 +135,5 @@ export async function duplicatePageAction(_previous: unknown, form: FormData): P
   if (!access.ok) return refused(access.message)
   const id = idField.safeParse(form.get('id'))
   if (!id.success) return refused(RELOAD)
-  return done(await duplicatePage(access.staff, id.data))
+  return done(form, () => duplicatePage(access.staff, id.data, form))
 }

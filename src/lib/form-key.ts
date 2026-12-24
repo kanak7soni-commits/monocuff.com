@@ -1,6 +1,9 @@
 /** The name a form's key is sent under (src/server/once.ts). */
 export const FORM_KEY = 'formKey'
 
+/** Whether a field says what the page showed (who and what it was read with), or is the key: these move without the person filling anything in. */
+export const isShown = (name: string): boolean => name === FORM_KEY || name === 'version' || /^(seen|expected|toPack)/.test(name)
+
 /** A new key for a form, as a UUID. `crypto.randomUUID` is there only on a page with https, which a shop tried out on a local network has not. */
 export function newFormKey(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()

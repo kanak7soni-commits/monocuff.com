@@ -1,12 +1,12 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { addCollectionAction } from '@/app/actions/admin/site/collections'
 import { CATEGORY_ADDRESS_MAX, categoryAddressProblem, suggestedCategoryAddress } from '@/lib/site/catalogue'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -17,7 +17,7 @@ import styles from '../../_catalogue/catalogue.module.css'
 
 /** A hand-picked collection's name, address, introduction and visibility. Adding opens its page, where its products are chosen. */
 export function NewCollectionForm({ taken }: { taken: readonly string[] }) {
-  const router = useRouter()
+  const router = useRouterHere()
   const id = useId()
   const [name, setName] = useState('')
   const [typed, setTyped] = useState<string | null>(null)

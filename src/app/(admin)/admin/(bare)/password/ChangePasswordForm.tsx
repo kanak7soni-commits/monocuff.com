@@ -1,14 +1,21 @@
 'use client'
 
-import { useActionState, useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { changePasswordAction, type ChangePasswordState } from '@/app/actions/admin/auth'
+import { OLD_PAGE } from '@/lib/admin-result'
 import { STAFF_PASSWORD_MIN } from '@/lib/staff-account'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
 import { TextInput } from '@/ui/TextInput'
+import { typeAgain, useFormAnswer } from '@/ui/useFormAnswer'
 import styles from './password.module.css'
+
+/** Said when no answer came back. The password may have been changed all the same: the form sent again then says so (src/server/admin/auth.ts, recovery.ts). */
+export const PASSWORD_LOST = 'The connection was lost before your new password was confirmed. Please check your connection and try again.'
+
+const lost = (reload: boolean): ChangePasswordState => ({ ok: false, message: reload ? OLD_PAGE.message : PASSWORD_LOST })
 
 export interface ChangePasswordFormProps {
   /** The staff member's email address, for password managers (a hidden username field). */
@@ -22,7 +29,7 @@ export interface ChangePasswordFormProps {
 /** Current (or temporary) password and the new one. After saving, the way on to the office. */
 export function ChangePasswordForm({ email, temporary, next }: ChangePasswordFormProps) {
   const id = useId()
-  const [state, formAction, pending] = useActionState<ChangePasswordState | null, FormData>(changePasswordAction, null)
+  const { state, pending, form } = useFormAnswer<ChangePasswordState>(changePasswordAction, lost)
   const currentRef = useRef<HTMLInputElement>(null)
   const newRef = useRef<HTMLInputElement>(null)
   const doneRef = useRef<HTMLDivElement>(null)
@@ -34,8 +41,8 @@ export function ChangePasswordForm({ email, temporary, next }: ChangePasswordFor
 
   useEffect(() => {
     if (state?.ok) doneRef.current?.focus()
-    else if (failed) (currentError ? currentRef : newRef).current?.focus()
-  }, [state, failed, currentError])
+    else if (currentError || newError) typeAgain((currentError ? currentRef : newRef).current)
+  }, [state, currentError, newError])
 
   if (state?.ok) {
     return (
@@ -51,7 +58,7 @@ export function ChangePasswordForm({ email, temporary, next }: ChangePasswordFor
   }
 
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form {...form} className={styles.form} noValidate>
       {/* For password managers: whose password this is. */}
       <input type="text" name="username" autoComplete="username" defaultValue={email} hidden readOnly />
       <Field id={`${id}-current`} label={temporary ? 'Temporary password' : 'Current password'} error={currentError}>

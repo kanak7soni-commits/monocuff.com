@@ -11,12 +11,12 @@ import { OWN_DELIVERY } from '@/lib/courier'
 import { shownCodeLine } from '@/lib/discounts'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { collectedPhrase, handedOverAtStall, isReplacement } from '@/lib/office-orders'
+import { collectedPhrase, freeOfCharge, handedOverAtStall, isReplacement } from '@/lib/office-orders'
 import { billingShown, detailsSeen } from '@/lib/order-changes'
 import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, isInTransit, packedOn, timelineFor } from '@/lib/order-status'
 import { outForDeliveryOn } from '@/lib/parcels'
-import { refundRouteForStaff, whyRefundDue } from '@/lib/refunds'
+import { NOT_MADE_BY_PROVIDER, REFUND_BEING_PAID, refundRouteForStaff, whyRefundDue } from '@/lib/refunds'
 import { keptFor } from '@/lib/retention'
 import { stateByCode } from '@/lib/states'
 import { isReached, refundTold } from '@/lib/updates'
@@ -44,7 +44,7 @@ import { Chip, ReturnChip, StatusChip } from '@/ui/admin/StatusChip'
 import { Timeline, TrackingTimeline } from '@/ui/admin/Timeline'
 import { Notice } from '@/ui/Notice'
 import { Typeset } from '@/ui/Typeset'
-import { Amount, DeliverySteps, ItemSteps, ownPayment, reachOf, refundReach } from './steps'
+import { Amount, DeliverySteps, isCredited, itemsCanChange, ItemSteps, ownPayment, reachOf, refundReach } from './steps'
 import styles from './order.module.css'
 
 type Line = OrderDetail['lines'][number]
@@ -62,8 +62,9 @@ function FeeGst({ tax, rate }: { tax: number; rate: number }) {
 
 export async function ItemsSection({ detail, role }: { detail: OrderDetail; role: StaffRole }) {
   const { order, lines, skus } = detail
+  const credited = itemsCanChange(detail) && isCredited(detail)
   // The other sizes an item could change to, while the order has never been dispatched.
-  const changeable = canCancelOrder(order.status) && !detail.shipment && can(role, 'orders.edit')
+  const changeable = itemsCanChange(detail) && !credited && can(role, 'orders.edit')
   const current = changeable ? await officeItems(lines.flatMap((l) => (l.variantId ? [l.variantId] : []))) : new Map<number, OfficeItem>()
   const reach = await reachOf(order)
   const sizes = new Map(await Promise.all(lines.map(async (l) => [l.id, l.variantId && current.has(l.variantId) ? await otherSizes(current.get(l.variantId)!) : []] as const)))
@@ -123,6 +124,9 @@ export async function ItemsSection({ detail, role }: { detail: OrderDetail; role
           { key: 'total', header: 'Total', align: 'end', cell: (l) => <Amount value={l.unitPrice * l.quantity - l.discount} /> },
         ]}
       />
+      {credited && can(role, 'orders.edit') ? (
+        <p className={styles.why}>A credit note has been issued for this order, so its items can no longer be changed. To change them, cancel the order and place a new one.</p>
+      ) : null}
       <dl className={styles.totals}>
         <div>
           <dt>Subtotal</dt>
@@ -330,7 +334,7 @@ function eventDetail(event: PaymentEvent): string | null {
 
 /** Where a cash on delivery order's money is: to collect, with the courier, or with the shop. */
 function codHint({ order, payments, shipment, courierPayment }: OrderDetail): string | undefined {
-  if (order.paymentMethod !== 'cod' || order.status === 'cancelled') return undefined
+  if (order.paymentMethod !== 'cod' || order.status === 'cancelled' || !order.total) return undefined
   const paid = payments.find((p) => p.method === 'cod' && p.status === 'captured')
   if (!paid) return 'To be collected on delivery.'
   if (courierPayment) return `Paid to the shop by the courier on ${arrivalLabel(courierPayment.paidOn)}, reference ${courierPayment.reference}.`
@@ -367,9 +371,9 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
         <div className={styles.owed}>
           {pending.map((refund, index) => (
             <Notice key={refund.id} tone="error" title="Refund due.">
-              <Amount value={refund.amount} /> recorded {inSentence(formatStamp(refund.createdAt, now))} by {refund.staffName} ({refund.reasonLabel.toLowerCase()}). Not yet paid.{' '}
-              {manager ? null : 'A manager or owner can pay this refund.'}
-              {manager ? (
+              <Amount value={refund.amount} /> recorded {inSentence(formatStamp(refund.createdAt, now))} by {refund.staffName} ({refund.reasonLabel.toLowerCase()}).{' '}
+              {refund.asked === 'waiting' ? REFUND_BEING_PAID : refund.asked ? 'The payment provider did not confirm it.' : 'Not yet paid.'} {manager ? null : 'A manager or owner can pay this refund.'}
+              {manager && refund.asked !== 'waiting' ? (
                 <span className={styles.noticeAction}>
                   <PayRefundDialog
                     refundId={refund.id}
@@ -378,6 +382,7 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
                     {...goesBack(refund)}
                     cashOnDelivery={order.paymentMethod === 'cod' && !refund.paymentId}
                     intro={refundTold(reach, goesBack(refund).byHand)}
+                    unconfirmed={refund.asked === 'unconfirmed'}
                   />
                   <ConfirmDialog
                     trigger={{ label: 'Withdraw refund', variant: 'text', hiddenText: ` of ${formatINR(refund.amount)}` }}
@@ -386,11 +391,15 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
                     pendingLabel="Withdrawing"
                     hidden={{ refundId: refund.id }}
                     action={withdrawRefundAction}
-                    fields={[{ name: 'reason', label: 'Reason', kind: 'textarea', hint: 'Kept in the order’s history. Visible to staff only.', maxLength: 300 }]}
+                    fields={[
+                      { name: 'reason', label: 'Reason', kind: 'textarea', hint: 'Kept in the order’s history. Visible to staff only.', maxLength: 300 },
+                      ...(refund.asked ? [{ ...NOT_MADE_BY_PROVIDER, kind: 'checkbox' as const }] : []),
+                    ]}
                   >
                     <p>
-                      <Amount value={refund.amount} /> will no longer be due to the customer. Check first that it has not already been refunded in the payment provider’s dashboard. No message is sent to the
-                      customer.
+                      <Amount value={refund.amount} /> will no longer be due to the customer.{' '}
+                      {refund.asked ? 'The payment provider was asked to pay this refund and did not confirm it.' : 'Check first that it has not already been refunded in the payment provider’s dashboard.'} No message is sent
+                      to the customer.
                     </p>
                   </ConfirmDialog>
                 </span>
@@ -401,7 +410,7 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
       ) : null}
 
       <h3 className={styles.subheading}>Payment attempts</h3>
-      {payments.length === 0 ? <p className={styles.muted}>No payments yet.</p> : null}
+      {payments.length === 0 ? <p className={styles.muted}>{freeOfCharge(order) ? 'This order is free of charge, so no payment is due.' : 'No payments yet.'}</p> : null}
       <ol className={styles.attempts}>
         {payments.map((payment) => {
           const due = paymentRefundDue(payment)

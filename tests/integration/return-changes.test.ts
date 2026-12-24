@@ -266,6 +266,59 @@ describe('receiving a return', () => {
     expect(await retOf(other)).toMatchObject({ status: 'closed', refundAmount: 0 })
     expect(await sent(second.email, 'return-refunded')).toHaveLength(0)
   })
+
+  it('keeps an item exchanged once its new size has gone to the customer, though the parcel did not hold it', async () => {
+    const [m, l, xl] = [await linen('M'), await linen('L'), await linen('XL')]
+    const [neha, today] = [await actor('assistant'), istDateValue(new Date())]
+    /** What can still be returned of an order, in the customer's account and in the office. */
+    const left = async (order: Placed) => [
+      (await asBrowser(order.browser, async () => (await getReturnable(order.number))!)).lines.map((line) => line.quantity),
+      (await getBookable(order.number))!.lines.map((line) => line.quantity),
+    ]
+
+    // Handed over by the courier: three new sizes for three items, of which one comes.
+    const first = await delivered([{ id: m.id, quantity: 2 }, { id: l.id }])
+    await setStock(xl.id, 5)
+    const number = await returned(first, 'Too small', 'XL')
+    expect(await markPickedUp(neha, { number })).toMatchObject({ ok: true })
+    expect(await stockOf(xl.id)).toBe(2)
+    const [two, one] = await linesOf(number)
+    expect(await markReceived(neha, { number, lines: [{ id: two!.id, received: '1', restock: true }, { id: one!.id, received: '0', restock: true }] })).toMatchObject({
+      ok: true,
+      message: `Return ${number} marked as received, 1 item returned to stock. Next, mark it as exchanged.`,
+    })
+    expect((await linesOf(number)).map((line) => [line.receivedQuantity, line.newSizeQuantity, line.paid])).toEqual([[1, 2, two!.paid], [0, 1, one!.paid]])
+    expect(await left(first)).toEqual([[0, 0], [0, 0]])
+    expect(await asked(first)).toMatchObject({ ok: false })
+    expect(await markExchanged(neha, { number })).toMatchObject({ ok: true })
+    expect(await left(first)).toEqual([[0, 0], [0, 0]])
+
+    // Sent on its own as soon as the courier had the parcel, which then held one item of the two.
+    await savePolicies({ exchangeHandover: 'after' })
+    try {
+      const second = await delivered([{ id: m.id }, { id: l.id }])
+      await setStock(xl.id, 5)
+      const other = await returned(second, 'Too small', 'XL')
+      expect(await markPickedUp(neha, { number: other })).toMatchObject({ ok: true })
+      expect(await sendNewSize(neha, { number: other, carrier: 'Delhivery', awb: nextAwb(), sentOn: today })).toMatchObject({ ok: true })
+      const [here, missing] = await linesOf(other)
+      expect(await markReceived(neha, { number: other, lines: [{ id: here!.id, restock: true }, { id: missing!.id, received: '0', restock: true }] })).toMatchObject({ ok: true })
+      expect(await left(second)).toEqual([[0, 0], [0, 0]])
+      // Received first, only what came is exchanged; the other can still be returned.
+      const third = await delivered([{ id: m.id }, { id: l.id }])
+      await setStock(xl.id, 5)
+      const last = await returned(third, 'Too small', 'XL')
+      expect(await markPickedUp(neha, { number: last })).toMatchObject({ ok: true })
+      const [came, not] = await linesOf(last)
+      expect(await markReceived(neha, { number: last, lines: [{ id: came!.id, restock: true }, { id: not!.id, received: '0', restock: true }] })).toMatchObject({ ok: true })
+      expect(await sendNewSize(neha, { number: last, carrier: 'Delhivery', awb: nextAwb(), sentOn: today })).toMatchObject({ ok: true })
+      expect(await stockOf(xl.id)).toBe(4)
+      expect((await retOf(last)).status).toBe('exchanged')
+      expect(await left(third)).toEqual([[0, 1], [0, 1]])
+    } finally {
+      await savePolicies({ exchangeHandover: 'pickup' })
+    }
+  })
 })
 
 describe('changing a return', () => {
@@ -818,6 +871,54 @@ describe('items not accepted', () => {
   })
 })
 
+describe('a return refunded once, with nothing left to refund for the rest of it', () => {
+  /** Three shirts back: one refunded, one changed to a refund after that, one not accepted. Then all that was left of the order was refunded, for another reason. */
+  async function refundedOnce() {
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await delivered([{ id: (await linen('S')).id }, { id: (await linen('M')).id }, { id: (await linen('L')).id }])
+    await setStock((await linen('XL')).id, 2)
+    const [s, m, l] = await orderLinesOf(order)
+    const booked = await bookReturn(neha, {
+      number: order.number,
+      lines: [s, m, l].map((line, i) => ({ orderLineId: line!.id, quantity: 1, reason: 'Too big', outcome: i === 1 ? 'XL' : 'refund' })),
+      sentBy: 'customer',
+    })
+    if (!booked.ok || !booked.returnNumber) throw new Error('The return was not booked.')
+    const number = booked.returnNumber
+    const lines = await linesOf(number)
+    expect(await markReceived(neha, { number, lines: lines.map((line, i) => ({ id: line.id, restock: '0', ...(i === 2 ? { accepted: false, refusal: 'The item has been washed' } : {}) })) })).toMatchObject({ ok: true })
+    const first = (await retOf(number)).refundAmount
+    expect(await refundReturn(arjun, { number, amount: inRupees(first), method: 'original' })).toMatchObject({ ok: true })
+    expect(await changeReturnItem(neha, { number, lineId: lines[1]!.id, outcome: 'refund' })).toMatchObject({ ok: true })
+    expect(await issueRefund(arjun, { number: order.number, amount: inRupees(order.total - first), reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ status: 'received', refundAmount: 0 })
+    return { order, number, first }
+  }
+  const row = async (number: string) => (await exportReturns({ q: number })).map((r) => [r.status, r.outcome, r.refundAmount])
+
+  it('ends as refunded for what it refunded, sent back or not, and the customer reads the same', async () => {
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const { order, number, first } = await refundedOnce()
+    const [user] = await db.insert(users).values({ mobile: order.mobile, email: order.email }).returning()
+    await db.update(orders).set({ userId: user!.id }).where(eq(orders.id, order.id))
+    await asBrowser(order.browser, () => signInAs(user!.id))
+    const progress = () => asBrowser(order.browser, async () => renderToStaticMarkup(await ReturnProgress({ ret: (await listAccountReturns())[0]! })).replace(/<[^>]+>/g, ''))
+    const refunded = `We have refunded ${formatINR(first)} for the Linen Shirt (White, size S). It will reach your card ending 1111 by `
+    const rest = 'No refund was due for the Linen Shirt (White, size M). We could not accept the Linen Shirt (White, size L): The item has been washed.'
+    expect(await progress()).toContain(refunded)
+    expect(await progress()).toContain(rest)
+    expect(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: nextAwb() })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ status: 'refunded', refundAmount: first })
+    expect(await row(number)).toEqual([['Refunded', 'Refund', first]])
+    expect(await progress()).toContain(refunded)
+    expect(await progress()).toContain(`${rest} We dispatched it back to you on `)
+
+    const other = await refundedOnce()
+    expect(await closeReturn(arjun, { number: other.number, reason: 'not_wanted' })).toMatchObject({ ok: true, message: 'Saved. The items will not be sent back to the customer.' })
+    expect(await retOf(other.number)).toMatchObject({ status: 'refunded', refundAmount: other.first })
+  })
+})
+
 describe('a return with a parcel still to send', () => {
   it('is found by the lists, and by a size renamed, as its own page sees it, in every state', async () => {
     const order = await delivered([{ id: (await linen('M')).id }])
@@ -847,7 +948,7 @@ describe('a return with a parcel still to send', () => {
       .values(states.map(({ ret }, i) => ({ ...ret, number: `RT-${800_000 + i}`, orderId: order.id, resolution: 'refund' as const, refundAmount: 0, pickupAddress: shippingAddress })))
       .returning()
     await db.insert(returnLines).values(states.map(({ line }, i) => ({ ...line, returnId: made[i]!.id, orderLineId: bought!.id, quantity: 1, paid: 0, reason: 'Too big' })))
-    const facts = made.map((ret, i): ReturnFacts & { id: string } => ({ ...ret, lines: [{ ...states[i]!.line, quantity: 1 }] }))
+    const facts = made.map((ret, i): ReturnFacts & { id: string } => ({ ...ret, lines: [{ ...states[i]!.line, quantity: 1, newSizeQuantity: null }] }))
     const found = async (which: SQL) => new Set((await db.select({ id: returns.id }).from(returns).where(and(eq(returns.orderId, order.id), which))).map((r) => r.id))
     const toSend = facts.filter((ret) => newSizesToSend(ret) || itemsToSendBack(ret))
     expect(toSend.length).toBeGreaterThan(20)

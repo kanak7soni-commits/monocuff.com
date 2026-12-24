@@ -119,6 +119,14 @@ export function withLinkWords(text: string, change: (link: { text: string; href:
   })
 }
 
+/** Running text with the addresses of its links changed and its words as they were typed: `change` is given each address, and answers the new one, or null to leave it. */
+export function withLinkAddresses(text: string, change: (href: string) => string | null): string {
+  return text.replace(LINK, (whole, label: string, href: string) => {
+    const next = change(href)
+    return next === null ? whole : linkWritten(label, next)
+  })
+}
+
 /** Site paths start with a single slash; everything else (https:, tel:, mailto:) is external. */
 export function isSitePath(href: string): boolean {
   return href.startsWith('/') && !href.startsWith('//')

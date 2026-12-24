@@ -184,11 +184,11 @@ export interface ReadAs {
   status: ReviewStatus
 }
 
-/** The refusal for a page opened before a colleague's decision: "At 2:05 pm, Arjun Shah chose not to publish this review. …" */
-async function decidedSince(tx: Tx, row: Row): Promise<SiteResult> {
+/** The refusal for a page opened before a colleague's decision, or one's own in another tab: "At 2:05 pm, Arjun Shah chose not to publish this review. …" */
+async function decidedSince(tx: Tx, row: Row, actor: Actor): Promise<SiteResult> {
   const [by] = row.decidedBy ? await tx.select({ name: staff.name }).from(staff).where(eq(staff.id, row.decidedBy)) : []
   const [did, see] = row.status === 'published' ? ['published this review', 'it'] : ['chose not to publish this review', 'the reason']
-  return { ok: false, conflict: true, message: `${sentenceCase(whenPhrase(row.decidedAt ?? row.writtenAt))}, ${by?.name ?? 'another member of staff'} ${did}. Open the latest version to see ${see}.` }
+  return { ok: false, conflict: true, message: `${sentenceCase(whenPhrase(row.decidedAt ?? row.writtenAt))}, ${row.decidedBy === actor.id ? 'you' : (by?.name ?? 'another member of staff')} ${did}. Open the latest version to see ${see}.` }
 }
 
 type Row = typeof reviews.$inferSelect
@@ -202,7 +202,7 @@ async function decide(actor: Actor, id: number, read: ReadAs, next: { status: Re
     if (!row) return refused(GONE_MESSAGE)
     if (row.version !== read.version) return { ok: false, conflict: true, message: CHANGED }
     if (row.status === next.status && row.rejection === next.rejection) return { ok: true, version: row.version, message: 'No changes to save.' }
-    if (row.status !== read.status) return decidedSince(tx, row)
+    if (row.status !== read.status) return decidedSince(tx, row, actor)
     // The decision is not the customer's change, so the version they wrote stays as it is.
     await tx.update(reviews).set({ ...next, decidedAt: new Date(), decidedBy: actor.id }).where(eq(reviews.id, id))
     const [product] = await tx.select({ name: products.name }).from(products).where(eq(products.id, row.productId))

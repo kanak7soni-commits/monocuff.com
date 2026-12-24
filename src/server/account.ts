@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, desc, eq, inArray, isNotNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
-import { inReturn, itemsOfRefund, itemsRefunded, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
+import { exchangedOf, inReturn, itemsOfRefund, itemsRefunded, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import { namesApart, type PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { istDay } from '@/lib/dates'
@@ -13,8 +13,10 @@ import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import { refundedInCash, type RefundPayee } from '@/lib/refunds'
 import { courierChargeOf, feeDeducted, type CourierCharge } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
+import { isReached } from '@/lib/updates'
 import { normaliseMobile } from './auth'
 import { guestOrdersOf } from './customer-data'
+import { returnReach } from './customer-reach'
 import { db } from './db/client'
 import { addresses, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { accountNewsletter, setAccountNewsletter } from './newsletter'
@@ -383,6 +385,8 @@ export interface AccountReturnLine {
   booked: number
   reason: string
   exchangeSize: string | null
+  /** How many of its new size are the customer's: those handed over or sent, whatever the parcel then held, or those still to come. */
+  newSizes: number
   /** Once checked: whether the item was accepted, and why not. */
   accepted: boolean | null
   refusal: string | null
@@ -443,6 +447,8 @@ export interface AccountReturn {
   takesAccount: boolean
   /** The order's mobile number, which customer care calls for that account while none is given. */
   mobile: string
+  /** The messages about it reach the customer: by email or by SMS, while each is sent. */
+  reached: boolean
 }
 
 /** How each of the signed-in customer's orders was paid (the captured payment), by order id. */
@@ -474,14 +480,14 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   const user = await getSignedInUser()
   if (!user) return []
   const rows = await db
-    .select({ ret: returns, orderNumber: orders.number, paymentMethod: orders.paymentMethod, mobile: orders.mobile, courierCap: orders.returnCourierCap })
+    .select({ ret: returns, orderNumber: orders.number, paymentMethod: orders.paymentMethod, mobile: orders.mobile, email: orders.email, courierCap: orders.returnCourierCap })
     .from(returns)
     .innerJoin(orders, eq(orders.id, returns.orderId))
     .where(eq(orders.userId, user.id))
     .orderBy(desc(returns.createdAt))
   if (!rows.length) return []
   const ids = rows.map((r) => r.ret.id)
-  const [lineRows, paid, { delivery, policies }, refunded] = await Promise.all([
+  const [lineRows, paid, settings, refunded] = await Promise.all([
     db
       .select({ line: returnLines, name: orderLines.name, colourName: orderLines.colourName, size: orderLines.size })
       .from(returnLines)
@@ -496,14 +502,17 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       .where(inArray(refunds.returnId, ids))
       .orderBy(asc(refunds.processedAt)),
   ])
+  const { delivery, policies } = settings
   const parcel = (carrier: string | null, awb: string | null) => parcelCourier(carrier ? { carrier, awb } : null, delivery)
-  return rows.map(({ ret, orderNumber, paymentMethod, mobile, courierCap }) => {
+  return rows.map(({ ret, orderNumber, paymentMethod, mobile, email, courierCap }) => {
     const lines = lineRows.filter((l) => l.line.returnId === ret.id)
     const facts = { ...ret, lines: lines.map((l) => l.line) }
     const named = namesApart(lines)
     const paidBack = refunded.filter((r) => r.returnId === ret.id && r.status === 'processed')
+    // Received again for one more item, and nothing is left to refund for it: it stands as refunded.
+    const status = ret.status === 'received' && ret.refundAmount === 0 && paidBack.length ? 'refunded' : ret.status
     // Refunded: its last refund. Otherwise the one still due, after any paid for its other items.
-    const last = ret.status === 'refunded' ? paidBack.at(-1) : undefined
+    const last = status === 'refunded' ? paidBack.at(-1) : undefined
     const before = paidBack.filter((r) => r !== last).reduce((t, r) => t + r.amount, 0)
     const toRefund = new Set(itemsOfRefund(facts.lines, last?.id ?? null))
     const alreadyRefunded = new Set(itemsRefunded(facts.lines, paidBack))
@@ -514,14 +523,14 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       number: ret.number,
       orderId: ret.orderId,
       orderNumber,
-      status: ret.status,
+      status,
       resolution: ret.resolution,
       refundTo: ret.refundTo,
       refundAmount: before + (last?.amount ?? ret.refundAmount),
       refundedBefore: before,
       returnFee: feeDeducted(ret.fee, firstItems, first ? first.amount - first.deliveryFee - first.codFee : ret.refundAmount),
-      refundExpectedBy: ret.status === 'refunded' ? ret.refundExpectedBy : null,
-      refundedAt: ret.status === 'refunded' ? ret.refundedAt : null,
+      refundExpectedBy: status === 'refunded' ? ret.refundExpectedBy : null,
+      refundedAt: status === 'refunded' ? ret.refundedAt : null,
       refundedInCash: last ? refundedInCash(last.method, paid.get(ret.orderId)?.method) : false,
       pickupDate: ret.pickupDate,
       pickupPassed: ret.sentBy === 'pickup' && (ret.status === 'requested' || ret.status === 'pickup_scheduled') && ret.pickupDate !== null && ret.pickupDate < istDay(),
@@ -544,6 +553,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
         booked: line.quantity,
         reason: line.reason,
         exchangeSize: line.exchangeSize,
+        newSizes: exchangedOf([line])[0]?.quantity ?? 0,
         accepted: line.accepted,
         refusal: line.refusal,
         inReturn: inReturn(line),
@@ -554,6 +564,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       refundAccount: last ? last.payee : ret.refundAccount,
       takesAccount: takesRefundAccount(ret, paid.get(ret.orderId)?.method ?? paymentMethod, refunded.some((r) => r.returnId === ret.id && r.status === 'pending')),
       mobile,
+      reached: isReached(returnReach({ email }, settings)),
     }
   })
 }

@@ -400,17 +400,17 @@ describe('a product that leaves the shop', () => {
     expect(await status(slug, 'archived')).toMatchObject({ ok: true })
     try {
       const other = before.value
-      other.introductions['men/poplin-shirts'] = `Crisp cotton poplin for the office. See [the ${name}](/products/${slug}).`
+      other.introductions['men/oxford-shirts'] = `Crisp cotton for the office. See [the ${name}](/products/${slug}).`
       const saved = await save(other, before.version)
       expect(saved).toMatchObject({ ok: true })
       const at = before.value.lookRows.indexOf(row)
       expect(saved.ok && saved.notes).toEqual(
         expect.arrayContaining([
           { path: `lookRows.${at}.productSlugs.0`, message: `${name} is not in the shop. It is left out until it is published.` },
-          { path: 'introductions.men/poplin-shirts', message: `${name} is not in the shop. The link does not open until the product is published.` },
+          { path: 'introductions.men/oxford-shirts', message: `${name} is not in the shop. The link does not open until the product is published.` },
         ]),
       )
-      expect((await collections()).value.introductions['men/poplin-shirts']).toContain('Crisp cotton poplin')
+      expect((await collections()).value.introductions['men/oxford-shirts']).toContain('Crisp cotton for the office')
 
       // An address no product has is still refused, beside its field.
       const wrong = await collections()

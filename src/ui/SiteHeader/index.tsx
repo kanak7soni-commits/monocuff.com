@@ -27,6 +27,7 @@ import { SearchButton, SearchDialog, type SearchCategory } from '@/ui/SearchDial
 import { Selvedge } from '@/ui/Selvedge'
 import { Wordmark } from '@/ui/Wordmark'
 import { HomeSideSwitch, SideHomeLink, SideSwitch } from '@/ui/SideSwitch'
+import { Typeset } from '@/ui/Typeset'
 import { WishlistSync } from '@/ui/WishlistButton'
 import { CurrentPageLink } from './CurrentPageLink'
 import { MenuSignInLink } from './MenuSignInLink'
@@ -382,7 +383,7 @@ function NavPlaceholder({ items }: { items: MegaMenuItem[] }) {
         {items.map((item, index) => (
           <li key={index}>
             <Link href={item.href} className={item.sale ? styles.sale : undefined}>
-              {item.label}
+              <Typeset text={item.label} />
             </Link>
           </li>
         ))}

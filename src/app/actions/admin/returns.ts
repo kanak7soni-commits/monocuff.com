@@ -18,13 +18,15 @@ import {
 } from '@/server/admin/return-changes'
 import { cancelReturn, markExchanged, markPickedUp, markReceived, refundReturn, reimburseCourier, type ReceiveInput } from '@/server/admin/returns'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
+import { sameAnswer } from '@/server/once'
 
 /*
  * The steps on a return's page in the office (src/app/(admin)/admin/(office)/returns/[number]).
  * Each checks who is signed in and their permission here, then again in src/server/admin/returns.ts,
  * which validates, changes the return in one transaction with its audit entry and stock movements,
  * and messages the customer. On success stock is revalidated where it moved and the pages that
- * read the return (the office's and the customer's account) are refreshed.
+ * read the return (the office's and the customer's account) are refreshed. A form sent again after
+ * a lost connection is given the answer it had (src/server/once.ts).
  */
 
 type Step = (staff: StaffViewer, form: FormData) => Promise<AdminResult>
@@ -34,7 +36,7 @@ async function run(permission: Permission, form: FormData, step: Step, options: 
   if (!access.ok) return access
   let result: AdminResult
   try {
-    result = await step(access.staff, form)
+    result = await sameAnswer(form, () => step(access.staff, form))
   } catch (error) {
     console.error('[admin/returns] a step failed', error)
     return { ok: false, message: 'Your changes could not be saved. Please try again.' }

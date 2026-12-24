@@ -24,7 +24,7 @@ import { guestRef } from '@/lib/admin-customers'
 /*
  * A form of the office sent twice is saved once (src/server/once.ts): pressed again after the connection
  * was lost, when the change had been made and only the answer had not arrived, or sent twice at the same
- * moment. The second time gets the answer of the first.
+ * moment. The second time gets the answer of the first, and is told that it had been done.
  */
 
 beforeAll(() => {
@@ -36,6 +36,8 @@ beforeEach(async () => {
 
 const key = () => ({ [FORM_KEY]: randomUUID() })
 const day = (days: number) => istDateValue(addDays(new Date(), days))
+/** What the same form is told the next time. */
+const again = <Answer extends { message?: string }>(first: Answer) => ({ ...first, message: `Already done. ${first.message}` })
 const poplin = async () => (await variant('the-poplin-shirt', 'White', 'M')).id
 
 /** An order on its way, or delivered. */
@@ -162,15 +164,17 @@ describe('a step that adds something', () => {
     const { send, other, added } = await prepare()
     const form = key()
     const answers = await Promise.all([send(form), send(form)])
-    expect(answers[0]).toMatchObject({ ok: true })
-    expect(answers[1]).toEqual(answers[0])
-    expect(await send(form)).toEqual(answers[0])
+    // One of the two did it, whichever came first; the other is told that it had been done.
+    const [first] = answers.filter((answer) => !answer.message!.startsWith('Already done.'))
+    expect(first).toMatchObject({ ok: true })
+    expect(answers).toContainEqual(again(first!))
+    expect(await send(form)).toEqual(again(first!))
     expect(await added()).toBe(1)
 
     // What had been sent first was saved: the words typed since are not, and the person reads which.
     const changed = await send({ ...form, ...other })
     expect(changed).toEqual({ ok: false, conflict: true, message: expect.stringMatching(/^The form had already been saved as it was first sent.* Open the latest version to see it\.$/) })
-    expect(changed.message).toContain(answers[0]!.message ?? '')
+    expect(changed.message).toContain(first!.message)
     expect(await added()).toBe(1)
   })
 
@@ -205,7 +209,7 @@ describe('a step that adds something', () => {
     const booked = await bookReturn(neha, { number: order.number, lines: [{ orderLineId: found.lines[0]!.orderLineId, quantity: 1, reason: 'Too small', outcome: 'refund' }], sentBy: 'customer', ...key() })
     if (!booked.ok) throw new Error(booked.message)
     const [note, ref] = [key(), booked.returnNumber!]
-    for (let n = 0; n < 2; n++) expect(await addReturnNote(neha, { number: ref, body: 'Prefers a call after 5 pm.', ...note })).toEqual({ ok: true, message: 'Note added.' })
+    for (const message of ['Note added.', 'Already done. Note added.']) expect(await addReturnNote(neha, { number: ref, body: 'Prefers a call after 5 pm.', ...note })).toEqual({ ok: true, message })
     expect(await db.$count(orderNotes, eq(orderNotes.orderId, order.id))).toBe(1)
 
     const recorded = await recordComplaint(neha, { name: 'Meera Iyer', mobile: '', email: contact().email, order: '', channel: 'email', received: istDateTimeValue(new Date(Date.now() - 3_600_000)), words: 'The shirt has a torn cuff.', ...key() })
@@ -232,7 +236,7 @@ describe('a refund', () => {
       const form = { number: order.number, amount: '500', reason: 'goodwill', method: 'original', seen: String(order.total), ...key() }
       const first = await issueRefund(arjun, form)
       expect(first).toMatchObject({ ok: true, message: expect.stringMatching(new RegExp(`^₹500 refunded on order ${order.number}\\.`)) })
-      expect(await issueRefund(arjun, form)).toEqual(first)
+      expect(await issueRefund(arjun, form)).toEqual(again(first))
       expect(await issueRefund(arjun, { ...form, amount: '700' })).toMatchObject({ ok: false, conflict: true, message: expect.stringContaining('₹500 refunded') })
       expect(asked).toHaveBeenCalledTimes(1)
       expect(await paidOut(order.id)).toEqual({ count: 1, total: 500_00 })
@@ -301,7 +305,7 @@ describe('a refund', () => {
     const form = { number, amount: String(value / 100), method: 'original', ...key() }
     const first = await refundReturn(arjun, form)
     expect(first).toMatchObject({ ok: true })
-    expect(await refundReturn(arjun, form)).toEqual(first)
+    expect(await refundReturn(arjun, form)).toEqual(again(first))
     expect(await paidOut(order.id)).toEqual({ count: 1, total: value })
   })
 })
@@ -326,13 +330,14 @@ describe('New order sent again', () => {
     }
     const [first, second] = await Promise.all([createOrder(arjun, input), createOrder(arjun, input)])
     if (!first.ok) throw new Error(first.message)
-    expect(second).toEqual(first)
-    // The answer is the first one, with what it said of the customer's message.
-    expect(await createOrder(arjun, input)).toEqual(first)
+    // The answer is the first one, with what it said of the customer's message, whichever of the two placed it.
+    const plain = [first, second].find((answer) => !answer.message!.startsWith('Already done.'))!
+    expect([first, second]).toContainEqual(again(plain))
+    expect(await createOrder(arjun, input)).toEqual(plain)
     expect(await createOrder(arjun, { ...input, address: { ...input.address, line1: '24 Lavelle Road' } })).toEqual({
       ok: false,
       number: first.number,
-      message: `Order ${first.number} had already been placed, without the changes made since. Open the order to make them there.`,
+      message: `Order ${first.number} had already been placed, without the changes made since. Open the order to make them there, or place this as another order.`,
     })
     expect(await createOrder(arjun, { ...input, lines: [{ variantId: id, quantity: 2 }] })).toMatchObject({ ok: false, number: first.number })
     expect(await db.$count(orders, eq(orders.email, who.email))).toBe(1)

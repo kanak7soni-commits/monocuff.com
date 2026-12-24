@@ -1,4 +1,4 @@
-import { isReplacement, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
+import { freeOfCharge, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
 import { orderMoney } from '@/lib/order-payment'
 import { paidBy, paymentMethodDetail } from '@/lib/order-summary'
 import type { RefundWindows } from '@/lib/refunds'
@@ -17,7 +17,7 @@ export function PaymentFact({ order, windows }: { order: OrderView; windows: Ref
   const cod = order.paymentMethod === 'cod'
   return (
     <>
-      {isReplacement(order) ? (
+      {freeOfCharge(order) && !paid && !late ? (
         <>
           Free of charge
           {order.replaces ? <span className={styles.factNote}>A replacement for order {order.replaces}</span> : null}

@@ -131,7 +131,7 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
             {categories.map((c) => (
               <li key={c.href}>
                 <Link href={c.href} className={styles.categoryLink}>
-                  {c.label}
+                  <Typeset text={c.label} />
                   <span className={`num ${styles.categoryCount}`}>
                     {c.count}
                     <span className="visually-hidden">{c.count === 1 ? ' item' : ' items'}</span>
@@ -236,7 +236,7 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
               {offered.map((p, index) => (
                 <li key={`${index}-${p.query}`}>
                   <Link href={`/search?q=${encodeURIComponent(p.query)}`} className={styles.pill}>
-                    {p.label}
+                    <Typeset text={p.label} />
                   </Link>
                 </li>
               ))}
@@ -340,8 +340,12 @@ function NewRow({ product }: { product: ProductCardData }) {
     <Link href={product.href} className={styles.newRow}>
       <Image src={product.image.src} style={cropStyle(product.image)} alt="" width={64} height={80} sizes="64px" loading="eager" className={styles.newRowImage} />
       <span className={styles.newRowText}>
-        <span className={styles.newRowName}>{product.name}</span>
-        <span className={styles.newRowFabric}>{product.fabricLine}</span>
+        <span className={styles.newRowName}>
+          <Typeset text={product.name} />
+        </span>
+        <span className={styles.newRowFabric}>
+          <Typeset text={product.fabricLine} />
+        </span>
       </span>
       <Price amount={product.price} was={product.priorPrice} size="sm" />
     </Link>

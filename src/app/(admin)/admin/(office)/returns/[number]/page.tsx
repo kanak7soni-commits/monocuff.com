@@ -11,19 +11,19 @@ import { auditDetail, canCancelReturn, capitalise, exchangedOf, inReturn, inSent
 import { formatDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
-import { itemNames } from '@/lib/order-summary'
+import { itemNames, namesApart, notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { maskedAccount, refundRouteForStaff, refundWithin } from '@/lib/refunds'
 import { keptFor } from '@/lib/retention'
 import { courierChargePhrase, sentenceCase } from '@/lib/return-terms'
-import { eachNewSize, forNewSize, newSizesNoun } from '@/lib/sizes'
+import { eachNewSize, forNewSize, newSizesHave, newSizesNoun } from '@/lib/sizes'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { whatsappChat } from '@/lib/whatsapp'
 import { messagesAbout } from '@/server/admin/messages'
 import { can } from '@/server/admin/permissions'
 import { changesOffered } from '@/server/admin/return-changes'
-import { getReturnDetail, type ReturnLineView } from '@/server/admin/returns'
+import { accountMark, getReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
 import { formatMobile } from '@/server/auth'
 import { getMessageSettings, getSettings } from '@/server/site'
@@ -102,6 +102,12 @@ async function ReturnOffice({ params }: { params: Params }) {
   const exchanges = detail.lines.filter((l) => l.exchangeSize)
   const exchanged = exchangedOf(detail.lines)
   const newSizes = newSizesNoun(exchanged)
+  // Their new sizes had left before the parcel was opened, and fewer came than were exchanged.
+  const names = namesApart(detail.lines)
+  const missing = detail.lines.flatMap((l, index) => {
+    const quantity = l.received && l.exchangeSize ? (l.newSizeQuantity ?? 0) - l.received.quantity : 0
+    return quantity > 0 ? [{ line: l, quantity, size: l.exchangeSize!, said: notInParcel(piecesInSentence([names[index]!]), l.received!.quantity, l.quantity) }] : []
+  })
   const kind = exchanges.length === detail.lines.length ? 'exchange' : 'return'
   const waiting = canCancelReturn(ret.status)
   const ended = returnEnded(ret.status)
@@ -157,6 +163,11 @@ async function ReturnOffice({ params }: { params: Params }) {
             {exchanges.length && waiting && ret.exchangeAt === 'pickup' ? (
               <Notice tone="info" className={styles.notice} title="Exchange at pickup.">
                 The courier delivers {itemNames(eachNewSize(exchanged))} when collecting the return. Stock is deducted when you mark the return as picked up.
+              </Notice>
+            ) : null}
+            {missing.length && !ended ? (
+              <Notice tone="info" className={styles.notice} title="Missing from the parcel.">
+                {missing.map((m) => m.said).join(' ')} The {newSizesHave(missing)} already been {ret.exchangeAt === 'pickup' ? 'delivered at the pickup' : 'sent'}. Please contact the customer before you complete the return.
               </Notice>
             ) : null}
             <DataTable<ReturnLineView>
@@ -283,7 +294,7 @@ async function ReturnOffice({ params }: { params: Params }) {
               {!ended && canProcess ? (
                 <div className={styles.account}>
                   <p className={styles.muted}>{ret.refundAccount ? `${maskedAccount(ret.refundAccount)} is saved for this refund.` : 'To refund to a UPI ID or bank account, save the customer’s details here before the refund is issued.'}</p>
-                  <RefundAccountDialog number={ret.number} saved={Boolean(ret.refundAccount)} action={saveRefundAccountAction} />
+                  <RefundAccountDialog number={ret.number} saved={ret.refundAccount && accountMark(ret.refundAccount)} action={saveRefundAccountAction} />
                 </div>
               ) : null}
               {detail.refunds.length ? (

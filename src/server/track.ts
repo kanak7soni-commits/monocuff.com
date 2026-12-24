@@ -12,7 +12,7 @@ import { handedOverAtStall, returnsThroughCare } from '@/lib/office-orders'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, packedOn, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
-import { cancelledRefund, orderMoney } from '@/lib/order-payment'
+import { cancelledRefund, orderMoney, type OrderMoney } from '@/lib/order-payment'
 import { outForDeliveryOn } from '@/lib/parcels'
 import type { DeliveryCodeKind, SiteSettings } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
@@ -181,7 +181,8 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
   })()
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, outOn: outForDeliveryOn(shipment?.events), parcel: shipment?.state }
   const reach = customerReach({ email: order.email, whatsapp: order.whatsappUpdates }, settings)
-  const cancel = onlineCancellation(order, settings.policies)
+  const money = order.status === 'confirmed' || order.status === 'cancelled' ? await moneyOf(order, settings.policies.promises) : undefined
+  const cancel = onlineCancellation(order, settings.policies, money, { amounts: false })
   const timeline = timelineFor({
     status: order.status,
     placedAt: order.placedAt,
@@ -223,11 +224,12 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     limitedReturns: limitedReturnsIn(lines),
     cancel,
     cancelNote: cancelWithCare({ ...order, parcel: shipment?.state }, cancel),
-    refund: order.status === 'cancelled' ? await refundOf(order, settings.policies.promises) : null,
+    refund: order.status === 'cancelled' && money ? cancelledRefund(order, money) : null,
   }
 }
 
-async function refundOf(order: typeof orders.$inferSelect, windows: RefundWindows): Promise<string> {
+/** What was paid for an order and refunded of it, for what the page says of the payment. */
+async function moneyOf(order: typeof orders.$inferSelect, windows: RefundWindows): Promise<OrderMoney> {
   const [taken, back] = await Promise.all([db.select().from(payments).where(eq(payments.orderId, order.id)), db.select().from(refunds).where(eq(refunds.orderId, order.id))])
-  return cancelledRefund(order, orderMoney({ ...order, payments: taken, refunds: back.map((refund) => ({ ...refund, returnNumber: null })) }, windows))
+  return orderMoney({ ...order, payments: taken, refunds: back.map((refund) => ({ ...refund, returnNumber: null })) }, windows)
 }

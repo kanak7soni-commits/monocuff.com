@@ -1,15 +1,18 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react'
+import { startTransition, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { dispatchManyAction } from '@/app/actions/admin/orders'
 import { nameAndCity } from '@/lib/address'
 import { countLabel } from '@/lib/admin-format'
-import { NO_ANSWER } from '@/lib/admin-result'
 import { OWN_DELIVERY } from '@/lib/courier'
+import { FORM_KEY } from '@/lib/form-key'
 import { formatINR } from '@/lib/money'
-import type { OrderToDispatch } from '@/server/admin/orders-together'
+import type { DispatchResult, OrderToDispatch } from '@/server/admin/orders-together'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { nowInFields } from '@/ui/admin/PageRead'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -17,6 +20,7 @@ import { Notice } from '@/ui/Notice'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { useSending } from '@/ui/useSending'
 import styles from './DispatchTable.module.css'
 
 export interface DispatchTableProps {
@@ -40,25 +44,36 @@ interface Typed {
   code?: string
 }
 
+/** The problems without those of one field, now changed; an order has no entry once none is left. */
+function without(errors: Record<string, Record<string, string>>, number: string, field: string): Record<string, Record<string, string>> {
+  if (!errors[number]?.[field]) return errors
+  const { [number]: wrong, ...others } = errors
+  const left = Object.entries(wrong!).filter(([name]) => name !== field)
+  return left.length ? { ...errors, [number]: Object.fromEntries(left) } : others
+}
+
 /**
  * Packed orders dispatched together: a row for each with its courier, AWB and delivery date, and one
  * button for all of them. Rows left without an AWB stay packed. Enter in an AWB goes to the next one,
  * so a scanner can read one label after another. A problem is shown beside its own row; the rows that
  * went through leave the table. An order put on hold or cancelled meanwhile leaves it too, though its
- * parcel may be with the courier: it is named above the table, with the AWB that was typed for it.
+ * parcel may be with the courier: it is named above the table, with the AWB that was typed for it. One
+ * that leaves later, dispatched on its own page, is not.
  */
 export function DispatchTable({ orders, carriers, askCode, today, told, none }: DispatchTableProps) {
   const [usual, setUsual] = useState(carriers[0]!)
   const [typed, setTyped] = useState<Record<string, Typed>>({})
   const [errors, setErrors] = useState<Record<string, Record<string, string>>>({})
+  const [noLongerPacked, setNoLongerPacked] = useState<readonly string[]>([])
   const [problem, setProblem] = useState<string | null>(null)
-  const [pending, start] = useTransition()
+  const [pending, startSending] = useSending()
+  const late = useLateRefusal()
   const form = useRef<HTMLFormElement>(null)
   const goneRef = useRef<HTMLDivElement>(null)
   const listed = new Set(orders.map((o) => o.number))
-  /** Refused, and no longer on the list. */
-  const gone = Object.entries(errors).filter(([number]) => !listed.has(number))
-  const marked = Object.keys(errors).length - gone.length
+  /** Refused because they left the list before it was sent. */
+  const gone = Object.entries(errors).filter(([number]) => noLongerPacked.includes(number) && !listed.has(number))
+  const marked = Object.keys(errors).filter((number) => listed.has(number)).length
 
   // Once the fields can be used again: to the orders named above the table, else to the first field marked.
   const refused = useRef(false)
@@ -69,17 +84,23 @@ export function DispatchTable({ orders, carriers, askCode, today, told, none }: 
     ;(goneRef.current ?? form.current?.querySelector<HTMLElement>(fields.join(', ')))?.focus()
   }, [pending, errors])
 
+  // The page is often left open overnight.
+  const thisDay = nowInFields().date
+  const day = thisDay > today ? thisDay : today
   const row = (o: OrderToDispatch) => ({
     carrier: typed[o.number]?.carrier ?? usual,
     awb: typed[o.number]?.awb ?? '',
-    arrives: typed[o.number]?.arrives ?? (o.estimatedDelivery > today ? o.estimatedDelivery : today),
+    arrives: typed[o.number]?.arrives ?? (o.estimatedDelivery > day ? o.estimatedDelivery : day),
     code: typed[o.number]?.code ?? '',
   })
   const ready = orders.filter((o) => row(o).awb.trim() || row(o).carrier === OWN_DELIVERY).length
+  const send = useSendOnce((_previous: DispatchResult | null, sent: FormData) =>
+    dispatchManyAction(orders.map((o) => ({ number: o.number, seen: o.estimatedDelivery, seenParcel: o.seenParcel, ...row(o) })), sent.get(FORM_KEY)),
+  )
 
   function change(number: string, field: keyof Typed, value: string) {
     setTyped((all) => ({ ...all, [number]: { ...all[number], [field]: value } }))
-    setErrors((all) => ({ ...all, [number]: Object.fromEntries(Object.entries(all[number] ?? {}).filter(([name]) => name !== field)) }))
+    setErrors((all) => without(all, number, field))
   }
 
   function nextAwb(event: KeyboardEvent<HTMLInputElement>) {
@@ -95,18 +116,17 @@ export function DispatchTable({ orders, carriers, askCode, today, told, none }: 
     event.preventDefault()
     if (pending) return
     setProblem(null)
-    start(async () => {
-      const result = await dispatchManyAction(orders.map((o) => ({ number: o.number, seen: o.estimatedDelivery, seenParcel: o.seenParcel, ...row(o) }))).catch(() => ({
-        ok: false as const,
-        message: NO_ANSWER,
-        errors: undefined,
-      }))
-      start(() => {
+    const from = late.madeOn()
+    startSending(async () => {
+      const result = await send(null, new FormData())
+      startTransition(() => {
         const found: Record<string, Record<string, string>> = result.errors ?? {}
         setErrors(found)
+        setNoLongerPacked(result.noLongerPacked ?? [])
         refused.current = Object.keys(found).length > 0
         if (result.ok) toast({ message: result.message ?? 'Marked as dispatched.' })
         else if (!refused.current) setProblem(result.message)
+        if (!result.ok) late.tell({ ok: false, message: refused.current ? `${countLabel(Object.keys(found).length, 'order')} not dispatched. Please check the details marked.` : result.message }, from)
       })
     })
   }
@@ -233,7 +253,7 @@ export function DispatchTable({ orders, carriers, askCode, today, told, none }: 
                   </Field>
                 ) : null}
                 <Field id={`arrives-${o.number}`} label={<RowLabel number={o.number}>Delivery date</RowLabel>} error={wrong.arrives}>
-                  {(p) => <TextInput {...p} name={`${o.number}-arrives`} type="date" min={today} value={now.arrives} disabled={pending} onChange={(event) => change(o.number, 'arrives', event.currentTarget.value)} />}
+                  {(p) => <TextInput {...p} name={`${o.number}-arrives`} type="date" min={day} value={now.arrives} disabled={pending} onChange={(event) => change(o.number, 'arrives', event.currentTarget.value)} />}
                 </Field>
               </li>
             )

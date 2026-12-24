@@ -41,5 +41,5 @@ export async function bringBackAction(_previous: unknown, form: FormData): Promi
   if (!access.ok) return refused(access.message)
   const asked = z.object({ kind: z.enum(['page', 'story']), id: idField }).safeParse({ kind: form.get('kind'), id: form.get('id') })
   if (!asked.success) return refused(RELOAD)
-  return done(await bringBack(access.staff, asked.data.kind, asked.data.id))
+  return done(form, () => bringBack(access.staff, asked.data.kind, asked.data.id))
 }

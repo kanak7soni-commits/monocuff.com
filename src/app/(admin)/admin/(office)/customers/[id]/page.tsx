@@ -10,10 +10,11 @@ import { asSeen } from '@/lib/admin-products'
 import { hrefWith } from '@/lib/admin-query'
 import { formatFullDate } from '@/lib/dates'
 import { orderSourceLabel } from '@/lib/office-orders'
+import { listed } from '@/lib/pay-methods'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { customerTold, isReached } from '@/lib/updates'
 import { formatMobile } from '@/server/auth'
-import { customerCalled, getCustomer, newsletterSource, sharesEmail, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
+import { customerCalled, getCustomer, heldApart, newsletterSource, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { titleOf } from '@/server/admin/titles'
@@ -84,7 +85,10 @@ async function CustomerOffice({ params }: { params: Params }) {
   const lastOrder = theirs.find((o) => o.source !== 'replacement')
   const whatsapp = offersWhatsapp(settings)
   const canEdit = can(staff.role, 'customers.edit')
-  const emailShared = canEdit && (await sharesEmail(customer))
+  const apart = canEdit ? await heldApart(customer) : { emailShared: false, typed: [] }
+  // What they typed that no code has confirmed, when more is held for it than about their account and orders.
+  const typed = apart.typed.length ? listed(apart.typed, 'and') : null
+  const perhapsAnother = `${apart.typed.length > 1 ? 'These contact details have' : `${typed} has`} not been confirmed with a code, and may belong to another person.`
   // The last message, once their data is erased, goes to the address or number they had.
   const reach = accountReach({ ...customer, emailSignsIn: customer.emailSignsIn || guest }, settings)
 
@@ -161,7 +165,8 @@ async function CustomerOffice({ params }: { params: Params }) {
               description="Under the privacy policy, a customer can ask for a copy of their personal data, or for it to be erased, and must be answered within one month. Please confirm the person’s identity first."
             >
               <div className={detail.data}>
-                <DownloadLink href={`/admin/customers/${customer.id}/data`} label="Download their data" note="One file with their details, orders, reviews and messages, to send to the customer. Recorded in History." />
+                <DownloadLink href={`/admin/customers/${customer.id}/data`} label="Download their data" note={`One file with their details, orders, reviews and messages, to send to the customer. Recorded in History.${typed ? ` Anything else held for ${typed} is left out.` : ''}`} />
+                {typed ? <DownloadLink href={`/admin/customers/${customer.id}/data?confirmed=yes`} label={`Download with everything held for ${typed}`} note={`${perhapsAnother} Use this only if you know that ${apart.typed.length > 1 ? 'they are' : 'it is'} the customer’s own.`} /> : null}
                 <ConfirmDialog
                   trigger={{ label: guest ? 'Erase personal data' : 'Close account and erase data', variant: 'secondary' }}
                   title={guest ? 'Erase personal data?' : 'Close account and erase data?'}
@@ -169,6 +174,7 @@ async function CustomerOffice({ params }: { params: Params }) {
                   pendingLabel="Erasing"
                   cancelLabel="Keep data"
                   hidden={{ customer: customer.id }}
+                  fields={typed ? [{ name: 'confirmed', kind: 'checkbox', label: `Also erase everything else held for ${typed}`, hint: `${perhapsAnother} Tick this only if you know that ${apart.typed.length > 1 ? 'they are' : 'it is'} the customer’s own.` }] : undefined}
                   action={eraseCustomerAction}
                 >
                   <p>
@@ -177,7 +183,7 @@ async function CustomerOffice({ params }: { params: Params }) {
                       : 'This removes the account, saved addresses, bag, wishlist, reviews, messages, Notify me requests, newsletter subscription and notes.'}{' '}
                     Orders, payments, invoices, returns and answered complaints are kept, as required by law. This cannot be undone.
                   </p>
-                  {emailShared ? <p>Another customer also uses {customer.email}. The newsletter subscription, Notify me requests and messages for this address are kept, except messages about this customer’s orders and returns.</p> : null}
+                  {apart.emailShared ? <p>Another customer also uses {customer.email}. The newsletter subscription, Notify me requests and messages for this address are kept, except those from this customer’s own account, orders and returns.</p> : null}
                   <p>
                     {isReached(reach) ? 'The customer is sent a confirmation.' : customerTold(reach, [], [], 'customer')} If an order is returned later, the messages about it are removed 48 hours after the return is complete.
                   </p>
@@ -434,7 +440,7 @@ function ReturnsTable({ rows, now }: { rows: CustomerReturnRow[]; now: Date }) {
           key: 'value',
           header: 'Outcome',
           align: 'end',
-          cell: (r) => (returnOutcome(r) === 'Refund' ? <Price amount={r.refundAmount} size="sm" /> : returnOutcome(r)),
+          cell: (r) => (returnOutcome(r) !== 'Refund' ? returnOutcome(r) : r.refundAmount ? <Price amount={r.refundAmount} size="sm" /> : 'None'),
         },
       ]}
       empty="No returns."

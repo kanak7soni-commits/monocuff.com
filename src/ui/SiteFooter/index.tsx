@@ -10,6 +10,7 @@ import { keepUnits } from '@/lib/typeset'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { SocialLinks } from '@/ui/SocialLinks'
+import { Typeset } from '@/ui/Typeset'
 import { Wordmark } from '@/ui/Wordmark'
 import { NewsletterForm } from './NewsletterForm'
 import styles from './SiteFooter.module.css'
@@ -68,13 +69,13 @@ export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
             {columns.map((column, c) => (
               <nav key={c} aria-labelledby={`footer-column-${c + 1}`} className={styles.column}>
                 <h2 id={`footer-column-${c + 1}`} className={styles.columnTitle}>
-                  {column.title}
+                  <Typeset text={column.title} />
                 </h2>
                 <ul>
                   {column.links.map((link, index) => (
                     <li key={`${index}-${link.href}`}>
                       <FooterLink href={link.href} className={styles.columnLink}>
-                        {link.label}
+                        <Typeset text={link.label} />
                       </FooterLink>
                     </li>
                   ))}
@@ -103,14 +104,14 @@ export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
           {accordions.map((column, c) => (
             <details key={c} className={styles.accordion}>
               <summary className={styles.summary}>
-                {column.title}
+                <Typeset text={column.title} />
                 <span className={styles.marker} aria-hidden="true" />
               </summary>
               <ul className={styles.accordionLinks}>
                 {column.links.map((link, index) => (
                   <li key={`${index}-${link.href}`}>
                     <FooterLink href={link.href} className={styles.columnLink}>
-                      {link.label}
+                      <Typeset text={link.label} />
                     </FooterLink>
                   </li>
                 ))}

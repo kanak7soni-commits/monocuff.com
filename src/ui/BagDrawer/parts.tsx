@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, useContext, useEffect, useRef, useState, useTransition, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react'
 import { addToBagAction, removeLineAction } from '@/app/actions/bag'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
@@ -23,6 +23,7 @@ import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
+import { useSending } from '@/ui/useSending'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './BagDrawer.module.css'
 
@@ -77,7 +78,7 @@ export interface BagEditor {
 export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) => void): BagEditor {
   const [notice, setNotice] = useState<BagNoticeState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [undoPending, startUndo] = useTransition()
+  const [undoPending, startUndo] = useSending()
   const noticeRef = useRef<HTMLDivElement>(null)
   const focus = useFocusOnceDrawn()
   // Said once, on this visit to the bag.

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { cropStyle } from '@/lib/images'
 import { moveToBagAction } from '@/app/actions/bag'
 import type { Paise } from '@/lib/money'
@@ -14,6 +14,8 @@ import { DiscountCode } from '@/ui/DiscountCode'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
+import { Typeset } from '@/ui/Typeset'
+import { useSending } from '@/ui/useSending'
 import styles from './bag.module.css'
 
 export interface BagWishlistItem {
@@ -129,7 +131,7 @@ function WishlistSection({ items, onMoved }: { items: BagWishlistItem[]; onMoved
 }
 
 function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMoved }) {
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
   const [error, setError] = useState<string | null>(null)
   const name = inSentence(item.title)
 
@@ -137,7 +139,7 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMove
     if (pending || item.variantId === null) return
     const variantId = item.variantId
     setError(null)
-    startTransition(async () => {
+    startSending(async () => {
       try {
         // It then sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
         const result = await moveToBagAction(variantId, item.productId, item.colourId)
@@ -156,8 +158,12 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMove
       </Link>
       <div className={styles.wishText}>
         <Link href={item.href} className={styles.wishName}>
-          <span className={styles.name}>{item.name}</span>
-          <span className={styles.fabric}>{item.fabricLine}</span>
+          <span className={styles.name}>
+            <Typeset text={item.name} />
+          </span>
+          <span className={styles.fabric}>
+            <Typeset text={item.fabricLine} />
+          </span>
         </Link>
         {item.detail ? <span className={styles.meta}>{item.detail}</span> : null}
       </div>

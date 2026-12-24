@@ -16,7 +16,8 @@ import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
 import { withAddressesNow } from './addresses'
-import { asCopy, freeCopyOf } from './copies'
+import { transactOnce } from '../../once'
+import { asCopy, freeCopyOf, type Copied } from './copies'
 import {
   addRevision,
   changedPaths,
@@ -135,8 +136,8 @@ function expire(slug: string, addresses: boolean) {
 /** Every check for what goes on the shop; a draft needs its title and safe addresses, and the rest is asked for on publishing. */
 const check = (input: unknown, publication: Publication, before?: unknown) => checkFor(publication, storyDocumentSchema, input, { copy: storyFields, factsAllowed: true, titled: true, before })
 
-/** Adds a story as a draft (not on the shop until published). Its address cannot change afterwards. */
-export async function createStory(actor: Actor, input: { slug: string; document: unknown; publication?: Publication }): Promise<SiteResult<{ id: number; slug: string }>> {
+/** Adds a story as a draft (not on the shop until published), or a copy of one. */
+export async function createStory(actor: Actor, input: { slug: string; document: unknown; publication?: Publication }, copied?: Copied): Promise<SiteResult<{ id: number; slug: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
   const slug = addressPart('the web address').safeParse(input.slug)
@@ -146,28 +147,27 @@ export async function createStory(actor: Actor, input: { slug: string; document:
   if (late) return late
   const verdict = await check(input.document, publication)
   if (!verdict.ok) return verdict
-  return db
-    .transaction(async (tx): Promise<SiteResult<{ id: number; slug: string }>> => {
-      const [taken] = await tx.select({ id: journalStories.id }).from(journalStories).where(eq(journalStories.slug, slug.data))
-      if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: `The web address /journal/${slug.data} is already in use. Please choose another.` } }
-      const [row] = await tx
-        .insert(journalStories)
-        .values({ slug: slug.data, published: null, draft: verdict.value, status: 'draft', version: 1, storyDate: isoDateSchema.safeParse(verdict.value.date).data ?? istDay(), createdBy: actor.id, updatedBy: actor.id })
-        .returning({ id: journalStories.id })
-      await addRevision(tx, { kind: 'story', ref: String(row!.id), version: 1, snapshot: verdict.value, state: 'draft', staffId: actor.id })
-      await recordAction(tx, actor, 'story.created', 'story', slug.data, { id: row!.id })
-      return { ok: true, id: row!.id, slug: slug.data, version: 1, notes: verdict.notes, message: `Story added as a draft. ${verdict.finished ? 'Publish it to show it in the journal.' : UNFINISHED_LINE}` }
-    })
-    .catch((error: unknown) => {
-      if ((error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505') {
-        return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: `The web address /journal/${slug.data} is already in use. Please choose another.` } }
-      }
-      throw error
-    })
+  return transactOnce(copied?.form, { copyOf: copied?.of }, async (tx): Promise<SiteResult<{ id: number; slug: string }>> => {
+    const [taken] = await tx.select({ id: journalStories.id }).from(journalStories).where(eq(journalStories.slug, slug.data))
+    if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: `The web address /journal/${slug.data} is already in use. Please choose another.` } }
+    const [row] = await tx
+      .insert(journalStories)
+      .values({ slug: slug.data, published: null, draft: verdict.value, status: 'draft', version: 1, storyDate: isoDateSchema.safeParse(verdict.value.date).data ?? istDay(), createdBy: actor.id, updatedBy: actor.id })
+      .returning({ id: journalStories.id })
+    await addRevision(tx, { kind: 'story', ref: String(row!.id), version: 1, snapshot: verdict.value, state: 'draft', staffId: actor.id })
+    await recordAction(tx, actor, 'story.created', 'story', slug.data, { id: row!.id })
+    const message = copied ? `Story duplicated as a draft at /journal/${slug.data}.` : `Story added as a draft. ${verdict.finished ? 'Publish it to show it in the journal.' : UNFINISHED_LINE}`
+    return { ok: true, id: row!.id, slug: slug.data, version: 1, notes: verdict.notes, message }
+  }).catch((error: unknown) => {
+    if ((error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505') {
+      return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: `The web address /journal/${slug.data} is already in use. Please choose another.` } }
+    }
+    throw error
+  })
 }
 
 /** A copy of a story as a draft, at an address of its own, its title marked as a copy. */
-export async function duplicateStory(actor: Actor, id: number): Promise<SiteResult<{ id: number; slug: string }>> {
+export async function duplicateStory(actor: Actor, id: number, form?: unknown): Promise<SiteResult<{ id: number; slug: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
   const row = await storyRow(id)
@@ -176,8 +176,7 @@ export async function duplicateStory(actor: Actor, id: number): Promise<SiteResu
     const taken = await db.select({ slug: journalStories.slug }).from(journalStories).where(inArray(journalStories.slug, slugs))
     return taken.map((story) => story.slug)
   })
-  const created = await createStory(actor, { slug, document: asCopy(row.draft ?? row.published) })
-  return created.ok ? { ...created, message: `Story duplicated as a draft at /journal/${created.slug}.` } : created
+  return createStory(actor, { slug, document: asCopy(row.draft ?? row.published) }, { of: id, form })
 }
 
 /** Saves a story's words as its draft, or (publish) puts them on the journal at once. */
@@ -188,7 +187,7 @@ export async function saveStory(actor: Actor, id: number, input: unknown, versio
   if (late) return late
   const current = await storyRow(id)
   if (!current) return refused(GONE_MESSAGE)
-  const newer = await conflictFor(db, current, version)
+  const newer = await conflictFor(db, current, version, actor)
   if (newer) return newer
   const verdict = await check(input, { publish, at }, current.published)
   if (!verdict.ok) return verdict
@@ -198,7 +197,7 @@ export async function saveStory(actor: Actor, id: number, input: unknown, versio
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     slug = row.slug
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     // Saving a draft that is already scheduled keeps its time, so it stays complete.
     const due = publish ? null : (at ?? row.scheduledAt)
@@ -229,7 +228,7 @@ export async function publishStory(actor: Actor, id: number, version: number): P
   if (no) return refused(no)
   const current = await storyRow(id)
   if (!current) return refused(NOT_FOUND)
-  const newer = await conflictFor(db, current, version)
+  const newer = await conflictFor(db, current, version, actor)
   if (newer) return newer
   const verdict = await check(current.draft ?? current.published, { publish: true }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'The story could not be published. Please correct the highlighted fields.' }
@@ -239,7 +238,7 @@ export async function publishStory(actor: Actor, id: number, version: number): P
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     slug = row.slug
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (row.draft == null && row.status === 'published') return refused('There are no unpublished changes to publish.')
     opened = row.status !== 'published'
@@ -266,7 +265,7 @@ export async function unscheduleStory(actor: Actor, id: number, version: number)
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     slug = row.slug
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (!row.scheduledAt) return refused(NOTHING_SCHEDULED)
     const next = row.version + 1
@@ -284,7 +283,7 @@ export async function discardStoryDraft(actor: Actor, id: number, version: numbe
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (row.draft == null) return refused('There are no unpublished changes to discard.')
     if (row.published == null) return refused('This story has never been published, so its draft cannot be discarded. Remove the story instead.')
@@ -313,7 +312,7 @@ export async function unpublishStory(actor: Actor, id: number, version: number):
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     const next = row.version + 1
     await tx.update(journalStories).set({ status: 'draft', draft: row.draft ?? row.published, version: next, updatedAt: new Date(), updatedBy: actor.id, ...NOT_SCHEDULED }).where(eq(journalStories.id, id))
@@ -335,7 +334,7 @@ export async function removeStory(actor: Actor, id: number, version: number): Pr
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     await keepWords(tx, actor, 'story', row)
     await tx.delete(journalStories).where(eq(journalStories.id, id))
@@ -354,14 +353,14 @@ export async function restoreStory(actor: Actor, id: number, revisionId: number,
   if (!revision) return refused('This version could not be found. Please reload the page.')
   const current = await storyRow(id)
   if (!current) return refused(GONE_MESSAGE)
-  const newer = await conflictFor(db, current, version)
+  const newer = await conflictFor(db, current, version, actor)
   if (newer) return newer
   const verdict = await check(await withAddressesNow(storyDocumentSchema, revision.snapshot), { publish: false }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     const next = row.version + 1
     await tx.update(journalStories).set({ draft: verdict.value, version: next, updatedAt: new Date(), updatedBy: actor.id, ...NOT_SCHEDULED }).where(eq(journalStories.id, id))

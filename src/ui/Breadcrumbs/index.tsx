@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Typeset } from '@/ui/Typeset'
 import styles from './Breadcrumbs.module.css'
 
 export interface BreadcrumbItem {
@@ -24,11 +25,11 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
             <li key={`${index}-${item.label}`} className={styles.item}>
               {item.href && !current ? (
                 <Link href={item.href} className={styles.link}>
-                  {item.label}
+                  <Typeset text={item.label} />
                 </Link>
               ) : (
                 <span className={current ? styles.current : undefined} aria-current={current ? 'page' : undefined}>
-                  {item.label}
+                  <Typeset text={item.label} />
                 </span>
               )}
             </li>

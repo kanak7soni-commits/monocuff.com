@@ -10,7 +10,7 @@ import { saveDocument } from '@/server/admin/site/documents'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { withSharePicture } from '@/server/admin/site/share-picture'
 import { authorizeStaff } from '@/server/admin/session'
-import { done, RELOAD, versionField } from './shared'
+import { done, RELOAD, versionIn } from './shared'
 
 /**
  * Saves one of the settings screens (Settings: Store details, Contact and legal, Policies,
@@ -23,25 +23,27 @@ import { done, RELOAD, versionField } from './shared'
  */
 export async function saveSettingsAction(_previous: unknown, form: FormData): Promise<SiteResult<{ changed?: Record<string, string> }>> {
   const group = form.get('group')
-  const at = versionField.safeParse(form.get('version'))
+  const at = await versionIn(form)
   if (!isFormGroup(group) || !at.success) return refused(RELOAD)
   const access = await authorizeStaff(DOCUMENTS[settingsKey(group)].edit)
   if (!access.ok) return refused(access.message)
   const value = SETTINGS_FORMS[group].fromForm(formValues(form))
-  // The picture for shared links is cut from its photograph as Store details is saved.
-  const prepared = group === 'store' ? await withSharePicture(value) : { ok: true as const, value }
-  if (!prepared.ok) return prepared
-  const save = (value: unknown) => saveDocument(access.staff, settingsKey(group), value, at.data, { publish: true })
-  let result = await save(prepared.value)
-  let changed: Record<string, string> = {}
-  while (group === 'status' && !result.ok) {
-    const standard = standardWords({ ...(prepared.value as object), ...changed }, result.fieldErrors)
-    if (!standard) break
-    changed = { ...changed, ...standard }
-    result = await save({ ...(prepared.value as object), ...changed })
-  }
-  if (!result.ok) return done(result.fieldErrors ? { ...result, fieldErrors: errorsByField(result.fieldErrors) } : result)
-  return done(Object.keys(changed).length ? { ...result, changed } : result)
+  return done(form, async (): Promise<SiteResult<{ changed?: Record<string, string> }>> => {
+    // The picture for shared links is cut from its photograph as Store details is saved.
+    const prepared = group === 'store' ? await withSharePicture(value) : { ok: true as const, value }
+    if (!prepared.ok) return prepared
+    const save = (value: unknown) => saveDocument(access.staff, settingsKey(group), value, at.data, { publish: true })
+    let result = await save(prepared.value)
+    let changed: Record<string, string> = {}
+    while (group === 'status' && !result.ok) {
+      const standard = standardWords({ ...(prepared.value as object), ...changed }, result.fieldErrors)
+      if (!standard) break
+      changed = { ...changed, ...standard }
+      result = await save({ ...(prepared.value as object), ...changed })
+    }
+    if (!result.ok) return result.fieldErrors ? { ...result, fieldErrors: errorsByField(result.fieldErrors) } : result
+    return Object.keys(changed).length ? { ...result, changed } : result
+  })
 }
 
 /**

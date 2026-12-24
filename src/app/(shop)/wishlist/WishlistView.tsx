@@ -14,6 +14,7 @@ import { wishlistKey } from '@/lib/wishlist'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { unlessLeft } from '@/ui/leaving'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { NotifyMe } from '@/ui/NotifyMe'
 import { useShopChoices } from '@/ui/ShopChoices'
@@ -133,16 +134,18 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
     return null
   }
 
+  async function takeOut(piece: WishlistCardData, size: string | null) {
+    leave(keyOf(piece))
+    try {
+      await setWishlistAction(piece.productId, { colourId: piece.colour.id }, false)
+      say({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
+    } catch {
+      say({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+    }
+  }
+
   function remove(piece: WishlistCardData, size: string | null) {
-    startTransition(async () => {
-      leave(keyOf(piece))
-      try {
-        await setWishlistAction(piece.productId, { colourId: piece.colour.id }, false)
-        say({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
-      } catch {
-        say({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
-      }
-    })
+    startTransition(() => unlessLeft(takeOut(piece, size)))
   }
 
   async function undo(piece: WishlistCardData, size: string | null) {

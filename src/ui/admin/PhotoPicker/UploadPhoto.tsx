@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react'
 import { IMAGE_MIN_WIDTH } from '@/lib/admin-products'
+import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { altProblem } from '@/lib/site/fields'
 import type { LibraryPhoto } from '@/lib/site/media'
@@ -31,6 +32,8 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  // The same until it is in the library: sent again after a lost connection, it is added once.
+  const formKey = useRef<string | null>(null)
 
   function focusFirst(found: Record<string, string>) {
     window.setTimeout(() => {
@@ -64,6 +67,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
       return
     }
     const data = new FormData()
+    data.set(FORM_KEY, (formKey.current ??= newFormKey()))
     data.set('file', prepared.file)
     data.set('name', name)
     data.set('alt', alt)
@@ -71,6 +75,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
     const answer = await sendPhotograph<{ photo: LibraryPhoto }>(PHOTO_UPLOAD_PATH, data)
     setPending(false)
     if (answer.ok) {
+      formKey.current = null
       setErrors({})
       setProblem(null)
       setName('')

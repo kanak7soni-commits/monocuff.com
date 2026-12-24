@@ -105,7 +105,9 @@ export function StoryCard({
         />
       </div>
       <div className={styles.text}>
-        <p className={styles.kicker}>{kicker ?? storyKicker(story, side)}</p>
+        <p className={styles.kicker}>
+          <Typeset text={kicker ?? storyKicker(story, side)} />
+        </p>
         <Heading className={styles.title}>
           <Link href={story.href} className={styles.link}>
             <Typeset text={story.title} />

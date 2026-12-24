@@ -1,15 +1,17 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { changeAddressAction, changeCollectionAddressAction, changeProductAddressAction } from '@/app/actions/admin/site/addresses'
 import type { ContentSection } from '@/content/types'
 import { SECTION_PATHS } from '@/lib/site/content'
+import { useUnsavedOnScreen } from '@/ui/admin/DraftBar'
 import { FormDialog, type FormDialogFieldsProps } from '@/ui/admin/FormDialog'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import styles from './ChangeAddress.module.css'
 
 /** The kinds named by their address rather than an id: their own screen is at it, so the screen moves with it. */
 const BY_ADDRESS = {
@@ -37,11 +39,14 @@ const PAGE_SECTIONS = ['help', 'legal', 'house'] as const
 /**
  * "Change address", beside the address of a page, story, category, hand-picked collection, fabric or published product: the
  * links to it in the shop follow, and the old address sends visitors to the new one (Site, Old
- * addresses). Render it outside the editor's own form.
+ * addresses). The screen is opened anew with it, so it waits until everything typed there is saved.
+ * Render it outside the editor's own form.
  */
 export function ChangeAddress({ kind, id, version, prefix, slug, section, wasPublished }: ChangeAddressProps) {
-  const router = useRouter()
+  const router = useRouterHere()
+  const unsaved = useUnsavedOnScreen()
   const named = kind === 'product' || kind === 'collection' ? BY_ADDRESS[kind] : null
+  if (unsaved) return <span className={styles.note}>Save your changes to change the web address.</span>
   return (
     <FormDialog
       title="Change web address"

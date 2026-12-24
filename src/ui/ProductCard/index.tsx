@@ -110,11 +110,17 @@ export function ProductCard({
           </span>
         ) : null}
         <span className={styles.title}>
-          {kicker ? <span className={styles.kicker}>{kicker} </span> : null}
+          {kicker ? (
+            <span className={styles.kicker}>
+              <Typeset text={kicker} />{' '}
+            </span>
+          ) : null}
           <span className={styles.name}>
             <Typeset text={product.name} />
           </span>{' '}
-          <span className={styles.fabric}>{product.fabricLine}</span>
+          <span className={styles.fabric}>
+            <Typeset text={product.fabricLine} />
+          </span>
         </span>
         <span className={styles.meta}>
           <span className={styles.price}>
@@ -127,7 +133,9 @@ export function ProductCard({
                   <span key={chip.name} className={styles.chip} style={{ backgroundColor: chip.hex }} />
                 ))}
               </span>
-              <span>{colours.text}</span>
+              <span>
+                <Typeset text={colours.text} />
+              </span>
             </span>
           ) : null}
         </span>

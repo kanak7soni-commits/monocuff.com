@@ -1097,6 +1097,8 @@ export const returnLines = pgTable(
     restockedQuantity: integer('restocked_quantity'),
     accepted: boolean('accepted'),
     refusal: text('refusal'),
+    /** How many of its new size have left stock for the customer, handed over at the pickup or sent; null until then. So many units are exchanged, whatever the parcel turns out to hold. */
+    newSizeQuantity: integer('new_size_quantity'),
     /** The refund that paid for the item, kept when another item of the return is to be refunded after it: nothing more is due for this one. */
     refundId: uuid('refund_id').references((): AnyPgColumn => refunds.id, { onDelete: 'set null' }),
   },
@@ -1565,6 +1567,8 @@ export const refunds = pgTable(
     /** Why the amount is lower than the items' price, in words for the customer. */
     customerNote: text('customer_note'),
     status: refundStatusEnum('status').notNull().default('pending'),
+    /** The payment provider has been asked to pay it, and may answer until then. Once that has passed, it did not confirm the refund, and may have made it all the same. */
+    askedUntil: timestamp('asked_until', { withTimezone: true }),
     /** The payment provider's or bank's reference once processed. */
     providerRef: text('provider_ref'),
     /** Who recorded it; null when it is due because the customer cancelled the order online. */
@@ -1765,9 +1769,9 @@ export const sentForms = pgTable(
   {
     /** The key the form was sent with. */
     id: uuid('id').primaryKey(),
-    /** A mark of what was entered (sha-256), to tell a form that was changed since. */
+    /** A mark of what was entered (sha-256), to tell a form that was changed since; begins with "form" for the form as it was sent. */
     content: text('content').notNull(),
-    /** What the form was told; written with it in the same transaction. */
+    /** What the form was told; for a step that adds something, written with it in the same transaction. */
     answer: jsonb('answer').$type<{ ok: boolean; message?: string }>(),
     createdAt: createdAt(),
   },

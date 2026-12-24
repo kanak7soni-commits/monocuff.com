@@ -45,6 +45,7 @@ import {
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 import { expireCatalogue } from '@/server/admin/shop-cache'
 import { dateChangedPages } from '@/server/admin/site/page-dates'
+import { lostAnswer, sameAnswer } from '@/server/once'
 import { wordsOfDatedPages } from '@/server/site'
 
 /*
@@ -53,6 +54,7 @@ import { wordsOfDatedPages } from '@/server/site'
  * success expires the shop's catalogue so collections, the product page, search and the home page
  * show the change at once (src/server/admin/shop-cache.ts), then refreshes the office page. The Terms
  * say whether any item is sold on other return terms, so a change that alters them dates them too.
+ * A form sent again after a lost connection is given the answer it had (src/server/once.ts).
  * Photographs are uploaded through a route handler (products/[slug]/photographs/route.ts), since
  * a photograph is larger than a Server Action takes.
  */
@@ -71,11 +73,11 @@ function seenIn(form: FormData): string | undefined {
 }
 
 /** Runs `change` for the signed-in staff member allowed to do `permission`, then updates the shop and the page. */
-async function change<Result extends AdminResult<object>>(permission: Permission, run: (staff: StaffViewer) => Promise<Result>): Promise<Result | AdminFailure> {
+async function change<Result extends AdminResult<object>>(permission: Permission, form: FormData, run: (staff: StaffViewer) => Promise<Result>, options?: { adds?: boolean }): Promise<Result | AdminFailure> {
   const access = await authorizeStaff(permission)
   if (!access.ok) return refused(access.message)
   const words = await wordsOfDatedPages()
-  const result = await run(access.staff)
+  const result = await sameAnswer(form, () => run(access.staff), options)
   if (result.ok) {
     expireCatalogue()
     await dateChangedPages(words)
@@ -123,12 +125,13 @@ export async function createProductAction(_previous: AdminResult | null, form: F
     ...opening.errors,
   }
   if (!details.success || !slug.success || prices?.success === false || colour?.success === false || Object.keys(opening.errors).length) return { ok: false, message: 'Please check the details.', fieldErrors: problems }
-  const result = await createProduct(access.staff, {
+  const product = {
     details: details.data,
     slug: slug.data,
     prices: prices?.data ?? null,
     colour: colour ? { name: colour.data.colourName, hex: colour.data.colourHex, sizes: colour.data.sizes, stock: opening.stock } : null,
-  })
+  }
+  const result = await sameAnswer(form, () => createProduct(access.staff, product), { adds: true })
   if (result.ok) refresh()
   return result
 }
@@ -138,20 +141,20 @@ export async function duplicateProductAction(_previous: AdminResult | null, form
   const parsed = duplicateSchema.extend({ product: productSlug }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the details.')
   const { product, ...input } = parsed.data
-  return change('products.create', (staff) => duplicateProduct(staff, product, input))
+  return change('products.create', form, (staff) => duplicateProduct(staff, product, input), { adds: true })
 }
 
 /** Deletes a product never published or ordered: `product`. Owners and managers (products.create). */
 export async function deleteProductAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const product = productSlug.safeParse(form.get('product'))
   if (!product.success) return refused('Please reload the page.')
-  return change('products.create', (staff) => deleteProduct(staff, product.data))
+  return change('products.create', form, (staff) => deleteProduct(staff, product.data))
 }
 
 /* ───────────────────────── Words, price, status ───────────────────────── */
 
 /** Saves a product's words and settings. Owners and managers (products.edit). Answers with its address, which can change while it is a draft. */
-export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<ProductResult<{ slug?: string }>> {
+export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<ProductResult<{ slug?: string; version?: number }>> {
   const fields = fieldsOf(form)
   const product = productSlug.safeParse(fields.product)
   if (!product.success) return refused('Please reload the page.')
@@ -169,7 +172,9 @@ export async function updateDetailsAction(_previous: AdminResult | null, form: F
       },
     }
   }
-  return change('products.edit', (staff) => updateProductDetails(staff, product.data, { ...details.data, newSlug: slug.data }, Number(fields.version)))
+  // Saved, and only the answer lost: what has been typed since is saved to the version, and the address, it has now.
+  const { slug: address = product.data, version = Number(fields.version) } = ((await lostAnswer(form)) ?? {}) as { slug?: string; version?: number }
+  return change('products.edit', form, (staff) => updateProductDetails(staff, address, { ...details.data, newSlug: slug.data }, version))
 }
 
 /** Keeps the details as typed for Preview changes; nothing in the shop or on the office page changes. Owners and managers (products.edit). */
@@ -191,7 +196,8 @@ export async function updatePriceAction(_previous: AdminResult | null, form: For
   if (!product.success) return refused('Please reload the page.')
   const prices = priceSchema.safeParse(fields)
   if (!prices.success) return invalid(prices.error, 'Please check the price.')
-  return change('products.price', (staff) => updateProductPrice(staff, product.data, prices.data, seenIn(form)))
+  const until = z.iso.datetime().safeParse(fields.seenUntil)
+  return change('products.price', form, (staff) => updateProductPrice(staff, product.data, prices.data, seenIn(form), until.success ? new Date(until.data) : null))
 }
 
 const statusSchema = z.object({ product: productSlug, status: z.enum(['draft', 'active', 'archived'], { error: 'Please reload the page.' }) })
@@ -200,7 +206,7 @@ const statusSchema = z.object({ product: productSlug, status: z.enum(['draft', '
 export async function setStatusAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = statusSchema.safeParse(fieldsOf(form))
   if (!parsed.success) return refused('Please reload the page.')
-  return change('products.publish', (staff) => setProductStatus(staff, parsed.data.product, parsed.data.status))
+  return change('products.publish', form, (staff) => setProductStatus(staff, parsed.data.product, parsed.data.status))
 }
 
 /* ───────────────────────── Colours ───────────────────────── */
@@ -213,21 +219,21 @@ export async function addColourAction(_previous: AdminResult | null, form: FormD
   const { stock, errors } = openingStockFrom(form)
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
   if (Object.keys(errors).length) return { ok: false, message: 'Please check the stock.', fieldErrors: errors }
-  return change('products.edit', (staff) => addColour(staff, parsed.data.product, { ...parsed.data, stock }))
+  return change('products.edit', form, (staff) => addColour(staff, parsed.data.product, { ...parsed.data, stock }), { adds: true })
 }
 
 /** Changes a colour's name, swatch or filter family. Owners and managers (products.edit). */
 export async function updateColourAction(_previous: AdminResult | null, form: FormData): Promise<ProductResult> {
   const parsed = colourForm.extend({ colourId: id }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
-  return change('products.edit', (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex, family: parsed.data.family }, seenIn(form)))
+  return change('products.edit', form, (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex, family: parsed.data.family }, seenIn(form)))
 }
 
 /** Moves a colour one place earlier or later. Owners and managers (products.edit). */
 export async function moveColourAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, colourId: id, direction }).safeParse(fieldsOf(form))
   if (!parsed.success) return refused('Please reload the page.')
-  return change('products.edit', (staff) => moveColour(staff, parsed.data.product, parsed.data.colourId, parsed.data.direction))
+  return change('products.edit', form, (staff) => moveColour(staff, parsed.data.product, parsed.data.colourId, parsed.data.direction))
 }
 
 /* ───────────────────────── Sizes and SKUs ───────────────────────── */
@@ -238,7 +244,7 @@ export async function addSizeAction(_previous: AdminResult | null, form: FormDat
   if (!parsed.success) return invalid(parsed.error, 'Please check the size.')
   const { stock, errors } = openingStockFrom(form)
   if (Object.keys(errors).length) return { ok: false, message: 'Please check the stock.', fieldErrors: errors }
-  return change('products.edit', (staff) => addSize(staff, parsed.data.product, parsed.data.size, stock))
+  return change('products.edit', form, (staff) => addSize(staff, parsed.data.product, parsed.data.size, stock), { adds: true })
 }
 
 /** The part of a product a button is about: `colourId`, `size` or `variantId` (one colour in one size). */
@@ -251,7 +257,7 @@ export async function setOfferedAction(_previous: AdminResult | null, form: Form
   const { product, colourId, size, variantId, offered } = parsed.data
   const part = colourId ? { colourId } : variantId ? { variantId } : size ? { size } : null
   if (!part || !offered) return refused('Please reload the page.')
-  return change('products.edit', (staff) => setOffered(staff, product, part, offered === '1'))
+  return change('products.edit', form, (staff) => setOffered(staff, product, part, offered === '1'))
 }
 
 /** Deletes a colour or a size never sold and with no stock. Owners and managers (products.edit). */
@@ -261,28 +267,28 @@ export async function deletePartAction(_previous: AdminResult | null, form: Form
   const { product, colourId, size } = parsed.data
   const part = colourId ? { colourId } : size ? { size } : null
   if (!part) return refused('Please reload the page.')
-  return change('products.edit', (staff) => deletePart(staff, product, part))
+  return change('products.edit', form, (staff) => deletePart(staff, product, part))
 }
 
 /** Renames a size in every colour (its stock and requests stay with it). Owners and managers (products.edit). */
 export async function renameSizeAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, from: z.string().min(1), size: sizeSchema }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the size.')
-  return change('products.edit', (staff) => renameSize(staff, parsed.data.product, parsed.data.from, parsed.data.size))
+  return change('products.edit', form, (staff) => renameSize(staff, parsed.data.product, parsed.data.from, parsed.data.size))
 }
 
 /** Moves a size one place earlier or later. Owners and managers (products.edit). */
 export async function moveSizeAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, size: z.string().min(1), direction }).safeParse(fieldsOf(form))
   if (!parsed.success) return refused('Please reload the page.')
-  return change('products.edit', (staff) => moveSize(staff, parsed.data.product, parsed.data.size, parsed.data.direction))
+  return change('products.edit', form, (staff) => moveSize(staff, parsed.data.product, parsed.data.size, parsed.data.direction))
 }
 
 /** Changes one size's SKU. Owners and managers (products.edit). */
 export async function updateSkuAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, variantId: id, sku: skuSchema }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the SKU.')
-  return change('products.edit', (staff) => updateSku(staff, parsed.data.product, parsed.data.variantId, parsed.data.sku))
+  return change('products.edit', form, (staff) => updateSku(staff, parsed.data.product, parsed.data.variantId, parsed.data.sku))
 }
 
 /* ───────────────────────── Photographs ───────────────────────── */
@@ -294,19 +300,19 @@ export async function updateImageAction(_previous: AdminResult | null, form: For
   if (!target.success) return refused('Please reload the page.')
   const details = imageDetailsSchema.safeParse(fields)
   if (!details.success) return invalid(details.error, 'Please check the photograph’s details.')
-  return change('products.edit', (staff) => updateImage(staff, target.data.product, target.data.imageId, details.data, seenIn(form)))
+  return change('products.edit', form, (staff) => updateImage(staff, target.data.product, target.data.imageId, details.data, seenIn(form)))
 }
 
 /** Moves a photograph one place earlier or later in the gallery. Owners and managers (products.edit). */
 export async function moveImageAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, imageId: id, direction }).safeParse(fieldsOf(form))
   if (!parsed.success) return refused('Please reload the page.')
-  return change('products.edit', (staff) => moveImage(staff, parsed.data.product, parsed.data.imageId, parsed.data.direction))
+  return change('products.edit', form, (staff) => moveImage(staff, parsed.data.product, parsed.data.imageId, parsed.data.direction))
 }
 
 /** Takes a photograph off a product. Owners and managers (products.edit). */
 export async function removeImageAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, imageId: id }).safeParse(fieldsOf(form))
   if (!parsed.success) return refused('Please reload the page.')
-  return change('products.edit', (staff) => removeImage(staff, parsed.data.product, parsed.data.imageId))
+  return change('products.edit', form, (staff) => removeImage(staff, parsed.data.product, parsed.data.imageId))
 }

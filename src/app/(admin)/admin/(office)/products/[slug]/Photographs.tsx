@@ -248,6 +248,8 @@ const SHOP_FRAMES = [{ label: 'In the shop', aspect: 4 / 5 }]
 function ImageForm({ slug, image, place, count, colours, onDone }: { slug: string; image: PhotographItem; place: number; count: number; colours: { id: number; name: string }[]; onDone: () => void }) {
   const id = useId()
   const [position, setPosition] = useState(image.position ?? '50% 50%')
+  // Until another place is chosen, the one the photograph has: Move photograph 3 earlier moves this one too.
+  const [chosenPlace, setChosenPlace] = useState<string | null>(null)
   // What the photograph's details were when the form was opened: a change someone else has saved since is not written over.
   const [opened] = useState(asSeen(image.role, image.colourId, image.alt, image.caption, image.position))
   const form = useAdminForm(updateImageAction, {
@@ -261,6 +263,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="imageId" value={image.id} />
       <input type="hidden" name="seen" value={opened} />
+      <input type="hidden" name="seenPlace" value={place} />
       <RoleAndColour id={id} role={image.role} colourId={image.colourId} colours={colours} errors={form.errors} disabled={form.pending} focused />
       <Field id={`${id}-alt`} label="Description" hint={ALT_HINT} error={form.errors.alt}>
         {(field) => <Textarea {...field} name="alt" defaultValue={image.alt} maxLength={300} rows={3} disabled={form.pending} />}
@@ -271,7 +274,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
       {count > 1 ? (
         <Field id={`${id}-place`} label="Position on the product page" error={form.errors.place}>
           {(field) => (
-            <Select {...field} name="place" defaultValue={String(place)} disabled={form.pending}>
+            <Select {...field} name="place" value={chosenPlace ?? String(place)} onChange={(event) => setChosenPlace(event.currentTarget.value)} disabled={form.pending}>
               {Array.from({ length: count }, (_, index) => (
                 <option key={index} value={index + 1}>
                   {index + 1} of {count}

@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { itemsOfRefund, refundReasonLabel, REFUND_REASONS } from '@/lib/admin-orders'
-import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { formatINR, type Paise } from '@/lib/money'
@@ -15,6 +15,7 @@ import {
   maskAccount,
   maskUpiId,
   parseRupees,
+  REFUND_BEING_PAID,
   refundDestination,
   refundedInCash,
   refundExpectedBy,
@@ -38,7 +39,7 @@ import { recountReturns } from '../returns'
 import { getSettings } from '../site'
 import { recordAction, THE_CUSTOMER } from './audit'
 import { changedSince } from './changed-since'
-import { tellByPhone } from './order-step'
+import { tellByPhone, tickField } from './order-step'
 import { can, type StaffRole } from './permissions'
 import { refusalFor } from './session'
 import { Refusal, transact } from './tx'
@@ -436,12 +437,27 @@ export type RefundOutcome = AdminResult<{ refundId?: string; pending?: boolean }
 
 const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not confirm the refund'
 
+/** How long the payment provider may take to answer. */
+const ANSWERS_WITHIN = 2 * 60_000
+
+/**
+ * Why a refund is not paid by hand, or withdrawn, once the payment provider has been asked to pay it: the
+ * customer would have the money twice. Nobody can while its answer may still come; after that, only staff who
+ * have looked the refund up in its dashboard (`checked`). Asking the provider again needs neither.
+ */
+function perhapsPaid({ askedUntil }: Pick<RefundRow, 'askedUntil'>, checked: boolean, now: Date): AdminFailure | null {
+  if (!askedUntil) return null
+  if (askedUntil > now) return refused(REFUND_BEING_PAID)
+  return checked ? null : refused('The payment provider may have made this refund. Please look it up in the provider’s dashboard, then tick the box to confirm that it has not been made.')
+}
+
 /**
  * Asks the payment provider to pay a refund that is already recorded as to pay, outside any
  * transaction (no row stays locked while it answers), then marks it paid and writes the customer's
  * message in one transaction. The refund's id is the provider's idempotency key, so asking again
  * after a failure, or two people paying at once, never pays twice. If the provider does not
- * answer, the refund stays unpaid ("Refund due" on the order) and can be paid later.
+ * answer, the refund stays unpaid ("Refund due" on the order) and can be paid later: by asking again, or by
+ * hand once staff have made sure that the provider has not paid it (`askedUntil`, perhapsPaid).
  */
 async function payThroughProvider(actor: Actor, refundId: string, now: Date, form?: unknown): Promise<RefundOutcome> {
   const [refund] = await db.select().from(refunds).where(eq(refunds.id, refundId))
@@ -449,22 +465,30 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date, for
   const payment = await paymentOf(db, refund)
   const provider = paymentProvider()
   if (!payment || !provider.refund) return refused('This refund cannot be paid from here. Please make it in the payment provider’s dashboard, then enter the refund reference.')
+  // Said before it is asked, so that nobody pays the refund another way while it answers.
+  const askedUntil = new Date(now.getTime() + ANSWERS_WITHIN)
+  const [asked] = await db
+    .update(refunds)
+    .set({ askedUntil })
+    .where(and(eq(refunds.id, refund.id), eq(refunds.status, 'pending')))
+    .returning({ id: refunds.id })
+  if (!asked) return refused('This refund has already been paid or withdrawn. Please reload the page.')
   let providerRef: string
   try {
     providerRef = (await provider.refund({ refundId: refund.id, paymentId: payment.id, paymentRef: payment.providerRef, amount: refund.amount })).providerRef
   } catch (error) {
-    console.error(`[refunds] ${refund.id}: the payment provider refused the refund`, error)
+    console.error(`[refunds] ${refund.id}: the payment provider did not confirm the refund`, error)
+    // The answer has come, unless someone else has asked since.
+    await db
+      .update(refunds)
+      .set({ askedUntil: now })
+      .where(and(eq(refunds.id, refund.id), eq(refunds.askedUntil, askedUntil)))
     return { ok: false, message: `${PROVIDER_DID_NOT_ANSWER}. The refund of ${formatINR(refund.amount)} is still due. Please try again in a few minutes.` }
   }
   return transact(async (tx): Promise<RefundOutcome> => {
-    const both = await lockRefund(tx, refund)
-    if (!both) {
-      // Withdrawn while the provider was being asked: the money has gone, so its reference is kept in the log.
-      console.error(`[refunds] ${refund.id}: paid by the provider (${providerRef}) after it was withdrawn`)
-      return refused(`This refund was withdrawn while it was being paid. The payment provider has sent it, with the reference ${providerRef}. Please record it again with that reference.`)
-    }
-    const { order, refund: locked } = both
-    if (locked.status !== 'pending') return refused('This refund has already been paid.')
+    const found = await stillToPay(tx, actor, refund, providerRef)
+    if (!found.ok) return found
+    const { order, refund: locked } = found
     const settled = await settle(tx, actor, locked, order, providerRef, now)
     if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
@@ -472,6 +496,26 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date, for
     await keepAnswer(tx, form, paid)
     return paid
   })
+}
+
+/**
+ * The refund as it stands once the payment provider has made it (`providerRef`), and its order, locked. It took
+ * longer than it may, and staff who found nothing in its dashboard went on without it: a refund withdrawn is recorded
+ * again, as the money has gone; one paid by hand meanwhile has reached the customer twice, which the order's
+ * history then says.
+ */
+async function stillToPay(tx: Tx, actor: Actor, refund: RefundRow, providerRef: string): Promise<{ ok: true; order: typeof orders.$inferSelect; refund: RefundRow } | AdminFailure> {
+  const [order] = await tx.select().from(orders).where(eq(orders.id, refund.orderId)).for('update')
+  if (!order) return refused(REFUND_NOT_FOUND)
+  const [stored] = await tx.select().from(refunds).where(eq(refunds.id, refund.id)).for('update')
+  if (stored?.status === 'pending') return { ok: true, order, refund: stored }
+  if (stored?.providerRef?.toLowerCase() === providerRef.toLowerCase()) return refused('This refund has already been paid.')
+  const { method, amount, reason, payee, paymentId, returnId, customerNote } = refund
+  const again = stored ? null : await recordRefund(tx, actor, order, { method, amount, reason, payee, paymentId, returnId, customerNote, fees: { delivery: refund.deliveryFee, cod: refund.codFee } })
+  if (again?.ok) return { ok: true, order, refund: again.refund }
+  console.error(`[refunds] ${refund.id}: made by the payment provider (${providerRef}) after it had been ${stored ? `paid another way (${stored.providerRef})` : 'withdrawn'}`)
+  await recordAction(tx, actor, 'refund.also_sent', 'order', order.number, { refund: refund.id, amount, reference: providerRef })
+  return refused(`The payment provider has made this refund, with the reference ${providerRef}, after it had been ${stored ? 'recorded as paid' : 'withdrawn'}. Please check whether the customer has been refunded twice.`)
 }
 
 /**
@@ -488,12 +532,13 @@ export async function recordAndPay(
   input: NewRefund & { reference?: string },
   /**
    * `lockReturn` checks, under the order's lock, what else the refund depends on (a return still
-   * waiting for it): a sentence refuses it, `{ field, message }` puts the problem beside a field.
+   * waiting for it): a sentence refuses it, `{ field, message }` puts the problem beside a field, and a whole
+   * refusal is given as it is.
    * `alsoRecord` writes what is kept with the refund, once it is recorded. `seen` is what could be refunded on the
    * order when the form was opened: with another amount now, someone else has refunded it since. `form` is what
    * was sent, and `entered` what the person filled in.
    */
-  options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | null>; alsoRecord?: (tx: Tx) => Promise<void>; seen?: string; form?: unknown; entered?: unknown } = {},
+  options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | AdminFailure | null>; alsoRecord?: (tx: Tx) => Promise<void>; seen?: string; form?: unknown; entered?: unknown } = {},
   now = new Date(),
 ): Promise<RefundOutcome> {
   const toPay = (refund: RefundRow): RefundOutcome => ({
@@ -505,11 +550,11 @@ export async function recordAndPay(
   const recorded = await transactOnce(options.form, options.entered, async (tx): Promise<RefundOutcome | { ok: true; viaProvider: RefundRow }> => {
     const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
     if (!order) return refused('This order could not be found. Please reload the page.')
-    if (options.seen !== undefined && options.seen !== String((await refundState(tx, order.id)).summary.refundable)) return changedSince(tx, 'order', number, REFUND_STEPS)
+    if (options.seen !== undefined && options.seen !== String((await refundState(tx, order.id)).summary.refundable)) return changedSince(tx, actor, 'order', number, REFUND_STEPS)
     if (options.lockReturn) {
       const problem = await options.lockReturn(tx)
       if (typeof problem === 'string') return refused(problem)
-      if (problem) return { ok: false, message: 'Please check the details.', fieldErrors: { [problem.field]: problem.message } }
+      if (problem) return 'field' in problem ? { ok: false, message: 'Please check the details.', fieldErrors: { [problem.field]: problem.message } } : problem
     }
     const made = await recordRefund(tx, actor, order, input)
     if (!made.ok) return made
@@ -530,7 +575,7 @@ export async function recordAndPay(
 }
 
 /** The steps after which another amount may be refunded than the form was opened with. */
-const REFUND_STEPS = ['refund.issued', 'refund.withdrawn'] as const
+export const REFUND_STEPS = ['refund.issued', 'refund.withdrawn'] as const
 
 const issueSchema = z
   .object({
@@ -578,19 +623,23 @@ export async function issueRefund(actor: Actor, raw: unknown, now = new Date()):
 const refundIdField = z.string().uuid('This refund could not be found. Please reload the page.')
 const REFUND_NOT_FOUND = 'This refund could not be found. Please reload the page.'
 
-const paySchema = z.object({ refundId: refundIdField, ...routeShape, method: routeShape.method.default('original') }).superRefine(checkRoute)
+/** Staff have looked the refund up in the payment provider's dashboard, and it has not been made (NOT_MADE_BY_PROVIDER). */
+const checkedField = { checked: tickField }
+
+const paySchema = z.object({ refundId: refundIdField, ...checkedField, ...routeShape, method: routeShape.method.default('original') }).superRefine(checkRoute)
 
 /**
  * Pays a refund recorded as to pay (a cancelled order's, or one the provider did not answer): back
  * the way the customer paid through the payment provider; with the reference staff typed for a
  * refund they made in the provider's dashboard (the provider is then not asked again); or to a UPI ID
- * or bank account instead, once staff have made the transfer.
+ * or bank account instead, once staff have made the transfer. One the provider was asked to pay is paid by hand
+ * only once it is sure that it has not (perhapsPaid).
  */
 export async function payRefund(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   if (!can(actor.role, 'refunds.issue')) return refused(refusalFor('refunds.issue'))
   const parsed = paySchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  const { refundId, method, reference } = parsed.data
+  const { refundId, method, reference, checked } = parsed.data
   const [found] = await db.select().from(refunds).where(eq(refunds.id, refundId))
   if (!found) return refused(REFUND_NOT_FOUND)
   if (found.status !== 'pending') return refused('This refund has already been paid.')
@@ -601,6 +650,9 @@ export async function payRefund(actor: Actor, raw: unknown, now = new Date()): P
     const { order } = locked
     let { refund } = locked
     if (refund.status !== 'pending') return refused('This refund has already been paid.')
+    // With a reference from the provider's dashboard, they have looked it up.
+    const perhaps = perhapsPaid(refund, checked || method === 'original', now)
+    if (perhaps) return perhaps
     if (method !== 'original') {
       const [moved] = await tx.update(refunds).set({ method, payee: payeeOf(parsed.data) }).where(eq(refunds.id, refund.id)).returning()
       refund = moved!
@@ -621,18 +673,20 @@ async function lockRefund(tx: Tx, found: Pick<RefundRow, 'id' | 'orderId'>): Pro
 
 const withdrawSchema = z.object({
   refundId: refundIdField,
+  ...checkedField,
   reason: z.string().trim().min(3, 'Enter the reason.').max(300, 'Use 300 characters or fewer.'),
 })
 
 /**
  * Withdraws a refund recorded as to pay and not paid: the money can be refunded again, and the order
- * keeps who withdrew it and why. The customer is not told: nothing had been sent. Needs refunds.issue.
+ * keeps who withdrew it and why. The customer is not told: nothing had been sent. One the payment provider was
+ * asked to pay is withdrawn only once it is sure that it has not (perhapsPaid). Needs refunds.issue.
  */
-export async function withdrawRefund(actor: Actor, raw: unknown): Promise<AdminResult> {
+export async function withdrawRefund(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   if (!can(actor.role, 'refunds.issue')) return refused(refusalFor('refunds.issue'))
   const parsed = withdrawSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  const { refundId, reason } = parsed.data
+  const { refundId, reason, checked } = parsed.data
   const [found] = await db.select().from(refunds).where(eq(refunds.id, refundId))
   if (!found) return refused(REFUND_NOT_FOUND)
   return transact(async (tx): Promise<AdminResult> => {
@@ -640,6 +694,8 @@ export async function withdrawRefund(actor: Actor, raw: unknown): Promise<AdminR
     if (!locked) return refused(REFUND_NOT_FOUND)
     const { order, refund } = locked
     if (refund.status !== 'pending') return refused('This refund has already been paid, so it cannot be withdrawn.')
+    const perhaps = perhapsPaid(refund, checked, now)
+    if (perhaps) return perhaps
     await tx.delete(refunds).where(eq(refunds.id, refund.id))
     await recountReturns(tx, order)
     await recordAction(tx, actor, 'refund.withdrawn', 'order', order.number, { amount: refund.amount, reason: refund.reason, note: reason })
@@ -658,6 +714,8 @@ export interface RefundView {
   /** "Order cancelled" */
   reasonLabel: string
   status: 'pending' | 'processed'
+  /** Of one not paid yet: the payment provider is being asked to pay it (`waiting`), or was asked and did not confirm it (`unconfirmed`). */
+  asked: 'waiting' | 'unconfirmed' | null
   providerRef: string | null
   returnId: string | null
   returnNumber: string | null
@@ -672,7 +730,7 @@ export interface RefundView {
 }
 
 /** An order's refunds, newest first, with who recorded each and the return it refunds. */
-export async function listRefunds(orderId: string): Promise<RefundView[]> {
+export async function listRefunds(orderId: string, now = new Date()): Promise<RefundView[]> {
   const rows = await db
     .select({ refund: refunds, staffName: staffTable.name, returnNumber: returns.number })
     .from(refunds)
@@ -688,6 +746,7 @@ export async function listRefunds(orderId: string): Promise<RefundView[]> {
     reason: refund.reason,
     reasonLabel: refundReasonLabel(refund.reason),
     status: refund.status,
+    asked: refund.status !== 'pending' || !refund.askedUntil ? null : refund.askedUntil > now ? 'waiting' : 'unconfirmed',
     providerRef: refund.providerRef,
     returnId: refund.returnId,
     returnNumber,

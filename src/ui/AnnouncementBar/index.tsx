@@ -23,7 +23,11 @@ export function AnnouncementBar({ announcement, words = false }: { announcement:
         <span>
           <Typeset text={announcement.text} />
         </span>
-        {linked ? <AnnouncementLink href={href}>{label}</AnnouncementLink> : null}
+        {linked ? (
+          <AnnouncementLink href={href}>
+            <Typeset text={label} />
+          </AnnouncementLink>
+        ) : null}
       </p>
       <p className={styles.short}>
         {linked ? (

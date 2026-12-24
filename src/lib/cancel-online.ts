@@ -11,18 +11,21 @@ import type { PoliciesSettings } from './site/settings'
  * Whether a customer can cancel an order themselves (Settings, Policies, off to start with), and what
  * they are told of the payment before they do: until it is packed, on hold or not. A replacement is
  * arranged with customer care. Null when it cannot be cancelled online. `money`, where the page has read
- * it (orderMoney), names what is left once some of the payment has been refunded.
+ * it (orderMoney), says what is left once some of the payment has been refunded: by its amount, or without it
+ * (`amounts`) in Track an order, which names none.
  */
 export function onlineCancellation(
   order: { status: OrderStatus; source: OrderSource; paymentMethod: PaymentMethod | null },
   policies: Pick<PoliciesSettings, 'customerCancelOn' | 'promises'>,
   money?: Pick<OrderMoney, 'paid' | 'late' | 'left' | 'refundedInFull' | 'refundTime'>,
+  { amounts = true }: { amounts?: boolean } = {},
 ): string | null {
   if (!policies.customerCancelOn || order.status !== 'confirmed' || isReplacement(order)) return null
   if (money?.refundedInFull) return 'Your payment has already been refunded in full.'
   const charged = money ? money.left > 0 : order.paymentMethod !== 'cod'
   if (!charged) return 'You have not been charged.'
-  const amount = money && money.left < money.paid + money.late ? `the remaining ${formatINR(money.left)} of your payment` : 'the full amount you paid'
+  const some = money && money.left < money.paid + money.late
+  const amount = some ? `the remaining ${amounts ? formatINR(money.left) : 'amount'} of your payment` : 'the full amount you paid'
   return `We will refund ${amount} ${money?.refundTime ?? refundWithin(refundTiming('original', order.paymentMethod), policies.promises)}.`
 }
 

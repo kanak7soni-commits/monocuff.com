@@ -99,7 +99,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, sc
               <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the journal." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={60} />
             </div>
             <div className={styles.group}>
-              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title." value={value.intro} onChange={(intro) => set({ intro })} error={errors.intro} multiline rows={2} max={200} />
+              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title, shown while a story is published." value={value.intro} onChange={(intro) => set({ intro })} error={errors.intro} multiline rows={2} max={200} />
             </div>
             <div className={styles.group}>
               <WordsField

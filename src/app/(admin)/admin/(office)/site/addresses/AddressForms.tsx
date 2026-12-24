@@ -5,6 +5,7 @@ import { addOldAddressAction, removeOldAddressAction } from '@/app/actions/admin
 import type { LinkChoice } from '@/lib/site/links'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { LinkedFrom } from '@/ui/admin/LinkedFrom'
 import { LinkField } from '@/ui/admin/LinkField'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
@@ -46,8 +47,8 @@ export function AddOldAddress({ from: given, linkChoices }: { from: string; link
   )
 }
 
-/** Remove, asked first: the address shows Page not found again. */
-export function RemoveOldAddress({ path, moved }: { path: string; moved: boolean }) {
+/** Remove, asked first: the address shows Page not found again, to visitors and to what still links to it (`places`). */
+export function RemoveOldAddress({ path, moved, places }: { path: string; moved: boolean; places: readonly { label: string; officeHref: string }[] }) {
   return (
     <ConfirmDialog
       title={`Remove ${path}?`}
@@ -60,6 +61,7 @@ export function RemoveOldAddress({ path, moved }: { path: string; moved: boolean
       <p>
         Visitors who open {path} will see Page not found.{moved ? ' Search results and saved links may still use it.' : ''}
       </p>
+      <LinkedFrom places={places}>Menu links and buttons that use this address will be hidden. Where a text links to it, the words stay without the link.</LinkedFrom>
     </ConfirmDialog>
   )
 }

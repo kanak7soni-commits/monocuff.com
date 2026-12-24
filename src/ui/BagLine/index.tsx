@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { cropStyle } from '@/lib/images'
 import { bagStockNote } from '@/lib/product-display'
 import { itemReturnsNote } from '@/lib/return-terms'
@@ -13,6 +13,7 @@ import { lineDetail } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { QuantityStepper } from '@/ui/QuantityStepper'
 import { Typeset } from '@/ui/Typeset'
+import { useSending } from '@/ui/useSending'
 import styles from './BagLine.module.css'
 
 export interface BagLineChange {
@@ -42,7 +43,7 @@ export function inSentence(name: string): string {
  * row says it by itself ("Size M is sold out. Please remove this item to continue."), there.
  */
 export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
-  const [pending, startTransition] = useTransition()
+  const [pending, startSending] = useSending()
   const [error, setError] = useState<string | null>(null)
   // With its colour when it comes in more than one: two of them can be in the bag.
   const name = inSentence(line.title)
@@ -50,7 +51,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
   function run(kind: BagLineChange['kind'], action: () => Promise<BagResult>) {
     if (pending) return
     setError(null)
-    startTransition(async () => {
+    startSending(async () => {
       try {
         const result = await action()
         if (result.ok) return onChange(result.cart, { kind, line })

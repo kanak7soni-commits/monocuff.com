@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, count, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, ne, notInArray, sql, type SQL } from 'drizzle-orm'
 import { discountState, readDiscount, type DiscountProduct, type DiscountState, type DiscountTerms } from '@/lib/admin-discounts'
 import { refused, type AdminFailure } from '@/lib/admin-result'
 import { discountLabel, withCoverage, type GoodsWords } from '@/lib/discounts'
@@ -10,6 +10,7 @@ import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
 import { db, type Tx } from '../db/client'
 import { categories, collections, discounts, orders, products, staff, staffActions } from '../db/schema'
 import { DISCOUNTS_TAG, readCoverageNames, type CoverageNames } from '../discounts'
+import { transactOnce } from '../once'
 import { settleSales } from '../sale-dates'
 import { getShopRules } from '../site'
 import { listActions, recordAction, type AuditEntry } from './audit'
@@ -197,11 +198,11 @@ async function codeTaken(tx: Tx, code: string | null, except: number | null): Pr
 
 const nameOf = (terms: Pick<DiscountTerms, 'code'> & { label: string }) => terms.code ?? terms.label
 
-/** Adds a code or an offer. It applies from its start, or at once. */
-export async function addDiscount(actor: Actor, input: unknown, now = new Date()): Promise<SiteResult<{ id?: number }>> {
+/** Adds a code or an offer, once for its `form` (../once.ts): nothing about an offer would refuse a second one. It applies from its start, or at once. */
+export async function addDiscount(actor: Actor, input: unknown, now = new Date(), form?: unknown): Promise<SiteResult<{ id?: number }>> {
   const denied = permitted(actor)
   if (denied) return denied
-  const result = await db.transaction(async (tx): Promise<SiteResult<{ id?: number }>> => {
+  const result = await transactOnce(form, input, async (tx): Promise<SiteResult<{ id?: number }>> => {
     // Codes are unique: two people adding the same one queue here, and the second is told.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shop.discounts'))`)
     const checked = await check(tx, input)
@@ -226,16 +227,16 @@ async function lock(tx: Tx, id: number): Promise<Row | null> {
 }
 
 /** Someone saved a newer version than the form holds: who and when. */
-async function conflict(tx: Tx, row: Row, version: number): Promise<SiteFailure | null> {
+async function conflict(tx: Tx, row: Row, version: number, actor: Actor): Promise<SiteFailure | null> {
   if (row.version === version) return null
   const [last] = await tx
-    .select({ name: staff.name })
+    .select({ id: staff.id, name: staff.name, at: staffActions.createdAt })
     .from(staffActions)
     .innerJoin(staff, eq(staff.id, staffActions.staffId))
-    .where(and(eq(staffActions.entity, 'discount'), eq(staffActions.entityId, String(row.id))))
+    .where(and(eq(staffActions.entity, 'discount'), eq(staffActions.entityId, String(row.id)), notInArray(staffActions.action, ['discount.paused', 'discount.resumed'])))
     .orderBy(desc(staffActions.id))
     .limit(1)
-  return { ok: false, conflict: true, message: conflictMessage(last?.name ?? null, row.updatedAt) }
+  return { ok: false, conflict: true, message: conflictMessage(last?.name ?? null, last?.at ?? row.updatedAt, new Date(), last?.id === actor.id) }
 }
 
 /** What is stored, as the form's terms. */
@@ -269,7 +270,7 @@ export async function updateDiscount(actor: Actor, id: number, input: unknown, v
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shop.discounts'))`)
     const row = await lock(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflict(tx, row, version, actor)
     if (clash) return clash
     const checked = await check(tx, { ...(input as object), kind: row.kind })
     if (!checked.ok) return checked
@@ -293,7 +294,10 @@ export async function updateDiscount(actor: Actor, id: number, input: unknown, v
   return result
 }
 
-/** Pauses a discount, or resumes it. A paused code explains itself at checkout; a paused offer is no longer shown. */
+/**
+ * Pauses a discount, or resumes it. A paused code explains itself at checkout; a paused offer is no longer shown.
+ * Its terms stay as they are, and so does its version, which guards them: someone may be typing them meanwhile.
+ */
 export async function setDiscountActive(actor: Actor, id: number, active: boolean): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
@@ -304,10 +308,10 @@ export async function setDiscountActive(actor: Actor, id: number, active: boolea
     if (row.active === active) return { ok: true, version: row.version, message: `${name} is already ${active ? 'active' : 'paused'}.` }
     await tx
       .update(discounts)
-      .set({ active, version: row.version + 1, updatedAt: new Date() })
+      .set({ active, updatedAt: new Date() })
       .where(eq(discounts.id, id))
     await recordAction(tx, actor, active ? 'discount.resumed' : 'discount.paused', 'discount', id, { name })
-    return { ok: true, version: row.version + 1, message: active ? `${name} resumed.` : `${name} paused. Orders already placed keep their discount.` }
+    return { ok: true, version: row.version, message: active ? `${name} resumed.` : `${name} paused. Orders already placed keep their discount.` }
   })
   if (result.ok) expire()
   return result
@@ -320,7 +324,7 @@ export async function removeDiscount(actor: Actor, id: number, version: number):
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lock(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflict(tx, row, version, actor)
     if (clash) return clash
     const name = await rowName(row, tx)
     const [used] = await tx.select({ number: orders.number }).from(orders).where(eq(orders.discountId, id)).limit(1)

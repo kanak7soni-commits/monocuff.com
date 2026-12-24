@@ -7,13 +7,17 @@ import { formValues } from '@/lib/form-values'
 import { acknowledgeComplaint, addComplaintNote, answerComplaint, recordComplaint, updateComplaint } from '@/server/admin/complaints'
 import type { Permission } from '@/server/admin/permissions'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
+import { sameAnswer } from '@/server/once'
 
-/* Shop, Complaints. Each step checks the permission here, then again in src/server/admin/complaints.ts. */
+/*
+ * Shop, Complaints. Each step checks the permission here, then again in src/server/admin/complaints.ts; a form
+ * sent again after a lost connection is given the answer it had (src/server/once.ts).
+ */
 
 async function run(permission: Permission, form: FormData, step: (staff: StaffViewer, input: Record<string, FormDataEntryValue>) => Promise<AdminResult>): Promise<AdminResult> {
   const access = await authorizeStaff(permission)
   if (!access.ok) return access
-  const result = await step(access.staff, formValues(form))
+  const result = await sameAnswer(form, () => step(access.staff, formValues(form)))
   if (result.ok) refresh()
   return result
 }

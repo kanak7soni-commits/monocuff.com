@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, desc, eq, inArray, or, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm'
 import { ADMIN_SECTIONS, type AdminSection, type AdminSectionKey } from '../permissions'
 import { db } from '../../db/client'
 import { staff, staffActions, type AuditEntity } from '../../db/schema'
@@ -13,11 +13,8 @@ import { staff, staffActions, type AuditEntity } from '../../db/schema'
  * catalogue lists' own entries (a category renamed, a subscriber removed) under the entity named here.
  */
 
-/** What a screen's changes are recorded as in the audit log: an entity, and the ids within it (all when left out). */
-interface Source {
-  entity: AuditEntity
-  ids?: readonly string[]
-}
+/** What a screen's changes are recorded as in the audit log: an entity, and the ids within it (all when left out), or a step taken on other screens, by its name ("address_changed"). */
+type Source = { entity: AuditEntity; ids?: readonly string[] } | { step: string }
 
 /** The audit entries that count as a change made on each screen. */
 export const SECTION_SOURCES: Partial<Record<AdminSectionKey, readonly Source[]>> = {
@@ -37,7 +34,8 @@ export const SECTION_SOURCES: Partial<Record<AdminSectionKey, readonly Source[]>
   'site-announcement': [{ entity: 'document', ids: ['settings.announcement'] }],
   'site-wording': [{ entity: 'document', ids: ['settings.words'] }],
   'site-photographs': [{ entity: 'media' }],
-  'site-addresses': [{ entity: 'address' }],
+  // An address changed on any screen adds its old one to the list.
+  'site-addresses': [{ entity: 'address' }, { step: 'address_changed' }],
   'settings-status': [{ entity: 'document', ids: ['settings.status'] }],
   'settings-store': [{ entity: 'document', ids: ['settings.store'] }],
   'settings-contact': [{ entity: 'document', ids: ['settings.contact'] }],
@@ -56,6 +54,7 @@ export interface LastChange {
 }
 
 function condition(source: Source): SQL | undefined {
+  if ('step' in source) return like(staffActions.action, `%.${source.step.replaceAll('_', '\\_')}`)
   return source.ids ? and(eq(staffActions.entity, source.entity), inArray(staffActions.entityId, [...source.ids])) : eq(staffActions.entity, source.entity)
 }
 

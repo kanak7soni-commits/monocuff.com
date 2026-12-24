@@ -1,13 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { removeCollectionAction } from '@/app/actions/admin/site/collections'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { toast } from '@/ui/Toast'
 
 /** Remove a hand-picked collection, asked first; once removed, back to the list of categories. */
 export function CollectionRemoved({ slug, name, path, version }: { slug: string; name: string; path: string; version: number }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <ConfirmDialog
       title={`Remove ${name}?`}

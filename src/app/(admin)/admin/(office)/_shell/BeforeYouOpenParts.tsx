@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { confirmOpeningAction, reopenOpeningAction } from '@/app/actions/admin/before-opening'
+import { NO_ANSWER, type AdminResult } from '@/lib/admin-result'
 import type { OpeningKey } from '@/lib/before-opening'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { Icon } from '@/ui/Icon'
@@ -23,10 +24,12 @@ export function Group({ label, state, startsOpen, children }: { label: string; s
   )
 }
 
-const fields = (line: OpeningKey) => {
+/** Takes a confirmation back from the message about it, which the line's own button may no longer be there for. */
+async function undo(line: OpeningKey) {
   const form = new FormData()
   form.set('line', line)
-  return form
+  const { ok, message = '' } = await reopenOpeningAction(null, form).catch((): AdminResult => ({ ok: false, message: NO_ANSWER }))
+  toast({ message, tone: ok ? 'success' : 'info', action: ok ? undefined : { label: 'Try again', onClick: () => void undo(line) } })
 }
 
 /** Settles a line by hand, and takes that back: one button, so the keyboard keeps its place. */
@@ -40,7 +43,7 @@ export function ConfirmLine({ line, title, label, confirmed }: { line: OpeningKe
       hidden={{ line }}
       action={confirmed ? reopenOpeningAction : confirmOpeningAction}
       // The last line takes the whole list with it, and its Undo.
-      onDone={({ message = '' }) => toast({ message, action: confirmed ? undefined : { label: 'Undo', onClick: () => void reopenOpeningAction(null, fields(line)) } })}
+      onDone={({ message = '' }) => toast({ message, action: confirmed ? undefined : { label: 'Undo', onClick: () => void undo(line) } })}
     />
   )
 }

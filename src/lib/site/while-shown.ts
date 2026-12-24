@@ -24,12 +24,12 @@ export const SECTION_PARTS: Record<BuiltInSection, readonly string[]> = {
   journal: ['journal', 'journalCount', 'words.journal', 'words.journalLink'],
 }
 
-/** What the home page holds elsewhere of the parts it hides, by path: those of a section of the shop's own, and the headings of New in and of size assistance. */
+/** What the home page holds elsewhere of the parts it hides, by path: those of a section of the shop's own, the headings of New in and of size assistance, and the link to Shop the look while fewer than two products are chosen for it. */
 export function hiddenHomeParts(home: unknown): string[] {
-  const { sections, newIn, services } = (home ?? {}) as Partial<HomeDocument>
+  const { sections, newIn, services, look } = (home ?? {}) as Partial<HomeDocument>
   const off = Array.isArray(sections) ? sections.filter((section) => section?.shown === false) : []
   const own = off.flatMap((section) => SECTION_PARTS[section.type as BuiltInSection] ?? [])
-  return [...new Set([...own, ...(newIn?.shown === false ? ['words.newIn', 'words.newInLink'] : []), ...(services?.assistance?.shown === false ? ['words.assistance'] : [])])]
+  return [...new Set([...own, ...(newIn?.shown === false ? ['words.newIn', 'words.newInLink'] : []), ...(services?.assistance?.shown === false ? ['words.assistance'] : []), ...(Array.isArray(look) && look.length < 2 ? ['words.look'] : [])])]
 }
 
 /** Whether a part says itself that the shop does not show it: a section or a page (`shown`), a link of the menus (`show`), or an announcement or the newsletter (`on`, beside its `text`). */

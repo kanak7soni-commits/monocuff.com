@@ -1,11 +1,15 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition } from 'react'
-import { NO_ANSWER, type AdminResult } from '@/lib/admin-result'
+import { useEffect, useRef, useState } from 'react'
+import type { AdminResult } from '@/lib/admin-result'
 import { MoveTo, offersPosition } from '@/ui/admin/MoveTo'
+import { pageRead } from '@/ui/admin/PageRead'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
+import { useSending } from '@/ui/useSending'
 import styles from './catalogue.module.css'
 
 export interface MoveButtonsProps {
@@ -27,11 +31,13 @@ export interface MoveButtonsProps {
  * its row when the page refreshes. A press while the one before is being saved does nothing.
  */
 export function MoveButtons({ name, first, last, place, action, hidden }: MoveButtonsProps) {
-  const [pending, start] = useTransition()
+  const [pending, startSending] = useSending()
+  const late = useLateRefusal()
   const [error, setError] = useState<string | null>(null)
   const [placing, setPlacing] = useState(false)
   const placeRef = useRef<HTMLButtonElement>(null)
   const placed = useRef(false)
+  const send = useSendOnce(action, () => String(pageRead()))
   useWhenHidden(() => {
     setError(null)
     setPlacing(false)
@@ -45,19 +51,15 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
 
   const move = (direction: 'first' | 'up' | 'down' | 'to', position?: number) => {
     if (pending) return
-    start(async () => {
+    const from = late.madeOn()
+    startSending(async () => {
       setError(null)
       const form = new FormData()
       for (const [key, value] of Object.entries(hidden)) form.set(key, value)
       form.set('direction', direction)
       if (position) form.set('position', String(position))
-      let result: AdminResult
-      try {
-        result = await action(null, form)
-      } catch {
-        result = { ok: false, message: NO_ANSWER }
-      }
-      if (!result.ok) return setError(result.message)
+      const result = await send(null, form)
+      if (!result.ok) return late.tell(result, from) ? undefined : setError(result.message)
       toast({ message: result.message ?? 'Position saved.' })
       if (direction !== 'to') return
       placed.current = true

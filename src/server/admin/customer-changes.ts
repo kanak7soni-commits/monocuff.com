@@ -47,11 +47,11 @@ function denied(actor: Actor, permission: Permission): AdminResult | null {
   return can(actor.role, permission) ? null : refused(refusalFor(permission))
 }
 
-/** The customer, with the account's row locked, or a refusal. */
-async function find(tx: Tx, raw: z.output<typeof customer>): Promise<CustomerPerson> {
+/** The customer, with the account's row locked, or a refusal. `confirmed`: with all that is held for what they only typed (`customerPerson`). */
+async function find(tx: Tx, raw: z.output<typeof customer>, confirmed = false): Promise<CustomerPerson> {
   const who = raw.kind === 'account' ? { userId: raw.id } : await whoseNumber(tx, raw.mobile)
   if ('userId' in who) await tx.select({ id: users.id }).from(users).where(eq(users.id, who.userId)).for('update')
-  const person = await customerPerson(tx, who)
+  const person = await customerPerson(tx, who, { confirmed })
   if (!person) throw new Refusal(refused(NOT_FOUND))
   return person
 }
@@ -196,7 +196,10 @@ export async function withdrawConsent(actor: Actor, raw: unknown): Promise<Admin
   return transact(async (tx): Promise<AdminResult> => {
     const person = await find(tx, parsed.data.customer)
     if (which === 'newsletter') {
-      if (!person.email || !(await leaveNewsletter(tx, person.email))) return refused('This customer is not subscribed to the newsletter.')
+      // An account's own newsletter ends as on its page; an address it only typed may be somebody else's subscription.
+      const [account] = person.userId ? await tx.select().from(users).where(eq(users.id, person.userId)) : []
+      const left = account ? (await setAccountNewsletter(tx, account, { email: account.email, on: false, now: new Date() })).had : person.email !== null && (await leaveNewsletter(tx, person.email))
+      if (!left) return refused('This customer is not subscribed to the newsletter.')
     } else if (person.userId) {
       await tx.update(users).set({ marketingWhatsappConsentAt: null }).where(eq(users.id, person.userId))
       await stopWhatsappOnOrders(tx, person.userId)
@@ -294,20 +297,24 @@ export async function addOrderToCustomer(actor: Actor, raw: unknown): Promise<Ad
 
 /* ───────────────────────── Closing the account and erasing the data ───────────────────────── */
 
-/** Closes the account, or forgets a guest (customers.edit): src/server/customer-data.ts says what goes and what the law keeps. */
+/**
+ * Closes the account, or forgets a guest (customers.edit): src/server/customer-data.ts says what goes and what the law
+ * keeps. `confirmed`: staff know that the addresses the customer only typed are theirs, so all that is held for them goes too.
+ */
 export async function eraseByStaff(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'customers.edit')
   if (no) return no
-  const parsed = z.object({ customer }).safeParse(raw)
+  const parsed = z.object({ customer, confirmed: z.literal('on').optional() }).safeParse(raw)
   if (!parsed.success) return refused(NOT_FOUND)
+  const confirmed = parsed.data.confirmed === 'on'
   let redraw = false
   const result = await transact(async (tx): Promise<AdminResult> => {
-    const person = await find(tx, parsed.data.customer)
+    const person = await find(tx, parsed.data.customer, confirmed)
     const needed = await stillNeeded(tx, person)
     if (needed) return refused(`${needed} Please erase the data once it is complete.`)
     const masked = whoIs(person) ?? 'A customer'
     redraw = await eraseCustomer(tx, person, masked)
-    await recordAction(tx, actor, 'customer.erased', 'customer', person.userId ?? masked, { who: masked, orders: person.orderIds.length })
+    await recordAction(tx, actor, 'customer.erased', 'customer', person.userId ?? masked, { who: masked, orders: person.orderIds.length, ...(confirmed ? { confirmed } : {}) })
     return { ok: true, message: person.userId ? 'Account closed and personal data erased.' : 'Personal data erased.' }
   })
   if (redraw) expireReviews()

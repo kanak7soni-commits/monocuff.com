@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { pickerPhotographsAction } from '@/app/actions/admin/site/photographs'
 import type { LibraryPhoto } from '@/lib/site/media'
 import { Button } from '@/ui/Button'
@@ -11,6 +11,7 @@ import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
+import { useSending } from '@/ui/useSending'
 import { UploadPhoto } from './UploadPhoto'
 import styles from './PhotoPicker.module.css'
 
@@ -61,7 +62,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
   const [photos, setPhotos] = useState<LibraryPhoto[] | null>(null)
   const [total, setTotal] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
-  const [searching, startSearch] = useTransition()
+  const [searching, startSearch] = useSending()
   const altRef = useRef<HTMLTextAreaElement>(null)
   const focusAlt = useRef(false)
 
@@ -78,7 +79,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
       })
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [open, mode, q])
+  }, [open, mode, q, startSearch])
 
   function show(source: typeof mode) {
     if (source === mode) return

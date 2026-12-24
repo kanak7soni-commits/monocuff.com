@@ -468,10 +468,15 @@ describe('the copy checks', () => {
     expect(said('See [our size guide](/help/size-gide) or [us](call us).')).toMatch(/^The link “our size guide”: there is no page at \/help\/size-gide/)
     // Round brackets in pairs, and a fact with spaces inside its braces, are read.
     for (const text of ['See [our size guide](/help/size-guide?from=(home)).', 'Read about [Madras](https://en.wikipedia.org/wiki/Madras_(cloth)).', 'Write to [us](mailto:{{ email }}) or call {{phoneLink}}.', '[38] (S) to [44] (XL)']) expect(said(text), text).toBeUndefined()
-    // Where no link can be used, it is a note: the shop shows the words as they are typed.
-    const plain = checkCopy([field('See [our size guide](our size guide).', { links: undefined })], ctx)
-    expect(plain.problems).toEqual([])
-    expect(plain.notes.map((n) => n.message)).toEqual(['Links cannot be used in this field. The square brackets will be shown as text.'])
+    // Where no link can be used, none is saved: customers would read its brackets.
+    for (const text of ['See [our size guide](our size guide).', 'See [our size guide](/help/size-guide).']) {
+      const plain = checkCopy([field(text, { links: undefined })], ctx)
+      expect(problemsByField(plain), text).toEqual({ f: 'Links cannot be used in this field. Please remove the brackets and the address.' })
+      expect(plain.notes, text).toEqual([])
+    }
+    // Brackets that are no link stay a note, and the size in brackets none.
+    expect(checkCopy([field('Made in [CITY].', { links: undefined })], ctx)).toMatchObject({ problems: [], notes: [{ message: expect.stringContaining('square brackets') }] })
+    expect(checkCopy([field('Size [38] (S).', { links: undefined })], ctx)).toEqual({ problems: [], notes: [] })
   })
 
   it('note house style without blocking', () => {
@@ -532,6 +537,9 @@ describe('versions in words', () => {
   const now = new Date('2026-10-30T15:00:00+05:30')
   it('say who saved first, and when', () => {
     expect(conflictMessage('Priya Nair', new Date('2026-10-30T15:40:00+05:30'), now)).toBe('Priya Nair saved this at 3:40 pm. Open the latest version to see their changes.')
+    // The person's own change, on another tab.
+    expect(conflictMessage('Priya Nair', new Date('2026-10-30T15:40:00+05:30'), now, true)).toBe('You saved this at 3:40 pm. Open the latest version to see your changes.')
+    expect(conflictMessage(null, new Date('2026-10-29T18:00:00+05:30'), now)).toBe('Another member of staff saved this yesterday at 6 pm. Open the latest version to see their changes.')
     expect(whenPhrase(new Date('2026-10-27T09:05:00+05:30'), now)).toBe('on Tuesday 27 October at 9:05 am')
     expect(whenPhrase(new Date('2026-10-29T18:00:00+05:30'), now)).toBe('yesterday at 6 pm')
   })

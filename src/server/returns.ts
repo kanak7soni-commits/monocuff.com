@@ -106,12 +106,15 @@ function refundFor(line: DiscountedLine, count: number, before: { quantity: numb
 const inReturns = (rows: readonly { orderLineId: number; quantity: number; paid: number }[], orderLineId: number) =>
   rows.filter((r) => r.orderLineId === orderLineId).reduce((t, r) => ({ quantity: t.quantity + r.quantity, paid: t.paid + r.paid }), { quantity: 0, paid: 0 })
 
-/** The items of a return that count as sent back: how many came once it is received, else how many are booked. A cancelled return gives its items back. */
+/** How many units of an item its return takes: those that came, or are booked until it is received, and never fewer than the customer has been given a new size for. */
+const unitsTaken = sql<number>`greatest(coalesce(${returnLines.receivedQuantity}, ${returnLines.quantity}), ${returnLines.newSizeQuantity})::int`
+
+/** The items of a return that count as sent back (`unitsTaken`). A cancelled return gives its items back. */
 async function takenBack(orderId: string, tx: Tx | typeof db) {
   return tx
     .select({
       orderLineId: returnLines.orderLineId,
-      quantity: sql<number>`coalesce(${returnLines.receivedQuantity}, ${returnLines.quantity})::int`,
+      quantity: unitsTaken,
       paid: returnLines.paid,
       number: returns.number,
       status: returns.status,
@@ -124,7 +127,7 @@ async function takenBack(orderId: string, tx: Tx | typeof db) {
 /** What the units of one line of a return are worth, beside the order's other live returns: for counting them again when fewer came than were booked. */
 export async function paidForReturned(tx: Tx, returnId: string, bought: typeof orderLines.$inferSelect, count: number): Promise<number> {
   const others = await tx
-    .select({ orderLineId: returnLines.orderLineId, quantity: sql<number>`coalesce(${returnLines.receivedQuantity}, ${returnLines.quantity})::int`, paid: returnLines.paid })
+    .select({ orderLineId: returnLines.orderLineId, quantity: unitsTaken, paid: returnLines.paid })
     .from(returnLines)
     .innerJoin(returns, eq(returns.id, returnLines.returnId))
     .where(and(eq(returnLines.orderLineId, bought.id), ne(returns.id, returnId), ne(returns.status, 'cancelled')))

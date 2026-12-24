@@ -1,7 +1,6 @@
 'use client'
 
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { createOrderAction, findCustomerAction, type NewOrderAnswer } from '@/app/actions/admin/orders'
 import type { PinCheckResult } from '@/app/actions/checkout'
@@ -18,6 +17,7 @@ import { fieldsFilled, FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -30,6 +30,7 @@ import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
+import { useFinished } from '@/ui/useWhenHidden'
 import { ItemSearch } from './ItemSearch'
 import styles from './new-order.module.css'
 
@@ -64,7 +65,7 @@ const addressOf = (from: Partial<Record<keyof AddressValue, string | null>>): Ad
  * with the total beside them as the customer will pay it. The server works everything out again.
  */
 export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, refused, place: startingPlace }: NewOrderFormProps) {
-  const router = useRouter()
+  const router = useRouterHere()
   const [source, setSource] = useState<OfficeSource>(first || refused ? 'replacement' : 'phone')
   const [lines, setLines] = useState<Line[]>(first?.lines ?? [])
   const [mobile, setMobile] = useState(first?.customer.mobile ?? '')
@@ -89,6 +90,9 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
   const addItem = useRef<HTMLButtonElement>(null)
   const [removed, setRemoved] = useState('')
   const focus = useFocusOnceDrawn()
+  const finished = useFinished()
+  // The order this form placed before, when what it holds now is another one.
+  const other = useRef<string | null>(null)
 
   const free = source === 'replacement'
   const handedOver = source === 'stall' && atStall
@@ -100,6 +104,8 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
   const priced = lines.map(({ item, quantity }) => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, productId: item.productId, categoryId: item.categoryId, onSale: item.onSale }))
   const figures = newOrderFigures(priced, choices, { rules, offers, remote: Boolean(place?.remote) && !handedOver, stateCode: place?.stateCode, now })
   const t = figures.totals
+  // A discount that covers the whole order leaves nothing to pay, whatever way was chosen.
+  const nothingToPay = !free && lines.length > 0 && t.total === 0
   const past = pastLimits(figures, lines, choices, rules)
   const inOrder = new Map(lines.map((l) => [l.item.variantId, l.quantity]))
 
@@ -119,6 +125,7 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
         if (result.message) toast({ message: result.message })
         if (result.number) router.replace(`/admin/orders/${result.number}`)
       },
+      about: () => other.current ?? '',
     },
   )
 
@@ -190,7 +197,7 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
     take({ email: customer.email, address: addressOf({ ...customer.address, fullName: customer.name }) }, answer.place)
   }
 
-  // The answer to the first press was lost, and the form has been changed since.
+  // The answer to the first press was lost, and the form has been changed since: corrected, or filled in for the next customer.
   const placedBefore = form.result && !form.result.ok ? form.result.number : undefined
 
   if (free && !first) return <ReplacementFor source={source} onSource={setSource} refused={refused} />
@@ -293,18 +300,25 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
             </AdminSection>
 
             <AdminSection title="Payment">
-              <RadioCardGroup legend="How the order is paid" error={form.errors.payment}>
-                {cod ? <RadioCard name="payment" value="cod" checked={paidBy === 'cod'} onChange={() => setPayment('cod')} title="Cash on delivery" description="The courier collects the payment on delivery." /> : null}
-                {OFFICE_PAYMENTS.map((option) => (
-                  <RadioCard key={option.value} name="payment" value={option.value} checked={paidBy === option.value} onChange={() => setPayment(option.value)} title={option.label} description="Already received">
-                    {needsReference(option.value) && paidBy === option.value ? (
-                      <Field id="new-order-reference" label="Payment reference (UTR)" error={form.errors.reference}>
-                        {(p) => <TextInput {...p} name="reference" autoComplete="off" spellCheck={false} maxLength={64} />}
-                      </Field>
-                    ) : null}
-                  </RadioCard>
-                ))}
-              </RadioCardGroup>
+              {nothingToPay ? (
+                <>
+                  <input type="hidden" name="payment" value="cash" />
+                  <p className={styles.meta}>The discount covers the whole order, so no payment is due.</p>
+                </>
+              ) : (
+                <RadioCardGroup legend="How the order is paid" error={form.errors.payment}>
+                  {cod ? <RadioCard name="payment" value="cod" checked={paidBy === 'cod'} onChange={() => setPayment('cod')} title="Cash on delivery" description="The courier collects the payment on delivery." /> : null}
+                  {OFFICE_PAYMENTS.map((option) => (
+                    <RadioCard key={option.value} name="payment" value={option.value} checked={paidBy === option.value} onChange={() => setPayment(option.value)} title={option.label} description="Already received">
+                      {needsReference(option.value) && paidBy === option.value ? (
+                        <Field id="new-order-reference" label="Payment reference (UTR)" error={form.errors.reference}>
+                          {(p) => <TextInput {...p} name="reference" autoComplete="off" spellCheck={false} maxLength={64} />}
+                        </Field>
+                      ) : null}
+                    </RadioCard>
+                  ))}
+                </RadioCardGroup>
+              )}
             </AdminSection>
           </>
         )}
@@ -359,7 +373,7 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
           </div>
         </dl>
         ) : null}
-        <p className={styles.meta}>{!lines.length ? 'Add an item to see the total.' : free ? 'Free of charge: the customer pays nothing.' : 'Inclusive of all taxes.'}</p>
+        <p className={styles.meta}>{!lines.length ? 'Add an item to see the total.' : free || nothingToPay ? 'Free of charge: the customer pays nothing.' : 'Inclusive of all taxes.'}</p>
         {past.length ? (
           <Notice tone="info" className={styles.past}>
             <Typeset text={`${past.join(' ')} You can still place this order.`} />
@@ -367,9 +381,23 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
         ) : null}
         <FormAlert form={form} summary />
         {placedBefore ? (
-          <Button href={`/admin/orders/${placedBefore}`} fullWidth>
-            Open order {placedBefore}
-          </Button>
+          <>
+            <Button href={`/admin/orders/${placedBefore}`} onClick={finished} fullWidth>
+              Open order {placedBefore}
+            </Button>
+            <Button
+              variant="secondary"
+              fullWidth
+              loading={form.pending}
+              loadingLabel="Placing order"
+              onClick={(event) => {
+                other.current = placedBefore
+                event.currentTarget.form?.requestSubmit()
+              }}
+            >
+              {free ? 'Send as another replacement' : 'Place as another order'}
+            </Button>
+          </>
         ) : (
           <Button type="submit" fullWidth loading={form.pending} loadingLabel="Placing order">
             {free ? 'Send the replacement' : 'Place order'}

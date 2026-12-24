@@ -4,7 +4,7 @@ import { refused } from '@/lib/admin-result'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { addFabric, moveFabric, removeFabric, setFabricHidden, updateFabric } from '@/server/admin/site/fabrics'
 import { authorizeStaff } from '@/server/admin/session'
-import { done, idField, RELOAD, versionField } from './shared'
+import { done, idField, RELOAD, versionIn } from './shared'
 
 /*
  * Catalogue, Fabrics (src/server/admin/site/fabrics.ts). Every action checks content.edit here and
@@ -27,19 +27,19 @@ export async function addFabricAction(_previous: unknown, form: FormData): Promi
   if (!access.ok) return refused(access.message)
   const value = valueOf(form)
   if (!value) return refused('The form was not submitted completely. Please try again.')
-  return done(await addFabric(access.staff, value))
+  return done(form, () => addFabric(access.staff, value), { adds: true })
 }
 
 /** Saves a fabric (`id`, `version`, `value`). The result carries how many products to check, when what they say of it may be out of date. */
 export async function updateFabricAction(_previous: unknown, form: FormData): Promise<SiteResult<{ productsToCheck?: number }>> {
   const id = idField.safeParse(form.get('id'))
-  const at = versionField.safeParse(form.get('version'))
+  const at = await versionIn(form)
   if (!id.success || !at.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
   const value = valueOf(form)
   if (!value) return refused('The form was not submitted completely. Please try again.')
-  return done(await updateFabric(access.staff, id.data, value, at.data))
+  return done(form, () => updateFabric(access.staff, id.data, value, at.data))
 }
 
 /** Shows a fabric in the shop (`hidden` "false") or hides it ("true"). */
@@ -49,7 +49,7 @@ export async function setFabricHiddenAction(_previous: unknown, form: FormData):
   if (!id.success || (hidden !== 'true' && hidden !== 'false')) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await setFabricHidden(access.staff, id.data, hidden === 'true'))
+  return done(form, () => setFabricHidden(access.staff, id.data, hidden === 'true'))
 }
 
 /** Moves a fabric one place `up` or `down`. */
@@ -59,15 +59,15 @@ export async function moveFabricAction(_previous: unknown, form: FormData): Prom
   if (!id.success || (direction !== 'up' && direction !== 'down')) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await moveFabric(access.staff, id.data, direction))
+  return done(form, () => moveFabric(access.staff, id.data, direction))
 }
 
 /** Removes a fabric no product is made in (asked first on the screen). */
 export async function removeFabricAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const id = idField.safeParse(form.get('id'))
-  const at = versionField.safeParse(form.get('version'))
+  const at = await versionIn(form)
   if (!id.success || !at.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await removeFabric(access.staff, id.data, at.data))
+  return done(form, () => removeFabric(access.staff, id.data, at.data))
 }

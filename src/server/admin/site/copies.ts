@@ -6,6 +6,12 @@ const TITLE_MAX = 80
 const SLUG_MAX = 60
 const MARK = ' (copy)'
 
+/** What a new one is a copy of, by id, and the form that asked for it: each copy has an address of its own, so the form is taken once (`transactOnce`). */
+export interface Copied {
+  of: number
+  form?: unknown
+}
+
 /** The words with their title marked as a copy, cut to what a title may hold. */
 export function asCopy(document: unknown): unknown {
   const { title, ...rest } = document as { title?: unknown }

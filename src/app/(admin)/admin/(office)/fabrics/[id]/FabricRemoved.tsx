@@ -1,13 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { removeFabricAction } from '@/app/actions/admin/site/fabrics'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { toast } from '@/ui/Toast'
 
 /** Remove, asked first; once removed, back to the list. */
 export function FabricRemoved({ id, name, slug, version }: { id: number; name: string; slug: string; version: number }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <ConfirmDialog
       title={`Remove ${name}?`}

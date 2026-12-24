@@ -1,0 +1,5 @@
+/* In place of the button, while the screen holds changes that are not saved. */
+.note {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}

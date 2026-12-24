@@ -1,9 +1,8 @@
-import { putWordBackAction } from '@/app/actions/admin/site/word-history'
 import { wordChanges } from '@/lib/site/word-history'
 import { listActions } from '@/server/admin/audit'
 import { historyIds, type WordOwner } from '@/server/admin/site/word-history'
-import { ActionButton } from '@/ui/admin/ActionButton'
 import { Timeline } from '@/ui/admin/Timeline'
+import { RestoreWord } from './RestoreWord'
 import styles from './catalogue.module.css'
 
 export interface WordHistoryProps {
@@ -40,7 +39,7 @@ export async function WordHistory({ entity, entityId, current, canEdit }: WordHi
                       </span>
                       {/* A name is never blank, so there is nothing to put back before the first one. */}
                       {canEdit && (word.from ?? '') !== (current[word.field] ?? '') && (word.from || word.field !== 'name') ? (
-                        <ActionButton label="Restore" hiddenText={` ${word.label.toLowerCase()} ${quoted(word.from)}`} pendingLabel="Restoring" action={putWordBackAction} hidden={{ entity, entityId, entry: String(entry.id), field: word.field }} variant="text" />
+                        <RestoreWord words={`${word.label.toLowerCase()} ${quoted(word.from)}`} hidden={{ entity, entityId, entry: String(entry.id), field: word.field }} />
                       ) : null}
                     </li>
                   ))}

@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { cancelItemAction, correctOrderAction, payRefundAction } from '@/app/actions/admin/orders'
 import { formatINR, type Paise } from '@/lib/money'
+import { NOT_MADE_BY_PROVIDER } from '@/lib/refunds'
 import { customerTold, isReached, type ByMobile } from '@/lib/updates'
 import { FormDialog } from '@/ui/admin/FormDialog'
 import { OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
@@ -108,10 +109,12 @@ export interface PayRefundDialogProps {
   byHand: 'transfer' | 'cash' | null
   /** What the dialog says first: whether the customer is told, and what else happens. */
   intro: string
+  /** The payment provider was asked to pay it and did not confirm it: another way needs a tick that it has not been made. */
+  unconfirmed: boolean
 }
 
 /** Pay a refund recorded as due: back the way the customer paid, or to a UPI ID or bank account instead. */
-export function PayRefundDialog({ refundId, amount, variant, original, cashOnDelivery, byHand, intro }: PayRefundDialogProps) {
+export function PayRefundDialog({ refundId, amount, variant, original, cashOnDelivery, byHand, intro, unconfirmed }: PayRefundDialogProps) {
   const id = useId()
   const first = cashOnDelivery ? 'upi' : 'original'
   const [way, setWay] = useState<RefundWay>(first)
@@ -125,9 +128,19 @@ export function PayRefundDialog({ refundId, amount, variant, original, cashOnDel
       action={payRefundAction}
       fieldNames={REFUND_ROUTE_FIELDS}
       onOpen={() => setWay(first)}
-      intro={<p>{intro}</p>}
+      intro={
+        <>
+          <p>{intro}</p>
+          {unconfirmed ? <p>The payment provider was asked to pay this refund and did not confirm it. To pay it to the original payment method again is safe, as the provider makes each refund only once.</p> : null}
+        </>
+      }
     >
-      {({ errors, pending }) => <RefundRoute id={id} way={way} onWay={setWay} original={original} cashOnDelivery={cashOnDelivery} byHand={byHand} dashboardReference errors={errors} pending={pending} />}
+      {({ errors, pending }) => (
+        <>
+          <RefundRoute id={id} way={way} onWay={setWay} original={original} cashOnDelivery={cashOnDelivery} byHand={byHand} dashboardReference errors={errors} pending={pending} />
+          {unconfirmed && way !== 'original' ? <Checkbox {...NOT_MADE_BY_PROVIDER} disabled={pending} /> : null}
+        </>
+      )}
     </FormDialog>
   )
 }

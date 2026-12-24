@@ -332,20 +332,27 @@ describe('a return of which some items are missing or not accepted', () => {
           says: 'We have received your parcel: The courier collected the Linen Shirt on [today] and delivered your new sizes. The parcel did not contain the Oxford Shirt.',
           steps: 'Picked up [today], New sizes delivered At the time of pickup',
         },
-        notes: 'Linen Shirt exchanged; Oxford Shirt not in the return parcel',
-        line: 'Return RT-0: exchange completed for the Linen Shirt. The parcel did not contain the Oxford Shirt.',
+        // Its new size was given: the exchange is made, though the old item did not come.
+        notes: 'Linen Shirt and Oxford Shirt exchanged; Oxford Shirt not in the return parcel',
+        line: 'Return RT-0: exchange completed for the Linen Shirt and the Oxford Shirt. The parcel did not contain the Oxford Shirt.',
       },
     ],
     [
       'a refund not accepted, and the old item of an exchange handed over at the pickup not in the parcel',
       ['pickup', refused('refund'), missing('exchange')],
       {
-        status: 'closed',
+        status: 'exchanged',
+        checked: {
+          says: 'We have checked your return: We have received your parcel. The parcel did not contain the Oxford Shirt. We could not accept the Linen Shirt: The collar is worn.',
+          steps: 'Picked up [today], Return received, Sent back to you',
+        },
         end: {
-          says: `Your item is on its way back to you: The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
+          says: `We have received your parcel: The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
           steps: 'Picked up [today], Return received, Sent back to you [today]',
         },
-        line: `Return RT-0: closed, with no refund due. The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
+        notes: 'Oxford Shirt exchanged; Linen Shirt not accepted for return; Oxford Shirt not in the return parcel',
+        line: `Return RT-0: exchange completed for the Oxford Shirt. The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
+        nothingLeft: ALL_ASKED,
       },
     ],
     [
@@ -365,6 +372,26 @@ describe('a return of which some items are missing or not accepted', () => {
     ],
   ])('%s', async (_, items, expected) => {
     expect(await story(...items)).toMatchObject(expected)
+  })
+
+  it('tells staff that the item of an exchange already made did not come, until the return is completed', async () => {
+    const SAID = 'Please contact the customer before you complete the return.'
+    const door: Items = [came('refund'), missing('exchange')]
+    const atPickup = await request(door, { exchangeHandover: 'pickup' })
+    done(await markPickedUp(await actor('assistant'), { number: atPickup.number }))
+    expect(await officePage(atPickup.number)).not.toContain('Missing from the parcel.')
+    await check(atPickup.number, door)
+    expect(await officePage(atPickup.number)).toContain(`Missing from the parcel. The parcel did not contain the Oxford Shirt. The new size has already been delivered at the pickup. ${SAID}`)
+    await finish(atPickup.number)
+    expect(await officePage(atPickup.number)).not.toContain('Missing from the parcel.')
+
+    // Sent on its own as soon as the courier had collected the parcel.
+    const parcel: Items = [came('refund'), oneOfTwo('exchange')]
+    const sentAfter = await request(parcel, { exchangeHandover: 'after' })
+    done(await markPickedUp(await actor('assistant'), { number: sentAfter.number }))
+    done(await sendNewSize(await actor('assistant'), { number: sentAfter.number, carrier: 'Delhivery', awb: 'NEW123457', sentOn: istDateValue(new Date()) }))
+    await check(sentAfter.number, parcel)
+    expect(await officePage(sentAfter.number)).toContain(`Missing from the parcel. For the Oxford Shirt, we received 1 item instead of 2. The new size has already been sent. ${SAID}`)
   })
 })
 

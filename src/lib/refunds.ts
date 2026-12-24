@@ -20,6 +20,16 @@ export type RefundWindows = Pick<Promises, 'refundWindow' | 'fastRefundWindow'>
 export type RefundMethod = 'original' | 'upi' | 'bank'
 export type RefundStatus = 'pending' | 'processed'
 
+/** Said while the payment provider may still answer: until then nobody pays the refund by hand, or withdraws it. */
+export const REFUND_BEING_PAID = 'The payment provider is being asked to pay this refund. Please reload the page in a few minutes.'
+
+/** The box to tick before a refund the payment provider did not confirm is paid by hand, or withdrawn: it may have been made all the same. */
+export const NOT_MADE_BY_PROVIDER = {
+  name: 'checked',
+  label: 'The payment provider has not made this refund',
+  hint: 'Look it up in the provider’s dashboard first, so that the customer is not refunded twice.',
+} as const
+
 /** Where a refund is paid when it cannot be made to the original payment method (the shape of `refunds.payee`). */
 export type RefundPayee = { kind: 'upi'; upiId: string } | { kind: 'bank'; accountName: string; accountNumber: string; ifsc: string }
 

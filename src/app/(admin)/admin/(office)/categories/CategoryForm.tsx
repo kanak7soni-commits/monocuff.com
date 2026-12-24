@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
 import { newProductValues } from '@/lib/admin-products'
 import { garmentWord } from '@/lib/product-page'
@@ -14,6 +13,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -43,7 +43,7 @@ const SIDE = 'men'
  * one of its items is called, Add to the menu, and whether it shows on the shop at once. Adding opens its screen.
  */
 export function NewCategoryForm({ taken }: NewCategoryFormProps) {
-  const router = useRouter()
+  const router = useRouterHere()
   const id = useId()
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')

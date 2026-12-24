@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { setOrderWhatsappAction } from '@/app/actions/order-updates'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { useSending } from '@/ui/useSending'
 import styles from './order.module.css'
 
 /**
@@ -15,11 +16,11 @@ export function WhatsappUpdates({ orderNumber, mobile, codeUsed, sms }: { orderN
   const [done, setDone] = useState(false)
   const sent = codeUsed ? 'tracking number and delivery code' : 'tracking number'
   const [error, setError] = useState<string | null>(null)
-  const [pending, start] = useTransition()
+  const [pending, startSending] = useSending()
 
   function turnOn() {
     setError(null)
-    start(async () => {
+    startSending(async () => {
       const result = await setOrderWhatsappAction(orderNumber, true).catch(() => null)
       if (result?.ok) setDone(true)
       else setError(result && !result.ok ? result.message : 'We could not update your preference. Please try again.')

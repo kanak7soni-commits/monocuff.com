@@ -38,14 +38,42 @@ describe('the settings of a host', () => {
   })
 })
 
+const frameworkSettings = async (phase: string) => {
+  vi.resetModules()
+  return (await import('../../next.config')).default(phase)
+}
+
+describe('the names of the Server Actions', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  const key = async (phase: string, secret: string | undefined, given?: string) => {
+    vi.stubEnv('SESSION_SECRET', secret)
+    vi.stubEnv('NEXT_SERVER_ACTIONS_ENCRYPTION_KEY', given)
+    await frameworkSettings(phase)
+    return process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+  }
+
+  it('are the same in every build of the shop, so that a page opened before a deployment goes on working', async () => {
+    const first = await key('phase-production-build', HOSTED.SESSION_SECRET)
+    expect(Buffer.from(first!, 'base64')).toHaveLength(32)
+    expect(await key('phase-production-build', HOSTED.SESSION_SECRET)).toBe(first)
+    expect(await key('phase-production-build', `${HOSTED.SESSION_SECRET}-another`)).not.toBe(first)
+    expect(first).not.toContain(HOSTED.SESSION_SECRET)
+  })
+
+  it('are left as the host set them, to the framework without a secret, and as they were built when the shop starts', async () => {
+    expect(await key('phase-production-build', HOSTED.SESSION_SECRET, 'the-host’s-own')).toBe('the-host’s-own')
+    expect(await key('phase-production-build', undefined)).toBeUndefined()
+    expect(await key('phase-production-server', HOSTED.SESSION_SECRET)).toBeUndefined()
+  })
+})
+
 describe('the development site', () => {
   afterEach(() => vi.unstubAllEnvs())
 
   it('answers this computer’s own addresses on its networks, so that a phone can open it; the real site has no such list', async () => {
-    const config = async (mode: string) => {
-      vi.resetModules()
+    const config = (mode: string) => {
       vi.stubEnv('NODE_ENV', mode)
-      return (await import('../../next.config')).default
+      return frameworkSettings(mode === 'production' ? 'phase-production-server' : 'phase-development-server')
     }
     vi.doMock('node:os', () => ({
       networkInterfaces: () => ({

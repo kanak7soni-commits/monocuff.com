@@ -201,7 +201,10 @@ describe('a page opened before someone else’s change', () => {
 
     // Sent again after it was lost: its new date is not the one an old page still shows.
     expect(await addTrackingEvent(arjun, { number: order.number, kind: 'in_transit', place: 'Pune', arrives: inDays(12) })).toMatchObject({ ok: true })
-    expect(await reportLost(arjun, { number: order.number, next: 'again', arrives: inDays(9), seen: inDays(9) })).toMatchObject({ ...CHANGED, fieldErrors: now })
+    const lost = { number: order.number, next: 'again', arrives: inDays(9), seen: inDays(9) }
+    expect(await reportLost(await actor('owner'), lost)).toMatchObject({ ...CHANGED, fieldErrors: now })
+    // The same person's own step, on another tab.
+    expect(await reportLost(arjun, lost)).toMatchObject({ ok: false, conflict: true, message: expect.stringMatching(/^You changed this order at .+\. Open the latest version to see your changes\.$/), fieldErrors: now })
     expect(await orderOf(order.number)).toMatchObject({ status: 'shipped', estimatedDelivery: inDays(12) })
   })
 })

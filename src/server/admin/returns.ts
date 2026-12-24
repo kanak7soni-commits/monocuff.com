@@ -26,6 +26,7 @@ import {
   returnNumberFromSearch,
   returnStands,
   type ReturnCancelReason,
+  type ReturnFacts,
   type ReturnStep,
 } from '@/lib/admin-orders'
 import { countLabel } from '@/lib/admin-format'
@@ -51,7 +52,7 @@ import { listActions, recordAction, type AuditEntry } from './audit'
 import { changedSince } from './changed-since'
 import { fieldProblem, returnToldAfter, seenField, tellByPhone } from './order-step'
 import { can, type Permission } from './permissions'
-import { amountField, listRefunds, paymentRefundDue, paymentTook, recordAndPay, referenceField, refundRouteFields, refundsBack, type Actor, type RefundView } from './refunds'
+import { amountField, listRefunds, paymentRefundDue, paymentTook, recordAndPay, REFUND_STEPS, referenceField, refundRouteFields, refundsBack, type Actor, type RefundView } from './refunds'
 import { refusalFor } from './session'
 import { notifyBackInStock } from './stock'
 import { Refusal, transact } from './tx'
@@ -270,6 +271,7 @@ export interface ReturnLineView {
   /** As the columns hold them (nextReturnStep): null until it is received. */
   receivedQuantity: number | null
   accepted: boolean | null
+  newSizeQuantity: number | null
   /** A refund paid for the return is for this item. */
   refunded: boolean
   /** Once received: how many came and went back into stock, why it was refused, and the condition noted. */
@@ -418,6 +420,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
         ourFault: isOurFault(line),
         receivedQuantity: line.receivedQuantity,
         accepted: line.accepted,
+        newSizeQuantity: line.newSizeQuantity,
         refunded: refunded.has(line),
         received: got
           ? {
@@ -536,8 +539,20 @@ export async function refundsPaid(tx: Tx, returnId: string): Promise<(typeof ref
 }
 
 /**
+ * Where a return stands after a step, by the facts it leaves: as it was while something is still to be done. When
+ * nothing is, it has ended: as refunded, for what it refunded, when a refund of it was paid before; else as an
+ * exchange when an item was exchanged, or closed.
+ */
+export async function standingAfter(tx: Tx, ret: ReturnRow, facts: ReturnFacts): Promise<Pick<ReturnRow, 'status' | 'refundAmount'>> {
+  const next = nextReturnStep(facts)
+  if (next !== 'exchange' && next !== 'close') return { status: ret.status, refundAmount: ret.refundAmount }
+  const refunded = sum((await refundsPaid(tx, ret.id)).map((r) => r.amount - r.deliveryFee - r.codFee))
+  return refunded ? { status: 'refunded', refundAmount: refunded } : { status: next === 'exchange' ? 'exchanged' : 'closed', refundAmount: 0 }
+}
+
+/**
  * Takes the new sizes out of stock, handed over at the pickup or packed on their own: `size` is what
- * each line is exchanged for. Refuses (throws, nothing kept) when one is not in stock. Returns a size for each unit.
+ * each line is exchanged for, and the line keeps how many. Refuses (throws, nothing kept) when one is not in stock. Returns a size for each unit.
  */
 export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: Awaited<ReturnType<typeof linesOf>>): Promise<string[]> {
   const exchanges = lines.filter(({ line }) => line.exchangeSize && inReturn(line))
@@ -567,6 +582,7 @@ export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: 
         ),
       )
     }
+    await tx.update(returnLines).set({ newSizeQuantity: units }).where(eq(returnLines.id, line.id))
     for (let n = 0; n < units; n++) taken.push(line.exchangeSize!)
   }
   return taken
@@ -579,6 +595,11 @@ export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: 
 export function newSizesSeen({ exchangeAt }: Pick<ReturnRow, 'exchangeAt'>, lines: readonly Pick<ReturnLineView, 'id' | 'exchangeSize' | 'quantity' | 'receivedQuantity' | 'accepted'>[]): string {
   const exchanges = lines.filter((l) => l.exchangeSize && inReturn(l)).sort((a, b) => a.id - b.id)
   return asSeen(exchangeAt, ...exchanges.flatMap((l) => [l.id, l.exchangeSize, l.receivedQuantity ?? l.quantity]))
+}
+
+/** What Refund return was opened with, as the page sends it back (`seen`): what becomes of each item. The amount due goes beside it (`seenAmount`), as a refund of the order changes it too. */
+export function outcomesSeen(lines: readonly Pick<ReturnLineView, 'id' | 'exchangeSize'>[]): string {
+  return asSeen(...[...lines].sort((a, b) => a.id - b.id).flatMap((l) => [l.id, l.exchangeSize]))
 }
 
 /* ───────────────────────── Mark picked up ───────────────────────── */
@@ -622,7 +643,7 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
 
     const lines = await linesOf(tx, ret.id)
     const { seen } = parsed.data
-    if (seen !== undefined && seen !== newSizesSeen(ret, lines.map(({ line }) => line))) return changedSince(tx, 'return', ret.number, ['return.item_changed', 'return.pickup_changed', 'return.sent_by_customer'])
+    if (seen !== undefined && seen !== newSizesSeen(ret, lines.map(({ line }) => line))) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed', 'return.pickup_changed', 'return.sent_by_customer'])
     // Handed over at the same visit, or sent on their own once this parcel has been collected.
     const handed = ret.exchangeAt === 'pickup' ? await takeNewSizes(tx, actor, ret, lines) : []
 
@@ -724,7 +745,8 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
       return { line, ordered, received, accepted, restock, refusal: accepted ? null : typed.refusal, note: typed.note }
     })
     if (Object.keys(fieldErrors).length) return { ok: false, message: 'Please check the details.', fieldErrors }
-    if (counted.every((l) => l.received === 0)) return refused('Enter how many items you received. If none have arrived, wait until they do.')
+    // With a new size given at the door there may be nothing to wait for: the exchange is made, whether or not the parcel holds the item.
+    if (counted.every((l) => l.received === 0 && !l.line.newSizeQuantity)) return refused('Enter how many items you received. If none have arrived, wait until they do.')
 
     const restocked = await restockReturned(
       tx,
@@ -738,6 +760,8 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     )
     const backOf = (id: number) => restocked.find((r) => r.returnLineId === id && r.variantId !== null)?.quantity ?? 0
     for (const l of counted) {
+      // Its new size given, an item is exchanged though it did not come: it cannot be returned again.
+      const taken = Math.max(l.received, l.line.newSizeQuantity ?? 0)
       await tx
         .update(returnLines)
         .set({
@@ -745,7 +769,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
           restockedQuantity: backOf(l.line.id),
           accepted: l.accepted,
           refusal: l.refusal,
-          ...(l.received !== l.line.quantity ? { paid: await paidForReturned(tx, ret.id, l.ordered, l.received) } : {}),
+          ...(taken !== l.line.quantity ? { paid: await paidForReturned(tx, ret.id, l.ordered, taken) } : {}),
         })
         .where(eq(returnLines.id, l.line.id))
     }
@@ -779,7 +803,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         exchangeOnly: allExchanged(lines),
         refund: await refundDue(tx, order, after),
         missing: counted.filter((l) => l.received < l.line.quantity).map((l) => ({ ...named(l.ordered), received: l.received, booked: l.line.quantity })),
-        refused: counted.filter((l) => !l.accepted).map((l) => ({ ...named(l.ordered), reason: l.refusal! })),
+        refused: counted.filter((l) => !l.accepted).map((l) => ({ ...named(l.ordered), quantity: l.received, reason: l.refusal! })),
       },
       tx,
     )
@@ -833,6 +857,9 @@ async function recordCourierPaid(tx: Tx, actor: Actor, ret: { id: string; number
 const refundReturnSchema = z
   .object({
     number: returnNumber,
+    /** outcomesSeen, and what was due, in paise. */
+    seen: seenField,
+    seenAmount: seenField,
     /** Refund the order's delivery and cash on delivery fees too. */
     fees: ticked,
     /** Why the amount is lower than the items', for the customer. */
@@ -860,7 +887,8 @@ export function accountMark(account: RefundPayee): string {
  * with the return (`method` "saved"). It can give the order's fees back too, and record the courier
  * charge paid back to the customer, an expense of the shop and never part of the refund. An amount
  * lower than the items' needs its reason. The return is then refunded and the customer told once: how
- * much, why, where and by when. Needs refunds.issue (owners and managers).
+ * much, why, where and by when. Refused from a page that showed other outcomes, or another amount due: it would
+ * complete the return without the item changed since. Needs refunds.issue (owners and managers).
  */
 export async function refundReturn(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult<{ refundId?: string }>> {
   const no = denied(actor, 'refunds.issue')
@@ -874,7 +902,7 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
     .limit(1)
   const saved = ref?.refundAccount
   if (saved && typed.method === 'saved' && typed.account !== accountMark(saved)) {
-    return refused('The customer has changed the account for this refund since you opened this page. If you have not made the transfer, reload the page to see the new account. If you have, choose UPI ID or Bank account and enter the account you paid.')
+    return refused('The account for this refund has been changed since you opened this page. If you have not made the transfer, reload the page to see the new account. If you have, choose UPI ID or Bank account and enter the account you paid.')
   }
   const parsed = refundReturnSchema.safeParse(typed.method === 'saved' && saved ? { ...typed, method: saved.kind, ...saved } : raw)
   if (!parsed.success) return invalid(parsed.error)
@@ -921,6 +949,8 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
           .where(and(eq(refunds.returnId, ret.id), eq(refunds.status, 'pending')))
           .limit(1)
         if (waiting) return `A refund of ${formatINR(waiting.amount)} is already due for return ${ret.number}. Pay that refund on this page instead.`
+        if (input.seen !== undefined && input.seen !== outcomesSeen((await linesOf(tx, ret.id)).map(({ line }) => line))) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed'])
+        if (input.seenAmount !== undefined && input.seenAmount !== String(ret.refundAmount)) return changedSince(tx, actor, 'order', ref.orderNumber, REFUND_STEPS)
         // The return fee may be left out, as a gesture; the items' value never exceeded. A refund paid before took the fee already.
         const before = (await refundsPaid(tx, ret.id)).length > 0
         const max = ret.refundAmount > 0 ? ret.refundAmount + (before ? 0 : ret.fee) : 0
@@ -1001,7 +1031,7 @@ export async function markExchanged(actor: Actor, raw: unknown): Promise<AdminRe
     const facts = { ...ret, lines: (await linesOf(tx, ret.id)).map(({ line }) => line) }
     if (newSizesToSend(facts)) return refused(`First send the ${newSizesNoun(exchangedOf(facts.lines))} for return ${ret.number}, then mark it as exchanged.`)
     if (nextReturnStep(facts) !== 'exchange') return refused(`Nothing in return ${ret.number} was exchanged. Send back the items not accepted, or close the return.`)
-    await tx.update(returns).set({ status: 'exchanged' }).where(eq(returns.id, ret.id))
+    await tx.update(returns).set(await standingAfter(tx, ret, facts)).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.exchanged', 'return', ret.number, { order: order.number })
     return { ok: true, message: `Return ${ret.number} marked as exchanged.` }
   })

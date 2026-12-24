@@ -1,8 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useRef, useState, type ReactNode } from 'react'
 import { ConfirmDialog, type ConfirmAction } from '@/ui/admin/ConfirmDialog'
+import { useRefresh } from '@/ui/admin/useRefresh'
 import { Button } from '@/ui/Button'
 
 /**
@@ -27,7 +27,7 @@ export function SendMessage({
   action: ConfirmAction
   children: ReactNode
 }) {
-  const router = useRouter()
+  const refresh = useRefresh()
   const [open, setOpen] = useState<boolean | null>(null)
   const refused = useRef(false)
 
@@ -38,7 +38,7 @@ export function SendMessage({
   }
   function close() {
     setOpen(false)
-    if (refused.current) router.refresh()
+    if (refused.current) void refresh()
     refused.current = false
   }
 

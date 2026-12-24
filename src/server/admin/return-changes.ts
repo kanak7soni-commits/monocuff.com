@@ -15,12 +15,10 @@ import {
   itemsToSendBack,
   newSizeGone,
   newSizesToSend,
-  nextReturnStep,
   normaliseAwb,
   RETURN_CLOSE_REASONS,
   returnEnded,
   type ReturnCloseReason,
-  type ReturnFacts,
 } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
@@ -60,7 +58,7 @@ import { checkDestination } from './order-address'
 import { can, type StaffRole } from './permissions'
 import { returnToldAfter, seenField } from './order-step'
 import type { Actor } from './refunds'
-import { allExchanged, denied, exchangeStockFor, linesOf, lockReturn, newSizesSeen, refundDue, refundsPaid, returnIs, returnNumber, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
+import { accountMark, allExchanged, denied, exchangeStockFor, linesOf, lockReturn, newSizesSeen, refundDue, refundsPaid, returnIs, returnNumber, standingAfter, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
 import { transact } from './tx'
 
 /*
@@ -458,7 +456,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     if (!line) return refused('The items in this return have changed. Please reload the page and try again.')
     const { ordered } = line
     if (!canChangeItem(ret, line)) return refused(`${returnIs(ret)}, so this item can no longer be changed.`)
-    if (input.seen !== undefined && input.seen !== itemSeen(ret, line)) return changedSince(tx, 'return', ret.number, ['return.item_changed', 'return.pickup_changed'])
+    if (input.seen !== undefined && input.seen !== itemSeen(ret, line)) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed', 'return.pickup_changed'])
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it before changing an item.')
     const size = input.outcome === 'refund' ? null : input.outcome
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
@@ -545,7 +543,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so the pickup can no longer be changed.`)
-    if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, 'return', ret.number, PICKUP_STEPS)
+    if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, actor, 'return', ret.number, PICKUP_STEPS)
     if (input.pickupDate !== ret.pickupDate && !staffPickupDates(settings, now).pickupDates.includes(input.pickupDate)) return check({ pickupDate: 'Choose a day on which the courier collects.' })
     const address = addressAt(input, pin)
     const old = ret.pickupAddress
@@ -596,7 +594,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so this can no longer be changed.`)
-    if (seen !== undefined && seen !== pickupSeen(ret)) return changedSince(tx, 'return', ret.number, PICKUP_STEPS)
+    if (seen !== undefined && seen !== pickupSeen(ret)) return changedSince(tx, actor, 'return', ret.number, PICKUP_STEPS)
     if (ret.sentBy === 'customer' && carrier === ret.carrier && awb === ret.awb) return refused('Nothing has been changed.')
     await tx.update(returns).set({ sentBy: 'customer', status: 'pickup_scheduled', pickupDate: null, carrier, awb, exchangeAt: 'after' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_by_customer', 'return', ret.number, { order: order.number, carrier, awb })
@@ -640,22 +638,15 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     if (!newSizesToSend(facts)) {
       return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its ${newSizes} cannot be sent.` : `Return ${ret.number} has no ${newSizes} to send.`)
     }
-    if (input.seen !== undefined && input.seen !== newSizesSeen(ret, facts.lines)) return changedSince(tx, 'return', ret.number, ['return.item_changed', 'return.received', ...PICKUP_STEPS])
+    if (input.seen !== undefined && input.seen !== newSizesSeen(ret, facts.lines)) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed', 'return.received', ...PICKUP_STEPS])
     if (daysBetween(istDateValue(ret.createdAt), input.sentOn) < 0) return check({ sentOn: 'Enter a date after the return was booked.' })
     const sizes = await takeNewSizes(tx, actor, ret, lines)
     const sent = { exchangeCarrier: input.carrier, exchangeAwb: awb, exchangeSentOn: input.sentOn }
-    const done = nextReturnStep({ ...facts, ...sent }) === 'exchange'
-    await tx.update(returns).set({ ...sent, ...(done ? { status: 'exchanged' as const } : {}) }).where(eq(returns.id, ret.id))
+    await tx.update(returns).set({ ...sent, ...(await standingAfter(tx, ret, { ...facts, ...sent })) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.new_size_sent', 'return', ret.number, { order: order.number, sizes, carrier: input.carrier, awb })
     await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes: exchanged, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
     return { ok: true, message: `${sentenceCase(newSizes)} dispatched with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })
-}
-
-/** Where a return stands once nothing is left to send back: closed or exchanged when that was all there was to do, else as it was. */
-function completed(facts: ReturnFacts): ReturnFacts['status'] {
-  const next = nextReturnStep(facts)
-  return next === 'close' ? 'closed' : next === 'exchange' ? 'exchanged' : facts.status
 }
 
 /**
@@ -680,7 +671,7 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     const facts = { ...ret, lines: lines.map(({ line }) => line) }
     if (ret.sentBackAt) return refused(`The items not accepted in return ${ret.number} have already been sent back.`)
     if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
-    await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, status: completed({ ...facts, sentBackAt: now }) }).where(eq(returns.id, ret.id))
+    await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, ...(await standingAfter(tx, ret, { ...facts, sentBackAt: now })) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_back', 'return', ret.number, { order: order.number, carrier: input.carrier, awb })
     const items = lines.filter(({ line }) => line.accepted === false).map(({ line, ordered }) => ({ ...ordered, quantity: line.receivedQuantity ?? line.quantity }))
     await sendReturnParcel(recipient(ret, order, lines), { what: 'sent-back', items, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
@@ -719,8 +710,9 @@ export async function closeReturn(actor: Actor, raw: unknown, now = new Date()):
     const why = { order: order.number, reason: input.reason, ...(input.note ? { note: input.note } : {}) }
     if (input.reason === 'not_wanted') {
       if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
-      const status = completed({ ...facts, notWantedAt: now })
-      await tx.update(returns).set({ notWantedAt: now, status }).where(eq(returns.id, ret.id))
+      const after = await standingAfter(tx, ret, { ...facts, notWantedAt: now })
+      const { status } = after
+      await tx.update(returns).set({ notWantedAt: now, ...after }).where(eq(returns.id, ret.id))
       await recordAction(tx, actor, status === 'closed' ? 'return.closed' : 'return.not_sent_back', 'return', ret.number, why)
       return { ok: true, message: status === 'closed' ? `Return ${ret.number} closed without a refund.` : 'Saved. The items will not be sent back to the customer.' }
     }
@@ -731,9 +723,7 @@ export async function closeReturn(actor: Actor, raw: unknown, now = new Date()):
       return refused(`First send the ${newSizesNoun(exchanged)} for return ${ret.number}, or change the ${exchanged.length > 1 ? 'items' : 'item'} to a refund.`)
     }
     if (itemsToSendBack(facts)) return refused(`The items not accepted in return ${ret.number} have not been sent back yet. First send them back, or record that the customer does not want them.`)
-    // Refunded once for its other items, it stays refunded for those.
-    const before = (await refundsPaid(tx, ret.id)).reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)
-    await tx.update(returns).set(before ? { status: 'refunded', refundAmount: before } : { status: 'closed', refundAmount: 0 }).where(eq(returns.id, ret.id))
+    await tx.update(returns).set(await standingAfter(tx, ret, { ...facts, refundAmount: 0 })).where(eq(returns.id, ret.id))
     await recountReturns(tx, order)
     await recordAction(tx, actor, 'return.closed', 'return', ret.number, { ...why, ...(ret.refundAmount ? { value: ret.refundAmount } : {}) })
     return { ok: true, message: `Return ${ret.number} closed without a refund${ret.refundAmount ? ` of ${formatINR(ret.refundAmount)}` : ''}.` }
@@ -742,9 +732,15 @@ export async function closeReturn(actor: Actor, raw: unknown, now = new Date()):
 
 /* ───────────────────────── The refund's account, and notes ───────────────────────── */
 
-const accountSchema = z.object({ number: returnNumber }).and(refundAccountFields)
+const accountSchema = z
+  .object({
+    number: returnNumber,
+    /** accountMark of the one kept when the form was opened, or blank. */
+    seen: seenField,
+  })
+  .and(refundAccountFields)
 
-/** Keeps the UPI ID or bank account the customer gave, for the refund to use: shown masked from then on. Needs returns.process. */
+/** Keeps the UPI ID or bank account the customer gave, for the refund to use: shown masked from then on. Refused when another has been given since the form was opened, by the customer in their account or by a colleague. Needs returns.process. */
 export async function saveRefundAccount(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
   if (no) return no
@@ -756,6 +752,8 @@ export async function saveRefundAccount(actor: Actor, raw: unknown): Promise<Adm
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
     if (returnEnded(ret.status)) return refused(`${returnIs(ret)}, so no refund is due.`)
+    const [seen, kept] = [parsed.data.seen, ret.refundAccount ? accountMark(ret.refundAccount) : '']
+    if (seen !== undefined && seen !== kept && accountMark(account) !== kept) return changedSince(tx, actor, 'return', ret.number, ['return.account_saved'])
     await tx.update(returns).set({ refundAccount: account }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.account_saved', 'return', ret.number, { order: order.number, account: maskedAccount(account) })
     return { ok: true, message: 'Refund account saved.' }

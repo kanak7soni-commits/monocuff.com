@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { altTextProblem, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
+import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { fileSize, PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
@@ -24,6 +25,8 @@ export const uploadAddress = (slug: string) => `/admin/products/${encodeURICompo
 /** A photograph chosen and made ready, with what it needs before it is sent. */
 interface Chosen {
   key: number
+  /** Sent with it: after a lost connection it is sent again, and added once. */
+  formKey: string
   file: File
   url: string
   name: string
@@ -80,7 +83,7 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
       }
       const url = URL.createObjectURL(prepared.file)
       urls.current.add(url)
-      const item: Chosen = { key: nextKey.current++, file: prepared.file, url, name: file.name, width: prepared.width, height: prepared.height, role: null, alt: '', caption: '', errors: {} }
+      const item: Chosen = { key: nextKey.current++, formKey: newFormKey(), file: prepared.file, url, name: file.name, width: prepared.width, height: prepared.height, role: null, alt: '', caption: '', errors: {} }
       setChosen((all) => [...all, item])
     }
     setRejected(refused)
@@ -113,9 +116,11 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
     if (checked.some((item) => item.errors.alt)) return showProblems()
     let sent = 0
     let failed = false
+    let addedBefore = false
     for (const [index, item] of checked.entries()) {
       setWorking(checked.length === 1 ? 'Uploading the photograph' : `Uploading photograph ${index + 1} of ${checked.length}`)
       const data = new FormData()
+      data.set(FORM_KEY, item.formKey)
       data.set('role', roleOf(item, index))
       data.set('colourId', colourId)
       data.set('alt', item.alt)
@@ -127,15 +132,14 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
         drop(item)
       } else {
         failed = true
+        if (result.conflict) addedBefore = true
         const errors = result.fieldErrors ?? {}
         change(item.key, { role: roleOf(item, index), errors: Object.keys(errors).length ? errors : { file: result.message } })
       }
     }
     setWorking(null)
-    if (sent) {
-      toast({ message: sent === 1 ? 'Photograph uploaded.' : `${sent} photographs uploaded.` })
-      router.refresh()
-    }
+    if (sent) toast({ message: sent === 1 ? 'Photograph uploaded.' : `${sent} photographs uploaded.` })
+    if (sent || addedBefore) router.refresh()
     if (failed) showProblems()
   }
 

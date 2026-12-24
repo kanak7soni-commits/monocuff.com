@@ -1,3 +1,4 @@
+import { Typeset } from '@/ui/Typeset'
 import styles from './WovenLabel.module.css'
 
 export interface WovenLabelProps {
@@ -20,5 +21,9 @@ export function WovenLabel({ children, size = 'md', tone = 'default', className 
   ]
     .filter(Boolean)
     .join(' ')
-  return <span className={classes}>{children}</span>
+  return (
+    <span className={classes}>
+      <Typeset text={children} />
+    </span>
+  )
 }

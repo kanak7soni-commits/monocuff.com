@@ -6,7 +6,7 @@ import { announcementFromForm } from '@/lib/site/settings'
 import { saveDocument } from '@/server/admin/site/documents'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { authorizeStaff } from '@/server/admin/session'
-import { done, RELOAD, versionField } from './shared'
+import { done, RELOAD, versionIn } from './shared'
 
 /**
  * Saves the announcement (Site, Announcement), the worked example of src/server/site/README.md:
@@ -18,7 +18,7 @@ import { done, RELOAD, versionField } from './shared'
 export async function saveAnnouncementAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const at = versionField.safeParse(form.get('version'))
+  const at = await versionIn(form)
   if (!at.success) return refused(RELOAD)
-  return done(await saveDocument(access.staff, 'settings.announcement', announcementFromForm(formValues(form)), at.data, { publish: true }))
+  return done(form, () => saveDocument(access.staff, 'settings.announcement', announcementFromForm(formValues(form)), at.data, { publish: true }))
 }

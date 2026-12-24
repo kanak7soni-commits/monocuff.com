@@ -2,6 +2,7 @@
 
 import { useTransition } from 'react'
 import { signOutAction } from '@/app/actions/auth'
+import { toast } from '@/ui/Toast'
 
 /**
  * "Sign out": ends the session on the server, then opens the shop's home page anew. A full load, not a
@@ -18,7 +19,12 @@ export function SignOutButton({ className }: { className?: string }) {
       onClick={() => {
         if (pending) return
         startTransition(async () => {
-          await signOutAction()
+          try {
+            await signOutAction()
+          } catch {
+            toast({ message: 'We could not sign you out. Please check your internet connection and try again.', tone: 'info' })
+            return
+          }
           window.location.replace('/')
         })
       }}

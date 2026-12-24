@@ -31,7 +31,13 @@ describe('what a dialog is about', () => {
     expect(subjectOf('Cancel order', one)).not.toBe(subjectOf('Put on hold', one))
   })
 
-  it('stays the same while only what the page showed has changed', () => {
-    expect(subjectOf('Cancel order', { order: 'SF-0419', seen: '1', seenItems: 'a' })).toBe(subjectOf('Cancel order', { order: 'SF-0419', seen: '2', seenItems: 'b' }))
+  it('is another once what the page shows of it has changed: a step made on the older page is refused', () => {
+    expect(subjectOf('Cancel order', { order: 'SF-0419', seen: '1' })).not.toBe(subjectOf('Cancel order', { order: 'SF-0419', seen: '2' }))
+    expect(subjectOf('Cancel order', { order: 'SF-0419', seen: '1' })).toBe(subjectOf('Cancel order', { order: 'SF-0419', seen: '1' }))
+  })
+
+  it('is another once its fields begin with something else: yesterday’s day is not offered today', () => {
+    const [yesterday, today] = ['2026-12-23', '2026-12-24'].map((defaultValue) => [{ name: 'day', label: 'Day', defaultValue }])
+    expect(subjectOf('Mark as delivered', { order: 'SF-0419' }, yesterday)).not.toBe(subjectOf('Mark as delivered', { order: 'SF-0419' }, today))
   })
 })

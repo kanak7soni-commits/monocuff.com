@@ -19,6 +19,8 @@ export const PHOTO_ACCEPT = [...IMAGE_TYPES, 'image/heic', 'image/heif', '.heic'
 const UNREADABLE = 'This file could not be opened as a photograph. Please save it as a JPEG and upload the new file.'
 const UNREADABLE_HEIC =
   'This is a HEIC photograph from an iPhone, which this browser cannot open. Open it in Photos and export it as a JPEG, or upload it from Safari. For new photographs, choose Settings, Camera, Formats, Most Compatible on the iPhone.'
+/** It may have arrived all the same: sent again with its key, it is not added twice (src/server/once.ts). */
+const LOST = 'The connection was lost before the upload was confirmed. Please check your connection and try again.'
 const STILL_TOO_LARGE = 'This photograph is still larger than 4 MB after it was reduced. Please save it as a JPEG at a smaller size and upload the new file.'
 
 export type PreparedPhotograph = { ok: true; file: File; width: number; height: number } | { ok: false; message: string }
@@ -105,10 +107,12 @@ export async function sendPhotograph<T extends object = object>(address: string,
   try {
     response = await fetch(address, { method: 'POST', body: form, credentials: 'same-origin' })
   } catch {
-    return { ok: false, message: 'The photograph could not be uploaded. Please check your connection and try again.' }
+    return { ok: false, message: LOST }
   }
   const answer = (await response.json().catch(() => null)) as AdminResult<T> | null
   if (answer && typeof answer.ok === 'boolean') return answer
+  // Cut off on its way.
+  if (response.ok) return { ok: false, message: LOST }
   if (response.status === 413) {
     const message = 'This photograph is too large to upload. Please choose a photograph of 4 MB or less.'
     return { ok: false, message, fieldErrors: { file: message } }

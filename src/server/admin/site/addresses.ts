@@ -8,7 +8,7 @@ import { newProductValues } from '@/lib/admin-products'
 import { CONTENT_SECTIONS, isFixedPage, SECTION_PATHS, type CollectionsDocument } from '@/lib/site/content'
 import { oldAddressFrom, withAddressesMoved, type AddressMove } from '@/lib/site/addresses'
 import { categoryAddressProblem, categoryPath, fabricAddressProblem } from '@/lib/site/catalogue'
-import { CATEGORIES_TAG, DOCUMENT_KEYS, documentTag, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
+import { CATEGORIES_TAG, DOCUMENT_KEYS, documentDefinition, documentTag, isDocumentKey, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
 import { addressPart } from '@/lib/site/fields'
 import { isKnownSitePath, pagePath, PAGES_ONLY, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
 import { GONE_MESSAGE } from '@/lib/site/versions'
@@ -55,7 +55,7 @@ export function expireAddresses(): void {
 
 /** An address that moved, with what followed it. */
 interface Moved extends AddressMove {
-  /** How many documents, pages and stories were changed with it. */
+  /** How many documents, pages and stories were changed with it, of those a screen shows. */
   links: number
   /** Whether the old address sends its visitors to the new one. */
   redirected: boolean
@@ -92,7 +92,9 @@ export async function moveAddress(tx: Tx, actor: Actor, move: AddressMove, out: 
       .values({ path: from, target: to, reason: 'moved', createdBy: actor.id })
       .onConflictDoUpdate({ target: oldAddresses.path, set: { target: to, reason: 'moved', createdAt: new Date(), createdBy: actor.id } })
   }
-  return { ...move, links: changed.length, redirected, stayedIn: placesSentence(await placesOf(stayed)) }
+  // The second home page, which no screen shows, follows too and is not counted.
+  const seen = changed.filter(({ kind, ref }) => !(kind === 'document' && isDocumentKey(ref) && documentDefinition(ref).dormant))
+  return { ...move, links: seen.length, redirected, stayedIn: placesSentence(await placesOf(stayed)) }
 }
 
 /** Old addresses sent to a path, to a heading of its page or with a search. */
@@ -135,7 +137,7 @@ export async function changePageAddress(actor: Actor, id: number, input: { secti
     // As it stands now: a page whose time has come was out, though no save has written that down yet.
     const row = await settleLocked(tx, stored, 'page', String(id), (now) => tx.update(contentPages).set(now).where(eq(contentPages.id, id)))
     if (!row) return refused(PAGE_GONE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (row.fixed || isFixedPage(row.href)) return refused('This is a fixed page, so its web address cannot be changed.')
     const section = CONTENT_SECTIONS.find((s) => s === input.section) ?? row.section
@@ -173,7 +175,7 @@ export async function changeStoryAddress(actor: Actor, id: number, typed: string
     const [stored] = await tx.select().from(journalStories).where(eq(journalStories.id, id)).for('update')
     const row = await settleLocked(tx, stored, 'story', String(id), (now) => tx.update(journalStories).set(now).where(eq(journalStories.id, id)))
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (slug.data === row.slug) return slugProblem(SAME)
     const [taken] = await tx.select({ id: journalStories.id }).from(journalStories).where(eq(journalStories.slug, slug.data))
@@ -200,7 +202,7 @@ export async function changeCategoryAddress(actor: Actor, id: number, typed: str
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.categories'))`)
     const [row] = await tx.select().from(categories).where(eq(categories.id, id)).for('update')
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (slug === row.slug) return slugProblem(SAME)
     const problem = categoryAddressProblem(slug, row.side, (await takenAddresses(tx)).filter((taken) => taken !== row.slug))
@@ -235,7 +237,7 @@ export async function changeCollectionAddress(actor: Actor, slug: string, typed:
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.categories'))`)
     const row = await lockCollection(tx, slug)
     if (!row?.picked) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (next === row.slug) return slugProblem(SAME)
     const problem = categoryAddressProblem(next, 'men', (await takenAddresses(tx)).filter((taken) => taken !== row.slug))
@@ -258,7 +260,7 @@ export async function changeFabricAddress(actor: Actor, id: number, typed: strin
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.fabrics'))`)
     const [row] = await tx.select().from(fabrics).where(eq(fabrics.id, id)).for('update')
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (slug === row.slug) return slugProblem(SAME)
     const others = await tx.select({ slug: fabrics.slug }).from(fabrics).where(ne(fabrics.id, id))

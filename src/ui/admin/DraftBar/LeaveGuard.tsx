@@ -3,6 +3,7 @@
 import { startTransition, useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { wordsOnOffer } from './KeptWords'
+import { holdUnsaved } from './unsaved'
 
 /**
  * For a form without useDocumentState: whether it has been changed since it opened or was last
@@ -60,6 +61,8 @@ export function markEdited(formId: string): void {
  * With `kept` (an editor that has KeptWords) it says the changes are kept in the browser, unless
  * earlier ones still wait there to be restored: those keep their place, and these would be lost.
  *
+ * The parts of the screen outside the form learn from it that something is unsaved (`useUnsavedOnScreen`).
+ *
  * Render it while the form holds changes: `<LeaveGuard active={dirty && !readOnly} />`.
  */
 export function LeaveGuard({ active, kept = false }: { active: boolean; kept?: boolean }) {
@@ -91,7 +94,9 @@ export function LeaveGuard({ active, kept = false }: { active: boolean; kept?: b
     }
     window.addEventListener('beforeunload', warn)
     document.addEventListener('click', onClick, true)
+    const saved = holdUnsaved()
     return () => {
+      saved()
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', onClick, true)
     }

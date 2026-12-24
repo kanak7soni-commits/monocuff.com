@@ -9,7 +9,7 @@
  *
  * A step finished: its button has gone ("Mark as packed"), or its row has moved, and the focus with it. A button
  * that comes back, or is drawn anew, gets it back; otherwise it goes to the row now in that place, or to the heading
- * of the part.
+ * of the part. One that is switched off by its own work ("Move up", once the row is at the top) gives it to its row.
  *
  * "Next" under a list: the view goes back to the top, and the focus with it, to the beginning of the list.
  *
@@ -20,6 +20,8 @@
 /** To be seen: not in a dialog that is closed, though it may still be sliding away. */
 const isShown = (element: Element) => element.isConnected && element.getClientRects().length > 0 && !element.closest('dialog:not([open])')
 const isUsable = (element: Element) => isShown(element) && !element.matches(':disabled') && !element.closest('[inert]')
+/** Its form is being sent: the button that sends it stays in the tab order and says that it is at work (Button, `loading`). */
+const isSending = (element: Element) => Boolean(element.closest('form, dialog')?.querySelector('button[aria-disabled="true"]'))
 
 const HEADINGS = 'h1, h2, h3, h4'
 const shownIn = (part: ParentNode, selector: string) => [...part.querySelectorAll<HTMLElement>(selector)].find(isShown)
@@ -70,10 +72,13 @@ export function keepFocus(): void {
   let last: Place | null = null
   /** What had it as each dialog was opened. */
   const behind = new WeakMap<Element, Place>()
-  /** The focus went because the page changed under it. */
+  /** The focus went because the page changed under it, and when. */
   let lost = false
+  let lostAt = 0
   /** How often a place has been tried that did not take it. */
   let tried = 0
+  /** A control that was switched off, and what has the focus until it can be used again. */
+  let away: { from: HTMLElement; to: HTMLElement } | null = null
   let timer = 0
 
   let path = location.pathname
@@ -172,11 +177,16 @@ export function keepFocus(): void {
     if (arrival) return arrive(arrival)
     if (turning) return turn()
     if (searched) hearResults()
+    if (away && isUsable(away.from)) return focusOn(away.from)
     if (!lost || !last || !isNowhere()) return
-    // Still to be seen, and waiting for the shop's answer: it is given back when the answer is there.
-    if (isShown(last.control) && !isUsable(last.control)) return
-    const place = isUsable(last.control) ? last.control : placeNear(last)
+    const { control } = last
+    const isOff = isShown(control) && !isUsable(control)
+    // Waiting for the shop's answer: it is given back when the answer is there. With none to wait for it may be off for good.
+    if (isOff && isSending(control)) return
+    if (isOff && performance.now() < lostAt + 1000) return lookSoon()
+    const place = isUsable(control) ? control : placeNear(last)
     if (!place) return
+    if (isOff) away = { from: control, to: place }
     focusOn(place)
     // Behind a dialog that is still sliding away nothing takes the focus yet.
     if (isNowhere() && tried++ < 10) lookSoon()
@@ -194,6 +204,7 @@ export function keepFocus(): void {
     last = { control: target, round: [] }
     lost = false
     tried = 0
+    if (target !== away?.to) away = null
     turning = false
     pages = target.closest<HTMLElement>('[data-pages]')?.dataset.pages
     called = wordsOf(shownIn(document, 'h1'))
@@ -204,12 +215,14 @@ export function keepFocus(): void {
   document.addEventListener('pointerdown', () => {
     last = null
     lost = false
+    away = null
   }, true)
 
   document.addEventListener('focusout', ({ target, relatedTarget }) => {
     if (relatedTarget || !last || target !== last.control) return
     if (!isUsable(last.control)) {
       lost = true
+      lostAt = performance.now()
       lookSoon()
     }
     // Given up by the page itself (`blur()`), unless it is being taken out or moved at this moment.
@@ -241,7 +254,8 @@ export function keepFocus(): void {
     if (last && !lost && (document.activeElement ?? document.body) === document.body) {
       const from = last.control
       lost = !isUsable(from) || records.some(({ removedNodes }) => [...removedNodes].some((node) => node.contains(from)))
+      if (lost) lostAt = performance.now()
     }
-    if (lost || arrival || turning || searched) lookSoon()
+    if (lost || away || arrival || turning || searched) lookSoon()
   }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'inert', 'open', 'style'] })
 }

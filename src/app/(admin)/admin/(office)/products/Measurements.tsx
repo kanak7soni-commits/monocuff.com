@@ -7,6 +7,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
+import { WordsInput } from '@/ui/TextInput/WordsInput'
 import { toast } from '@/ui/Toast'
 import styles from './details.module.css'
 
@@ -131,7 +132,7 @@ export function Measurements({ id, sizes, system, charts, products, initial, err
                     <label htmlFor={`${id}-m-${index}-label`} className="visually-hidden">
                       Measurement {index + 1}
                     </label>
-                    <input
+                    <WordsInput
                       id={`${id}-m-${index}-label`}
                       name={`measurements.${index}.label`}
                       value={row.label}

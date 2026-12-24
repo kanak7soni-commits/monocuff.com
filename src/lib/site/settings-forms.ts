@@ -18,6 +18,7 @@ import { withoutSeparators, type Paise } from '@/lib/money'
 import { PAY_METHODS, type PayMethodSetting } from '@/lib/pay-methods'
 import type { ContactSettings, DeliverySettings, PoliciesSettings, Promises, SettingsGroup, StoreSettings } from './settings'
 import { istDateTimeFrom, istDateTimeValue, type ShopStatus } from './shop-status'
+import { phoneNumber } from './telephone'
 
 /** A form's fields by name. */
 export type FlatForm = Record<string, string>
@@ -190,6 +191,7 @@ function ratesFromForm(form: Readonly<Record<string, unknown>>, path: string) {
 
 export function contactFromForm(form: Readonly<Record<string, unknown>>): unknown {
   const t = (name: string) => text(form, name)
+  const whatsapp = { on: switchFrom(t('whatsapp.on')), phone: t('whatsapp.phone') }
   return {
     legalName: t('legalName'),
     registeredOffice: t('registeredOffice'),
@@ -199,7 +201,8 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
     maker: { name: t('maker.name'), address: t('maker.address') },
     upiPayee: t('upiPayee'),
     clientServices: { phone: t('clientServices.phone'), email: t('clientServices.email'), hours: t('clientServices.hours') },
-    whatsapp: { on: switchFrom(t('whatsapp.on')), phone: t('whatsapp.phone') },
+    // Not offered, its number is not on the screen: one typed only in part goes, and stops nothing.
+    whatsapp: { ...whatsapp, phone: whatsapp.on !== false || phoneNumber(whatsapp.phone) ? whatsapp.phone : '' },
     grievanceOfficer: { name: t('grievanceOfficer.name'), email: t('grievanceOfficer.email'), phone: t('grievanceOfficer.phone') },
     invoice: { prefix: t('invoice.prefix'), pan: t('invoice.pan'), signatory: t('invoice.signatory'), note: t('invoice.note') },
     packingNote: t('packingNote'),

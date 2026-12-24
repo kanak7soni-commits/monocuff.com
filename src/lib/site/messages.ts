@@ -15,6 +15,7 @@
 import { z } from 'zod'
 import { MESSAGE_ENDS, MESSAGE_WORDS, type MessageWords } from '@/content/messages'
 import type { MessageChannel } from '@/lib/admin-messages'
+import { NO_LINKS_IN_MESSAGES, whereWrittenAsLink } from '@/lib/written-links'
 import { line, prose } from './fields'
 import type { SiteSettings } from './settings'
 
@@ -746,7 +747,7 @@ function onlyChanged(value: Omit<MessageSettings, 'kinds'> & { kinds: Record<str
 
 /**
  * The stored document. It checks lengths only: whether the details in the words are right is asked as it
- * is saved (`messageProblems`), so a detail the code renames later never costs the owner the rest of the
+ * is saved (`messagesToCorrect`), so a detail the code renames later never costs the owner the rest of the
  * document (`wordsFor` then falls back to that text's starting words).
  */
 export const messageSettingsSchema = z
@@ -895,6 +896,15 @@ export function messageProblems(settings: MessageSettings): Record<string, strin
     if (problem) problems[field] = problem
   }
   return problems
+}
+
+/**
+ * What stops the document from being published, by the field's path: `messageProblems`, and a link written as
+ * on a page. Words published before with such a link are still the ones sent, so nothing changes by itself.
+ */
+export function messagesToCorrect(settings: MessageSettings): Record<string, string> {
+  const linked = Object.fromEntries(whereWrittenAsLink(settings).map((path) => [path.join('.'), NO_LINKS_IN_MESSAGES]))
+  return { ...linked, ...messageProblems(settings) }
 }
 
 /* ───────────────────────── Putting a text together ───────────────────────── */

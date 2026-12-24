@@ -8,6 +8,7 @@ import { CHANNEL_LABELS, MESSAGE_PROBLEMS, messageState, recipientLabel, type Me
 import { pageWindow } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { messageSender } from '@/lib/site/messages'
+import { NO_LINKS, NO_LINKS_IN_MESSAGES, writtenAsLink } from '@/lib/written-links'
 import { db } from '../db/client'
 import { complaints, orders, outbox, returns, users } from '../db/schema'
 import { emailFrom } from '../email-look'
@@ -291,8 +292,8 @@ export async function sendWaitingMessages(actor: { id: string }): Promise<AdminR
 const writtenSchema = z.object({
   about: z.enum(['order', 'return', 'customer', 'complaint']),
   ref: z.string().trim().min(1).max(60),
-  subject: z.string().trim().min(3, 'Enter a subject.').max(120, 'Use 120 characters or fewer.'),
-  body: z.string().trim().min(3, 'Enter a message.').max(4000, 'Use 4,000 characters or fewer.'),
+  subject: z.string().trim().min(3, 'Enter a subject.').max(120, 'Use 120 characters or fewer.').refine((text) => !writtenAsLink(text), NO_LINKS),
+  body: z.string().trim().min(3, 'Enter a message.').max(4000, 'Use 4,000 characters or fewer.').refine((text) => !writtenAsLink(text), NO_LINKS_IN_MESSAGES),
 })
 
 /** Where an email about something goes: the address on the order, the account or the complaint, read here and never taken from the form. */

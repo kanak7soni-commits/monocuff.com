@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { removeCourierPaymentAction } from '@/app/actions/admin/orders'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { inSentence, istDateValue } from '@/lib/admin-orders'
+import { inSentence } from '@/lib/admin-orders'
 import { pageParam, type SearchParamsRecord } from '@/lib/admin-query'
 import { formatINR } from '@/lib/money'
 import { arrivalLabel } from '@/lib/order-summary'
@@ -64,7 +64,6 @@ async function CourierCash({ searchParams }: { searchParams: Promise<SearchParam
             <CourierPaymentForm
               key={courier.orders.map((o) => o.number).join()}
               carrier={courier.carrier}
-              today={istDateValue(now)}
               canRecord={canRecord}
               orders={courier.orders.map((o) => ({ ...o, delivered: o.deliveredAt ? inSentence(formatStamp(o.deliveredAt, now)) : null }))}
             />

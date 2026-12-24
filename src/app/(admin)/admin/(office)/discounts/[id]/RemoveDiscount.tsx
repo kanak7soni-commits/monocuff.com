@@ -1,13 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { removeDiscountAction } from '@/app/actions/admin/discounts'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { toast } from '@/ui/Toast'
 
 /** Remove, asked first; once removed, back to the list. */
 export function RemoveDiscount({ id, name, version }: { id: number; name: string; version: number }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <ConfirmDialog
       title={`Remove ${name}?`}

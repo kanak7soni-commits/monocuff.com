@@ -134,7 +134,7 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
             return (
               <li key={index} className={styles.item}>
                 <Link href={item.href} className={linkClass} aria-current={current ? 'page' : undefined}>
-                  {item.label}
+                  <Typeset text={item.label} />
                 </Link>
               </li>
             )
@@ -166,7 +166,7 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
             <li key={index} className={styles.item} onPointerEnter={onEnter} onPointerLeave={onLeave} onBlur={onBlur} onKeyDown={onKeyDown}>
               <span className={styles.trigger}>
                 <Link href={item.href} className={linkClass} aria-current={current ? 'page' : undefined} data-open={open || undefined}>
-                  {item.label}
+                  <Typeset text={item.label} />
                 </Link>
                 <button
                   type="button"
@@ -213,7 +213,7 @@ function Column({ id, title, links }: { id: string; title: string; links: MegaMe
         {links.map((link) => (
           <li key={link.href + link.label}>
             <Link href={link.href} className={styles.panelLink}>
-              <span>{link.label}</span>
+              <span><Typeset text={link.label} /></span>
               {link.count ? (
                 <span className={`num ${styles.count}`}>
                   {link.count}
@@ -257,7 +257,7 @@ function Photo({ image, text, link }: MegaMenuPhoto) {
         </span>
         {link ? (
           <PanelLink href={link.href} className={styles.featureLink}>
-            {link.label}
+            <Typeset text={link.label} />
           </PanelLink>
         ) : null}
       </div>
@@ -285,11 +285,15 @@ function Feature({ feature }: { feature: MegaMenuFeature }) {
         />
       </Link>
       <div className={styles.featureText}>
-        <span className={styles.featureName}>{feature.name}</span>
-        <span className={styles.featureFabric}>{feature.fabricLine}</span>
+        <span className={styles.featureName}>
+          <Typeset text={feature.name} />
+        </span>
+        <span className={styles.featureFabric}>
+          <Typeset text={feature.fabricLine} />
+        </span>
         <Price amount={feature.price} was={feature.was} className={styles.featurePrice} />
         <Link href={feature.href} className={styles.featureLink}>
-          Shop {short}
+          <Typeset text={`Shop ${short}`} />
         </Link>
       </div>
     </div>

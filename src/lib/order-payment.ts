@@ -98,8 +98,8 @@ export function orderMoney(order: { paymentMethod: PaymentMethod | null; payment
 }
 
 /** What a cancelled order's page says of its money, before anything else about it. It names no amount: Track an order says it too. */
-export function cancelledRefund(order: { paymentMethod: PaymentMethod | null }, { paid, late, refundedInFull, refundWay, refundTime }: Pick<OrderMoney, 'paid' | 'late' | 'refundedInFull' | 'refundWay' | 'refundTime'>): string {
+export function cancelledRefund(order: { paymentMethod: PaymentMethod | null; total?: Paise }, { paid, late, refundedInFull, refundWay, refundTime }: Pick<OrderMoney, 'paid' | 'late' | 'refundedInFull' | 'refundWay' | 'refundTime'>): string {
   if (refundedInFull) return 'Your payment has been refunded in full.'
-  if (order.paymentMethod === 'cod' && !paid && !late) return 'You have not been charged.'
+  if ((order.paymentMethod === 'cod' || order.total === 0) && !paid && !late) return 'You have not been charged.'
   return `${paid || late ? 'Your payment' : 'Any payment made'} will be refunded ${refundWay} ${refundTime}.`
 }

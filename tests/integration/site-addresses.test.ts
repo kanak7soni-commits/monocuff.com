@@ -375,10 +375,18 @@ describe('a text with no room for a new name or address', () => {
 
   it('takes the place of words kept at the new address for a collection the shop does not have', async () => {
     const slug = 'cuban-collar-and-resort-shirts'
-    await saveWords((now) => ({
+    /** Words of a collection removed long ago, which nobody can write now. */
+    const leave = async (change: (words: CollectionsDocument) => CollectionsDocument) =>
+      db.update(siteDocuments).set({ published: change(await readStoredDocument('collections')) }).where(eq(siteDocuments.key, 'collections'))
+    const own = await saveWords((now) => ({
       ...now,
-      introductions: { ...now.introductions, 'men/cuban-collar-shirts': 'Our own words for these shirts.', [`men/${slug}`]: 'Words left from another collection.' },
-      lookRows: [{ ...now.lookRows[0]!, slug: 'cuban-collar-shirts', title: 'Our own look' }, { ...now.lookRows[0]!, slug, title: 'A look left from another collection' }],
+      introductions: { ...now.introductions, 'men/cuban-collar-shirts': 'Our own words for these shirts.' },
+      lookRows: [{ ...now.lookRows[0]!, slug: 'cuban-collar-shirts', title: 'Our own look' }],
+    }))
+    await leave((now) => ({
+      ...now,
+      introductions: { ...now.introductions, [`men/${slug}`]: 'Words left from another collection.' },
+      lookRows: [...now.lookRows, { ...own.lookRows[0]!, slug, title: 'A look left from another collection' }],
     }))
     const row = await category('cuban-collar-shirts')
     expect(await change({ kind: 'category', id: row.id, version: row.version, slug })).toMatchObject({ ok: true })
@@ -386,7 +394,8 @@ describe('a text with no room for a new name or address', () => {
     expect(words.introductions[`men/${slug}`]).toBe('Our own words for these shirts.')
     expect(words.lookRows.map((look) => [look.slug, look.title])).toEqual([[slug, 'Our own look']])
     // A collection that has none of its own there takes nobody else's.
-    await saveWords((now) => ({ ...now, introductions: { ...now.introductions, 'men/holiday-shirts': 'Words left from another collection.' }, lookRows: [] }))
+    await saveWords((now) => ({ ...now, lookRows: [] }))
+    await leave((now) => ({ ...now, introductions: { ...now.introductions, 'men/holiday-shirts': 'Words left from another collection.' } }))
     const plain = await category('t-shirts')
     await db.update(siteDocuments).set({ published: sql`${siteDocuments.published} #- '{introductions,men/t-shirts}'` }).where(eq(siteDocuments.key, 'collections'))
     expect(await change({ kind: 'category', id: plain.id, version: plain.version, slug: 'holiday-shirts' })).toMatchObject({ ok: true })

@@ -2,10 +2,11 @@ import 'server-only'
 
 import { cacheTag } from 'next/cache'
 import { CATEGORIES_TAG, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
+import { addressesThrough } from '@/lib/site/addresses'
 import { scopeOf, type Side } from '@/lib/sides'
 import { readEditorialPathsWithSides } from './editorial-paths'
 import { readCollectionSlugs } from './listing-paths'
-import { readLeadingAddresses } from './old-addresses'
+import { answersOf, oldAddressRows, readLeadingAddresses } from './old-addresses'
 import { readProductPaths } from './product-paths'
 import { contentLife } from './site/rows'
 import { readStoredSettings } from './site/stored'
@@ -36,6 +37,12 @@ export async function readOpenAddresses(closed: Side | null): Promise<Set<string
 /** Where each old address (Site, Old addresses) sends a visitor now, for src/proxy.ts and the office's list. */
 export async function readOldAddresses(closed: Side | null): Promise<Map<string, string>> {
   return (await readAddresses(closed)).old
+}
+
+/** What a link at each address goes through, up to the page it opens (`addressesThrough`): a text may still link to an old address (Site, Old addresses). */
+export async function readAddressesThrough(): Promise<(path: string) => string[]> {
+  const [{ pages }, rows] = await Promise.all([readAddresses(null), oldAddressRows()])
+  return addressesThrough(rows, answersOf(pages))
 }
 
 /** readOpenAddresses, kept until a page, a story, a collection or a product comes or goes. */

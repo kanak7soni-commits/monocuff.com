@@ -88,7 +88,7 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
         return (
           <li key={`${index}-${link.href}`}>
             <Link href={link.href} aria-current={current ? 'page' : undefined} className={current ? styles.current : undefined}>
-              {link.label}
+              <Typeset text={link.label} />
             </Link>
           </li>
         )
@@ -111,7 +111,11 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
   return (
     <div className={`page-width ${styles.page}`}>
       <header className={styles.header}>
-        {section ? <p className={styles.kicker}>{section.title}</p> : null}
+        {section ? (
+          <p className={styles.kicker}>
+            <Typeset text={section.title} />
+          </p>
+        ) : null}
         <h1 className={styles.title}>
           <Typeset text={page.title} />
         </h1>
@@ -129,7 +133,7 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
           <div className={styles.actions}>
             {page.actions.map((action, index) => (
               <Button key={action.href} href={action.href} variant={index === 0 ? 'primary' : 'secondary'}>
-                {action.label}
+                <Typeset text={action.label} />
               </Button>
             ))}
           </div>
@@ -141,7 +145,9 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
           <div className={styles.rail}>
             {besideLinks.length ? (
               <nav aria-label={`${section!.title} pages`} className={styles.railGroup}>
-                <p className={styles.railTitle}>{section!.title}</p>
+                <p className={styles.railTitle}>
+                  <Typeset text={section!.title} />
+                </p>
                 {sectionList(besideLinks)}
               </nav>
             ) : null}
@@ -167,7 +173,9 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
 
         {belowLinks.length ? (
           <nav aria-label={`${section!.title} pages`} className={styles.sectionMobile}>
-            <h2 className={styles.sectionMobileTitle}>{section!.title}</h2>
+            <h2 className={styles.sectionMobileTitle}>
+              <Typeset text={section!.title} />
+            </h2>
             {sectionList(belowLinks)}
           </nav>
         ) : null}

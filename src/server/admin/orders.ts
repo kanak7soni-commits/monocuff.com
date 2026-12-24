@@ -537,7 +537,7 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
     if (!order) return refused(ORDER_NOT_FOUND)
     if (order.status === 'packed') return refused(`Order ${order.number} is already packed.`)
     if (order.status !== 'confirmed') return refused(`${orderIs(order)}, so it cannot be packed.`)
-    const wrong = heldRefusal(order) ?? (await parcelChangedSince(tx, order, parsed.data.seenParcel))
+    const wrong = heldRefusal(order) ?? (await parcelChangedSince(tx, actor, order, parsed.data.seenParcel))
     if (wrong) return wrong
     await tx.update(orders).set({ status: 'packed', packedAt: new Date() }).where(eq(orders.id, order.id))
     // An order packed before keeps the invoice it was given then; a replacement has a delivery note instead.
@@ -623,7 +623,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as dispatched.`)
     const held = heldRefusal(order)
     if (held) return held
-    const wrong = (await parcelChangedSince(tx, order, input.seenParcel)) ?? (await dateChangedSince(tx, order, input)) ?? checkArrival(input.arrives, now, order.estimatedDelivery)
+    const wrong = (await parcelChangedSince(tx, actor, order, input.seenParcel)) ?? (await dateChangedSince(tx, actor, order, input)) ?? checkArrival(input.arrives, now, order.estimatedDelivery)
     if (wrong) return wrong
     const [before] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (before && isCurrentParcel(before)) return refused(`Order ${order.number} has already been dispatched. Please reload the page.`)
@@ -826,10 +826,10 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
     const how = parsed.data.collectedAs
     if (cod) {
       const short = amount < order.total ? `, ${formatINR(order.total - amount)} less than the order total` : ''
-      const collected: PaymentEvent = { at: at.toISOString(), type: 'captured', detail: `${how === 'cash' ? 'Cash collected on delivery' : 'Paid by UPI on delivery'}${short}` }
+      const collected: PaymentEvent = { at: at.toISOString(), type: 'captured', detail: !amount ? 'Nothing was due on delivery.' : `${how === 'cash' ? 'Cash collected on delivery' : 'Paid by UPI on delivery'}${short}` }
       const paid = await tx
         .update(payments)
-        .set({ status: 'captured', amount, collectedAs: how, events: sql`${payments.events} || ${JSON.stringify([collected])}::jsonb` })
+        .set({ status: 'captured', amount, collectedAs: amount ? how : null, events: sql`${payments.events} || ${JSON.stringify([collected])}::jsonb` })
         .where(and(eq(payments.orderId, order.id), eq(payments.method, 'cod'), inArray(payments.status, ['created', 'pending'])))
         .returning({ id: payments.id })
       cash = paid.length > 0
@@ -838,7 +838,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
       .update(orders)
       .set({ status: 'delivered', ...(cash ? { paymentStatus: 'paid' as const } : {}) })
       .where(eq(orders.id, order.id))
-    await recordAction(tx, actor, 'order.delivered', 'order', order.number, { at: at.toISOString(), ...(cash ? { cashCollected: amount, collectedAs: how } : {}) })
+    await recordAction(tx, actor, 'order.delivered', 'order', order.number, { at: at.toISOString(), ...(cash && amount ? { cashCollected: amount, collectedAs: how } : {}) })
     const to = await recipientOf(order, tx)
     // The window promised with the order (orderReturnDays: the starting one for an order placed before it was kept).
     const closes = endOfDay(addDays(at, orderReturnDays(order)))
@@ -858,7 +858,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
     )
     return {
       ok: true,
-      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(amount)} collected ${collectedPhrase(how)}` : ''}.${closes > now ? '' : ` Its return window closed on ${formatDate(closes, now)}.`}${told ? ` ${await toldAfter(to)}` : ''}`,
+      message: `Order ${order.number} marked as delivered${cash && amount ? `, and ${formatINR(amount)} collected ${collectedPhrase(how)}` : ''}.${closes > now ? '' : ` Its return window closed on ${formatDate(closes, now)}.`}${told ? ` ${await toldAfter(to)}` : ''}`,
     }
   })
 }
@@ -911,7 +911,7 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
       return refused(`${orderIs(order)}, so it can no longer be cancelled. Once it is delivered, the customer can return it.`)
     }
     // An item added by a change of size since is not on the list staff ticked, so it would never go back into stock.
-    if (input.seen !== undefined && input.seen !== itemsSeen(await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)))) return changedSince(tx, order, ITEM_STEPS)
+    if (input.seen !== undefined && input.seen !== itemsSeen(await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)))) return changedSince(tx, actor, order, ITEM_STEPS)
     return closeOrder(tx, actor, order, input)
   })
 }

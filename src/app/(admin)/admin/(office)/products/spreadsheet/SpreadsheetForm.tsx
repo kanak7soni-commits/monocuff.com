@@ -1,21 +1,26 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useRef, useState, useTransition, type ChangeEvent } from 'react'
+import { startTransition, useId, useRef, useState, type ChangeEvent } from 'react'
 import { applySheetAction, checkSheetAction, type SheetAnswer } from '@/app/actions/admin/spreadsheet'
 import { countLabel } from '@/lib/admin-format'
-import type { ProductOutcome } from '@/lib/admin-result'
+import { refused as refusal, type ProductOutcome } from '@/lib/admin-result'
+import { FORM_KEY } from '@/lib/form-key'
 import { sheetText, type OfficePrices } from '@/lib/product-sheet'
 import type { PriceChange, SheetPlan, StockChange } from '@/server/admin/spreadsheet'
 import { Count } from '@/ui/Count'
 import { DataTable } from '@/ui/admin/DataTable'
 import { WhenReady } from '@/ui/admin/OfficeForm'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
 import { Price } from '@/ui/Price'
 import { toast } from '@/ui/Toast'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
+import { useSending } from '@/ui/useSending'
 import catalogue from '../../_catalogue/catalogue.module.css'
 import { NotChanged } from '../NotChanged'
 import styles from '../products.module.css'
@@ -28,13 +33,17 @@ export function SpreadsheetForm() {
   const input = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
   const focus = useFocusOnceDrawn()
-  const [pending, start] = useTransition()
+  const [pending, startSending] = useSending()
+  const late = useLateRefusal()
   const [saving, setSaving] = useState(false)
   const [text, setText] = useState('')
   const [plan, setPlan] = useState<SheetPlan | null>(null)
   const [again, setAgain] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  /** Why the changes were not saved: they stay on the page, to be made again. */
+  const [unsaved, setUnsaved] = useState<string | null>(null)
   const [refused, setRefused] = useState<readonly ProductOutcome[]>([])
+  const save = useSendOnce((_previous: SheetAnswer | null, sent: FormData) => applySheetAction(text, plan?.key, sent.get(FORM_KEY)))
 
   function show(answer: SheetAnswer) {
     if (!answer.ok) {
@@ -65,20 +74,29 @@ export function SpreadsheetForm() {
 
   function run(action: () => Promise<SheetAnswer>, saves = false) {
     setSaving(saves)
-    start(async () => {
+    // What an earlier try was told does not stand beside this one's answer.
+    setProblem(null)
+    setAgain(null)
+    setUnsaved(null)
+    const from = late.madeOn()
+    startSending(async () => {
       const answer = await action().catch(() => null)
+      if (saves && answer && !answer.ok) late.tell(answer, from)
+      if (answer?.ok && answer.step === 'done' && answer.refused.length) late.tell(refusal(`${countLabel(answer.refused.length, 'product was', 'products were')} not changed.`), from)
       // Drawn together with the end of the waiting: until then the field takes no focus.
-      start(() => (answer ? show(answer) : setProblem(FAILED)))
+      startTransition(() => {
+        if (!answer) setProblem(FAILED)
+        else if (saves && !answer.ok) setUnsaved(answer.message)
+        else show(answer)
+      })
     })
   }
 
   function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
     setPlan(null)
-    setAgain(null)
-    setProblem(null)
     setRefused([])
-    if (!file) return
+    if (!file) return setProblem(null)
     run(async () => {
       const read = sheetText(await file.arrayBuffer())
       setText(read)
@@ -118,7 +136,7 @@ export function SpreadsheetForm() {
           {plan.stock.length ? <StockChanges rows={plan.stock} /> : null}
           <div className={catalogue.buttons}>
             {changes ? (
-              <Button type="button" loading={pending} loadingLabel="Saving changes" onClick={() => run(() => applySheetAction(text, plan.key), true)}>
+              <Button type="button" loading={pending} loadingLabel="Saving changes" onClick={() => run(() => save(null, new FormData()), true)}>
                 Make {countLabel(changes, 'change')}
               </Button>
             ) : null}
@@ -134,6 +152,12 @@ export function SpreadsheetForm() {
               Choose another file
             </Button>
           </div>
+          {unsaved ? (
+            <p role="alert" className={catalogue.alert}>
+              <Icon name="alert" size={16} />
+              <span>{unsaved}</span>
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

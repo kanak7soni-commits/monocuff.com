@@ -7,7 +7,7 @@
 
 import type { z } from 'zod'
 
-/** With `conflict`, someone else changed first what the form was opened with: it shows ConflictNotice (src/ui/admin/DraftBar), with who and when, and nothing is saved over their change. */
+/** With `conflict`, what the form was opened with has changed since: it shows ConflictNotice (src/ui/admin/DraftBar), with who and when, and nothing is saved over that change. */
 export type AdminFailure = { ok: false; message: string; fieldErrors?: Record<string, string>; conflict?: true }
 export type AdminSuccess<Extra extends object = object> = { ok: true; message?: string } & Extra
 export type AdminResult<Extra extends object = object> = AdminSuccess<Extra> | AdminFailure
@@ -29,6 +29,9 @@ export function invalid(error: z.ZodError, message = 'Please check the details.'
 
 /** Said when no answer came back. The form may have arrived all the same: sent again, it is not done twice (src/server/once.ts). */
 export const NO_ANSWER = 'The connection was lost before your changes were confirmed. Please check your connection and try again.'
+
+/** Said when the server no longer knows what a button asks for: the page was opened before a deployment that changed it, and only a new one helps. */
+export const OLD_PAGE: AdminFailure = { ok: false, conflict: true, message: 'The office was updated after you opened this page. Please reload the page and try again.' }
 
 /** A refusal with one sentence, for problems that are not about one field. */
 export function refused(message: string): AdminFailure {

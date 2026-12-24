@@ -6,6 +6,7 @@ import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { listOldAddresses, type OldAddress } from '@/server/admin/site/addresses'
 import { linkChoices } from '@/server/admin/site/paths'
+import { linkedPlaces } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Skeleton } from '@/ui/Skeleton'
@@ -42,9 +43,9 @@ export default function OldAddressesPage({ searchParams }: { searchParams: Promi
 async function Addresses({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   const staff = await requireStaff('content.view', PATH)
   const from = param(await searchParams, 'from') ?? ''
-  const choices = await linkChoices()
-  const rows = await listOldAddresses(choices)
   const canEdit = can(staff.role, 'content.edit')
+  const [choices, linked] = await Promise.all([linkChoices(), canEdit ? linkedPlaces() : null])
+  const rows = await listOldAddresses(choices)
   const now = new Date()
   return (
     <>
@@ -75,7 +76,7 @@ async function Addresses({ searchParams }: { searchParams: Promise<SearchParamsR
               ),
             },
             { key: 'added', header: 'Added', cell: (row) => `${formatStamp(row.at, now)}${row.by ? `, ${row.by}` : ''}` },
-            ...(canEdit ? [{ key: 'remove', header: 'Remove', cell: (row: OldAddress) => <RemoveOldAddress path={row.path} moved={row.reason === 'moved'} /> }] : []),
+            ...(canEdit ? [{ key: 'remove', header: 'Remove', cell: (row: OldAddress) => <RemoveOldAddress path={row.path} moved={row.reason === 'moved'} places={(row.state === 'open' && linked?.get(row.path)) || []} /> }] : []),
           ]}
         />
       </AdminSection>

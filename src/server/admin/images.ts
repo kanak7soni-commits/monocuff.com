@@ -18,6 +18,7 @@ import {
 import { db, type Tx } from '../db/client'
 import { productColours, productImages, products, staffActions } from '../db/schema'
 import { colourOffered, photographOffered } from '../off-shop'
+import { fileMark, sentBefore, transactOnce } from '../once'
 import { fileStorage, storeFile } from '../storage'
 import { recordAction } from './audit'
 import { can } from './permissions'
@@ -143,10 +144,13 @@ async function colourInShop(tx: Tx, colourId: number | null): Promise<boolean> {
 
 /**
  * Adds a photograph to a product: processes it, stores the file and records it, last in the
- * order. Needs products.edit.
+ * order; once for its `form`, however often it is sent (../once.ts). Needs products.edit.
  */
-export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, details: ImageDetailsInput): Promise<AdminResult<{ id: number }>> {
+export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, details: ImageDetailsInput, form?: unknown): Promise<AdminResult<{ id: number }>> {
   if (!can(staff.role, 'products.edit')) return refused(refusalFor('products.edit'))
+  const entered = { slug, ...details, file: fileMark(bytes) }
+  const before = await sentBefore<{ id: number }>(form, entered)
+  if (before) return before
   const [product] = await db.select({ id: products.id }).from(products).where(eq(products.slug, slug))
   if (!product) return refused(NOT_FOUND)
   const processed = await processPhotograph(bytes)
@@ -161,8 +165,9 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
       .remove(key)
       .catch(() => {})
   let result: AdminResult<{ id: number }>
+  let added: number | null = null
   try {
-    result = await db.transaction(async (tx) => {
+    result = await transactOnce(form, entered, async (tx): Promise<AdminResult<{ id: number }>> => {
       const locked = await lockProduct(tx, slug)
       if (!locked) return refused(NOT_FOUND)
       const problem = await colourProblem(tx, locked.id, details.colourId)
@@ -191,13 +196,15 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
       if (details.role === 'main') await putAt(tx, await placesOf(tx, locked.id), row!.id, 1)
       await touch(tx, locked.id)
       await recordAction(tx, staff, 'product.image_added', 'product', slug, { productId: locked.id, imageId: row!.id, role: details.role, src: url })
+      added = row!.id
       return { ok: true as const, id: row!.id, message: addedMessage(details.role) }
     })
   } catch (error) {
     await discard()
     throw error
   }
-  if (!result.ok) await discard()
+  // Refused, or answered for the same form that was still being saved.
+  if (!result.ok || result.id !== added) await discard()
   return result
 }
 
@@ -265,7 +272,7 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
     const [image] = await tx.select().from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, product.id)))
     if (!image) return refused(NO_PHOTO)
     if (seen !== undefined && seen !== asSeen(image.role, image.colourId, image.alt, image.caption, image.position)) {
-      return changedSince(tx, product.id, sql`${staffActions.action} like 'product.image%' and ${staffActions.detail}->>'imageId' = ${String(image.id)}`)
+      return changedSince(tx, staff, product.id, sql`${staffActions.action} like 'product.image%' and ${staffActions.detail}->>'imageId' = ${String(image.id)}`)
     }
     const problem = await colourProblem(tx, product.id, details.colourId)
     if (problem) return { ok: false as const, message: 'Please check the details.', fieldErrors: { colourId: problem } }
@@ -283,8 +290,8 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
       .where(eq(productImages.id, image.id))
     const order = await placesOf(tx, product.id)
     const from = order.indexOf(image.id) + 1
-    // A new main photograph leads the gallery, unless another place was chosen for it.
-    const chosen = details.place !== undefined && details.place !== from
+    // A new main photograph leads the gallery, unless another place was chosen for it. The place the page showed is no choice: it may have been moved since.
+    const chosen = details.place !== undefined && details.place !== (details.seenPlace ?? from)
     const to = chosen ? Math.min(details.place!, order.length) : details.role === 'main' && image.role !== 'main' ? 1 : from
     if (to !== from) await putAt(tx, order, image.id, to)
     await touch(tx, product.id)

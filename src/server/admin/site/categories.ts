@@ -16,7 +16,7 @@ import { checkCopy } from '@/lib/site/copy-checks'
 import type { CollectionsDocument } from '@/lib/site/content'
 import { CATEGORIES_TAG } from '@/lib/site/documents'
 import { factValues } from '@/lib/site/facts'
-import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
+import { GONE_MESSAGE } from '@/lib/site/versions'
 import { notifyBackInStock, queuedMessages } from '../../back-in-stock'
 import { db, type Tx } from '../../db/client'
 import { categories, fabrics, products, variants, type NewProductDefaults } from '../../db/schema'
@@ -33,7 +33,7 @@ import { sizeSystemProblem } from '../size-charts'
 import { transact } from '../tx'
 import { amendDocument } from './documents'
 import { renameLinks } from './renamed-links'
-import { staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
+import { conflictFor, staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { addMenuLink, changeMenus, linksFound, type MenuPlace } from './menu-links'
 import { dateChangedPages } from './page-dates'
 import { takenAddresses } from './paths'
@@ -173,12 +173,6 @@ async function lockCategory(tx: Tx, id: number) {
   return row ?? null
 }
 
-export async function conflict(tx: Tx, row: { version: number; updatedAt: Date; updatedBy: string | null }, version: number): Promise<SiteFailure | null> {
-  if (row.version === version) return null
-  const name = row.updatedBy ? ((await staffNames([row.updatedBy], tx)).get(row.updatedBy) ?? null) : null
-  return { ok: false, conflict: true, message: conflictMessage(name, row.updatedAt) }
-}
-
 /** Adds a category to the menu or to the footer (its page, Ready for the shop). Hidden, its link waits with it. */
 export async function addCategoryLink(actor: Actor, id: number, where: MenuPlace): Promise<SiteResult> {
   const denied = permitted(actor)
@@ -285,7 +279,7 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, n
   const result = await db.transaction(async (tx): Promise<SiteResult<{ before?: { name: string; side: CategorySide; slug: string } }>> => {
     const row = await lockCategory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflictFor(tx, row, version, actor)
     if (clash) return clash
     const changed: Record<string, { from: unknown; to: unknown }> = {}
     if (row.name !== value.name) changed.name = { from: row.name, to: value.name }
@@ -455,7 +449,7 @@ export async function removeCategory(actor: Actor, id: number, version: number):
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockCategory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflictFor(tx, row, version, actor)
     if (clash) return clash
     // Again inside the transaction: a product may have been given this category meanwhile.
     const [{ used: now } = { used: 0 }] = await tx.select({ used: count() }).from(products).where(eq(products.categoryId, id))

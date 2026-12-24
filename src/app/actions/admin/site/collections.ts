@@ -7,7 +7,7 @@ import { moveProductInCollection, renameCollection, restoreAutomaticOrder, setCo
 import { addPickedCollection, movePickedCollection, removePickedCollection, setPickedProducts } from '@/server/admin/site/picked-collections'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { authorizeStaff } from '@/server/admin/session'
-import { done, RELOAD, versionField } from './shared'
+import { done, RELOAD, versionIn } from './shared'
 
 /*
  * The collections besides the categories, and the order of the products in every collection
@@ -21,11 +21,11 @@ const addressesField = z.array(addressField).max(500)
 /** Renames a collection: `slug`, `name`, `inSentence`, `version`. */
 export async function renameCollectionAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const slug = addressField.safeParse(form.get('slug'))
-  const version = versionField.safeParse(form.get('version'))
+  const version = await versionIn(form)
   if (!slug.success || !version.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await renameCollection(access.staff, slug.data, { name: form.get('name'), inSentence: form.get('inSentence') ?? '' }, version.data))
+  return done(form, () => renameCollection(access.staff, slug.data, { name: form.get('name'), inSentence: form.get('inSentence') ?? '' }, version.data))
 }
 
 /** Shows (`hidden` = false) or hides (`hidden` = true) a collection. */
@@ -35,7 +35,7 @@ export async function setCollectionHiddenAction(_previous: unknown, form: FormDa
   if (!slug.success || (hidden !== 'true' && hidden !== 'false')) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await setCollectionHidden(access.staff, slug.data, hidden === 'true'))
+  return done(form, () => setCollectionHidden(access.staff, slug.data, hidden === 'true'))
 }
 
 /** Moves a product (`product`, its address) in the collection at `slug`: `direction` is first, up or down, or `to` with its `position`, counted from 1. */
@@ -47,7 +47,7 @@ export async function moveProductAction(_previous: unknown, form: FormData): Pro
   if (!slug.success || !product.success || !place.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await moveProductInCollection(access.staff, slug.data, product.data, place.data))
+  return done(form, () => moveProductInCollection(access.staff, slug.data, product.data, place.data))
 }
 
 /** Returns New in to newest first, or Sale to largest reduction first. */
@@ -56,7 +56,7 @@ export async function restoreAutomaticOrderAction(_previous: unknown, form: Form
   if (!slug.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await restoreAutomaticOrder(access.staff, slug.data))
+  return done(form, () => restoreAutomaticOrder(access.staff, slug.data))
 }
 
 /** Adds a hand-picked collection: `name`, `slug` (its address), `introduction`, `shown`, `addToMenu`. */
@@ -65,7 +65,7 @@ export async function addCollectionAction(_previous: unknown, form: FormData): P
   if (!access.ok) return refused(access.message)
   const ticked = (name: string) => form.get(name) === 'on'
   const { name, slug, introduction = '' } = textFields(form)
-  return done(await addPickedCollection(access.staff, { name, slug, introduction, addToMenu: ticked('addToMenu'), hidden: !ticked('shown') }))
+  return done(form, () => addPickedCollection(access.staff, { name, slug, introduction, addToMenu: ticked('addToMenu'), hidden: !ticked('shown') }), { adds: true })
 }
 
 /** Saves the products of a hand-picked collection: `product` once for each, in order, and `was`, the list the form was opened with. */
@@ -76,7 +76,7 @@ export async function saveCollectionProductsAction(_previous: unknown, form: For
   if (!slug.success || !chosen.success || !was.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await setPickedProducts(access.staff, slug.data, chosen.data, was.data))
+  return done(form, () => setPickedProducts(access.staff, slug.data, chosen.data, was.data))
 }
 
 /** Moves a hand-picked collection one place `up` or `down`. */
@@ -86,15 +86,15 @@ export async function moveCollectionAction(_previous: unknown, form: FormData): 
   if (!slug.success || !direction.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await movePickedCollection(access.staff, slug.data, direction.data))
+  return done(form, () => movePickedCollection(access.staff, slug.data, direction.data))
 }
 
 /** Removes a hand-picked collection (asked first on the screen). */
 export async function removeCollectionAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const slug = addressField.safeParse(form.get('slug'))
-  const version = versionField.safeParse(form.get('version'))
+  const version = await versionIn(form)
   if (!slug.success || !version.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await removePickedCollection(access.staff, slug.data, version.data))
+  return done(form, () => removePickedCollection(access.staff, slug.data, version.data))
 }

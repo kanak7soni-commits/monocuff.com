@@ -1,17 +1,21 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { markManyPackedAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
-import { NO_ANSWER } from '@/lib/admin-result'
+import { refused } from '@/lib/admin-result'
 import { hrefForOrders } from '@/lib/office-orders'
 import type { OrderStatus } from '@/lib/order-status'
+import type { TogetherResult } from '@/server/admin/orders-together'
 import { Button } from '@/ui/Button'
 import { WhenReady } from '@/ui/admin/OfficeForm'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
+import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { pinnedBar } from '@/ui/PinnedBar'
 import { Checkbox } from '@/ui/Checkbox'
 import { Notice } from '@/ui/Notice'
 import { toast } from '@/ui/Toast'
+import { useSending } from '@/ui/useSending'
 import styles from './OrderTicks.module.css'
 
 const Ticked = createContext<{ ticked: ReadonlySet<string>; toggle: (number: string) => void }>({ ticked: new Set(), toggle: () => {} })
@@ -36,7 +40,9 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [notDone, setNotDone] = useState<string[]>([])
   const notDoneRef = useRef<HTMLDivElement>(null)
-  const [pending, start] = useTransition()
+  const [pending, startSending] = useSending()
+  const late = useLateRefusal()
+  const send = useSendOnce((_previous: TogetherResult | null, form: FormData) => markManyPackedAction(form))
   // The answer stands above the list, which can be far from the bar that was pressed.
   useEffect(() => notDoneRef.current?.focus(), [notDone])
   // Only what the page shows now: an order that has left the list since is no longer ticked.
@@ -58,17 +64,19 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
 
   function pack() {
     setNotDone([])
-    start(async () => {
+    const from = late.madeOn()
+    startSending(async () => {
       const form = new FormData()
       form.set('orders', toPack.join(','))
       form.set('seen', JSON.stringify(Object.fromEntries(packable.map((o) => [o.number, o.seenParcel]))))
-      const result = await markManyPackedAction(form).catch(() => ({ ok: false as const, message: NO_ANSWER }))
+      const result = await send(null, form)
       // The ticks there were when the button was pressed go with the message, not with the list once it is read again: an order ticked meanwhile keeps its tick.
       if (result.ok) {
         setChosen((now) => new Set([...now].filter((number) => !numbers.includes(number))))
-        setNotDone(result.notDone.map((n) => n.why))
+        const why = result.notDone.map((n) => n.why)
+        if (!why.length || !late.tell(refused(why.join(' ')), from)) setNotDone(why)
         if (result.message) toast({ message: result.message })
-      } else {
+      } else if (!late.tell(result, from)) {
         setNotDone([result.message])
       }
     })

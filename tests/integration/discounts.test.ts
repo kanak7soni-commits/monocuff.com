@@ -458,7 +458,9 @@ describe('the office', () => {
     const save = (version: number, next: DiscountFormValue) => as('owner', () => updateDiscountAction(null, sent({ id: String(id), version: String(version), value: next })))
     expect(await save(1, stored)).toMatchObject({ ok: true, version: 1, message: 'No changes to save.' })
     expect(await save(1, value)).toMatchObject({ ok: true, version: 2, message: 'AUTUMN5 saved.' })
-    expect(await save(1, { ...value, percent: '30' })).toMatchObject({ ok: false, conflict: true, message: expect.stringContaining('Priya') })
+    expect(await save(1, { ...value, percent: '30' })).toMatchObject({ ok: false, conflict: true, message: expect.stringMatching(/^You saved this .+ Open the latest version to see your changes\.$/) })
+    // The same page, open on a colleague's screen since before: who it was.
+    expect(await as('manager', () => updateDiscountAction(null, sent({ id: String(id), version: '1', value: { ...value, percent: '30' } })))).toMatchObject({ ok: false, conflict: true, message: expect.stringMatching(/^Priya Nair saved this .+ Open the latest version to see their changes\.$/) })
     const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.entity, 'discount'), eq(staffActions.entityId, String(id)))).orderBy(desc(staffActions.id)).limit(1)
     expect(entry).toMatchObject({ action: 'discount.updated', detail: { name: 'AUTUMN5', changed: ['rule.percent'], from: '5% off your order', to: '20% off your order' } })
     // A code stays a code.

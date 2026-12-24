@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useState, type ReactNode } from 'react'
 import { previewDetailsAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { DETAILS_FORM, LABEL_LENGTH, PRODUCT_RETURNS, type CareSymbolKey, type ProductReturns } from '@/lib/admin-products'
@@ -10,6 +9,7 @@ import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -107,7 +107,7 @@ export interface ProductDetailsFormProps {
  */
 export function ProductDetailsForm({ initial, options, slug: currentSlug, version, sizes, images, look, alsoLike, slugEditable }: ProductDetailsFormProps) {
   const id = DETAILS_FORM
-  const router = useRouter()
+  const router = useRouterHere()
 
   const [slug, setSlug] = useState(initial.slug)
   const [sizeSystem, setSizeSystem] = useState<SizeSystem>(initial.sizeSystem)

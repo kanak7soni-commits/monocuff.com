@@ -130,6 +130,8 @@
     margin: -4px;
     padding: 4px;
     overflow-y: auto;
+    scroll-padding-bottom: 180px;
+    --sum-position: sticky;
     display: flex;
     flex-direction: column;
     gap: 18px;

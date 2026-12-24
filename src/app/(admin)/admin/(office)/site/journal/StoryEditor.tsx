@@ -166,11 +166,7 @@ export function StoryEditor(props: StoryEditorProps) {
     <>
       {id && storedSlug ? (
         <AddressLine href={`/journal/${storedSlug}`}>
-          {readOnly ? null : doc.edited ? (
-            'Save your changes to change the web address.'
-          ) : (
-            <ChangeAddress kind="story" id={id} version={doc.version} prefix="/journal/" slug={storedSlug} wasPublished={props.isPublished} />
-          )}
+          {readOnly ? null : <ChangeAddress kind="story" id={id} version={doc.version} prefix="/journal/" slug={storedSlug} wasPublished={props.isPublished} />}
         </AddressLine>
       ) : null}
       {readOnly ? null : <KeptWords id={`story-${id ?? 'new'}`} doc={doc} />}
@@ -400,6 +396,7 @@ export function StoryEditor(props: StoryEditorProps) {
           linkedFrom={linkedFrom}
           hidden={{ id: String(id), version: String(doc.version) }}
           unpublish={unpublishStoryAction}
+          onUnpublished={doc.moved}
           remove={removeStoryAction}
           listHref="/admin/site/journal"
         />

@@ -26,7 +26,7 @@ export interface ComplaintValues {
 const FIELDS = ['received', 'channel', 'words', 'name', 'mobile', 'email', 'order']
 
 /** Record a complaint, or correct one: when and how it arrived, the customer’s words, and how to answer them. `texts`: messages are sent to mobile numbers too. */
-export function ComplaintForm({ complaint, now, texts }: { complaint?: ComplaintValues; now?: string; texts: boolean }) {
+export function ComplaintForm({ complaint, texts }: { complaint?: ComplaintValues; texts: boolean }) {
   const id = useId()
   return (
     <FormDialog
@@ -38,10 +38,10 @@ export function ComplaintForm({ complaint, now, texts }: { complaint?: Complaint
       action={complaint ? updateComplaintAction : recordComplaintAction}
       fieldNames={FIELDS}
     >
-      {({ errors, pending }) => (
+      {({ errors, pending, opened }) => (
         <>
           <Field id={`${id}-received`} label="Received" hint="Both due dates count from this time." error={errors.received}>
-            {(p) => <TextInput {...p} name="received" type="datetime-local" defaultValue={complaint?.received ?? now} disabled={pending} data-autofocus />}
+            {(p) => <TextInput {...p} name="received" type="datetime-local" defaultValue={complaint?.received ?? opened.dateTime} disabled={pending} data-autofocus />}
           </Field>
           <Field id={`${id}-channel`} label="How it was received" error={errors.channel}>
             {(p) => (

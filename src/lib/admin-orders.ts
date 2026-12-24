@@ -174,8 +174,8 @@ export interface ReturnFacts {
   sentBackAt: Date | null
   /** The customer does not want the items not accepted, so they are not sent back. */
   notWantedAt: Date | null
-  /** Each item: the size it is exchanged for, if any, whether it was accepted (null until it is received), and how many are booked and came. */
-  lines: readonly { exchangeSize: string | null; accepted: boolean | null; quantity: number; receivedQuantity: number | null }[]
+  /** Each item: the size it is exchanged for, if any, whether it was accepted (null until it is received), how many are booked and came, and how many of its new size the customer has been given (null until then). */
+  lines: readonly { exchangeSize: string | null; accepted: boolean | null; quantity: number; receivedQuantity: number | null; newSizeQuantity: number | null }[]
 }
 
 type ReturnedItem = ReturnFacts['lines'][number]
@@ -183,7 +183,7 @@ type ReturnedItem = ReturnFacts['lines'][number]
 type RefundedItem = ReturnedItem & { refundId: string | null }
 
 /** What is known of an item once its parcel has been checked; nothing while the return is being booked. */
-type Checked = Partial<Pick<ReturnedItem, 'accepted' | 'receivedQuantity'>>
+type Checked = Partial<Pick<ReturnedItem, 'accepted' | 'receivedQuantity' | 'newSizeQuantity'>>
 
 /** How many of an item came back, or are booked until its parcel has been checked. */
 const came = (line: Pick<ReturnedItem, 'quantity'> & Checked) => line.receivedQuantity ?? line.quantity
@@ -191,9 +191,12 @@ const came = (line: Pick<ReturnedItem, 'quantity'> & Checked) => line.receivedQu
 /** An item the return refunds or exchanges: booked, or come back and accepted. Not one refused, nor one that was not in the parcel. */
 export const inReturn = (line: Pick<ReturnedItem, 'quantity'> & Checked) => line.accepted !== false && came(line) > 0
 
-/** What the return sends for the items it exchanges, for the words that name it (./sizes.ts). */
+/** What the return sends for the items it exchanges, for the words that name it (./sizes.ts): what the customer has been given, whatever the parcel then held; until then, a new size for every item booked, or come back and accepted. */
 export const exchangedOf = (lines: readonly (Pick<ReturnedItem, 'exchangeSize' | 'quantity'> & Checked)[]): Exchanged[] =>
-  lines.flatMap((l) => (l.exchangeSize && inReturn(l) ? { size: l.exchangeSize, quantity: came(l) } : []))
+  lines.flatMap((l) => {
+    const quantity = l.newSizeQuantity ?? (inReturn(l) ? came(l) : 0)
+    return l.exchangeSize && quantity ? { size: l.exchangeSize, quantity } : []
+  })
 
 /** The new size of every item accepted has left stock: at the pickup, or in a parcel of its own. */
 export function newSizeGone(ret: Pick<ReturnFacts, 'status' | 'exchangeAt' | 'exchangeSentOn'>): boolean {
@@ -228,7 +231,7 @@ export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
       if (newSizesToSend(ret)) return 'send_new_size'
       if (ret.refundAmount > 0) return 'refund'
       if (itemsToSendBack(ret)) return 'send_back'
-      return ret.lines.some((l) => l.exchangeSize && inReturn(l)) ? 'exchange' : 'close'
+      return exchangedOf(ret.lines).length ? 'exchange' : 'close'
     case 'refunded':
       return newSizesToSend(ret) ? 'send_new_size' : itemsToSendBack(ret) ? 'send_back' : null
     default:
@@ -457,6 +460,10 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
     case 'order.note_removed':
       parts.push(`Written by ${text(detail.writer) ?? 'staff'}.`, sentenceOf(detail.reason))
       break
+    case 'customer.downloaded':
+    case 'customer.erased':
+      if (detail.confirmed) parts.push('With everything held for contact details the customer had not confirmed.')
+      break
     case 'order.created':
       parts.push(text(detail.source) ? `${orderSourceLabel(String(detail.source))}.` : null, detail.discount ? `Discount of ${money(detail.discount)}: ${sentenceOf(detail.discountReason)}` : null, detail.feesWaived ? 'Fees waived.' : null, text(detail.invoice) ? `GST invoice ${detail.invoice} issued.` : null)
       break
@@ -489,6 +496,9 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       break
     case 'refund.withdrawn':
       parts.push(`${money(detail.amount) ?? ''}. ${refundReasonLabel(String(detail.reason ?? 'other'))}.`, sentenceOf(detail.note))
+      break
+    case 'refund.also_sent':
+      parts.push(`${money(detail.amount) ?? ''}, reference ${detail.reference}.`)
       break
     case 'order.cancelled':
       parts.push(`${cancelReasonLabel(String(detail.reason ?? 'other'))}.`)

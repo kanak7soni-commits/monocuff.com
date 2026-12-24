@@ -92,6 +92,23 @@ export function addressesLeading(rows: readonly { path: string; target: string }
   return leading
 }
 
+/**
+ * What a link at an address goes through: the address itself, then each one it is sent on to, up to the
+ * page it opens. One with a page of its own is sent nowhere (`answers`), and a circle ends where it closes.
+ */
+export function addressesThrough(rows: readonly { path: string; target: string }[], answers: (path: string) => boolean): (path: string) => string[] {
+  const targets = new Map(rows.map((row) => [row.path, pagePath(row.target)]))
+  return (path) => {
+    const through = [path]
+    while (!answers(through.at(-1)!)) {
+      const next = targets.get(through.at(-1)!)
+      if (!next || through.includes(next)) break
+      through.push(next)
+    }
+    return through
+  }
+}
+
 /** The fields of the site's content that hold the last part of an address rather than a link, by what lives under the address. */
 const NAMED_IN: readonly { prefix: string; fields: RegExp }[] = [
   { prefix: '/products/', fields: /(?:^|\.)(?:look|productSlugs|picks|products|slugs)\.\d+$|(?:^|\.)(?:categoryFeature|panel|blocks\.\d+)\.slug$/ },

@@ -17,7 +17,8 @@ import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
 import { withAddressesNow } from './addresses'
-import { asCopy, freeCopyOf } from './copies'
+import { transactOnce } from '../../once'
+import { asCopy, freeCopyOf, type Copied } from './copies'
 import {
   addRevision,
   changedPaths,
@@ -182,10 +183,10 @@ export function pageHref(section: ContentSection, slug: string): string {
 }
 
 /**
- * Adds a page to Help, Legal or About, as a draft (not on the shop until published). Its
- * address cannot change afterwards. Needs content.edit.
+ * Adds a page to Help, Legal, About or the campaigns, as a draft (not on the shop until published), or a
+ * copy of one. Needs content.edit.
  */
-export async function createPage(actor: Actor, input: { section: string; slug: string; document: unknown; publication?: Publication }): Promise<SiteResult<{ id: number; href: string }>> {
+export async function createPage(actor: Actor, input: { section: string; slug: string; document: unknown; publication?: Publication }, copied?: Copied): Promise<SiteResult<{ id: number; href: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
   if (!(CONTENT_SECTIONS as readonly string[]).includes(input.section)) return { ok: false, message: 'Please check the details.', fieldErrors: { section: 'Choose Help, Legal, About or Campaign.' } }
@@ -198,36 +199,35 @@ export async function createPage(actor: Actor, input: { section: string; slug: s
   if (late) return late
   const verdict = await check(input.document, publication)
   if (!verdict.ok) return verdict
-  return db
-    .transaction(async (tx): Promise<SiteResult<{ id: number; href: string }>> => {
-      const [taken] = await tx.select({ id: contentPages.id }).from(contentPages).where(eq(contentPages.href, href))
-      if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: `The web address ${href} is already in use. Please choose another.` } }
-      const [{ next } = { next: 0 }] = await tx
-        .select({ next: sql<number>`coalesce(max(${contentPages.sort}), -1)::int + 1` })
-        .from(contentPages)
-        .where(eq(contentPages.section, section))
-      const [row] = await tx
-        .insert(contentPages)
-        .values({ href, section, slug: slug.data, fixed: false, sort: next, published: null, draft: verdict.value, status: 'draft', version: 1, createdBy: actor.id, updatedBy: actor.id })
-        .returning({ id: contentPages.id })
-      await addRevision(tx, { kind: 'page', ref: String(row!.id), version: 1, snapshot: verdict.value, state: 'draft', staffId: actor.id })
-      await recordAction(tx, actor, 'page.created', 'page', href, { id: row!.id, section })
-      return { ok: true, id: row!.id, href, version: 1, notes: verdict.notes, message: `Page ${href} added as a draft. ${verdict.finished ? 'Publish it to show it in the shop.' : UNFINISHED_LINE}` }
-    })
-    .catch((error: unknown) => {
-      // Two people adding the same address at once: the unique index decides.
-      if ((error as { code?: string; cause?: { code?: string } })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505') {
-        return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: `The web address ${href} is already in use. Please choose another.` } }
-      }
-      throw error
-    })
+  return transactOnce(copied?.form, { copyOf: copied?.of }, async (tx): Promise<SiteResult<{ id: number; href: string }>> => {
+    const [taken] = await tx.select({ id: contentPages.id }).from(contentPages).where(eq(contentPages.href, href))
+    if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: `The web address ${href} is already in use. Please choose another.` } }
+    const [{ next } = { next: 0 }] = await tx
+      .select({ next: sql<number>`coalesce(max(${contentPages.sort}), -1)::int + 1` })
+      .from(contentPages)
+      .where(eq(contentPages.section, section))
+    const [row] = await tx
+      .insert(contentPages)
+      .values({ href, section, slug: slug.data, fixed: false, sort: next, published: null, draft: verdict.value, status: 'draft', version: 1, createdBy: actor.id, updatedBy: actor.id })
+      .returning({ id: contentPages.id })
+    await addRevision(tx, { kind: 'page', ref: String(row!.id), version: 1, snapshot: verdict.value, state: 'draft', staffId: actor.id })
+    await recordAction(tx, actor, 'page.created', 'page', href, { id: row!.id, section })
+    const message = copied ? `Page duplicated as a draft at ${href}.` : `Page ${href} added as a draft. ${verdict.finished ? 'Publish it to show it in the shop.' : UNFINISHED_LINE}`
+    return { ok: true, id: row!.id, href, version: 1, notes: verdict.notes, message }
+  }).catch((error: unknown) => {
+    // Two people adding the same address at once: the unique index decides.
+    if ((error as { code?: string; cause?: { code?: string } })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505') {
+      return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: `The web address ${href} is already in use. Please choose another.` } }
+    }
+    throw error
+  })
 }
 
 /**
  * A copy of a page as a draft, at an address of its own: the words staff see now (the draft, or what
  * is in the shop), its title marked as a copy. A fixed page can be copied; the copy is an ordinary one.
  */
-export async function duplicatePage(actor: Actor, id: number): Promise<SiteResult<{ id: number; href: string }>> {
+export async function duplicatePage(actor: Actor, id: number, form?: unknown): Promise<SiteResult<{ id: number; href: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
   const row = await pageRow(id)
@@ -236,8 +236,7 @@ export async function duplicatePage(actor: Actor, id: number): Promise<SiteResul
     const taken = await db.select({ slug: contentPages.slug }).from(contentPages).where(and(eq(contentPages.section, row.section), inArray(contentPages.slug, slugs)))
     return taken.map((page) => page.slug)
   })
-  const created = await createPage(actor, { section: row.section, slug, document: asCopy(row.draft ?? row.published) })
-  return created.ok ? { ...created, message: `Page duplicated as a draft at ${created.href}.` } : created
+  return createPage(actor, { section: row.section, slug, document: asCopy(row.draft ?? row.published) }, { of: id, form })
 }
 
 /** Saves a page's words as its draft, or (publish) puts them on the shop at once. The result carries the words when publishing them moved their date (`datedFor`). */
@@ -248,7 +247,7 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
   if (late) return late
   const current = await pageRow(id)
   if (!current) return refused(GONE_MESSAGE)
-  const newer = await conflictFor(db, current, version)
+  const newer = await conflictFor(db, current, version, actor)
   if (newer) return newer
   const document = publish || at ? datedFor(input, at ?? new Date(), current.scheduledAt) : input
   const verdict = await check(document, { publish, at }, current.published)
@@ -259,7 +258,7 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     href = row.href
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     // Saving a draft that is already scheduled keeps its time, so it stays complete.
     const due = publish ? null : (at ?? row.scheduledAt)
@@ -300,7 +299,7 @@ export async function publishPage(actor: Actor, id: number, version: number): Pr
   if (no) return refused(no)
   const current = await pageRow(id)
   if (!current) return refused(NOT_FOUND)
-  const newer = await conflictFor(db, current, version)
+  const newer = await conflictFor(db, current, version, actor)
   if (newer) return newer
   const verdict = await check(datedFor(current.draft ?? current.published, new Date(), current.scheduledAt), { publish: true }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'The page could not be published. Please correct the highlighted fields.' }
@@ -310,7 +309,7 @@ export async function publishPage(actor: Actor, id: number, version: number): Pr
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     href = row.href
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (row.draft == null && row.status === 'published') return refused('There are no unpublished changes to publish.')
     opened = row.status !== 'published'
@@ -337,7 +336,7 @@ export async function unschedulePage(actor: Actor, id: number, version: number):
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     href = row.href
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (!row.scheduledAt) return refused(NOTHING_SCHEDULED)
     const next = row.version + 1
@@ -356,7 +355,7 @@ export async function discardPageDraft(actor: Actor, id: number, version: number
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     if (row.draft == null) return refused('There are no unpublished changes to discard.')
     if (row.published == null) return refused('This page has never been published, so its draft cannot be discarded. Remove the page instead.')
@@ -396,7 +395,7 @@ export async function unpublishPage(actor: Actor, id: number, version: number): 
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     const next = row.version + 1
     await tx
@@ -421,7 +420,7 @@ export async function removePage(actor: Actor, id: number, version: number): Pro
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     await keepWords(tx, actor, 'page', row)
     await tx.delete(contentPages).where(eq(contentPages.id, id))
@@ -461,14 +460,14 @@ export async function restorePage(actor: Actor, id: number, revisionId: number, 
   if (!revision) return refused('This version could not be found. Please reload the page.')
   const current = await pageRow(id)
   if (!current) return refused(GONE_MESSAGE)
-  const newer = await conflictFor(db, current, version)
+  const newer = await conflictFor(db, current, version, actor)
   if (newer) return newer
   const verdict = await check(await withAddressesNow(pageDocumentSchema, revision.snapshot), { publish: false }, current.published)
   if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const conflict = await conflictFor(tx, row, version)
+    const conflict = await conflictFor(tx, row, version, actor)
     if (conflict) return conflict
     const next = row.version + 1
     await tx.update(contentPages).set({ draft: verdict.value, version: next, updatedAt: new Date(), updatedBy: actor.id, ...NOT_SCHEDULED }).where(eq(contentPages.id, id))

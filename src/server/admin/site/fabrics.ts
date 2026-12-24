@@ -6,7 +6,7 @@ import { listed } from '@/lib/pay-methods'
 import { fabricAddressProblem, fabricFields, fabricSchema, newFabricSchema, swatchAlt, type FabricValue } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { factValues } from '@/lib/site/facts'
-import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
+import { GONE_MESSAGE } from '@/lib/site/versions'
 import { db, type Tx } from '../../db/client'
 import { categories, fabrics, products, type FabricOneSide } from '../../db/schema'
 import { fabricsSectionShown } from '../../fabric-places'
@@ -15,7 +15,7 @@ import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
-import { changedPaths, staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
+import { changedPaths, conflictFor, staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { placesSentence, whereLinked } from './usage'
 
 /*
@@ -217,12 +217,6 @@ async function lockFabric(tx: Tx, id: number) {
   return row ?? null
 }
 
-async function conflict(tx: Tx, row: { version: number; updatedAt: Date; updatedBy: string | null }, version: number): Promise<SiteFailure | null> {
-  if (row.version === version) return null
-  const name = row.updatedBy ? ((await staffNames([row.updatedBy], tx)).get(row.updatedBy) ?? null) : null
-  return { ok: false, conflict: true, message: conflictMessage(name, row.updatedAt) }
-}
-
 /** What of a fabric its products state in words of their own (their fabric line and Fabric details). */
 const STATED_BY_PRODUCTS = ['name', 'origin', 'weight'] as const
 
@@ -247,7 +241,7 @@ export async function updateFabric(actor: Actor, id: number, input: unknown, ver
   const result = await db.transaction(async (tx): Promise<SiteResult<{ productsToCheck?: number }>> => {
     const row = await lockFabric(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflictFor(tx, row, version, actor)
     if (clash) return clash
     const before = columns({ ...row, swatch: { src: row.swatchImage, width: row.swatchWidth, height: row.swatchHeight, alt: swatchAlt(row) }, oneSide: row.oneSide ?? {} })
     const next = columns(value)
@@ -333,7 +327,7 @@ export async function removeFabric(actor: Actor, id: number, version: number): P
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockFabric(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    const clash = await conflict(tx, row, version)
+    const clash = await conflictFor(tx, row, version, actor)
     if (clash) return clash
     const made = await tx.select({ name: products.name }).from(products).where(eq(products.fabricId, id)).orderBy(asc(products.name))
     if (made.length) {

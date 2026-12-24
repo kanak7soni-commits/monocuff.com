@@ -2,7 +2,6 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { setSaleAction, type BulkResult } from '@/app/actions/admin/bulk'
 import { discountDates, readPeriod } from '@/lib/admin-discounts'
@@ -14,6 +13,7 @@ import type { SaleCandidate } from '@/server/admin/sales'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { DataTable } from '@/ui/admin/DataTable'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Price } from '@/ui/Price'
@@ -31,7 +31,7 @@ type TextFieldName = Exclude<keyof SaleFormValue, 'kind'>
 
 /** The sale and, for each product, today's price, the sale price and what customers will see, kept in step with the form. */
 export function SaleForm({ products, now }: { products: readonly SaleCandidate[]; now: Date }) {
-  const router = useRouter()
+  const router = useRouterHere()
   const id = useId()
   const [value, setValue] = useState<SaleFormValue>(NEW_SALE)
   const [failed, setFailed] = useState<readonly ProductOutcome[]>([])

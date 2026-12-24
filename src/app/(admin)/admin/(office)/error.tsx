@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { PageHeader } from '@/ui/admin/PageHeader'
+import { PageHeading } from '@/ui/admin/PageHeader/PageHeading'
 import { Button } from '@/ui/Button'
 import styles from './boundary.module.css'
 
@@ -15,7 +15,7 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
   }, [error])
   return (
     <div role="alert">
-      <PageHeader title="Something went wrong" />
+      <PageHeading title="Something went wrong" />
       <div className={styles.body}>
         <p>This page could not be loaded. Please try again. If the problem continues, contact an owner.</p>
         {error.digest ? <p className={styles.reference}>Reference {error.digest}</p> : null}

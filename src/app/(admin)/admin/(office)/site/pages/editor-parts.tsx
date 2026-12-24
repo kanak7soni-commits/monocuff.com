@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useId, useState, type ReactNode } from 'react'
 import { linkPageAction } from '@/app/actions/admin/site/pages'
@@ -8,8 +7,9 @@ import { bringBackAction } from '@/app/actions/admin/site/versions'
 import type { AdminResult } from '@/lib/admin-result'
 import { errorsAfterReorder, rowsMoved } from '@/lib/site/edit'
 import { ActionButton } from '@/ui/admin/ActionButton'
-import { ConfirmDialog, type ConfirmAction } from '@/ui/admin/ConfirmDialog'
+import { ConfirmDialog, type ConfirmAction, type ConfirmDialogProps } from '@/ui/admin/ConfirmDialog'
 import { LinkedFrom } from '@/ui/admin/LinkedFrom'
+import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { toast } from '@/ui/Toast'
 import styles from './pages.module.css'
 
@@ -50,6 +50,8 @@ export interface TakeOffProps {
   linkedFrom: readonly { label: string; officeHref: string }[]
   hidden: Record<string, string>
   unpublish: Action
+  /** Its version once it is unpublished (useDocumentState's `moved`). */
+  onUnpublished: (version: number) => void
   remove: Action
   /** Where to go once it is removed (its list). */
   listHref: string
@@ -57,7 +59,7 @@ export interface TakeOffProps {
 
 /** Restore as a draft: one press, which changes nothing in the shop; then the page or story opens. */
 export function BringBack({ kind, id, title }: { kind: 'page' | 'story'; id: number; title: string }) {
-  const router = useRouter()
+  const router = useRouterHere()
   return (
     <ActionButton
       label="Restore as a draft"
@@ -74,6 +76,15 @@ export function BringBack({ kind, id, title }: { kind: 'page' | 'story'; id: num
   )
 }
 
+/** Says that it is unpublished, and gives the editor the version it has now. */
+const unpublished =
+  (onUnpublished: TakeOffProps['onUnpublished']): ConfirmDialogProps['onDone'] =>
+  (result) => {
+    if (result.message) toast({ message: result.message })
+    const { version } = result as { version?: number }
+    if (version) onUnpublished(version)
+  }
+
 /** The address at the head of an editor, outside its form (Change address is a form of its own). */
 export function AddressLine({ href, note, children }: { href: string; note?: string | null; children?: ReactNode }) {
   return (
@@ -81,7 +92,7 @@ export function AddressLine({ href, note, children }: { href: string; note?: str
       <span>Web address</span>
       <span className={styles.addressValue}>{href}</span>
       {note ? <span className={styles.note}>{note}</span> : null}
-      {typeof children === 'string' ? <span className={styles.note}>{children}</span> : children}
+      {children}
     </div>
   )
 }
@@ -121,7 +132,7 @@ export function PageLinks({ id, isPublished, fixed, linkedFrom, addTo }: { id: n
 
 /** A copy of the page or story as a draft: a start for the next one like it. Opens the copy. */
 export function Duplicate({ what, id, action }: { what: 'page' | 'story'; id: number; action: ConfirmAction }) {
-  const router = useRouter()
+  const router = useRouterHere()
   const titleId = useId()
   return (
     <section className={styles.part} aria-labelledby={titleId}>
@@ -146,7 +157,7 @@ export function Duplicate({ what, id, action }: { what: 'page' | 'story'; id: nu
 }
 
 /** Taking About or Credits off the shop, the fixed pages it can do without: once nothing links to it. Never removed. `children` is what to know first. */
-export function Unpublish({ href, linkedFrom, hidden, unpublish, children }: Pick<TakeOffProps, 'href' | 'linkedFrom' | 'hidden' | 'unpublish'> & { children?: ReactNode }) {
+export function Unpublish({ href, linkedFrom, hidden, unpublish, onUnpublished, children }: Pick<TakeOffProps, 'href' | 'linkedFrom' | 'hidden' | 'unpublish' | 'onUnpublished'> & { children?: ReactNode }) {
   const titleId = useId()
   return (
     <section className={styles.part} aria-labelledby={titleId}>
@@ -166,6 +177,7 @@ export function Unpublish({ href, linkedFrom, hidden, unpublish, children }: Pic
             trigger={{ label: 'Unpublish', variant: 'secondary' }}
             hidden={hidden}
             action={unpublish}
+            onDone={unpublished(onUnpublished)}
           >
             {children}
             <p>Customers who open {href} will see Page not found. The page is kept as a draft, so you can publish it again.</p>
@@ -200,8 +212,8 @@ export function CreditsWarning({ photographs }: { photographs: readonly string[]
  * since the shop then shows those links as plain words; removing waits until nothing does (a
  * story's are listed here, a page's in PageLinks above).
  */
-export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, unpublish, remove, listHref }: TakeOffProps) {
-  const router = useRouter()
+export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, unpublish, onUnpublished, remove, listHref }: TakeOffProps) {
+  const router = useRouterHere()
   const titleId = useId()
   const linked = linkedFrom.length > 0
   return (
@@ -237,6 +249,7 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
             trigger={{ label: `Unpublish`, variant: 'secondary' }}
             hidden={hidden}
             action={unpublish}
+            onDone={unpublished(onUnpublished)}
           >
             <p>Customers who open {href} will see Page not found. The {what} is kept as a draft, so you can publish it again.</p>
             <LinkedFrom places={linkedFrom}>Until you publish it again, menu links and buttons to it are hidden. Where a text links to it, the words stay without the link.</LinkedFrom>

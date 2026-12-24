@@ -219,7 +219,7 @@ export async function reportLost(actor: Actor, raw: unknown, now = new Date()): 
     const found = await onItsWay(tx, input.number, 'its parcel cannot be recorded as lost')
     if (!found.ok) return found.result
     const { order, shipment } = found
-    const wrong = input.next === 'again' ? ((await dateChangedSince(tx, order, { arrives: input.arrives!, seen: input.seen })) ?? checkArrival(input.arrives!, now, order.estimatedDelivery)) : null
+    const wrong = input.next === 'again' ? ((await dateChangedSince(tx, actor, order, { arrives: input.arrives!, seen: input.seen })) ?? checkArrival(input.arrives!, now, order.estimatedDelivery)) : null
     if (wrong) return wrong
     const lost = { carrier: shipment.carrier, ...(shipment.awb ? { awb: shipment.awb } : {}), ...(input.note ? { note: input.note } : {}) }
     await tx
@@ -305,7 +305,7 @@ export async function changeParcel(actor: Actor, raw: unknown): Promise<AdminRes
     const found = await onItsWay(tx, input.number, 'its courier and AWB cannot be changed')
     if (!found.ok) return found.result
     const { order, shipment } = found
-    if (input.seen !== undefined && input.seen !== asSeen(shipment.carrier, shipment.awb)) return changedSince(tx, order, PARCEL_STEPS)
+    if (input.seen !== undefined && input.seen !== asSeen(shipment.carrier, shipment.awb)) return changedSince(tx, actor, order, PARCEL_STEPS)
     if (input.carrier !== shipment.carrier && !carriers(delivery.couriers).includes(input.carrier)) return fieldProblem('carrier', 'Choose the courier.')
     if (input.carrier === shipment.carrier && awb === shipment.awb) return fieldProblem('awb', 'Change the courier or the AWB, or close this without saving.')
     const [taken] = awb

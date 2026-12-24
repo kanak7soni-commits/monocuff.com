@@ -1,14 +1,19 @@
 import 'server-only'
 
+import { eq } from 'drizzle-orm'
 import { countLabel } from '@/lib/admin-format'
-import { refused, type AdminResult } from '@/lib/admin-result'
+import { normaliseAwb } from '@/lib/admin-orders'
+import { refused, type AdminResult, type AdminSuccess } from '@/lib/admin-result'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { cashToCollect, MOST_AT_ONCE } from '@/lib/office-orders'
 import type { Paise } from '@/lib/money'
+import { isCurrentParcel } from '@/lib/parcels'
 import { customersTold, isReached } from '@/lib/updates'
 import { customerReach } from '../customer-reach'
+import { db } from '../db/client'
+import { orders, shipments } from '../db/schema'
 import { getSettings } from '../site'
-import { denied } from './order-step'
+import { denied, recipientOf } from './order-step'
 import { listOrders, markPacked, shipOrder } from './orders'
 import type { Actor } from './refunds'
 
@@ -82,8 +87,22 @@ export interface DispatchRow {
   code?: string
 }
 
-/** `errors`: each order that could not be dispatched, with the problem of each of its fields. */
-export type DispatchResult = AdminResult & { errors?: Record<string, Record<string, string>> }
+/** `errors`: each order that could not be dispatched, with the problem of each of its fields. `noLongerPacked`: those of them that are not on the table any more. */
+export type DispatchResult = AdminResult & { errors?: Record<string, Record<string, string>>; noLongerPacked?: string[] }
+
+/**
+ * An order that has left already, exactly as the row says: the table was sent before, and the connection was lost,
+ * or the time was up, before it was answered. With what staff are to give its customer by phone when no message
+ * can reach them; null when it has not left so.
+ */
+async function leftAlready({ number, carrier, awb }: DispatchRow): Promise<AdminSuccess<{ byPhone?: readonly string[] }> | null> {
+  const [found] = await db.select({ order: orders, parcel: shipments }).from(orders).innerJoin(shipments, eq(shipments.orderId, orders.id)).where(eq(orders.number, number))
+  if (found?.order.status !== 'shipped') return null
+  const { order, parcel } = found
+  if (!isCurrentParcel(parcel) || parcel.carrier !== carrier || parcel.awb !== (carrier === OWN_DELIVERY ? null : normaliseAwb(awb))) return null
+  if (isReached(customerReach(await recipientOf(order), await getSettings()))) return { ok: true }
+  return { ok: true, byPhone: [...(parcel.awb ? ['the tracking number'] : []), ...(parcel.deliveryCode ? ['the delivery code'] : [])] }
+}
 
 /**
  * Mark dispatched, for each row with an AWB (or going by the shop's own delivery); a row left without
@@ -101,7 +120,8 @@ export async function dispatchMany(actor: Actor, rows: readonly DispatchRow[], n
   const unreached: string[] = []
   const byPhone = new Set<string>()
   for (const row of ready) {
-    const result = await shipOrder(actor, row, now)
+    const shipped = await shipOrder(actor, row, now)
+    const result = shipped.ok ? shipped : ((await leftAlready(row)) ?? shipped)
     if (!result.ok) {
       errors[row.number] = result.fieldErrors ?? { awb: result.conflict ? 'This order has been changed since you opened this page. Please check the items and the label first.' : result.message }
       continue
@@ -111,6 +131,9 @@ export async function dispatchMany(actor: Actor, rows: readonly DispatchRow[], n
     unreached.push(row.number)
     for (const fact of result.byPhone) byPhone.add(fact)
   }
-  if (!done) return { ok: false, message: 'No orders were marked as dispatched. Please check the details marked.', errors }
-  return { ok: true, message: `${countLabel(done, 'order')} marked as dispatched. ${customersTold(done, unreached, [...byPhone])}`, errors }
+  const notDone = Object.keys(errors)
+  const waiting = new Set(notDone.length ? (await ordersToDispatch(notDone)).map((o) => o.number) : [])
+  const noLongerPacked = notDone.filter((number) => !waiting.has(number))
+  if (!done) return { ok: false, message: 'No orders were marked as dispatched. Please check the details marked.', errors, noLongerPacked }
+  return { ok: true, message: `${countLabel(done, 'order')} marked as dispatched. ${customersTold(done, unreached, [...byPhone])}`, errors, noLongerPacked }
 }
