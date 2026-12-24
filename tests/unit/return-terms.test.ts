@@ -104,7 +104,7 @@ describe('the promise', () => {
 })
 
 describe('an order of which nothing more can come back', () => {
-  const order = { left: true, refused: false, closesOn: new Date('2026-10-21T23:59:59.999+05:30') }
+  const order = { left: true, refused: false, newSize: false, closesOn: new Date('2026-10-21T23:59:59.999+05:30') }
   const on = (day: string) => new Date(`${day}+05:30`)
 
   it('says so in place of the promise, from the end of the last day', () => {
@@ -118,6 +118,15 @@ describe('an order of which nothing more can come back', () => {
       expect(noMoreReturns({ ...order, left: false }, on(day))).toBe('All items in this order have been returned or have a return in progress.')
       expect(noMoreReturns({ ...order, left: false, refused: true }, on(day))).toBe('A return has already been requested for every item in this order.')
     }
+  })
+
+  it('says until when a new size can be returned', () => {
+    const exchanged = { ...order, left: false, newSize: true }
+    expect(noMoreReturns(exchanged, on('2026-10-10T10:00:00'))).toBe(
+      'All items in this order have been returned or have a return in progress. If the new size does not fit, please contact customer care by Wednesday 21 October, and we will arrange its return.',
+    )
+    expect(noMoreReturns(exchanged, on('2026-10-22T10:00:00'))).toBe('All items in this order have been returned or have a return in progress.')
+    expect(noMoreReturns({ ...exchanged, left: true }, on('2026-10-10T10:00:00'))).toBeNull()
   })
 })
 

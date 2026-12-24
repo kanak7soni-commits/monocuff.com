@@ -914,6 +914,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   reason and never takes an order below ₹0.
 - **A replacement** is free of charge and linked to its first order. It takes stock, has a delivery
   note in place of an invoice, and counts neither in the sales figures nor among the customer's orders.
+  It begins with what the customer has: not with items in a return, and with the new size of an exchange.
 - **An order that a discount covers in full** has nothing to pay: no payment is taken or recorded, no cash on
   delivery fee is charged, and nothing is collected at the door. Its invoice says that no payment is due.
 - **Until the first dispatch** the details, a size or an item can be changed. When an item is cancelled, the

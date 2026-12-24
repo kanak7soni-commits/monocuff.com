@@ -821,7 +821,7 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
 }
 
 /** The name an order's customer is called by: that of the account it was placed with, else the one given with their own address. */
-async function calledIn(order: Pick<typeof orders.$inferSelect, 'userId' | 'shippingAddress' | 'billingAddress' | 'gstin'>, via: Tx | typeof db = db): Promise<string> {
+export async function calledIn(order: Pick<typeof orders.$inferSelect, 'userId' | 'shippingAddress' | 'billingAddress' | 'gstin'>, via: Tx | typeof db = db): Promise<string> {
   const [account] = order.userId ? await via.select({ name: users.name }).from(users).where(eq(users.id, order.userId)) : []
   return account?.name?.trim() || customersAddress(order).fullName
 }

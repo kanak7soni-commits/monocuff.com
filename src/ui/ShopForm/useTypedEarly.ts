@@ -48,7 +48,7 @@ function tell(control: Control, value: string | boolean): void {
 }
 
 /**
- * What is typed, ticked, chosen or sent in this part of the page (the `id` of its element) before React has taken it over,
+ * What is typed, ticked, chosen or sent in a form (its `id`) before React has taken it over,
  * as on a slow phone. React hears of none of it, and would put every field whose value it keeps back at the next key. The
  * fields are told of it again once React is ready, and a form sent meanwhile is then sent. Returns whether that is still to come.
  */

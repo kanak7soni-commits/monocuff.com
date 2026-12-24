@@ -115,17 +115,23 @@ export function doesNotFitSentence(terms: ReturnTerms, signedIn: boolean): strin
 
 /* ───────────────────────── Once no more can come back ───────────────────────── */
 
-/** Every item of a delivered order is back or in a return. `refused`: one of them was not accepted and goes back to the customer, so it has not been returned. */
-export function noneLeftToReturn(refused: boolean): string {
-  return refused ? 'A return has already been requested for every item in this order.' : 'All items in this order have been returned or have a return in progress.'
+/** What an order's returns leave its customer with. */
+export interface ReturnsMade {
+  /** An item was not accepted and goes back to them, so it has not been returned. */
+  refused: boolean
+  /** An item was exchanged for another size, or will be. */
+  newSize: boolean
 }
 
 /**
  * What the pages of a delivered order say in place of the promise once no other return can be asked for: every
  * item is back or in a return, or the window has closed. Null while one can.
  */
-export function noMoreReturns({ left, refused, closesOn }: { left: boolean; refused: boolean; closesOn: Date }, now: Date): string | null {
-  if (!left) return noneLeftToReturn(refused)
+export function noMoreReturns({ left, refused, newSize, closesOn }: ReturnsMade & { left: boolean; closesOn: Date }, now: Date): string | null {
+  if (!left) {
+    const all = refused ? 'A return has already been requested for every item in this order.' : 'All items in this order have been returned or have a return in progress.'
+    return newSize && closesOn > now ? `${all} If the new size does not fit, please contact customer care by ${formatDate(closesOn, now)}, and we will arrange its return.` : all
+  }
   if (closesOn > now) return null
   return `The return window closed on ${formatDate(closesOn, now)}. If an item has a manufacturing defect, please contact customer care.`
 }

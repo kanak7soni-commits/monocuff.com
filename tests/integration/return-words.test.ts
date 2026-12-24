@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq, ne } from 'drizzle-orm'
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,9 +32,9 @@ import { bookReturn, changeReturnItem, closeReturn, getBookable, sendBackRefused
 import { cancelReturn, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { orderLines, outbox, products, rateLimitHits, returns, users, variants } from '@/server/db/schema'
+import { orderLines, outbox, products, rateLimitHits, returns, shipments, users, variants } from '@/server/db/schema'
 import { getOrderForViewer } from '@/server/orders'
-import { getReturnable, requestReturn } from '@/server/returns'
+import { getReturnable, requestReturn, returnsCloseOn } from '@/server/returns'
 import { signInAs } from '@/server/session'
 import { getMessageSettings, getSettings } from '@/server/site'
 import { trackOrder } from '@/server/track'
@@ -77,7 +77,7 @@ const words = (html: string) =>
     .replace(/&#x27;/g, '’')
     .replace(/\s+/g, ' ')
     .replaceAll(formatDayMonth(new Date()), '[today]')
-    .replace(/\b(by|on) (?:[A-Z][a-z]+day )?\d{1,2} [A-Z][a-z]+/gi, '$1 [day]')
+    .replace(/\b(by|on) (?:[A-Z][a-z]+day )?\d{1,2} [A-Z][a-z]+(?: \d{4})?/gi, '$1 [day]')
     .replace(/RT-\d+/g, 'RT-0')
     .trim()
 
@@ -119,7 +119,7 @@ async function onOrder(order: Pick<Placed, 'number' | 'browser'>) {
     return {
       notes: returnNotes(await accountOrder(view, returns)).join('; '),
       line: words(renderToStaticMarkup(createElement(FinishedReturn, { ret: returns[0]!, free: false }))),
-      nothingLeft: nothingToReturn(returns),
+      nothingLeft: words(nothingToReturn(returns, returnsCloseOn(view)!, new Date())),
     }
   })
 }
@@ -228,6 +228,7 @@ const refused = (wants: Item['wants']): Item => ({ wants, refusal: WORN })
 const SENT_BACK = 'We could not accept the Linen Shirt: The collar is worn. We dispatched it back to you on [today] with Delhivery, AWB BACK123456.'
 const ALL_RETURNED = 'All items in this order have been returned or have a return in progress.'
 const ALL_ASKED = 'A return has already been requested for every item in this order.'
+const NEW_SIZE = 'If the new size does not fit, please contact customer care by [day], and we will arrange its return.'
 
 describe('a return of which some items are missing or not accepted', () => {
   it.each<[string, Parameters<typeof story>, Partial<Awaited<ReturnType<typeof story>>>]>([
@@ -350,7 +351,7 @@ describe('a return of which some items are missing or not accepted', () => {
         },
         notes: 'Oxford Shirt exchanged; Linen Shirt not accepted for return; Oxford Shirt not in the return parcel',
         line: `Return RT-0: exchange completed for the Oxford Shirt. The parcel did not contain the Oxford Shirt. ${SENT_BACK}`,
-        nothingLeft: ALL_ASKED,
+        nothingLeft: `${ALL_ASKED} ${NEW_SIZE}`,
       },
     ],
     [
@@ -365,7 +366,7 @@ describe('a return of which some items are missing or not accepted', () => {
         end: { says: `Your exchange is complete: We have received the Oxford Shirt. ${SENT_BACK}`, steps: 'Picked up [today], Return received, Sent back to you [today]' },
         notes: 'Oxford Shirt exchanged; Linen Shirt not accepted for return',
         line: `Return RT-0: exchange completed for the Oxford Shirt. ${SENT_BACK}`,
-        nothingLeft: ALL_ASKED,
+        nothingLeft: `${ALL_ASKED} ${NEW_SIZE}`,
       },
     ],
     [
@@ -409,7 +410,7 @@ describe('a return of which some items are missing or not accepted', () => {
           steps: 'Picked up [today], New sizes delivered At the time of pickup',
         },
         line: 'Return RT-0: exchange completed for the Linen Shirt and the Oxford Shirt. The parcel did not contain the Linen Shirt. The parcel did not contain the Oxford Shirt.',
-        nothingLeft: ALL_RETURNED,
+        nothingLeft: `${ALL_RETURNED} ${NEW_SIZE}`,
       },
     ],
   ])('%s', async (_, items, expected) => {
@@ -902,10 +903,31 @@ describe('one of two of an item returned', () => {
     expect(await onOrder(order)).toMatchObject({ notes: 'Oxford Shirt (quantity 1 of 2) returned', line: expect.stringMatching(/ refunded for the Oxford Shirt \(quantity 1 of 2\) /) })
 
     // The other one, and nothing more can come back.
-    await ask(order, ['refund'])
+    const second = await ask(order, ['refund'])
     expect((await card(order)).says).toContain('the Oxford Shirt (quantity 1 of 2)')
     expect((await tracked(order)).noMoreReturns).toBe(ALL_RETURNED)
     expect(await page(order, OrderPage)).toContain(ALL_RETURNED)
+    expect(await onOrder(order)).toMatchObject({ notes: 'Oxford Shirt (quantity 1 of 2) returned; Oxford Shirt (quantity 1 of 2) return booked' })
+    done(await markPickedUp(await actor('assistant'), { number: second }))
+    await check(second, [came('refund')])
+    await finish(second)
+    expect(await onOrder(order)).toMatchObject({ notes: 'Oxford Shirt returned' })
+  })
+})
+
+describe('an order of which every item was exchanged', () => {
+  it('says until when the new size can be returned, on each of its pages, while its window is open', async () => {
+    const { order, number } = await request([came('exchange'), came('exchange')], { exchangeHandover: 'pickup' })
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, [came('exchange'), came('exchange')])
+    const closes = formatDate(returnsCloseOn((await asBrowser(order.browser, () => getOrderForViewer(order.number)))!)!)
+    const says = `${ALL_RETURNED} If the new size does not fit, please contact customer care by ${closes}, and we will arrange its return.`
+    expect((await tracked(order)).noMoreReturns).toBe(says)
+    expect(await page(order, OrderPage)).toContain(`${ALL_RETURNED} ${NEW_SIZE}`)
+    expect(await onOrder(order)).toMatchObject({ nothingLeft: `${ALL_RETURNED} ${NEW_SIZE}` })
+
+    await db.update(shipments).set({ events: sql`(select jsonb_agg(jsonb_set(e, '{at}', to_jsonb((e->>'at')::timestamptz - interval '40 days'))) from jsonb_array_elements(${shipments.events}) e)` }).where(eq(shipments.orderId, order.id))
+    expect((await tracked(order)).noMoreReturns).toBe(ALL_RETURNED)
   })
 })
 

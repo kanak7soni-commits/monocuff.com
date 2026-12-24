@@ -447,7 +447,9 @@ Track an order read the order at request time and show the new state on their ne
   reason and never takes the total below ₹0. Managers may pass the cash on delivery and
   items-per-order limits (the form says so), never the stock. A replacement (`?replaces=<number>`)
   has every price at ₹0, no payment and no invoice; `/admin/orders/<number>/delivery-note` prints what
-  goes with it. Replacements are left out of the sales figures. A replacement and a stall sale without
+  goes with it. Its form begins with what the customer has of the order: the items in no return
+  (`piecesKept`, src/server/returns.ts) and the new sizes given in exchange (`newSizesGiven`, returns.ts); an item in a
+  return is left to that return, and the form says so. Replacements are left out of the sales figures. A replacement and a stall sale without
   an address are returned through customer care (`returnsThroughCare`, src/lib/office-orders.ts). An order whose
   discount covers all of it is an ordinary order with nothing to pay (`freeOfCharge`): no payment is recorded, no fee
   for cash on delivery is charged, nothing is collected at the door (`cashToCollect`) or waited for in Cash with the

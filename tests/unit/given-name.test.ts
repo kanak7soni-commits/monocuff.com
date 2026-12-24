@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { customersAddress, givenName } from '@/lib/given-name'
+import { WHOSE_ORDER } from '../whose-name'
 
 /* The name somebody is greeted by, in messages, on the order's page and in the account (src/lib/given-name.ts). */
 
@@ -22,6 +23,7 @@ describe('the name somebody is greeted by', () => {
     expect(givenName('डॉ. अनीता देसाई')).toBe('अनीता')
     expect(givenName('Md Imran Khan')).toBe('Imran')
     expect(givenName('Mohd. Salman')).toBe('Salman')
+    expect(givenName('श्री विक्रम शाह')).toBe('विक्रम')
   })
 
   it('keeps the title of a family name alone', () => {
@@ -42,17 +44,13 @@ describe('the name somebody is greeted by', () => {
 })
 
 describe('the address on an order that is its customer’s own', () => {
-  const at = (fullName: string, city: string) => ({ fullName, city })
-  const friend = at('Nikhil Menon', 'Kochi')
-  const own = (billingAddress: ReturnType<typeof at> | null, gstin: string | null = null) => customersAddress({ shippingAddress: friend, billingAddress, gstin }).fullName
-
-  it('is the one for billing when the order goes to somebody else', () => {
-    expect(own(at('Farida Khan', 'Hyderabad'))).toBe('Farida Khan')
+  it.each(WHOSE_ORDER)('is the one $own, of an order for $delivered with $billed to be billed', ({ delivered, billed, gstin = null, own }) => {
+    const [shippingAddress, billingAddress] = [{ fullName: delivered }, { fullName: billed }]
+    expect(customersAddress({ shippingAddress, billingAddress, gstin })).toBe(own === 'billed' ? billingAddress : shippingAddress)
   })
 
-  it('is the one for delivery when there is no other, when both are theirs, and when a company is billed', () => {
-    expect(own(null)).toBe('Nikhil Menon')
-    expect(own(at('nikhil K. Menon', 'Thrissur'))).toBe('Nikhil Menon')
-    expect(own(at('Menon Textiles', 'Kochi'), '32ABCDE1234F1Z5')).toBe('Nikhil Menon')
+  it('is the one for delivery when there is no other', () => {
+    const shippingAddress = { fullName: 'Nikhil Menon' }
+    expect(customersAddress({ shippingAddress, billingAddress: null, gstin: null })).toBe(shippingAddress)
   })
 })

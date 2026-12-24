@@ -397,8 +397,9 @@
     gap: 10mm;
   }
 
-  /* On a line of their own, which no browser divides: the totals are never torn over two pages. */
-  .sums {
+  /* Each on a line of its own, which no browser divides: neither the totals nor the last lines are torn over two pages. */
+  .sums,
+  .last {
     display: inline-grid;
     width: 100%;
     vertical-align: top;
@@ -419,8 +420,7 @@
   }
 
   .foot,
-  .signed,
-  .footer {
+  .last {
     break-inside: avoid;
   }
 

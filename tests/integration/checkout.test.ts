@@ -403,6 +403,16 @@ describe('an order that goes to somebody else', () => {
     expect((await db.select().from(users).where(eq(users.id, account!.id)))[0]).toMatchObject({ name: 'Farida Khan', email: 'farida.after@example.in' })
     expect(await saved(account!.id)).toMatchObject(both)
   })
+
+  it('leaves out of the account an address of theirs that no order can be sent to', async () => {
+    const [account] = await db.insert(users).values({ mobile: '+919123456796' }).returning()
+    await signInAs(account!.id)
+    await addToBag((await variantId('the-oxford-shirt', 'M')).id)
+    const wrongState = { ...farida, stateCode: '29' }
+    expect(await placeOrder({ ...present('91234 56796', 'farida.elsewhere@example.in'), billingAddress: wrongState })).toMatchObject({ ok: true })
+    expect((await db.select().from(users).where(eq(users.id, account!.id)))[0]).toMatchObject({ name: 'Farida Khan' })
+    expect(await saved(account!.id)).toMatchObject([{ ...both[1], isDefault: true }])
+  })
 })
 
 describe('creating an account after a guest order', () => {

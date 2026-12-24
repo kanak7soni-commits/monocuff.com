@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, eq, inArray, isNotNull, isNull, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { SECRET_TEMPLATES } from '@/lib/admin-format'
+import { COMPANY, SHORT_FORMS, TITLES } from '@/lib/given-name'
 import { db, type Tx } from './db/client'
 import {
   carts,
@@ -37,10 +38,19 @@ type Reader = Pick<Tx, 'select' | 'selectDistinct'>
 
 /* ───────────────────────── Whose order ───────────────────────── */
 
-/** `customersAddress` (src/lib/given-name.ts) of an order, for lists read from `orders`. */
-export const OWN_ADDRESS = sql.raw(
-  `(case when gstin is null and split_part(lower(billing_address->>'fullName'), ' ', 1) <> split_part(lower(shipping_address->>'fullName'), ' ', 1) then billing_address else shipping_address end)`,
-)
+/** `customersAddress` (src/lib/given-name.ts) of an order, for lists read from `orders`: the same rules, word for word. */
+export const OWN_ADDRESS = (() => {
+  const array = (words: readonly string[]) => `'{${words.join(',')}}'::text[]`
+  const words = (address: string) =>
+    `array(select w from regexp_split_to_table(lower(${address}->>'fullName'), '[\\s.,;:]+') with ordinality as t(w, i) where w <> '' and w <> all(${array(TITLES)}) order by i)`
+  const called = (name: string) => `(select w from unnest(${name}) with ordinality as t(w, i) where length(w) > 1 and w <> all(${array(SHORT_FORMS)}) order by i limit 1)`
+  const within = (name: string, other: string) =>
+    `not exists (select from unnest(${name}) x where not exists (select from unnest(${other}) y where x = y or (least(length(x), length(y)) = 1 and left(x, 1) = left(y, 1))))`
+  return sql.raw(`(case when billing_address is null or gstin is not null or billing_address->>'fullName' ~* '${COMPANY}' then shipping_address else (
+    select case when ${called('a')} = ${called('b')} or ${within('a', 'b')} or ${within('b', 'a')} then shipping_address else billing_address end
+    from (select ${words('billing_address')} as a, ${words('shipping_address')} as b) as names
+  ) end)`)
+})()
 
 /**
  * The orders placed without signing in that are an account's (`order_id`, `user_id`, and `by` which of the

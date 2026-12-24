@@ -3,6 +3,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
+import { WHOSE_ORDER } from '../whose-name'
 import { guestRef } from '@/lib/admin-customers'
 import { auditDetail, istDateTimeValue } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
@@ -21,6 +22,7 @@ import { cancelOrder, getOrderDetail, listOrders } from '@/server/admin/orders'
 import { bookReturn, saveRefundAccount } from '@/server/admin/return-changes'
 import { addToBag } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
+import { OWN_ADDRESS } from '@/server/customer-data'
 import { db } from '@/server/db/client'
 import { addresses, carts, codBlocks, complaints, customerNotes, newsletterSubscribers, notifyRequests, orderLines, orders, otpChallenges, outbox, productColours, products, rateLimitHits, reviews, sessions, users, wishlistItems } from '@/server/db/schema'
 import { leaveNewsletter, subscribe } from '@/server/newsletter'
@@ -86,6 +88,12 @@ describe('the list', () => {
     for (const q of ['farida khan', 'nikhil menon']) expect((await listOrders({ q })).rows.map((r) => r.number), q).toContain(guest.number)
     // Staff take the next order for them.
     expect(await findCustomer(await actor('manager'), guest.mobile)).toMatchObject({ customer: { hasAccount: false, orders: 1, name: 'Farida Khan', address: { line1: '22 Lavelle Road', city: 'Bengaluru' } } })
+  })
+
+  it('names the customer of an order in a list as everywhere else', async () => {
+    const given = WHOSE_ORDER.map(({ delivered, billed, gstin }, i) => sql`(${i}::int, ${JSON.stringify({ fullName: delivered })}::jsonb, ${JSON.stringify({ fullName: billed })}::jsonb, ${gstin ?? null}::text)`)
+    const named = await db.execute(sql`select ${OWN_ADDRESS}->>'fullName' as name from (values ${sql.join(given, sql`, `)}) as orders(i, shipping_address, billing_address, gstin) order by i`)
+    expect(named.map(({ name }) => name)).toEqual(WHOSE_ORDER.map((order) => order[order.own]))
   })
 
   it('narrows by orders, amount spent, last order and newsletter, and downloads what is shown', async () => {

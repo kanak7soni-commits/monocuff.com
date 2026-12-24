@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { createHash } from 'node:crypto'
-import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import {
@@ -505,6 +505,19 @@ export async function exchangeStockFor(
     if (other) out.set(id, { variantId: other.id, stock: other.stock })
   }
   return out
+}
+
+/** The new sizes an order's customer has been given in exchanges, and how many of each. */
+export async function newSizesGiven(orderId: string, tx: Tx | typeof db = db): Promise<{ variantId: number; quantity: number }[]> {
+  const given = await tx
+    .select({ id: returnLines.id, quantity: returnLines.newSizeQuantity, exchangeSize: returnLines.exchangeSize, ordered: { productId: orderLines.productId, variantId: orderLines.variantId } })
+    .from(returnLines)
+    .innerJoin(returns, eq(returns.id, returnLines.returnId))
+    .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
+    .where(and(eq(returns.orderId, orderId), gt(returnLines.newSizeQuantity, 0)))
+    .orderBy(asc(returnLines.id))
+  const sizes = await exchangeStockFor(given, tx)
+  return given.flatMap(({ id, quantity }) => (quantity && sizes.has(id) ? [{ variantId: sizes.get(id)!.variantId, quantity }] : []))
 }
 
 /* ───────────────────────── Shared pieces of the steps ───────────────────────── */

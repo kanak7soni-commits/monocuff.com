@@ -25,7 +25,7 @@ import { addOrderNote, addTrackingEvent, cancelOrder, getOrderDetail, listOrders
 import type { StaffRole } from '@/server/admin/permissions'
 import { issueRefund, payRefund, withdrawRefund, type Actor } from '@/server/admin/refunds'
 import { bookReturn, changeReturnItem, changesOffered, closeReturn, getBookable, itemSeen } from '@/server/admin/return-changes'
-import { getReturnDetail, markReceived } from '@/server/admin/returns'
+import { getReturnDetail, markPickedUp, markReceived } from '@/server/admin/returns'
 import { addToBag } from '@/server/cart'
 import { getCheckoutDefaults } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
@@ -347,6 +347,40 @@ describe('New order', () => {
     expect((await said(first.email, 'order-dispatched'))[0]).not.toContain('Tax invoice')
     await deliver(row.number)
     expect(await cancelOrder(arjun, { number: row.number, reason: 'customer' })).toMatchObject({ ok: false })
+  })
+
+  it('begins a replacement with what the customer has of the order now: nothing sent back or on its way, and the new size they were given', async () => {
+    const [m, l, linen] = [await size('the-poplin-shirt', 'White', 'M'), await size('the-poplin-shirt', 'White', 'L'), await size('the-linen-shirt', 'White', 'M')]
+    for (const { id } of [m, l, linen]) await setStock(id, 6)
+    const first = await place([{ id: m.id, quantity: 3 }, { id: linen.id }], 'card')
+    await dispatch(first.number)
+    await deliver(first.number)
+    const starts = async () => (await replacementStart(first.number))!.lines.map((line) => [line.item.variantId, line.quantity])
+    expect(await starts()).toEqual([[m.id, 3], [linen.id, 1]])
+
+    const neha = await actor('assistant')
+    const [shirts] = await linesOf(first.id)
+    const { pickupDates } = (await getBookable(first.number))!
+    const booked = await bookReturn(neha, { number: first.number, lines: [{ orderLineId: shirts!.id, quantity: 1, reason: 'Too small', outcome: 'L' }], sentBy: 'pickup', pickupDate: pickupDates[0] })
+    if (!booked.ok) throw new Error(booked.message)
+    expect(await starts()).toEqual([[m.id, 2], [linen.id, 1]])
+    await markPickedUp(neha, { number: booked.returnNumber! })
+    expect(await starts()).toEqual([[m.id, 2], [linen.id, 1], [l.id, 1]])
+  })
+
+  it('calls the customer who sent a present by their own name in what replaces it, and keeps their address with it', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    await setStock(m.id, 5)
+    const first = await place([{ id: m.id }], 'card')
+    const own = (await orderOf(first.number)).shippingAddress
+    const friend = { ...own, fullName: 'Rohan Shah', line1: '4 Hill Road' }
+    await db.update(orders).set({ shippingAddress: friend, billingAddress: own }).where(eq(orders.id, first.id))
+    const made = await createOrder(await actor(), input({ source: 'replacement', replaces: first.number, fullName: friend.fullName, lines: [{ variantId: m.id, quantity: 1 }], mobile: first.typed, email: first.email, payment: 'cash' }))
+    if (!made.ok) throw new Error(made.message)
+    const row = await orderOf(made.number!)
+    expect(row).toMatchObject({ shippingAddress: { fullName: 'Rohan Shah' }, billingAddress: { fullName: own.fullName, line1: own.line1 } })
+    expect((await said(first.email, 'replacement-confirmed'))[0]).toContain(own.fullName.split(' ')[0])
+    expect((await said(first.email, 'replacement-confirmed'))[0]).not.toMatch(/^(Hello|Dear|Hi) Rohan/m)
   })
 
   it('takes back what was sold at a stall: with no address, the customer sends it, or gives one for a pickup or a new size', async () => {

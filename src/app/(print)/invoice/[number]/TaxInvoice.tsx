@@ -366,26 +366,28 @@ export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; cre
         </div>
       </div>
 
-      <div className={details.signatory ? styles.signed : undefined}>
-        {details.signatory ? (
-          <div className={styles.signature}>
-            <p>For {sold.legalName}</p>
-            <p className={styles.signHere}>{details.signatory}</p>
-            <p className={styles.small}>Authorised signatory</p>
-          </div>
-        ) : null}
-        <footer className={styles.footer}>
-          {details.note ? (
-            <p>
-              <Typeset text={details.note} />
-            </p>
+      <div>
+        <div className={details.signatory ? `${styles.last} ${styles.signed}` : styles.last}>
+          {details.signatory ? (
+            <div className={styles.signature}>
+              <p>For {sold.legalName}</p>
+              <p className={styles.signHere}>{details.signatory}</p>
+              <p className={styles.small}>Authorised signatory</p>
+            </div>
           ) : null}
-          {details.signatory ? null : <p>This is a computer-generated {what} and needs no signature.</p>}
-          <p>
-            {sold.legalName}, {sold.registeredOffice}. Customer care {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
-            Officer: {contact.grievanceOfficer.name}, {contact.grievanceOfficer.email}.
-          </p>
-        </footer>
+          <footer className={styles.footer}>
+            {details.note ? (
+              <p>
+                <Typeset text={details.note} />
+              </p>
+            ) : null}
+            {details.signatory ? null : <p>This is a computer-generated {what} and needs no signature.</p>}
+            <p>
+              {sold.legalName}, {sold.registeredOffice}. Customer care {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
+              Officer: {contact.grievanceOfficer.name}, {contact.grievanceOfficer.email}.
+            </p>
+          </footer>
+        </div>
       </div>
     </article>
   )

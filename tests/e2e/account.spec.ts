@@ -202,13 +202,14 @@ test.describe('Orders & returns', () => {
     await expect(page).toHaveURL(/\/account\/orders\/SF-0396$/)
   })
 
-  test('the totals of a long invoice stay together on paper, however many rows it has', async ({ page }) => {
+  test('neither the totals nor the last lines of a long invoice are divided on paper, however many rows it has', async ({ page }) => {
     test.skip(test.info().project.name === 'phone', 'The paper is the same')
     await signIn(page, ANANYA, '/invoice/SF-0396')
     const invoice = page.getByRole('article', { name: 'Tax invoice' })
     const body = invoice.locator('tbody')
     const row = await body.locator('tr').first().evaluate((element) => element.outerHTML)
     const sums = invoice.locator('dl').filter({ hasText: 'Taxable value' }).last()
+    const lines = invoice.locator('footer > p')
     const torn: string[] = []
     for (const name of ['The Oxford Shirt', 'The Handloomed Double-Cuff Long Staple Cotton Sateen Dress Shirt for Evenings Out']) {
       for (let rows = 9; rows <= 27; rows += 1) {
@@ -216,8 +217,8 @@ test.describe('Orders & returns', () => {
           element.innerHTML = row.repeat(rows)
           for (const cell of element.querySelectorAll('th > span:first-child')) cell.textContent = name
         }, { row, rows, name })
-        const [first, last] = await sheetsOf(page, [sums.locator('dt').first(), sums.locator('dt').last()])
-        if (first !== last || !first) torn.push(`${rows} rows of ${name}: sheets ${first} and ${last}`)
+        const [first, last, next, end] = await sheetsOf(page, [sums.locator('dt').first(), sums.locator('dt').last(), lines.first(), lines.last()])
+        if (first !== last || next !== end || !first || !next) torn.push(`${rows} rows of ${name}: totals on sheets ${first} and ${last}, last lines on ${next} and ${end}`)
       }
     }
     expect(torn).toEqual([])

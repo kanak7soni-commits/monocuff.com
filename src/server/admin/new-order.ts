@@ -32,7 +32,8 @@ import { getOffers } from '../discounts'
 import { issueInvoice } from '../invoices'
 import { returnsOf, sendOrderConfirmation, sendStallReceipt } from '../messages'
 import { firstAnswer, transactOnce } from '../once'
-import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, nextOrderNumber, paymentProvider, snapshot, typedLine } from '../orders'
+import { addressSchema, calledIn, EMAIL_PROBLEM, MOBILE_PROBLEM, nextOrderNumber, paymentProvider, snapshot, typedLine } from '../orders'
+import { piecesKept } from '../returns'
 import { settleSales } from '../sale-dates'
 import { sendsOnWhatsapp } from '../senders/updates'
 import { getSettings } from '../site'
@@ -44,6 +45,7 @@ import { officeItems, type OfficeItem } from './order-items'
 import { denied, fieldProblem, lockOrder, orderNumber, recipientOf, toldAfter } from './order-step'
 import { invoiceFor } from './orders'
 import type { Actor } from './refunds'
+import { newSizesGiven } from './returns'
 import { Refusal } from './tx'
 
 /*
@@ -233,8 +235,15 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
       if (!first) return fieldProblem('replaces', 'This order could not be found. Check its number.')
       if (first.status === 'pending_payment' || first.status === 'cancelled') return fieldProblem('replaces', `Order ${first.number} ${orderStands(first.status)}, so a replacement cannot be sent for it.`)
     }
-    // A replacement may repeat what was bought, on sale now or not.
-    const bought = first ? new Set((await tx.select({ id: orderLines.variantId }).from(orderLines).where(eq(orderLines.orderId, first.id))).map((l) => l.id)) : new Set<number | null>()
+    // A replacement may repeat what was bought, or given in exchange for it, on sale now or not.
+    const bought = new Set<number | null>()
+    if (first) {
+      for (const { id } of await tx.select({ id: orderLines.variantId }).from(orderLines).where(eq(orderLines.orderId, first.id))) bought.add(id)
+      for (const { variantId } of await newSizesGiven(first.id, tx)) bought.add(variantId)
+    }
+    // Of a present, the customer's own name and address stay with what replaces it: they are called by them.
+    const own = first ? customersAddress(first) : shipping
+    const theirs = customersAddress({ shippingAddress: shipping, billingAddress: own, gstin: null })
     const items = await officeItems(input.lines.map((l) => l.variantId), tx)
     const chosen = input.lines.flatMap((l) => {
       const item = items.get(l.variantId)
@@ -296,6 +305,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
         seller,
         ...promisedReturns(settings.policies),
         shippingAddress: shipping,
+        billingAddress: theirs === shipping ? null : theirs,
         whatsappUpdates: input.whatsappUpdates && sendsOnWhatsapp(settings),
         estimatedDelivery: arrives,
         dispatchBy,
@@ -366,12 +376,13 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
 
     const returns = returnsOf(order, lines)
     const to = await recipientOf(order, tx)
+    const name = await calledIn(order, tx)
     if (handedOver && input.payment !== 'cod') {
       const [invoiced] = await tx.select().from(orders).where(eq(orders.id, order.id))
       await sendStallReceipt(
         {
           ...to,
-          name: shipping.fullName,
+          name,
           total: t.total,
           // A discount that covers everything leaves nothing to pay, whatever way staff had chosen.
           paid: t.total ? paidBy(input.payment) : '',
@@ -385,7 +396,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
       await sendOrderConfirmation(
         {
           ...to,
-          name: shipping.fullName,
+          name,
           items: lines,
           address: shipping,
           express: input.deliveryMethod === 'express',
@@ -407,21 +418,30 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
   })
 }
 
-/** What New order starts with for a replacement: the first order's customer, address and items; null when it cannot be replaced. */
+/** What New order starts with for a replacement: the first order's customer and address, and the items they have of it now; null when it cannot be replaced. */
 export async function replacementStart(number: string): Promise<{
   number: string
   customer: { mobile: string; email: string; fullName: string; address: AddressSnapshot }
   lines: { item: OfficeItem; quantity: number }[]
+  /** Items of the order are in a return: those are not among `lines`. */
+  inReturn: boolean
 } | null> {
   const [order] = await db.select().from(orders).where(eq(orders.number, number)).limit(1)
   if (!order || order.status === 'pending_payment' || order.status === 'cancelled') return null
-  const rows = await db.select({ variantId: orderLines.variantId, quantity: orderLines.quantity }).from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(orderLines.id)
+  const sold = await db.select({ id: orderLines.id, variantId: orderLines.variantId, quantity: orderLines.quantity }).from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(orderLines.id)
+  const [kept, given] = await Promise.all([piecesKept(order.id, sold), newSizesGiven(order.id)])
+  const rows = [...sold.map(({ id, variantId }) => ({ variantId, quantity: kept.get(id)! })), ...given].filter((row) => row.quantity > 0)
   const items = await officeItems(rows.flatMap((r) => (r.variantId ? [r.variantId] : [])))
   const lines = new Map<number, { item: OfficeItem; quantity: number }>()
   for (const row of rows) {
     const item = row.variantId ? items.get(row.variantId) : undefined
     if (item) lines.set(item.variantId, { item, quantity: (lines.get(item.variantId)?.quantity ?? 0) + row.quantity })
   }
-  return { number: order.number, customer: { mobile: formatMobile(order.mobile), email: order.email, fullName: order.shippingAddress.fullName, address: order.shippingAddress }, lines: [...lines.values()] }
+  return {
+    number: order.number,
+    customer: { mobile: formatMobile(order.mobile), email: order.email, fullName: order.shippingAddress.fullName, address: order.shippingAddress },
+    lines: [...lines.values()],
+    inReturn: sold.some(({ id, quantity }) => kept.get(id)! < quantity),
+  }
 }
 

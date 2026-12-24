@@ -120,10 +120,18 @@ async function takenBack(orderId: string, tx: Tx | typeof db) {
       number: returns.number,
       status: returns.status,
       refused: sql<boolean>`(${returnLines.accepted} is false and ${returns.notWantedAt} is null)`,
+      // As `exchangedOf` counts them (src/lib/admin-orders.ts).
+      newSize: sql<boolean | null>`(${returnLines.exchangeSize} <> ${ONE_SIZE} and coalesce(${returnLines.newSizeQuantity}, case when ${returnLines.accepted} is false then 0 else ${unitsTaken} end) > 0)`,
     })
     .from(returnLines)
     .innerJoin(returns, eq(returns.id, returnLines.returnId))
     .where(and(eq(returns.orderId, orderId), ne(returns.status, 'cancelled')))
+}
+
+/** How many pieces of each of an order's lines the customer still has: not those in a return, unless they were refused there and go back to them. */
+export async function piecesKept(orderId: string, lines: readonly { id: number; quantity: number }[]): Promise<Map<number, number>> {
+  const gone = (await takenBack(orderId, db)).filter((item) => !item.refused)
+  return new Map(lines.map(({ id, quantity }) => [id, Math.max(0, quantity - inReturns(gone, id).quantity)]))
 }
 
 /** What the pages of an order say of returns in place of the promise once no other can be asked for (`noMoreReturns`, src/lib/return-terms.ts); null while one can, and before it is delivered. */
@@ -132,7 +140,7 @@ export async function returnsOver(order: Parameters<typeof returnsCloseOn>[0] & 
   if (!closesOn) return null
   const taken = await takenBack(order.id, db)
   const left = order.lines.some((line) => line.quantity > inReturns(taken, line.id).quantity)
-  return noMoreReturns({ left, refused: taken.some((item) => item.refused), closesOn }, now)
+  return noMoreReturns({ left, refused: taken.some((item) => item.refused), newSize: taken.some((item) => item.newSize), closesOn }, now)
 }
 
 /** What the units of one line of a return are worth, beside the order's other live returns: for counting them again when fewer came than were booked. */

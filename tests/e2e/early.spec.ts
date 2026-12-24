@@ -70,15 +70,15 @@ test('checkout filled in before it is ready is kept, down to the way to pay, and
 test('a form sent before the page is ready waits, and is sent once, with what was typed', async ({ page }) => {
   const ready = await openSlowly(page, '/track')
   const m = main(page)
-  await m.getByLabel('Order number').fill('SF-0396')
-  await m.getByLabel('Mobile number').fill('98765 43210')
+  await m.getByLabel('Order number', { exact: true }).fill('SF-0396')
+  await m.getByLabel('Mobile number').fill('98200 41873')
   const send = m.getByRole('button', { name: 'Track order' })
   await send.click({ noWaitAfter: true })
   // The browser has not sent it by itself, which would load the page again, empty.
   await expect(send).toHaveAttribute('data-sent', '')
-  await expect(m.getByLabel('Order number')).toHaveValue('SF-0396')
+  await expect(m.getByLabel('Order number', { exact: true })).toHaveValue('SF-0396')
   await ready()
-  await expect(m.getByRole('heading', { name: /SF-0396/ })).toBeVisible()
+  await expect(m.getByRole('list', { name: 'Items in order SF-0396' })).toBeVisible()
   expect(new URL(page.url()).pathname).toBe('/track')
 })
 
@@ -138,15 +138,4 @@ test('a filter ticked before the page is ready is applied, and what was open sta
   }
   await expect(page).toHaveURL(/\/men\/oxford-shirts\?size=3XL$/)
   await expect(page.locator('#collection-grid article')).toHaveCount(2)
-})
-
-test('a PIN code typed on a product page before it is ready can be checked', async ({ page }) => {
-  const ready = await openSlowly(page, '/products/the-oxford-shirt')
-  const pin = main(page).getByLabel('PIN code').filter({ visible: true }).first()
-  await pin.fill('400050')
-  await ready()
-  await interactive(pin)
-  await expect(pin).toHaveValue('400050')
-  await main(page).getByRole('button', { name: 'Check', exact: true }).filter({ visible: true }).first().click()
-  await expect(main(page).getByText(/Mumbai/).filter({ visible: true }).first()).toBeVisible()
 })

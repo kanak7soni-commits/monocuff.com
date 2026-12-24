@@ -226,7 +226,7 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
           </AdminSection>
         )}
 
-        <AdminSection title="Items" description={first ? 'Remove the items that are not being replaced.' : undefined} actions={<ItemSearch ref={addItem} inOrder={inOrder} onAdd={add} />}>
+        <AdminSection title="Items" description={first ? itemsReplaced(first) : undefined} actions={<ItemSearch ref={addItem} inOrder={inOrder} onAdd={add} />}>
           <p role="status" className="visually-hidden">
             {removed}
           </p>
@@ -424,6 +424,12 @@ function SourceField({ source, onSource }: { source: OfficeSource; onSource: (so
       </Field>
     </div>
   )
+}
+
+/** What staff read above the items a replacement starts with. */
+function itemsReplaced({ lines, inReturn }: NonNullable<NewOrderFormProps['first']>): string {
+  if (!lines.length) return inReturn ? 'Every item of this order is in a return. Add the items to send.' : 'Add the items to send.'
+  return `${inReturn ? 'Items in a return are not included. ' : ''}Remove the items that are not being replaced.`
 }
 
 /** Replacement chosen on an empty form: the first order's number brings its customer and items. */
