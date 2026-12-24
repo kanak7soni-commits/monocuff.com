@@ -53,7 +53,10 @@ export async function saveStoryAction(_previous: unknown, form: FormData): Promi
   const id = idField.safeParse(rawId)
   const at = await versionIn(form)
   if (!id.success || !at.success) return refused(RELOAD)
-  return done(form, () => saveStory(access.staff, id.data, value, at.data, publication))
+  return done(form, async (): Promise<StoryActionResult> => {
+    const saved = await saveStory(access.staff, id.data, value, at.data, publication)
+    return saved.ok && added ? { ...saved, id: id.data, slug: added.slug } : saved
+  })
 }
 
 /** Sets the story's draft aside: the journal is unchanged and the draft stays in the history. */
