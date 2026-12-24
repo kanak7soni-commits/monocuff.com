@@ -1,9 +1,10 @@
 'use client'
 
 import { startTransition, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { AdminResult } from '@/lib/admin-result'
+import { refused, type AdminResult } from '@/lib/admin-result'
 import { givenName } from '@/lib/given-name'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
@@ -12,6 +13,9 @@ import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import { useSending } from '@/ui/useSending'
 import styles from './PasswordDialog.module.css'
+
+/** Told after what has been done, when the dialog was closed before the answer came. */
+const NOT_SHOWN = 'The temporary password could not be shown, as the dialog had been closed. Please reset the password to see a new one.'
 
 /** What an action that makes a temporary password returns on success: the password, once, and whose it is. */
 export type PasswordResult = AdminResult<{ password?: string; name?: string }>
@@ -55,7 +59,8 @@ export interface PasswordDialogProps {
  * A step that gives a staff member a temporary password (adding them, resetting their password,
  * reactivating them), in the shop's Drawer like ConfirmDialog. Once the step is done the dialog
  * shows the password, once, with a Copy button and how to pass it on; closing the dialog, or
- * leaving the page, forgets it. Refusals are announced beside each field, as in ConfirmDialog.
+ * leaving the page, forgets it. Refusals are announced beside each field, as in ConfirmDialog. An
+ * answer that comes after the dialog was closed is told in a message.
  */
 export function PasswordDialog({
   title,
@@ -139,6 +144,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
   const messageRef = useRef<HTMLParagraphElement>(null)
   const [result, setResult] = useState<PasswordResult | null>(null)
   const [pending, startSending] = useSending()
+  const late = useLateRefusal()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
 
   useEffect(() => {
@@ -158,8 +164,10 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     event.preventDefault()
     if (pending) return
     const data = new FormData(event.currentTarget)
+    const from = late.madeOn()
     startSending(async () => {
       const next = await action(result, data)
+      if (late.tell(next.ok ? refused(`${next.message ?? 'Done.'} ${NOT_SHOWN}`) : next, from)) return
       startTransition(() => {
         setResult(next)
         if (next.ok && next.password) onReveal()

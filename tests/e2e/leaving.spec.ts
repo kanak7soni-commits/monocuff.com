@@ -140,3 +140,24 @@ test('a shirt that could not be put in the bag after all is told of on the page 
     for (const { id, stock } of sold) await db`update variants set stock = ${stock} where id = ${id}`
   }
 })
+
+test('a new password whose dialog was closed before it came is told of, and can be made again', async ({ page }) => {
+  const email = `rohan.${Date.now()}@stitchford.com`
+  const [rohan] = await db<{ id: string }[]>`insert into staff (email, name, role, password_hash) select ${email}, 'Rohan Das', 'assistant', password_hash from staff where email = 'neha@stitchford.com' returning id`
+  await openOffice(page, `/admin/staff/${rohan!.id}`)
+  const answer = await holdNextAnswer(page)
+  await main(page).getByRole('button', { name: 'Reset password' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Reset password' }).click()
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  answer()
+  await expect(toast(page, 'Rohan Das has a new temporary password. The temporary password could not be shown, as the dialog had been closed. Please reset the password to see a new one.')).toBeVisible()
+
+  await main(page).getByRole('button', { name: 'Reset password' }).click()
+  await dialog.getByRole('button', { name: 'Reset password' }).click()
+  await expect(dialog.getByText('Temporary password for Rohan Das')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await db`update staff set active = false where id = ${rohan!.id}`
+})
