@@ -16,6 +16,7 @@ import { updatesPhrase, type ByMobile } from '@/lib/updates'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { lineDetail } from '@/ui/OrderSummary'
 import { QuantityStepper } from '@/ui/QuantityStepper'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
@@ -582,8 +583,8 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       const firstOfAccount = firstAccountProblem(`${uid}-account`, account.method, found)
       if (firstOfAccount) focusSoon(firstOfAccount)
       else setFormError(result.message)
-    } catch {
-      setFormError('The connection was lost before we could confirm your return. Please try again.')
+    } catch (error) {
+      setFormError(oldPage(error) ?? 'The connection was lost before we could confirm your return. Please try again.')
     } finally {
       setPending(false)
     }

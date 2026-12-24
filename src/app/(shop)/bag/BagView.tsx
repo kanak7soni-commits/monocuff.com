@@ -12,6 +12,7 @@ import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, u
 import { BagLine, inSentence } from '@/ui/BagLine'
 import { DiscountCode } from '@/ui/DiscountCode'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { Typeset } from '@/ui/Typeset'
@@ -145,8 +146,8 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMove
         const result = await moveToBagAction(variantId, item.productId, item.colourId)
         if (result.cart) onMoved(result.cart, item.title, result.ok)
         else if (!result.ok) setError(result.message)
-      } catch {
-        setError('Something went wrong. Please try again.')
+      } catch (error) {
+        setError(oldPage(error) ?? 'Something went wrong. Please try again.')
       }
     })
   }

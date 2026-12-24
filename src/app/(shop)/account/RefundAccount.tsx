@@ -5,6 +5,7 @@ import { giveRefundAccountAction } from '@/app/actions/returns'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { TextInput } from '@/ui/TextInput'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
@@ -128,8 +129,8 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
       const first = firstAccountProblem(id, value.method, found)
       if (first) focus(() => document.getElementById(first))
       else setProblem(result.message)
-    } catch {
-      setProblem('We could not save the account. Please try again.')
+    } catch (error) {
+      setProblem(oldPage(error) ?? 'We could not save the account. Please try again.')
     } finally {
       setPending(false)
     }

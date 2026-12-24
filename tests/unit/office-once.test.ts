@@ -129,4 +129,10 @@ describe('a form of the office sent again', () => {
       expect(reaches(functionsOf(file), step, ['transactOnce']), step).toBe(true)
     }
   })
+
+  it('keeps what else its page holds: the page is read again only when the shop answers', () => {
+    const screens = ['src/ui/admin', 'src/app/(admin)'].flatMap((folder) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((name) => join(folder, name))).filter((file) => /\.tsx?$/.test(file))
+    const itself = screens.filter((file) => /\brouter\.refresh\(/.test(readFileSync(file, 'utf8')))
+    expect(itself, 'useRefresh (src/ui/admin): without a connection the framework hands the page to the browser, which puts its own error page there').toEqual([join('src/ui/admin/useRefresh', 'index.ts')])
+  })
 })

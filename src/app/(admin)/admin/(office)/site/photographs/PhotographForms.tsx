@@ -1,7 +1,6 @@
 'use client'
 
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
 import { removePhotographAction, replacePhotographAction, savePhotographDetailsAction, updatePhotographAction } from '@/app/actions/admin/site/photographs'
 import { IMAGE_MIN_WIDTH } from '@/lib/admin-products'
@@ -14,6 +13,7 @@ import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PHOTO_UPLOAD_PATH, PhotoPicker, type PickedPhoto } from '@/ui/admin/PhotoPicker'
+import { useRefresh } from '@/ui/admin/useRefresh'
 import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -36,7 +36,7 @@ type Added = Pick<LibraryPhoto, 'src' | 'width' | 'height'> & { id: number; name
  */
 export function UploadSection() {
   const id = useId()
-  const router = useRouter()
+  const refresh = useRefresh()
   const [added, setAdded] = useState<Added[]>([])
   const [rejected, setRejected] = useState<{ name: string; message: string }[]>([])
   const [working, setWorking] = useState<string | null>(null)
@@ -47,7 +47,7 @@ export function UploadSection() {
       // Those sent are done. One added since, or with its details changed since, stays for the next save.
       setAdded((all) => all.filter((photo) => !added.includes(photo)))
       toast({ message: result.message ?? 'Photograph details saved.' })
-      router.refresh()
+      void refresh()
     },
   })
 
@@ -84,7 +84,7 @@ export function UploadSection() {
     setWorking(null)
     if (sent) {
       toast({ message: sent === 1 ? 'Photograph added to the library.' : `${sent} photographs added to the library.` })
-      router.refresh()
+      void refresh()
     }
   }
 
@@ -166,7 +166,7 @@ export function UploadSection() {
  * uploaded, with the description that goes with it.
  */
 export function ReplacePhotograph({ src, name, places }: { src: string; name: string; places: string }) {
-  const router = useRouter()
+  const refresh = useRefresh()
   const [open, setOpen] = useState(false)
   const [photo, setPhoto] = useState<PickedPhoto | null>(null)
   const form = useAdminForm<AdminResult>(replacePhotographAction, {
@@ -174,7 +174,7 @@ export function ReplacePhotograph({ src, name, places }: { src: string; name: st
       setOpen(false)
       setPhoto(null)
       toast({ message: result.message ?? 'Photograph replaced.' })
-      router.refresh()
+      void refresh()
     },
   })
   if (!open) {

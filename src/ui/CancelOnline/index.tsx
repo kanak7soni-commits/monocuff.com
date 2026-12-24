@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './CancelOnline.module.css'
@@ -29,7 +30,7 @@ export function CancelOnline({ number, money, cancel }: CancelOnlineProps) {
   async function confirm() {
     setPending(true)
     setProblem(null)
-    const refused = await cancel().catch(() => 'We could not cancel your order. Please check your connection and try again.')
+    const refused = await cancel().catch((error: unknown) => oldPage(error) ?? 'We could not cancel your order. Please check your connection and try again.')
     setPending(false)
     if (refused) setProblem(refused)
     else setOpen(false)

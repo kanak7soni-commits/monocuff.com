@@ -1,7 +1,6 @@
 'use client'
 
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
 import { moveImageAction, removeImageAction, updateImageAction } from '@/app/actions/admin/products'
 import { asSeen, IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
@@ -12,6 +11,7 @@ import { useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { CropPicker } from '@/ui/admin/CropPicker'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRefresh } from '@/ui/admin/useRefresh'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -168,7 +168,7 @@ function PhotographCard({
 
 /** Replace: chooses another file for a photograph, which keeps its words, use, colour and place. */
 function ReplaceFile({ slug, imageId, name }: { slug: string; imageId: number; name: string }) {
-  const router = useRouter()
+  const refresh = useRefresh()
   const input = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -185,7 +185,7 @@ function ReplaceFile({ slug, imageId, name }: { slug: string; imageId: number; n
       const result = await sendPhotograph(uploadAddress(slug), data)
       if (result.ok) {
         toast({ message: result.message ?? 'Photograph replaced.' })
-        router.refresh()
+        void refresh()
       } else setProblem(result.message)
     } else setProblem(prepared.message)
     if (input.current) input.current.value = ''

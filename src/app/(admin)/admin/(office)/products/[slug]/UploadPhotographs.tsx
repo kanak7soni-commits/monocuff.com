@@ -1,12 +1,12 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { altTextProblem, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
 import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { fileSize, PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useRefresh } from '@/ui/admin/useRefresh'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -46,7 +46,7 @@ interface Chosen {
  */
 export function UploadPhotographs({ slug, colours, images }: { slug: string; colours: { id: number; name: string }[]; images: readonly PhotographItem[] }) {
   const id = useId()
-  const router = useRouter()
+  const refresh = useRefresh()
   const box = useRef<HTMLFormElement>(null)
   const nextKey = useRef(0)
   const [chosen, setChosen] = useState<Chosen[]>([])
@@ -139,7 +139,8 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
     }
     setWorking(null)
     if (sent) toast({ message: sent === 1 ? 'Photograph uploaded.' : `${sent} photographs uploaded.` })
-    if (sent || addedBefore) router.refresh()
+    // Asked for, not awaited: without a connection, what has not been sent yet stays on the page.
+    if (sent || addedBefore) void refresh()
     if (failed) showProblems()
   }
 

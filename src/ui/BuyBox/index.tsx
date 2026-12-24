@@ -11,6 +11,7 @@ import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { pinnedBar } from '@/ui/PinnedBar'
 import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
@@ -173,8 +174,8 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
       const result = await addToBagAction(chosen.variantId)
       if (result.ok) openBag(result.cart, { added: true })
       else setRefusal(result.message)
-    } catch {
-      setRefusal('We could not add this item to your bag. Please try again.')
+    } catch (error) {
+      setRefusal(oldPage(error) ?? 'We could not add this item to your bag. Please try again.')
     } finally {
       setAdding(false)
     }

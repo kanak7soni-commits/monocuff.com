@@ -8,6 +8,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
+import { noAnswer } from '@/ui/admin/no-answer'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Button } from '@/ui/Button'
@@ -137,12 +138,12 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
     if (!(element instanceof HTMLFormElement) || preview.pending || form.pending) return
     const tab = window.open('', '_blank')
     setPreview({ pending: true, problem: null })
-    const result = await previewDetailsAction(new FormData(element)).catch(() => null)
+    const result = await previewDetailsAction(new FormData(element)).catch((error: unknown) => noAnswer(error, 'The preview could not be opened. Please check your connection and try again.'))
     const address = `/admin/preview/products/${currentSlug}?changes=1`
-    if (!result?.ok) tab?.close()
+    if (!result.ok) tab?.close()
     else if (tab) tab.location.href = address
     else router.push(address)
-    const problem = result ? (result.ok ? null : `${result.message} ${Object.values(result.fieldErrors ?? {})[0] ?? ''}`.trim()) : 'The preview could not be opened. Please check your connection and try again.'
+    const problem = result.ok ? null : `${result.message} ${Object.values(result.fieldErrors ?? {})[0] ?? ''}`.trim()
     setPreview({ pending: false, problem })
   }
 

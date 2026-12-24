@@ -8,6 +8,7 @@ import { sizeAfterColour } from '@/lib/sizes'
 import type { ReviewPage, ReviewView } from '@/server/reviews'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Stars } from '@/ui/Stars'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
@@ -16,7 +17,7 @@ import styles from './Reviews.module.css'
 /** The reviews shown and "Show more reviews": each press adds older ones, and focus moves to the first of them. */
 export function ReviewList({ slug, first }: { slug: string; first: ReviewPage }) {
   const [older, setOlder] = useState<ReviewPage | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const [pending, startLoading] = useSending()
   const [focus, setFocus] = useState<number | null>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -38,14 +39,14 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
   function showMore() {
     const last = shown.at(-1)
     if (pending || !last) return
-    setFailed(false)
+    setFailed(null)
     startLoading(async () => {
       try {
         const next = await moreReviewsAction(slug, last.id)
         setOlder({ reviews: [...(older?.reviews ?? []), ...next.reviews], more: next.more })
         if (next.reviews[0]) setFocus(next.reviews[0].id)
-      } catch {
-        setFailed(true)
+      } catch (error) {
+        setFailed(oldPage(error) ?? 'Something went wrong. Please try again.')
       }
     })
   }
@@ -66,7 +67,7 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
       ) : null}
       {failed ? (
         <p role="alert" className={styles.failed}>
-          Something went wrong. Please try again.
+          {failed}
         </p>
       ) : null}
     </div>

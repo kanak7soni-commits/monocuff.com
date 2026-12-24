@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { subscribeAction } from '@/app/actions/subscriptions'
 import { Icon } from '@/ui/Icon'
+import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
 import styles from './SiteFooter.module.css'
@@ -46,8 +47,8 @@ export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Sit
         setResult(outcome)
         if (outcome.ok && inputRef.current) inputRef.current.value = ''
         else inputRef.current?.focus()
-      } catch {
-        setResult({ ok: false, message: 'We could not complete your subscription. Please try again.' })
+      } catch (error) {
+        setResult({ ok: false, message: oldPage(error) ?? 'We could not complete your subscription. Please try again.' })
       }
     })
   }
