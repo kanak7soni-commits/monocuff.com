@@ -19,7 +19,7 @@ const siteIsHttps = (hostSiteUrl() ?? '').startsWith('https://')
  *
  * - script-src allows only this origin, plus 'unsafe-inline' for the inline scripts Next.js
  *   writes into prerendered HTML (the React Server Components payload and bootstrap), and for
- *   the shop's own one line (src/ui/ShopForm/early-press.ts). No third-party script can load.
+ *   the shop's own two (src/ui/ShopForm/early-press.ts, src/ui/LostFiles). No third-party script can load.
  *   JSON-LD blocks are data, not script, and are unaffected.
  *   An injected inline script would still run, so user content is never rendered as HTML
  *   (React escapes it, and JSON-LD is escaped by serializeJsonLd).

@@ -8,6 +8,7 @@ import { getDyeBook } from '@/server/site/dye-book'
 import { store } from '@/theme/store'
 import { houseFont, shopFont } from '@/theme/fonts'
 import { BrandProvider } from '@/ui/Brand'
+import { LostFiles } from '@/ui/LostFiles'
 import { KEEP_EARLY_PRESS } from '@/ui/ShopForm/early-press'
 import './globals.css'
 // After globals.css on purpose: the faces the office may choose instead of Albert Sans, and the
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable} ${otherHouseFaceClasses} ${italicFaceClasses}`} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: KEEP_EARLY_PRESS }} />
+        <LostFiles />
         <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref }} words={settings.words}>
           {children}
         </BrandProvider>

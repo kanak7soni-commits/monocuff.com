@@ -16,6 +16,7 @@ import { SiteFooter } from '@/ui/SiteFooter'
 import { SiteHeader } from '@/ui/SiteHeader'
 import { DeferPath, ShopScopeProvider } from '@/ui/SideSwitch/side'
 import { ToastRegion } from '@/ui/Toast'
+import { Typeset } from '@/ui/Typeset'
 import styles from './ShopFrame.module.css'
 
 export interface ShopFrameProps {
@@ -44,7 +45,7 @@ export function ShopFrame({ children, deferPath = false, scope, menus }: ShopFra
 async function Frame({ children, scope: given, menus }: { children: ReactNode; scope?: ShopScope; menus?: MenusSettings }) {
   // The shop's scope is in the static shell (it reads no request); the Client Components under the
   // frame (the menus, search, the bag drawer) take it from <ShopScopeProvider>, never from the cookie.
-  const [{ policies }, live, status, choices] = await Promise.all([getSettings(), getShopScope(), getShopStatus(), getShopChoices()])
+  const [{ policies, contact }, live, status, choices] = await Promise.all([getSettings(), getShopScope(), getShopStatus(), getShopChoices()])
   const scope = given ?? live
   const shop = await shopLink(scope.only ?? 'men', scope)
   return (
@@ -70,6 +71,13 @@ async function Frame({ children, scope: given, menus }: { children: ReactNode; s
           </Suspense>
         ) : null}
         <SiteHeader scope={scope} menus={menus} />
+        {/* The bag, the search and the items of a collection come by script; a page to read does without. */}
+        <noscript>
+          <p className={styles.noscript}>
+            To shop online, please enable JavaScript in your browser and reload this page, or call customer care on{' '}
+            <Typeset text={`${contact.clientServices.phone}.`} />
+          </p>
+        </noscript>
         <main id="main" className={styles.main}>
           {children}
         </main>

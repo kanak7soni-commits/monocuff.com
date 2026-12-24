@@ -8,6 +8,15 @@
   flex: 1 0 auto;
 }
 
+.noscript {
+  padding: var(--s-3) var(--gutter);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  text-align: center;
+}
+
 .main:focus {
   outline: none;
 }
