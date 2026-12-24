@@ -271,7 +271,7 @@ export async function replacePhotograph(actor: Actor, from: string, to: Replacem
     for (const fabric of swatches) {
       const { width, height } = editorialImage(to)
       await tx.update(fabrics).set({ swatchImage: to.src, swatchWidth: width, swatchHeight: height, swatchAlt: to.alt, version: fabric.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, fabric.id))
-      await recordAction(tx, actor, 'fabric.updated', 'fabric', fabric.slug, { name: fabric.name, changed: ['swatchImage'] })
+      await recordAction(tx, actor, 'fabric.updated', 'fabric', fabric.slug, { id: fabric.id, name: fabric.name, changed: ['swatchImage'] })
     }
     await recordAction(tx, actor, 'media.replaced', 'media', from, { from, to: to.src })
   })

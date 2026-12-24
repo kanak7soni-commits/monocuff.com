@@ -1,11 +1,12 @@
 import 'server-only'
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import { GONE_MESSAGE } from '@/lib/site/versions'
 import { withWordBack } from '@/lib/site/word-history'
 import { db } from '../../db/client'
-import { collections, staffActions } from '../../db/schema'
+import { collections, fabrics, staffActions } from '../../db/schema'
+import { entriesOf, type EntriesOf } from '../audit'
 import { previousAddresses } from './addresses'
 import { getOfficeCategory, updateCategory } from './categories'
 import { renameCollection } from './collections'
@@ -15,12 +16,17 @@ import { fabricFormValue, listOfficeFabrics, updateFabric } from './fabrics'
 /** What keeps a history of its words: a category (by id), a fabric (by address part) and a collection (by path). */
 export type WordOwner = 'category' | 'fabric' | 'collection'
 
-/** The ids a history was kept under: a fabric's (the last part of its address) and a collection's (its path) may have changed. */
-export async function historyIds(entity: WordOwner, entityId: string): Promise<string[]> {
-  if (entity === 'category') return [entityId]
-  if (entity === 'collection') return [entityId, ...(await previousAddresses(entityId))]
-  const earlier = await previousAddresses(`/fabrics/${entityId}`)
-  return [entityId, ...earlier.map((path) => path.slice('/fabrics/'.length))]
+/** The entries of its History. A fabric's are kept under the last part of its address and a collection's under its path, which may have changed, so they keep its number too. */
+export async function historyOf(entity: WordOwner, entityId: string): Promise<EntriesOf> {
+  if (entity === 'category') return { entity, entityId }
+  const slug = entityId.split('/').at(-1)!
+  if (entity === 'collection') {
+    const [row] = await db.select({ id: collections.id }).from(collections).where(and(eq(collections.side, 'men'), eq(collections.slug, slug)))
+    return { entity, entityId: [entityId, ...(await previousAddresses(entityId))], number: row?.id }
+  }
+  const [row] = await db.select({ id: fabrics.id }).from(fabrics).where(eq(fabrics.slug, slug))
+  const earlier = await previousAddresses(`/fabrics/${slug}`)
+  return { entity, entityId: [slug, ...earlier.map((path) => path.slice('/fabrics/'.length))], number: row?.id }
 }
 
 /**
@@ -31,7 +37,7 @@ export async function putWordBack(actor: Actor, entity: WordOwner, entityId: str
   const [entry] = await db
     .select({ detail: staffActions.detail })
     .from(staffActions)
-    .where(and(eq(staffActions.id, entryId), eq(staffActions.entity, entity), inArray(staffActions.entityId, await historyIds(entity, entityId))))
+    .where(and(eq(staffActions.id, entryId), entriesOf(await historyOf(entity, entityId))))
   if (!entry) return refused(GONE_MESSAGE)
   const back = <T extends object>(value: T) => withWordBack(value, entry.detail, field)
 

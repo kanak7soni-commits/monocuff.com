@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, desc, eq, inArray, lt } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { db, type Tx } from '../db/client'
 import { staff, staffActions, type AuditEntity } from '../db/schema'
 
@@ -282,19 +282,30 @@ export function auditLabel(action: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** What the entries of one thing are found by: the id they are kept under, or several for one whose address changed. */
+export interface EntriesOf {
+  entity: AuditEntity
+  entityId: string | number | readonly string[]
+  /** The number of one kept under its address, which its entries hold too (`detail.id`): the address may have been another's before, or be another's now. Those without a number are from before they held it. */
+  number?: number | null
+}
+
+export function entriesOf({ entity, entityId, number }: EntriesOf) {
+  const under = inArray(staffActions.entityId, typeof entityId === 'object' ? [...entityId] : [String(entityId)])
+  const kept = sql`${staffActions.detail}->>'id'`
+  return and(eq(staffActions.entity, entity), number ? or(sql`${kept} = ${String(number)}`, and(under, sql`${kept} is null`)) : under)
+}
+
 /**
  * The audit trail of one thing (an order's, by its number; a staff member's, by id), newest
- * first, with who did it; several ids for one whose address changed. `before` pages back from an entry's id.
+ * first, with who did it. `before` pages back from an entry's id.
  */
 export async function listActions(
-  filter: { entity: AuditEntity; entityId: string | number | readonly string[] } | { staffId: string },
+  filter: EntriesOf | { staffId: string },
   options: { limit?: number; before?: number } = {},
 ): Promise<AuditEntry[]> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
-  const where =
-    'staffId' in filter
-      ? eq(staffActions.staffId, filter.staffId)
-      : and(eq(staffActions.entity, filter.entity), inArray(staffActions.entityId, typeof filter.entityId === 'object' ? [...filter.entityId] : [String(filter.entityId)]))
+  const where = 'staffId' in filter ? eq(staffActions.staffId, filter.staffId) : entriesOf(filter)
   const rows = await db
     .select({
       id: staffActions.id,

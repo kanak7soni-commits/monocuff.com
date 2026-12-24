@@ -253,7 +253,7 @@ export async function changeCollectionAddress(actor: Actor, slug: string, typed:
     if (problem) return slugProblem(problem)
     const moved = await moveAddress(tx, actor, { from: `/men/${row.slug}`, to: `/men/${next}` }, true)
     await tx.update(collections).set({ slug: next, version: row.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
-    await recordAction(tx, actor, 'collection.address_changed', 'collection', moved.to, { name: row.name, from: moved.from, to: moved.to })
+    await recordAction(tx, actor, 'collection.address_changed', 'collection', moved.to, { id: row.id, name: row.name, from: moved.from, to: moved.to })
     return { ok: true, version: row.version + 1, slug: next, message: movedMessage(moved) }
   })
   if (result.ok) expireAddresses()

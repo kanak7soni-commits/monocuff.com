@@ -96,8 +96,8 @@ export async function addPickedCollection(actor: Actor, input: unknown): Promise
     const problem = categoryAddressProblem(slug, 'men', await takenAddresses(tx))
     if (problem) return { ok: false, message: 'Please check the highlighted field. Your changes have not been saved.', fieldErrors: { slug: problem } }
     const [{ last } = { last: 0 }] = await tx.select({ last: sql<number>`coalesce(max(${collections.sort}), 0)::int` }).from(collections)
-    await tx.insert(collections).values({ side: 'men', slug, name, picked: true, hidden, sort: last + 1, updatedBy: actor.id })
-    await recordAction(tx, actor, 'collection.created', 'collection', path(slug), { name, hidden, addToMenu })
+    const [row] = await tx.insert(collections).values({ side: 'men', slug, name, picked: true, hidden, sort: last + 1, updatedBy: actor.id }).returning({ id: collections.id })
+    await recordAction(tx, actor, 'collection.created', 'collection', path(slug), { id: row!.id, name, hidden, addToMenu })
     return { ok: true, version: 1, slug, notes: report.notes, message: hidden ? `${name} added. It is hidden until you show it.` : `${name} added at ${path(slug)}.` }
   })
   if (!result.ok) return result
@@ -135,7 +135,7 @@ export async function setPickedProducts(actor: Actor, slug: string, chosen: read
     await tx.delete(collectionProducts).where(eq(collectionProducts.collectionId, row.id))
     if (ids.length) await tx.insert(collectionProducts).values(ids.map((productId, sort) => ({ collectionId: row.id, productId, sort })))
     await tx.update(collections).set({ updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
-    await recordAction(tx, actor, 'collection.products_changed', 'collection', path(slug), { name: row.name, added: slugs.filter((s) => !now.includes(s)), removed: now.filter((s) => !slugs.includes(s)), products: ids.length })
+    await recordAction(tx, actor, 'collection.products_changed', 'collection', path(slug), { id: row.id, name: row.name, added: slugs.filter((s) => !now.includes(s)), removed: now.filter((s) => !slugs.includes(s)), products: ids.length })
     return { ok: true, version: row.version, message: `Products of ${row.name} saved.` }
   })
   if (result.ok) expireCollections()
@@ -171,7 +171,7 @@ export async function addToPickedCollection(actor: Actor, slug: string, chosen: 
       const next = (held?.last ?? -1) + 1
       await tx.insert(collectionProducts).values(adding.map(({ id }, index) => ({ collectionId: row.id, productId: id, sort: next + index })))
       await tx.update(collections).set({ updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
-      await recordAction(tx, actor, 'collection.products_changed', 'collection', path(slug), { name: row.name, added: adding.map((p) => p.slug), removed: [], products: now.length + adding.length })
+      await recordAction(tx, actor, 'collection.products_changed', 'collection', path(slug), { id: row.id, name: row.name, added: adding.map((p) => p.slug), removed: [], products: now.length + adding.length })
       for (const product of adding) await recordAction(tx, actor, 'product.added_to_collection', 'product', product.slug, { productId: product.id, collection: row.name })
     }
     return { ok: true as const, name: row.name, outcomes }
@@ -195,7 +195,7 @@ export async function movePickedCollection(actor: Actor, slug: string, direction
     list.splice(at, 1)
     list.splice(to, 0, row)
     for (const [sort, collection] of list.entries()) await tx.update(collections).set({ sort: sort + 1 }).where(eq(collections.id, collection.id))
-    await recordAction(tx, actor, 'collection.moved', 'collection', path(slug), { name: row.name, from: at + 1, to: to + 1 })
+    await recordAction(tx, actor, 'collection.moved', 'collection', path(slug), { id: row.id, name: row.name, from: at + 1, to: to + 1 })
     return { ok: true, version: 1, message: `${row.name} moved to position ${to + 1} of ${list.length}.` }
   })
   if (result.ok) expireCollections()
@@ -219,7 +219,7 @@ export async function removePickedCollection(actor: Actor, slug: string, version
     const [discount, more] = await discountsOfCollection(row.id, tx)
     if (discount) return refused(`${row.name} cannot be removed while the discount ${discount.name}${more ? ' and others apply' : ' applies'} to it. Change the items covered in Discounts first.`)
     await tx.delete(collections).where(eq(collections.id, row.id))
-    await recordAction(tx, actor, 'collection.removed', 'collection', path(slug), { name: row.name })
+    await recordAction(tx, actor, 'collection.removed', 'collection', path(slug), { id: row.id, name: row.name })
     return { ok: true, version: row.version + 1, message: `${row.name} removed. Its products stay in the shop.` }
   })
   if (!result.ok) return result

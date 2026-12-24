@@ -14,18 +14,20 @@ import {
 import { changeCollectionAddressAction } from '@/app/actions/admin/site/addresses'
 import { addCategoryAction, setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
 import { publishDocumentAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { putWordBackAction } from '@/app/actions/admin/site/word-history'
 import sitemap from '@/app/sitemap'
 import { collectionTitle } from '@/content/collections'
 import { EMPTY_QUERY, parseListingQuery } from '@/lib/listing'
 import { MEN_ONLY } from '@/lib/sides'
 import type { CollectionsDocument } from '@/lib/site/content'
+import { listActions } from '@/server/admin/audit'
 import { subjectsOf } from '@/server/admin/audit-subjects'
 import { signInStaff } from '@/server/admin/auth'
 import { readDocument } from '@/server/admin/site/documents'
 import { loadHomeEditor, officeCollections } from '@/server/admin/site/home-editors'
 import { sitePathIndex } from '@/server/admin/site/paths'
 import { listPickedCollections } from '@/server/admin/site/picked-collections'
-import { historyIds } from '@/server/admin/site/word-history'
+import { historyOf } from '@/server/admin/site/word-history'
 import { getCategories, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, collections, contentPages, contentRevisions, oldAddresses, products, rateLimitHits, staffActions } from '@/server/db/schema'
@@ -170,7 +172,10 @@ describe('a hand-picked collection', () => {
     expect((await readDocument('collections')).published.introductions['men/office-wear']).toBe(EDIT.introduction)
     expect((await listProducts({ side: 'men', category: 'office-wear' })).map((p) => p.slug)).toEqual(['the-denim-shirt', 'the-linen-shirt', 'the-oxford-shirt'])
     expect(await db.select({ target: oldAddresses.target, reason: oldAddresses.reason }).from(oldAddresses).where(eq(oldAddresses.path, '/men/office-edit'))).toEqual([{ target: '/men/office-wear', reason: 'moved' }])
-    expect(await historyIds('collection', '/men/office-wear')).toEqual(['/men/office-wear', '/men/office-edit'])
+    // Its History holds what was done at both addresses, and names it by the one it has now.
+    const history = await listActions(await historyOf('collection', '/men/office-wear'))
+    expect([history[0]!.entityId, history.at(-1)!.action, history.at(-1)!.entityId]).toEqual(['/men/office-wear', 'collection.created', '/men/office-edit'])
+    expect(new Set((await subjectsOf(history)).map((subject) => subject?.href))).toEqual(new Set(['/admin/site/collections/men/office-wear']))
     const [entry] = await db.select().from(staffActions).where(eq(staffActions.action, 'collection.address_changed'))
     expect(await subjectsOf([{ ...entry!, detail: entry!.detail as Record<string, unknown> }])).toEqual([{ name: 'Office Wear', href: '/admin/site/collections/men/office-wear' }])
 
@@ -237,5 +242,32 @@ describe('a hand-picked collection', () => {
     expect(await act(removeCollectionAction, { slug: 'office-edit', version: String(version) })).toMatchObject({ ok: true })
     await restore('draft')
     expect(await add('Shirts for a new office.')).toEqual(['Shirts for a new office.', 'Shirts for a new office.'])
+  })
+
+  it('has a History of its own, also at an address that another had before it', async () => {
+    const version = async (slug: string) => String((await listPickedCollections()).find((c) => c.slug === slug)!.version)
+    const history = async (slug: string) => listActions(await historyOf('collection', `/men/${slug}`))
+    const actions = async (slug: string) => (await history(slug)).map((entry) => entry.action)
+    expect(await act(addCollectionAction, { name: 'Summer edit', slug: 'summer-edit' })).toMatchObject({ ok: true })
+    expect(await act(renameCollectionAction, { slug: 'summer-edit', name: 'Resort edit', inSentence: 'Resort edit', version: await version('summer-edit') })).toMatchObject({ ok: true })
+    expect(await act(changeCollectionAddressAction, { collection: 'summer-edit', slug: 'resort-edit', version: await version('summer-edit') })).toMatchObject({ ok: true })
+    expect(await act(addCollectionAction, { name: 'Summer edit', slug: 'summer-edit' })).toMatchObject({ ok: true })
+    expect(await actions('resort-edit')).toEqual(['collection.address_changed', 'collection.updated', 'collection.created'])
+    expect(await actions('summer-edit')).toEqual(['collection.created'])
+
+    // Restore puts a name back on the collection that had it, and in History each entry names the one it is about.
+    const [, renamed] = await history('resort-edit')
+    const restore = (slug: string) => act(putWordBackAction, { entity: 'collection', entityId: `/men/${slug}`, entry: String(renamed!.id), field: 'name' })
+    expect(await restore('summer-edit')).toMatchObject({ ok: false })
+    expect(await subjectsOf([renamed!, ...(await history('summer-edit'))])).toEqual([
+      { name: 'Resort edit', href: '/admin/site/collections/men/resort-edit' },
+      { name: 'Summer edit', href: '/admin/site/collections/men/summer-edit' },
+    ])
+    expect(await restore('resort-edit')).toMatchObject({ ok: true })
+    expect((await listPickedCollections()).find((c) => c.slug === 'resort-edit')).toMatchObject({ name: 'Summer edit' })
+
+    // One kept without its number, as they were at first, is found by the address.
+    await db.update(staffActions).set({ detail: { name: 'Summer edit' } }).where(eq(staffActions.id, (await history('summer-edit'))[0]!.id))
+    expect(await actions('summer-edit')).toEqual(['collection.created'])
   })
 })

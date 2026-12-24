@@ -84,7 +84,7 @@ export async function renameCollection(actor: Actor, slug: string, input: unknow
     if (!Object.keys(changed).length) return { ok: true, version: row.version, message: 'No changes to save.' }
     const next = row.version + 1
     await tx.update(collections).set({ name, inSentence, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
-    await recordAction(tx, actor, 'collection.updated', 'collection', path(slug), { changed })
+    await recordAction(tx, actor, 'collection.updated', 'collection', path(slug), { id: row.id, changed })
     return { ok: true, version: next, message: `${name} saved.`, before: row.name }
   })
   if (!result.ok || !result.before) return result
@@ -106,7 +106,7 @@ export async function setCollectionHidden(actor: Actor, slug: string, hidden: bo
     const [taken] = hidden ? [] : await tx.select({ name: categories.name }).from(categories).where(and(eq(categories.side, 'men'), eq(categories.slug, slug)))
     if (taken) return refused(`${row.name} cannot be shown: the category ${taken.name} already uses ${path(slug)}.`)
     await tx.update(collections).set({ hidden, updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
-    await recordAction(tx, actor, hidden ? 'collection.hidden' : 'collection.shown', 'collection', path(slug), { name: row.name })
+    await recordAction(tx, actor, hidden ? 'collection.hidden' : 'collection.shown', 'collection', path(slug), { id: row.id, name: row.name })
     return {
       ok: true,
       version: row.version,
