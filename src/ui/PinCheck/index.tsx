@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { useTypedEarly } from '@/ui/ShopForm/useTypedEarly'
 import { stillIn } from '@/ui/still-there'
 import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
@@ -62,6 +63,7 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
   const [busy, setBusy] = useState(false)
   const [spoken, setSpoken] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  useTypedEarly(id)
   /** Where focus goes after the next render, when the control that had it has gone; not from a size or a quantity the customer is choosing by then. */
   const focusNext = useRef<'input' | 'change' | null>(null)
   /**
@@ -158,7 +160,7 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
   }
 
   return (
-    <div ref={root} className={className ? `${styles.check} ${className}` : styles.check}>
+    <div ref={root} id={id} className={className ? `${styles.check} ${className}` : styles.check}>
       <Icon name="parcel" size={20} className={styles.icon} />
       <div className={styles.body} aria-busy={phase === 'starting' || undefined}>
         {phase === 'starting' ? (

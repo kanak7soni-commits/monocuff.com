@@ -22,7 +22,7 @@ function usePageReady(): boolean {
  * typing. Nothing is seen of this on a usual connection; a form that waits for more than a moment is dimmed,
  * so that it does not seem to ignore the person.
  *
- * A date or a number that is not finished holds the form back: the browser would send it as blank.
+ * A date, a time or a number that is not finished holds the form back: the browser would send it as blank.
  *
  * Forms the browser sends by itself (the filters of a list, signing in) are plain `<form>`s: they keep what is
  * typed at any moment. tests/unit/office-forms.test.ts holds every form of the office to this.

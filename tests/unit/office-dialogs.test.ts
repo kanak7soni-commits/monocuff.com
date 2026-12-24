@@ -10,9 +10,10 @@ import { isParsed, unreadProblem } from '@/ui/TextInput/unread'
 const field = (type: string, value: string, badInput = false) => ({ type, value, validity: { badInput } }) as HTMLInputElement
 
 describe('a field whose value the browser works out', () => {
-  it('says what is missing, where the browser would send a blank: a date without its time, a day there is not', () => {
+  it('says what is missing, where the browser would send a blank: a date without its time, a time without am or pm, a day there is not', () => {
     expect(unreadProblem(field('date', '', true))).toBe('Enter a valid date in full, or leave the field blank.')
     expect(unreadProblem(field('datetime-local', '', true))).toBe('Enter a valid date and time in full, or leave the field blank.')
+    expect(unreadProblem(field('time', '', true))).toBe('Enter the time in full, for example 10:00 am, or leave the field blank.')
     expect(unreadProblem(field('number', '', true))).toBe('Enter a number.')
   })
 
@@ -21,9 +22,9 @@ describe('a field whose value the browser works out', () => {
   })
 
   it('has nothing to say of a field left blank or filled in, or of words', () => {
-    for (const [type, value] of [['date', ''], ['date', '2027-01-26'], ['datetime-local', '2027-01-26T10:00'], ['number', ''], ['number', '0'], ['text', '0027']] as const)
+    for (const [type, value] of [['date', ''], ['date', '2027-01-26'], ['datetime-local', '2027-01-26T10:00'], ['time', ''], ['time', '10:00'], ['number', ''], ['number', '0'], ['text', '0027']] as const)
       expect(unreadProblem(field(type, value)), `${type} ${value}`).toBeNull()
-    expect(['date', 'datetime-local', 'number', 'text', undefined].map(isParsed)).toEqual([true, true, true, false, false])
+    expect(['date', 'datetime-local', 'time', 'number', 'text', undefined].map(isParsed)).toEqual([true, true, true, true, false, false])
   })
 })
 

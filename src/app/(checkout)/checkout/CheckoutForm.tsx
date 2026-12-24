@@ -29,6 +29,7 @@ import { Price } from '@/ui/Price'
 import { rememberedPin, rememberPin } from '@/ui/PinCheck/remembered'
 import { pinnedBar } from '@/ui/PinnedBar'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
+import { ShopForm } from '@/ui/ShopForm'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
@@ -437,7 +438,7 @@ export function CheckoutForm({
       <div className={pageStyles.page}>
         <h1 className={pageStyles.title}>Checkout</h1>
         <div className={pageStyles.layout}>
-          <form className={styles.form} noValidate onSubmit={placeOrder} onKeyDown={onKeyDown}>
+          <ShopForm className={styles.form} noValidate onSubmit={placeOrder} onKeyDown={onKeyDown}>
             {/* 1. Contact */}
             <section aria-labelledby="h-contact" className={styles.section}>
               <div className={styles.sectionHead}>
@@ -765,7 +766,7 @@ export function CheckoutForm({
                 <Link href="/legal/privacy">Privacy policy</Link>.
               </p>
             </div>
-          </form>
+          </ShopForm>
 
           <aside aria-label="Your order" className={pageStyles.aside}>
             {summary('order-summary')}

@@ -6,62 +6,9 @@ import { goodTime } from '@/lib/good-time'
 import { hostKeepsPages } from '@/lib/hosting'
 import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
 import { signInHref } from '@/lib/sign-in'
+import { isShopPath } from '@/lib/site/shop-paths'
 import { answersWhileClosed, retryAfterSeconds, statusAt, type StatusNow } from '@/lib/site/shop-status'
 import { store } from '@/theme/store'
-
-/**
- * Every first path segment the shop answers to. Anything else is answered with the 404 page here,
- * before rendering starts: once a page has begun streaming its static shell (as the /[side] route
- * does for an unknown value), the status is already 200 and can no longer become 404. The shop
- * sells men only (STITCHFORD.md §3), so /women and its addresses are ordinary unknown addresses.
- *
- * An address the owner sent on (Site, Old addresses) answers with a redirect instead of the 404.
- *
- * The pages of what Stitchford does not offer (STITCHFORD.md §8) answer 404 in the same way, never a
- * redirect of ours: /services (fittings, alterations and repairs) is no longer a section, and /about/atelier,
- * /about/careers and the fitting story are gone from the written pages, so the section check below
- * finds no page there. Stitchford never published them, so no link outside leads to them, and moving
- * someone looking for a fitting or a job to another page would show them something they did not
- * ask for.
- */
-const KNOWN_FIRST_SEGMENTS = new Set([
-  'men',
-  'products',
-  'search',
-  'wishlist',
-  'bag',
-  'checkout',
-  'pay',
-  'order',
-  'sign-in',
-  'account',
-  'invoice',
-  'track',
-  'unsubscribe',
-  'fabrics',
-  'journal',
-  'help',
-  'legal',
-  'about',
-  'credits',
-  // Campaign pages (Site, Pages in the office).
-  'offers',
-  'styleguide',
-  // The staff office (src/app/(admin)), answered by adminResponse below.
-  'admin',
-  // Files and endpoints
-  'api',
-  'images',
-  // Photographs uploaded in the office (src/app/uploads, src/server/storage).
-  'uploads',
-  'textures',
-  'robots.txt',
-  'sitemap.xml',
-  // The browser tab's icon (src/app/favicon.ico) and the manifest.
-  'favicon.ico',
-  'manifest.webmanifest',
-  '_not-found',
-])
 
 /** What is asked of the database below, before any page or picture: it goes on with what is known when there is no answer for four seconds. */
 const inTime = goodTime(4_000)
@@ -330,7 +277,19 @@ export async function proxy(request: NextRequest) {
 
   // The bare address is the home page (STITCHFORD.md §3).
   if (pathname === '/') return answer(NextResponse.next())
-  if (!KNOWN_FIRST_SEGMENTS.has(first)) return answer(await notFoundPage())
+  /*
+   * An address of a form the shop does not have (src/lib/site/shop-paths.ts) is answered here, before rendering starts:
+   * once a page has begun streaming its static shell, the status is already 200 and can no longer become 404. The shop
+   * sells men only (STITCHFORD.md §3), so /women and its addresses are ordinary unknown addresses. An address the owner
+   * sent on (Site, Old addresses) leads where it was sent.
+   *
+   * The pages of what Stitchford does not offer (STITCHFORD.md §8) answer 404 in the same way, never a redirect of ours:
+   * /services (fittings, alterations and repairs) is no longer a section, and /about/atelier, /about/careers and the
+   * fitting story are gone from the written pages, so the section check below finds no page there. Stitchford never
+   * published them, so no link outside leads to them, and moving someone looking for a fitting or a job to another page
+   * would show them something they did not ask for.
+   */
+  if (!isShopPath(segments.map(decodeSegment))) return answer(await notFoundPage())
 
   // The men's home has one address, the bare one: /men moves there for good, keeping the query.
   if (first === 'men' && segments.length === 1) {
@@ -349,9 +308,6 @@ export async function proxy(request: NextRequest) {
       return answer(await notFoundPage())
     }
   }
-
-  // Nothing is ever deeper than a collection or a product, and /products is no page of its own.
-  if ((first === 'men' && segments.length > 2) || (first === 'products' && segments.length !== 2)) return answer(await notFoundPage())
 
   if (first === 'products') {
     const slug = decodeSegment(segments[1]!)

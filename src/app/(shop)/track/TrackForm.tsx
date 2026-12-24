@@ -16,6 +16,7 @@ import { oldPage } from '@/ui/old-page'
 import { lineDetail } from '@/ui/OrderSummary'
 import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Selvedge } from '@/ui/Selvedge'
+import { ShopForm } from '@/ui/ShopForm'
 import { TextInput } from '@/ui/TextInput'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { Typeset } from '@/ui/Typeset'
@@ -219,7 +220,7 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
   }
 
   return (
-    <form className={styles.form} onSubmit={submit} noValidate data-track-form aria-describedby={intro ? 'track-intro' : undefined}>
+    <ShopForm className={styles.form} onSubmit={submit} noValidate data-track-form aria-describedby={intro ? 'track-intro' : undefined}>
       {intro ? (
         <p id="track-intro" className={styles.intro}>
           <InlineText text={intro} />
@@ -280,6 +281,6 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
       <Button type="submit" fullWidth loading={pending} loadingLabel="Finding your order">
         Track order
       </Button>
-    </form>
+    </ShopForm>
   )
 }

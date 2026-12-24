@@ -2,6 +2,7 @@
 const ASKS: Partial<Record<string, string>> = {
   date: 'Enter a valid date in full, or leave the field blank.',
   'datetime-local': 'Enter a valid date and time in full, or leave the field blank.',
+  time: 'Enter the time in full, for example 10:00 am, or leave the field blank.',
   number: 'Enter a number.',
 }
 
@@ -9,7 +10,7 @@ export const isParsed = (type: string | undefined) => type !== undefined && type
 
 /**
  * The problem with a date, a time or a number that the browser cannot read: a date without its time or
- * its year, a day there is not. It gives such a field as blank, as if nothing had been typed.
+ * its year, a time without am or pm, a day there is not. It gives such a field as blank, as if nothing had been typed.
  */
 export function unreadProblem({ type, value, validity }: HTMLInputElement): string | null {
   if (validity.badInput) return ASKS[type] ?? null

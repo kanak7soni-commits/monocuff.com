@@ -6,6 +6,7 @@ import { EXAMPLE_ORDER_NUMBER, looksLikeOrderNumber } from '@/lib/ids'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { oldPage } from '@/ui/old-page'
+import { ShopForm } from '@/ui/ShopForm'
 import { sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
@@ -56,7 +57,7 @@ export function AddOrder({ quiet = false }: { quiet?: boolean }) {
       </h2>
       <p className={styles.text}>If you placed an order without signing in, add it to your account with its order number. The order must have been placed with the mobile number or email address you use to sign in.</p>
       {open ? (
-        <form onSubmit={submit} noValidate className={styles.form} aria-busy={pending || undefined}>
+        <ShopForm onSubmit={submit} noValidate className={styles.form} aria-busy={pending || undefined}>
           <Field id={`${id}-number`} label="Order number" error={error ?? undefined} className={styles.field}>
             {(p) => (
               <TextInput
@@ -80,7 +81,7 @@ export function AddOrder({ quiet = false }: { quiet?: boolean }) {
           <Button type="submit" variant="secondary" loading={pending} loadingLabel="Adding order">
             Add order
           </Button>
-        </form>
+        </ShopForm>
       ) : (
         <Button variant="secondary" onClick={() => setOpen(true)}>
           Add an order

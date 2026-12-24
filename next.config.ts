@@ -18,8 +18,9 @@ const siteIsHttps = (hostSiteUrl() ?? '').startsWith('https://')
  * a CDN, and Next.js documents nonces as incompatible with partial prerendering. So:
  *
  * - script-src allows only this origin, plus 'unsafe-inline' for the inline scripts Next.js
- *   writes into prerendered HTML (the React Server Components payload and bootstrap). No
- *   third-party script can load. JSON-LD blocks are data, not script, and are unaffected.
+ *   writes into prerendered HTML (the React Server Components payload and bootstrap), and for
+ *   the shop's own one line (src/ui/ShopForm/early-press.ts). No third-party script can load.
+ *   JSON-LD blocks are data, not script, and are unaffected.
  *   An injected inline script would still run, so user content is never rendered as HTML
  *   (React escapes it, and JSON-LD is escaped by serializeJsonLd).
  * - 'unsafe-eval' only in development, where React uses eval for server error stacks.
@@ -95,6 +96,13 @@ const nextConfig: NextConfig = {
     qualities: [60, 75, 90],
     deviceSizes: [390, 640, 828, 1080, 1280, 1440, 1920, 2560],
     imageSizes: [48, 64, 96, 128, 256, 384],
+  },
+  /*
+   * A picture that does not exist: these come after the files in public, and before the shop's pages, which would take it for a
+   * collection of the shop and keep a page for it (src/lib/site/shop-paths.ts).
+   */
+  async rewrites() {
+    return { beforeFiles: [], afterFiles: [{ source: '/:folder(images|textures)/:file*', destination: '/_not-found' }], fallback: [] }
   },
   async headers() {
     return [

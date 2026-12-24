@@ -24,6 +24,7 @@ export const SHOP_OWN_SEGMENTS: ReadonlySet<string> = new Set([
   'account',
   'invoice',
   'track',
+  'unsubscribe',
   'closed',
   'styleguide',
   'admin',

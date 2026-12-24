@@ -541,13 +541,24 @@ test.describe('page not found', () => {
       await expect(page.getByRole('group', { name: 'Shop for' })).toHaveCount(0)
     }
 
-    // An unknown first segment answers with the same page. With partial
-    // prefetching the very first visit to an unlisted address streams from the shell, so its status
-    // can be 200; Next.js marks that response noindex, and later visits get the stored 404.
-    await page.goto('/the-old-autumn-lookbook')
+    // An unknown first segment answers with the same page.
+    expect((await page.goto('/the-old-autumn-lookbook'))?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
     await expect(page.getByRole('banner')).toHaveCount(1)
     await expect(page.getByRole('main')).toHaveCount(1)
+  })
+
+  test('answers a made-up address under any part of the shop at the door, a missing picture too', async ({ request }) => {
+    // Taken for a collection, each would be answered 200 at first, and have a page of its own kept (src/lib/site/shop-paths.ts).
+    // New addresses each run: none has been served before.
+    const word = Date.now().toString(36)
+    for (const path of ['/bag', '/search', '/track', '/checkout', '/sign-in', '/robots.txt', '/images', '/textures', '/api', '/account', '']) {
+      const answer = await request.get(`${path}/${word}`, { maxRedirects: 0 })
+      expect(answer.status(), path).toBe(404)
+      expect(await answer.text(), path).toContain('Page not found')
+    }
+    for (const path of ['/order', '/pay', '/unsubscribe', '/images', `/images/a/${word}.png`]) expect((await request.get(path)).status(), path).toBe(404)
+    for (const path of ['/images/brand/share.png', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/api/health']) expect((await request.get(path)).status(), path).toBe(200)
   })
 })

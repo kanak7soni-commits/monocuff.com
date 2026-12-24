@@ -8,6 +8,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { ShopForm } from '@/ui/ShopForm'
 import { sayAloud } from '@/ui/say-aloud'
 import { sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
@@ -122,7 +123,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
           </button>
         </div>
       ) : open ? (
-        <form noValidate onSubmit={apply}>
+        <ShopForm noValidate onSubmit={apply}>
           <Field id={`${id}-code`} label="Discount code" error={error ?? undefined}>
             {(control) => (
               <span className={styles.row}>
@@ -147,7 +148,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
               </span>
             )}
           </Field>
-        </form>
+        </ShopForm>
       ) : (
         <button
           type="button"

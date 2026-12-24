@@ -16,7 +16,7 @@ const holdsWords = ({ type, inputMode, spellCheck, autoCapitalize }: TextInputPr
  * A 48 px text field: pencil border, poplin fill, red border when `aria-invalid`.
  * Safe to use from Server and Client Components. Pair it with `Field` for the label, hint and error.
  * Words longer than `maxLength` are taken whole and the field says how many characters are too many
- * (./WordsInput.tsx); a code or an address is held to it by the browser. A date or a number that is not finished
+ * (./WordsInput.tsx); a code or an address is held to it by the browser. A date, a time or a number that is not finished
  * says so (./ParsedInput.tsx).
  */
 export function TextInput({ prefix, className, type = 'text', ...props }: TextInputProps) {

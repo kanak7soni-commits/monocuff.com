@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition, type FormEvent } from 'react'
 import { testPaymentOutcomeAction } from '@/app/actions/payments'
 import { formatINR, type Paise } from '@/lib/money'
+import { ShopForm } from '@/ui/ShopForm'
 import styles from '../../../gateway.module.css'
 
 /** Test cards, as a payment partner's sandbox documents them. */
@@ -176,7 +177,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
           <h2 id="gw-card-h" className={styles.h2}>
             Card details
           </h2>
-          <form className={styles.form} onSubmit={submitCard} noValidate>
+          <ShopForm className={styles.form} onSubmit={submitCard} noValidate>
             <div className={styles.field}>
               <label htmlFor="gw-card">Card number</label>
               <input
@@ -242,7 +243,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
               </button>
               {cancel}
             </div>
-          </form>
+          </ShopForm>
           <div className={styles.help}>
             <h3 className={styles.h3}>Test cards</h3>
             <ul>
@@ -262,7 +263,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
             Confirm your payment
           </h2>
           <p className={styles.text}>Enter the one-time password sent to your registered mobile number.</p>
-          <form className={styles.form} onSubmit={submitOtp} noValidate>
+          <ShopForm className={styles.form} onSubmit={submitOtp} noValidate>
             <div className={styles.field}>
               <label htmlFor="gw-otp">One-time password</label>
               <input
@@ -292,7 +293,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
               </button>
               {cancel}
             </div>
-          </form>
+          </ShopForm>
         </section>
       )}
     </div>

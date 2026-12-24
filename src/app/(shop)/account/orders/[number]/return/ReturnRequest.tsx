@@ -22,6 +22,7 @@ import { lineDetail } from '@/ui/OrderSummary'
 import { QuantityStepper } from '@/ui/QuantityStepper'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
+import { ShopForm } from '@/ui/ShopForm'
 import { Textarea } from '@/ui/Textarea'
 import { confirmedInPlace } from '@/ui/Toast'
 import { Typeset } from '@/ui/Typeset'
@@ -755,7 +756,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   }
 
   return (
-    <form className={styles.layout} onSubmit={submit} noValidate>
+    <ShopForm className={styles.layout} onSubmit={submit} noValidate>
       <div className={styles.main}>
 
         <section aria-labelledby={`${uid}-h-items`} className={styles.section}>
@@ -1010,6 +1011,6 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
         />
         {policy}
       </aside>
-    </form>
+    </ShopForm>
   )
 }

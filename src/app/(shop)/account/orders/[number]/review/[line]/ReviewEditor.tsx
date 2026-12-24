@@ -15,6 +15,7 @@ import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
 import { oldPage } from '@/ui/old-page'
 import { Radio } from '@/ui/RadioCard'
+import { ShopForm } from '@/ui/ShopForm'
 import { Star } from '@/ui/Stars'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
@@ -145,7 +146,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
         </Notice>
       ) : null}
 
-      <form ref={element} onSubmit={submit} noValidate className={styles.form}>
+      <ShopForm ref={element} onSubmit={submit} noValidate className={styles.form}>
         <fieldset className={styles.rating} aria-describedby={errors.rating ? 'review-rating-error' : undefined}>
           <legend className={styles.legend}>Your rating</legend>
           <div className={styles.stars}>
@@ -252,7 +253,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
             ) : null}
           </div>
         )}
-      </form>
+      </ShopForm>
     </>
   )
 }

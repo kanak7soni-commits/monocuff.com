@@ -11,6 +11,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { Select } from '@/ui/Select'
+import { ShopForm } from '@/ui/ShopForm'
 import { sentFrom, stillIn } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
@@ -417,7 +418,7 @@ function AddressForm({
   }
 
   return (
-    <form className={styles.addressForm} onSubmit={submit} noValidate aria-labelledby={`${uid}-h`}>
+    <ShopForm className={styles.addressForm} onSubmit={submit} noValidate aria-labelledby={`${uid}-h`}>
       <h3 id={`${uid}-h`} className={styles.h3}>
         {heading}
       </h3>
@@ -521,6 +522,6 @@ function AddressForm({
           </button>
         ) : null}
       </div>
-    </form>
+    </ShopForm>
   )
 }

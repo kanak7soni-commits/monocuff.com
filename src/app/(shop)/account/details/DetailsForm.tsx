@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { ShopForm } from '@/ui/ShopForm'
 import { sentFrom } from '@/ui/still-there'
 import { Switch } from '@/ui/Switch'
 import { TextInput } from '@/ui/TextInput'
@@ -152,7 +153,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         <h2 id="h-details" className={styles.h2}>
           Your details
         </h2>
-        <form className={styles.form} onSubmit={save} noValidate>
+        <ShopForm className={styles.form} onSubmit={save} noValidate>
           <Field id="ad-name" label="Full name" error={errors.name}>
             {(p) => (
               <TextInput
@@ -213,7 +214,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               {errors.form}
             </p>
           ) : null}
-        </form>
+        </ShopForm>
       </section>
 
       <section aria-labelledby="h-prefs" className={styles.section}>

@@ -101,6 +101,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* A button pressed before its page is ready, and answered once it is (src/ui/ShopForm). */
+button[data-sent] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
 /* A contrast theme leaves out the backgrounds, shadows and faint edges that mark what is chosen: it gets a frame of its own. */
 @media (forced-colors: active) {
   [aria-pressed='true'],

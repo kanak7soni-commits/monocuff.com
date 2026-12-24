@@ -20,6 +20,7 @@ import {
 } from 'react'
 import {
   appliedFilters,
+  FACET_KEYS,
   FACET_PARAM,
   FACET_TITLE,
   filterCount,
@@ -39,6 +40,7 @@ import {
   type filtersOffered,
   type Facets,
   type ListingQuery,
+  type ListingSort,
   type OrderedCollection,
 } from '@/lib/listing'
 import { Button } from '@/ui/Button'
@@ -161,7 +163,24 @@ export function FilterLink({ query, replace, onNavigate, children, ...rest }: Fi
 /** The filters shown as controls (`filtersOffered`); the applied ones keep their chips whichever they are. */
 type Offered = ReturnType<typeof filtersOffered>
 
-export interface FilterControlsProps {
+export /** The view with what has been ticked in a form of filters since the server sent it. */
+function withEarlyTicks(query: ListingQuery, form: HTMLFormElement): ListingQuery {
+  // Reloaded or come back to, a page can have ticks put back by the browser: the address says what is chosen, unless a panel is open.
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  const own = visit?.type === 'navigate' || form.closest('details[open]') || form.querySelector('details[open]')
+  let next = query
+  for (const tick of form.querySelectorAll<HTMLInputElement>('input:not([type="hidden"])')) {
+    if (tick.checked === tick.defaultChecked) continue
+    const facet = FACET_KEYS.find((key) => FACET_PARAM[key] === tick.name)
+    if (!own) tick.checked = tick.defaultChecked
+    else if (facet) next = withFacetValue(next, facet, tick.value, tick.checked)
+    else if (tick.name === 'sale') next = withSale(next, tick.checked)
+    else if (tick.checked) next = withSort(next, tick.value as ListingSort)
+  }
+  return next
+}
+
+interface FilterControlsProps {
   facets: Facets
   offered: Offered
   /** Items in the view. */
@@ -191,13 +210,24 @@ export function FilterControls({ facets, offered, total }: FilterControlsProps) 
     [go],
   )
 
+  // On a slow phone the sheet, or a panel, can be opened and ticked before the page is ready, and React hears nothing of it:
+  // what was ticked is applied now, and the window that takes the sheet's place opens with it.
+  const phoneBarRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const frame = phoneBarRef.current?.parentElement
+    if (hydrated || !frame) return
+    const sheet = frame.querySelector(`.${styles.sheetFallback}[open]`)
+    if (sheet) setSheetOpen(true)
+    const ticked = withEarlyTicks(query, (sheet ?? frame).querySelector('form')!)
+    if (ticked !== query) change(ticked)
+  }, [hydrated, query, change])
+
   const chips = appliedFilters(query, facets)
   const count = filterCount(query)
   const controlName = offered.facets.length || offered.sale ? 'Filter and sort' : 'Sort'
 
   // A removed chip takes its link with it: focus moves to the chip now in its place, or, when
   // none are left, to the first filter (from 768 px) or the "Filter and sort" button (phones).
-  const phoneBarRef = useRef<HTMLDivElement>(null)
   const refocus = useRef<{ area: 'bar' | 'phone'; index: number } | null>(null)
   const chipsKey = chips.map((chip) => `${chip.key}:${chip.value}`).join('|')
   useEffect(() => {

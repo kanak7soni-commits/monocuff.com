@@ -6,7 +6,7 @@ import styles from './TextInput.module.css'
 import { unreadProblem } from './unread'
 
 /**
- * A date, a date with its time, or a number, for TextInput. One that is not finished is no value to the browser,
+ * A date, a time, both together, or a number, for TextInput. One that is not finished is no value to the browser,
  * and a form would send it as blank: a closing planned "from 28 December", its time forgotten, began at once.
  * The field says so as it is left, and the office's forms are not sent until it is put right (OfficeForm).
  */

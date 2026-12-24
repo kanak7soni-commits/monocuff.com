@@ -8,6 +8,7 @@ import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { sayAloud } from '@/ui/say-aloud'
+import { ShopForm } from '@/ui/ShopForm'
 import { sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { confirmedInPlace } from '@/ui/Toast'
@@ -172,7 +173,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
     )
   }
   return (
-    <form className={styles.form} onSubmit={save} noValidate>
+    <ShopForm className={styles.form} onSubmit={save} noValidate>
       <RefundAccountFields
         id={id}
         legend="Where should we send your refund?"
@@ -197,6 +198,6 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
           Cancel
         </button>
       </div>
-    </form>
+    </ShopForm>
   )
 }
