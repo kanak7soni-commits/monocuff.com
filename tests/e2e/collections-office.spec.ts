@@ -63,12 +63,11 @@ async function shown(shop: Page, path: string) {
 
 /** The shop's header navigation: in the header from 1080 px, in the Menu drawer below. */
 async function shopNav(shop: Page) {
+  if (shop.viewportSize()!.width >= 1080) return shop.getByRole('banner').getByRole('navigation', { name: 'Shop', exact: true })
   const menu = shop.getByRole('button', { name: 'Menu', exact: true })
-  if (await menu.isVisible()) {
-    await menu.click()
-    return shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Shop', exact: true })
-  }
-  return shop.getByRole('banner').getByRole('navigation', { name: 'Shop', exact: true })
+  await interactive(menu)
+  await menu.click()
+  return shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Shop', exact: true })
 }
 
 async function confirm(page: Page, trigger: string | RegExp, button: string | RegExp) {

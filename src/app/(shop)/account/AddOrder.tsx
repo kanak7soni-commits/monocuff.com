@@ -6,6 +6,7 @@ import { EXAMPLE_ORDER_NUMBER, looksLikeOrderNumber } from '@/lib/ids'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { oldPage } from '@/ui/old-page'
+import { sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from './add-order.module.css'
@@ -27,9 +28,10 @@ export function AddOrder({ quiet = false }: { quiet?: boolean }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
+    const there = sentFrom(event.currentTarget)
     const problem = (message: string) => {
       setError(message)
-      input.current?.focus()
+      if (there()) input.current?.focus()
     }
     if (!looksLikeOrderNumber(number)) return problem(NUMBER_ERROR)
     setError(null)

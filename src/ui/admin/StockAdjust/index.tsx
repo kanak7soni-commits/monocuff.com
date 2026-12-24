@@ -69,14 +69,14 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
 
   const form = useAdminForm(adjustStockAction, {
     resetOnSuccess: true,
-    onSuccess: (result) => {
+    onSuccess: (result, there) => {
       setQuantity('')
       setReason('received')
-      // The toast region announces it; a closed disclosure hands focus back to its button.
+      // The toast region announces it; a closed disclosure hands focus back to its button, unless the next size is being typed already.
       if (result.message) toast({ message: result.message })
       if (variant === 'disclosure' && detailsRef.current) {
         detailsRef.current.open = false
-        summaryRef.current?.focus()
+        if (there) summaryRef.current?.focus()
       }
     },
   })

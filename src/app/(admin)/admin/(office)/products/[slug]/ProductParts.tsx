@@ -30,6 +30,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
+import { stillIn } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
@@ -170,7 +171,7 @@ type RowAction = (previous: AdminResult | null, form: FormData) => Promise<Admin
 
 /**
  * A form that opens in place of its row: the button that opened it has the keyboard again once the form has
- * gone, whether it was saved or left.
+ * gone, whether it was saved or left. Whoever is at another form by then, as the answer took a while, stays there.
  */
 export function useFormInPlace() {
   const [editing, setEditing] = useState(false)
@@ -179,7 +180,7 @@ export function useFormInPlace() {
   const edit = () => setEditing(true)
   const done = () => {
     setEditing(false)
-    focus(() => openerRef.current)
+    focus(() => (stillIn() ? openerRef.current : null))
   }
   return { editing, openerRef, edit, done }
 }

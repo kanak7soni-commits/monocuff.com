@@ -96,9 +96,9 @@ test('an order put on hold meanwhile is named with its AWB, and is back on the t
   }).toPass({ timeout: 30_000 })
   await page.goBack()
   await expect(awbOf(page, held!.number)).toHaveValue(held!.awb)
-  // What was wrong with it no longer is.
-  await expect(main(page).getByText(/on hold/)).toHaveCount(0)
-  await expect(main(page).getByText(/not (marked as )?dispatched/)).toHaveCount(0)
+  // What was wrong with it no longer is. (The order's own page, kept hidden, has a button "Put on hold".)
+  await expect(main(page).getByText(/on hold/).filter({ visible: true })).toHaveCount(0)
+  await expect(main(page).getByText(/not (marked as )?dispatched/).filter({ visible: true })).toHaveCount(0)
   await expect(alerts(page)).toHaveCount(0)
   await send(page).click()
   await expect(toast(page, /^1 order marked as dispatched\./).last()).toBeVisible()

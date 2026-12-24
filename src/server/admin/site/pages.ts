@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import type { ContentSection } from '@/content/types'
 import { istDay } from '@/lib/dates'
@@ -60,8 +60,7 @@ import { linkedPlaces, placesSentence, whereLinked } from './usage'
  *   proxy's list of addresses is read again), unpublishing or removing it closes it (404);
  * - unpublishing may leave links behind (the shop shows them as plain words, or leaves the menu link
  *   or button out, until the page is back; the dialog lists them); removing is refused while
- *   anything links to it, and the refusal says where (./removed.ts brings a removed page back);
- * - `movePage` changes the order within a section (the side list of the section's pages).
+ *   anything links to it, and the refusal says where (./removed.ts brings a removed page back).
  *
  * Every write needs content.edit.
  */
@@ -428,27 +427,6 @@ export async function removePage(actor: Actor, id: number, version: number): Pro
     return { ok: true, version: row.version, message: `Page ${row.href} removed.` }
   })
   if (result.ok) expire(current.href, true)
-  return result
-}
-
-/** Moves a page one place earlier or later in its section's list. */
-export async function movePage(actor: Actor, id: number, direction: 'up' | 'down'): Promise<SiteResult> {
-  const no = denied(actor)
-  if (no) return refused(no)
-  const result = await db.transaction(async (tx): Promise<SiteResult> => {
-    const row = await lockPage(tx, id)
-    if (!row) return refused(GONE_MESSAGE)
-    const siblings = await tx.select({ id: contentPages.id }).from(contentPages).where(eq(contentPages.section, row.section)).orderBy(asc(contentPages.sort), asc(contentPages.id)).for('update')
-    const order = siblings.map((s) => s.id)
-    const at = order.indexOf(id)
-    const to = direction === 'up' ? at - 1 : at + 1
-    if (to < 0 || to >= order.length) return refused(direction === 'up' ? 'This page is already first.' : 'This page is already last.')
-    ;[order[at], order[to]] = [order[to]!, order[at]!]
-    for (const [sort, pageId] of order.entries()) await tx.update(contentPages).set({ sort }).where(and(eq(contentPages.id, pageId), eq(contentPages.section, row.section)))
-    await recordAction(tx, actor, 'page.moved', 'page', row.href, { id, direction })
-    return { ok: true, version: row.version, message: direction === 'up' ? 'Page moved up.' : 'Page moved down.' }
-  })
-  if (result.ok) expireSiteContent([PAGES_TAG])
   return result
 }
 

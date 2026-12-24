@@ -45,6 +45,7 @@ import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { Radio } from '@/ui/RadioCard'
+import { sentFrom } from '@/ui/still-there'
 import { TapeMeasure } from '@/ui/TapeMeasure'
 import styles from './ListingControls.module.css'
 
@@ -754,18 +755,20 @@ export interface LoadMoreProps {
 
 /**
  * "Showing 12 of 18 items" on the tape measure, and "Load more": a link to ?page=2 without
- * JavaScript; once interactive it adds the next items in place and moves focus to the first of them.
+ * JavaScript; once interactive it adds the next items in place and moves focus to the first of them,
+ * unless the customer has gone on to something else.
  */
 export function LoadMore({ shown, total, gridId }: LoadMoreProps) {
   const { path, query, pending, go } = useListing()
   const hydrated = useHydrated()
   // The number of items shown when "Load more" was pressed, until the new ones arrive.
   const [loadingFrom, setLoadingFrom] = useState<number | null>(null)
+  const there = useRef<() => boolean>(() => true)
 
   useEffect(() => {
     if (loadingFrom == null || shown <= loadingFrom) return
     const links = document.querySelectorAll<HTMLElement>(`#${gridId} article > a[href]`)
-    links[loadingFrom]?.focus()
+    if (there.current()) links[loadingFrom]?.focus()
     // Focus has moved to the first new item; the button is ready for the next page.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingFrom(null)
@@ -784,6 +787,7 @@ export function LoadMore({ shown, total, gridId }: LoadMoreProps) {
             loadingLabel="Loading more"
             onClick={() => {
               setLoadingFrom(shown)
+              there.current = sentFrom()
               go(next, { replace: true })
             }}
           >

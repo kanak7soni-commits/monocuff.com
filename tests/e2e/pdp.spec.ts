@@ -265,7 +265,8 @@ test.describe('product page', () => {
     await guide.getByRole('button', { name: 'cm', exact: true }).click()
     const centimetres = guide.getByRole('table', { name: 'All measurements in centimetres' })
     await expect(centimetres.getByRole('row', { name: /^S / })).toContainText(/38\s*93–97\s*51\s*72\s*62\s*43/)
-    await expect(guide.getByText(/the shirt is 5 to 9 cm bigger around the chest/)).toBeVisible()
+    // "9 cm" stays on one line, by a space that does not break.
+    await expect(guide.getByText(/the shirt is 5 to 9\scm bigger around the chest/)).toBeVisible()
     await expect(guide.getByRole('img', { name: 'Drawing of the shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder' })).toBeVisible()
     await expect(guide.getByRole('status')).toContainText('We recommend size L.')
 

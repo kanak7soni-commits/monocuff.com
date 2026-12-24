@@ -6,6 +6,7 @@ import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { altProblem } from '@/lib/site/fields'
 import type { LibraryPhoto } from '@/lib/site/media'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
@@ -20,11 +21,12 @@ export const PHOTO_UPLOAD_PATH = '/admin/site/photographs/upload'
  * 2,000 px wide), a name to find it by, the description for customers who cannot see it, and who
  * took it. Not a <form> of its own, so it can sit inside an editor's form (in PhotoPicker's panel):
  * its fields have no names and the button sends them itself. Problems are shown beside each field
- * and focus moves to the first.
+ * and focus moves to the first; whoever has closed the panel meanwhile is told in a message.
  */
 export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: { onUploaded: (photo: LibraryPhoto, message: string) => void; submitLabel?: string }) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
+  const late = useLateRefusal()
   const fileRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [alt, setAlt] = useState('')
@@ -57,6 +59,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
       focusFirst(local)
       return
     }
+    const from = late.madeOn(box.current, submitLabel)
     setPending(true)
     const prepared = await preparePhotograph(file!)
     if (!prepared.ok) {
@@ -87,7 +90,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
       const found = answer.fieldErrors ?? {}
       setErrors(found)
       setProblem(Object.keys(found).length ? null : answer.message)
-      focusFirst(found)
+      if (!late.tell(answer, from)) focusFirst(found)
     }
   }
 

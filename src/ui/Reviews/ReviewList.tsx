@@ -9,18 +9,20 @@ import type { ReviewPage, ReviewView } from '@/server/reviews'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { sentFrom } from '@/ui/still-there'
 import { Stars } from '@/ui/Stars'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
 import styles from './Reviews.module.css'
 
-/** The reviews shown and "Show more reviews": each press adds older ones, and focus moves to the first of them. */
+/** The reviews shown and "Show more reviews": each press adds older ones, and focus moves to the first of them, unless the customer has gone on. */
 export function ReviewList({ slug, first }: { slug: string; first: ReviewPage }) {
   const [older, setOlder] = useState<ReviewPage | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [pending, startLoading] = useSending()
   const [focus, setFocus] = useState<number | null>(null)
   const list = useRef<HTMLUListElement>(null)
+  const there = useRef<() => boolean>(() => true)
   const shown = [...first.reviews, ...(older?.reviews ?? [])]
   const more = older ? older.more : first.more
 
@@ -33,13 +35,14 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
   }
 
   useEffect(() => {
-    if (focus !== null) list.current?.querySelector<HTMLElement>(`[data-review="${focus}"]`)?.focus()
+    if (focus !== null && there.current()) list.current?.querySelector<HTMLElement>(`[data-review="${focus}"]`)?.focus()
   }, [focus])
 
   function showMore() {
     const last = shown.at(-1)
     if (pending || !last) return
     setFailed(null)
+    there.current = sentFrom()
     startLoading(async () => {
       try {
         const next = await moreReviewsAction(slug, last.id)

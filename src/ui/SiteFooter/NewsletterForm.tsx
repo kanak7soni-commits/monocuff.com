@@ -5,6 +5,7 @@ import { useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'r
 import { subscribeAction } from '@/app/actions/subscriptions'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { stillIn } from '@/ui/still-there'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
 import styles from './SiteFooter.module.css'
@@ -41,12 +42,13 @@ export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Sit
     event.preventDefault()
     if (pending) return
     const email = inputRef.current?.value ?? ''
+    const form = event.currentTarget
     startSending(async () => {
       try {
         const outcome = await subscribeAction(email)
         setResult(outcome)
         if (outcome.ok && inputRef.current) inputRef.current.value = ''
-        else inputRef.current?.focus()
+        else if (stillIn(form)) inputRef.current?.focus()
       } catch (error) {
         setResult({ ok: false, message: oldPage(error) ?? 'We could not complete your subscription. Please try again.' })
       }

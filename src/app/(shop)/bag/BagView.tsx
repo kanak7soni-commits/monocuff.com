@@ -16,6 +16,7 @@ import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
+import { sentFrom } from '@/ui/still-there'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
 import styles from './bag.module.css'
@@ -108,7 +109,7 @@ export function BagView({ initialCart, wishlist, placed }: { initialCart: CartVi
   )
 }
 
-type OnMoved = (cart: CartView, title: string, moved: boolean) => void
+type OnMoved = (cart: CartView, title: string, moved: boolean, there: () => boolean) => void
 
 function WishlistSection({ items, onMoved }: { items: BagWishlistItem[]; onMoved: OnMoved }) {
   if (!items.length) return null
@@ -141,12 +142,13 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMove
   function moveToBag() {
     if (pending || item.variantId === null) return
     const variantId = item.variantId
+    const there = sentFrom()
     setError(null)
     startSending(async () => {
       try {
         // It then sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
         const result = await moveToBagAction(variantId, item.productId, item.colourId)
-        if (result.cart) onMoved(result.cart, item.title, result.ok)
+        if (result.cart) onMoved(result.cart, item.title, result.ok, there)
         else if (!result.ok) notAdded(item, result.message)
       } catch (error) {
         notAdded(item, oldPage(error))

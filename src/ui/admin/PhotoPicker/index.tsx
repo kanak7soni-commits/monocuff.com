@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { stillIn } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
@@ -64,6 +65,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
   const [total, setTotal] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
   const [searching, startSearch] = useSending()
+  const pickerRef = useRef<HTMLFieldSetElement>(null)
   const altRef = useRef<HTMLTextAreaElement>(null)
   const focusAlt = useRef(false)
 
@@ -113,11 +115,12 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
   function toDescription() {
     if (!focusAlt.current) return
     focusAlt.current = false
-    altRef.current?.focus()
+    // An upload takes a while: whoever has closed the panel and is at another field by then stays there.
+    if (stillIn(pickerRef.current)) altRef.current?.focus()
   }
 
   return (
-    <fieldset className={styles.picker}>
+    <fieldset ref={pickerRef} className={styles.picker}>
       <legend className={styles.legend}>{legend}</legend>
       <div className={styles.current}>
         <div className={styles.thumb}>

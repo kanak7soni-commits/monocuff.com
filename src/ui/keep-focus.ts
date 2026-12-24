@@ -17,8 +17,8 @@
  * itself comes first.
  */
 
-/** To be seen: not in a dialog that is closed, though it may still be sliding away. */
-const isShown = (element: Element) => element.isConnected && element.getClientRects().length > 0 && !element.closest('dialog:not([open])')
+import { isNowhere, isShown, placedOn, sayAloud } from './still-there'
+
 const isUsable = (element: Element) => isShown(element) && !element.matches(':disabled') && !element.closest('[inert]')
 /** Its form is being sent: the button that sends it stays in the tab order and says that it is at work (Button, `loading`). */
 const isSending = (element: Element) => Boolean(element.closest('form, dialog')?.querySelector('button[aria-disabled="true"]'))
@@ -27,12 +27,6 @@ const HEADINGS = 'h1, h2, h3, h4'
 const shownIn = (part: ParentNode, selector: string) => [...part.querySelectorAll<HTMLElement>(selector)].find(isShown)
 const nameOf = (control: Element) => control.getAttribute('aria-label') ?? control.textContent
 const wordsOf = (heading: Element | undefined) => heading?.textContent.replace(/\s+/g, ' ').trim() ?? ''
-
-/** The focus is on nothing, or on something no longer to be seen. */
-const isNowhere = () => {
-  const { activeElement } = document
-  return !activeElement || activeElement === document.body || !isShown(activeElement)
-}
 
 /** The focus is where the view is not: on the link of the footer that opened a page, now shown from its beginning. */
 const isOutOfView = () => {
@@ -87,7 +81,6 @@ export function keepFocus(): void {
   let poppedTo: string | null = null
   /** What had the focus on each page when it was left. */
   const left = new Map<string, WeakRef<HTMLElement>>()
-  let spoken: HTMLElement | null = null
 
   /** Where a list with pages stands ("Page 1 of 5", Pagination) as "Next" is reached, and whether it has been pressed. */
   let pages: string | undefined
@@ -126,19 +119,6 @@ export function keepFocus(): void {
     return shownIn(document, 'h1')
   }
 
-  function say(words: string) {
-    if (!spoken) {
-      spoken = document.createElement('p')
-      spoken.className = 'visually-hidden'
-      spoken.setAttribute('aria-live', 'polite')
-      document.body.append(spoken)
-    }
-    // A screen reader speaks a change in a region it knows already, and the words are not left for it to find again.
-    const region = spoken
-    setTimeout(() => (region.textContent = words), 150)
-    setTimeout(() => (region.textContent = ''), 3000)
-  }
-
   function arrive({ until, back }: { until: number; back: boolean }) {
     const heading = shownIn(document, 'h1')
     const was = back ? left.get(path)?.deref() : undefined
@@ -149,14 +129,14 @@ export function keepFocus(): void {
       else if (main) focusOn(main)
       // Behind a drawer that is still sliding away nothing takes the focus yet.
       if (heading && isNowhere() && performance.now() < until) return lookSoon()
-    } else if (heading) say(wordsOf(heading))
+    } else if (heading) sayAloud(wordsOf(heading))
     if (heading || performance.now() > until) arrival = null
   }
 
   /** The same page for other words ("Results for linen"), once they are there. */
   function hearResults() {
     const now = wordsOf(shownIn(document, 'h1'))
-    if (now && now !== called) say((called = now))
+    if (now && now !== called) sayAloud((called = now))
     else if (performance.now() < searched) return
     searched = 0
   }
@@ -169,7 +149,7 @@ export function keepFocus(): void {
     turning = false
     const list = shownIn(document, '[data-list]')
     if (list) focusOn(list)
-    say(now)
+    sayAloud(now)
   }
 
   function look() {
@@ -188,6 +168,7 @@ export function keepFocus(): void {
     if (!place) return
     if (isOff) away = { from: control, to: place }
     focusOn(place)
+    placedOn(place)
     // Behind a dialog that is still sliding away nothing takes the focus yet.
     if (isNowhere() && tried++ < 10) lookSoon()
   }
@@ -202,6 +183,7 @@ export function keepFocus(): void {
     // Not from a step inside it that has gone since (the mobile number, once the code is asked for).
     if (dialog && last && !last.round.some(([element]) => element === dialog)) behind.set(dialog, last)
     last = { control: target, round: [] }
+    placedOn(null)
     lost = false
     tried = 0
     if (target !== away?.to) away = null

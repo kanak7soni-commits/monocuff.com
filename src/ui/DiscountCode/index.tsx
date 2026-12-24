@@ -8,6 +8,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { sayAloud, sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
@@ -21,7 +22,8 @@ const FAILED = 'Something went wrong. Please try again.'
  * opens a field; a code the bag holds is shown with what became of it (applied, with its conditions, or
  * why it takes nothing off yet) and Remove. Under it, the codes the shop shows that suit the bag
  * (`codes`), each with its conditions and Apply. `onCart` takes the bag an action returns; where the
- * page draws the bag itself (checkout), the action's refresh is enough. Focus follows what changed.
+ * page draws the bag itself (checkout), the action's refresh is enough. Focus follows what changed, unless
+ * the customer has gone on meanwhile, to their address say: they hear what became of the code instead.
  */
 export function DiscountCode({ id, code, codes = [], onCart }: { id: string; code: CodeOutcome | null; codes?: readonly ShownCode[]; onCart?: (cart: CartView) => void }) {
   const [open, setOpen] = useState(false)
@@ -30,12 +32,14 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
   const [pending, startSending] = useSending()
   const [focus, setFocus] = useState<'input' | 'code' | 'add' | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  const there = useRef<() => boolean>(() => true)
 
   useEffect(() => {
     if (!focus) return
     const target = root.current?.querySelector<HTMLElement>(`[data-focus="${focus}"]`)
     if (!target) return
-    target.focus()
+    if (there.current()) target.focus()
+    else if (focus === 'code') sayAloud(target.textContent)
     setFocus(null)
   }, [focus, code, open])
 
@@ -55,6 +59,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
   function enter(entered: string, fromField: boolean) {
     if (pending) return
     setError(null)
+    there.current = sentFrom(root.current)
     startSending(async () => {
       try {
         const result = await enterCodeAction(entered)
@@ -76,6 +81,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
   function remove() {
     if (pending) return
     setError(null)
+    there.current = sentFrom(root.current)
     startSending(async () => {
       try {
         const result = await removeCodeAction()
@@ -147,6 +153,7 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
           className={styles.textButton}
           onClick={() => {
             setOpen(true)
+            there.current = sentFrom(root.current)
             setFocus('input')
           }}
         >

@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { sentFrom } from '@/ui/still-there'
 import { Switch } from '@/ui/Switch'
 import { TextInput } from '@/ui/TextInput'
 import { useWhenHidden } from '@/ui/useWhenHidden'
@@ -84,6 +85,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
       ;(local.name ? nameRef : emailRef).current?.focus()
       return
     }
+    const there = sentFrom(event.currentTarget)
     setPending(true)
     try {
       const result = await updateDetailsAction(initial.emailSignsIn ? { name } : { name, email })
@@ -95,9 +97,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         setStatus({ text: 'Your details have been saved.', notice: result.notice })
       } else {
         setErrors(result.fieldErrors ?? {})
-        if (result.fieldErrors?.name) nameRef.current?.focus()
-        else if (result.fieldErrors?.email) emailRef.current?.focus()
-        else setStatus(null)
+        if (there()) (result.fieldErrors?.name ? nameRef : result.fieldErrors?.email ? emailRef : null)?.current?.focus()
         if (!result.fieldErrors) setErrors({ form: result.message })
       }
     } catch (error) {

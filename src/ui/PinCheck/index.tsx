@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { stillIn } from '@/ui/still-there'
 import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
@@ -60,7 +61,8 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const [spoken, setSpoken] = useState('')
-  /** Where focus goes after the next render, when the control that had it has gone. */
+  const root = useRef<HTMLDivElement>(null)
+  /** Where focus goes after the next render, when the control that had it has gone; not from a size or a quantity the customer is choosing by then. */
   const focusNext = useRef<'input' | 'change' | null>(null)
   /**
    * The promise's last line: the fee at a remote PIN code that has its own; else express while it is
@@ -90,9 +92,9 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
   }, [pin, lookup])
 
   useEffect(() => {
-    if (focusNext.current === 'input') inputRef.current?.focus()
-    if (focusNext.current === 'change') changeRef.current?.focus()
+    const next = focusNext.current
     focusNext.current = null
+    if (next && stillIn(root.current)) (next === 'input' ? inputRef : changeRef).current?.focus()
   })
 
   async function check() {
@@ -108,7 +110,7 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
       const found = await checkPinAction(draft)
       if (!found.ok) {
         setError(found.message ?? FORMAT_ERROR)
-        inputRef.current?.focus()
+        if (stillIn(root.current)) inputRef.current?.focus()
         return
       }
       rememberPin(found.pin)
@@ -156,7 +158,7 @@ export function PinCheck({ savedPin, delivery, className }: PinCheckProps) {
   }
 
   return (
-    <div className={className ? `${styles.check} ${className}` : styles.check}>
+    <div ref={root} className={className ? `${styles.check} ${className}` : styles.check}>
       <Icon name="parcel" size={20} className={styles.icon} />
       <div className={styles.body} aria-busy={phase === 'starting' || undefined}>
         {phase === 'starting' ? (

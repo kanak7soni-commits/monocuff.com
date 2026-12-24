@@ -16,8 +16,9 @@ async function shopWithEmails() {
   vi.stubEnv('MESSAGE_PROVIDER', 'resend')
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('RESEND_API_URL', 'http://127.0.0.1:9')
-  const [{ asBrowser, jar, newBrowser }, office, { db }, schema, { getSettings }, updates, { setOrderWhatsappUpdates }, { updateDetails, ordersInAnotherAccount }, { notifyMeAction }, { trackOrder }, orders, { overviewWork }, { signInAs }, waiting, stock] = await Promise.all([
-    import('./setup'),
+  // First: a module that asks for cookies before it is there would keep every browser's in one jar.
+  const { asBrowser, jar, newBrowser } = await import('./setup')
+  const [office, { db }, schema, { getSettings }, updates, { setOrderWhatsappUpdates }, { updateDetails, ordersInAnotherAccount }, { notifyMeAction }, { trackOrder }, orders, { overviewWork }, { signInAs }, waiting, stock] = await Promise.all([
     import('./office-orders'),
     import('@/server/db/client'),
     import('@/server/db/schema'),

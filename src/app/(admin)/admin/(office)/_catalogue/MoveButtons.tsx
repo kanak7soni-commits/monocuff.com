@@ -8,6 +8,7 @@ import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { Icon } from '@/ui/Icon'
+import { stillIn } from '@/ui/still-there'
 import { toast } from '@/ui/Toast'
 import { useSending } from '@/ui/useSending'
 import styles from './catalogue.module.css'
@@ -42,11 +43,11 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
     setError(null)
     setPlacing(false)
   })
-  // Moved to its position: the choice is closed, and focus is on the button that opened it once that can take it again.
+  // Moved to its position: the choice is closed, and focus is on the button that opened it once that can take it again, unless another row is being moved already.
   useEffect(() => {
     if (pending || !placed.current) return
     placed.current = false
-    placeRef.current?.focus()
+    if (stillIn()) placeRef.current?.focus()
   }, [pending])
 
   const move = (direction: 'first' | 'up' | 'down' | 'to', position?: number) => {

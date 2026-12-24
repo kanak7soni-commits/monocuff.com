@@ -24,6 +24,7 @@ import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
 import { oldPage } from '@/ui/old-page'
+import { sentFrom } from '@/ui/still-there'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useWhenHidden } from '@/ui/useWhenHidden'
@@ -121,28 +122,30 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
   // Anything saved here, on sale or not: a guest's sign-in line then keeps its "saved" wording (§14).
   const anythingSaved = shown.length + unavailable.length > 0
 
-  /** Says what was done, and keeps the shopper's place there: the card, or the Undo, that was pressed has gone. */
-  function say(done: Notice) {
+  /** Says what was done, and keeps the shopper's place there: the card, or the Undo, that was pressed has gone. One who is at another card by then stays there. */
+  function say(done: Notice, there: () => boolean) {
     setNotice(done)
-    focus(() => noticeRef.current)
+    focus(() => (there() ? noticeRef.current : null))
   }
 
   /** Removes a piece of the "No longer available" group. It cannot be saved again while it is off the shop, so there is no Undo. */
   async function removeUnavailable(row: UnavailableRow): Promise<string | null> {
     const piece = unavailable.find((p) => wishlistKey(p) === row.key)
     if (!piece) return null
+    const there = sentFrom()
     await setWishlistAction(piece.productId, { colourId: piece.colourId }, false)
-    say({ kind: 'info', text: `${hasOrHave(piece)} been removed from your wishlist.` })
+    say({ kind: 'info', text: `${hasOrHave(piece)} been removed from your wishlist.` }, there)
     return null
   }
 
   async function takeOut(piece: WishlistCardData, size: string | null) {
+    const there = sentFrom()
     leave(keyOf(piece))
     try {
       await setWishlistAction(piece.productId, { colourId: piece.colour.id }, false)
-      say({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` })
+      say({ kind: 'removed', piece, size, text: `${hasOrHave(piece)} been removed from your wishlist.` }, there)
     } catch (error) {
-      say({ kind: 'info', text: oldPage(error) ?? 'Your wishlist could not be updated. Please try again.' })
+      say({ kind: 'info', text: oldPage(error) ?? 'Your wishlist could not be updated. Please try again.' }, there)
     }
   }
 
@@ -151,12 +154,13 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
   }
 
   async function undo(piece: WishlistCardData, size: string | null) {
+    const there = sentFrom()
     try {
       // Back with its colour and size in one step, so the redrawn wishlist shows the size chosen.
       const result = await setWishlistAction(piece.productId, { colourId: piece.colour.id, size }, true)
-      say({ kind: 'info', text: result.ok ? `${hasOrHave(piece)} been added back to your wishlist.` : result.message })
+      say({ kind: 'info', text: result.ok ? `${hasOrHave(piece)} been added back to your wishlist.` : result.message }, there)
     } catch (error) {
-      say({ kind: 'info', text: oldPage(error) ?? 'Your wishlist could not be updated. Please try again.' })
+      say({ kind: 'info', text: oldPage(error) ?? 'Your wishlist could not be updated. Please try again.' }, there)
     }
   }
 

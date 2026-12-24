@@ -166,7 +166,6 @@ const LABELS: Record<string, string> = {
   'page.restored': 'Earlier version restored',
   'page.removed': 'Page removed',
   'page.brought_back': 'Page restored as a draft',
-  'page.moved': 'Pages reordered',
   'page.address_changed': 'Web address changed',
   'page.links_followed': 'Links updated to a new address',
   'page.links_renamed': 'Links renamed',

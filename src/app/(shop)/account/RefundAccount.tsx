@@ -7,6 +7,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
+import { sentFrom, stillIn } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import forms from './forms.module.css'
@@ -107,12 +108,13 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
     cancelled.current = false
   }, [open, id])
   useEffect(() => {
-    if (saved) status.current?.focus()
+    if (saved && stillIn()) status.current?.focus()
   }, [saved])
 
   async function save(event: FormEvent) {
     event.preventDefault()
     if (pending) return
+    const there = sentFrom(event.currentTarget as HTMLFormElement)
     setPending(true)
     setProblem(null)
     try {
@@ -127,7 +129,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
       const found = result.fieldErrors ?? {}
       setErrors(found)
       const first = firstAccountProblem(id, value.method, found)
-      if (first) focus(() => document.getElementById(first))
+      if (first) focus(() => (there() ? document.getElementById(first) : null))
       else setProblem(result.message)
     } catch (error) {
       setProblem(oldPage(error) ?? 'We could not save the account. Please try again.')

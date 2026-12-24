@@ -165,10 +165,10 @@ async function makeReturn(): Promise<{ order: Made; number: string }> {
 
 const chips = (page: Page) => main(page).locator('header').first()
 
-/** Opens an office page and waits until it answers to a press. */
+/** Opens an office page, or papers with a heading each, and waits until it answers to a press. */
 async function open(page: Page, path: string) {
   await page.goto(path)
-  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true }).first()).toBeVisible()
   await page.waitForLoadState('networkidle')
 }
 

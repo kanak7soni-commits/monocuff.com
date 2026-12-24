@@ -11,6 +11,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { Select } from '@/ui/Select'
+import { sentFrom, stillIn } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useWhenHidden } from '@/ui/useWhenHidden'
@@ -95,12 +96,14 @@ export function AddressBook({
     setConfirming(null)
   })
 
-  function focusLater(selector: string) {
-    focus(() => document.querySelector<HTMLElement>(selector))
+  /** `there`: for the answer to something sent, whether the customer is still where they sent it from (src/ui/still-there.ts). */
+  function focusLater(selector: string, there: () => boolean = () => true) {
+    focus(() => (there() ? document.querySelector<HTMLElement>(selector) : null))
   }
 
   async function run(id: string, kind: 'delete' | 'default') {
     if (busy) return
+    const there = sentFrom()
     setBusy(id)
     setError(null)
     try {
@@ -109,8 +112,8 @@ export function AddressBook({
         setAddresses(result.addresses)
         setConfirming(null)
         setStatus(kind === 'delete' ? 'The address has been deleted.' : 'Your default address has been updated.')
-        if (kind === 'delete') focusLater('[data-address-heading]')
-        else focusLater(`[data-address="${id}"] [data-address-name]`)
+        if (kind === 'delete') focusLater('[data-address-heading]', there)
+        else focusLater(`[data-address="${id}"] [data-address-name]`, there)
       } else {
         setError(result.message)
       }
@@ -160,7 +163,7 @@ export function AddressBook({
                       setAddresses(list)
                       setEditing(null)
                       setStatus('The address has been saved.')
-                      focusLater(`[data-address="${a.id}"] [data-address-name]`)
+                      focusLater(`[data-address="${a.id}"] [data-address-name]`, stillIn)
                     }}
                   />
                 </li>
@@ -293,7 +296,7 @@ export function AddressBook({
                 setAddresses(list)
                 setEditing(null)
                 setStatus('The address has been saved.')
-                focusLater(`[data-address="${savedId}"] [data-address-name]`)
+                focusLater(`[data-address="${savedId}"] [data-address-name]`, stillIn)
               }}
             />
           </div>
@@ -392,6 +395,7 @@ function AddressForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
+    const there = sentFrom(event.currentTarget)
     setFormError(null)
     setPending(true)
     try {
@@ -403,7 +407,7 @@ function AddressForm({
       const fieldErrors = result.fieldErrors ?? {}
       setErrors(fieldErrors)
       const first = FIELD_ORDER.find((k) => fieldErrors[k])
-      if (first) focus(() => document.getElementById(`${prefix}-${first === 'fullName' ? 'name' : first === 'stateCode' ? 'state' : first}`))
+      if (first) focus(() => (there() ? document.getElementById(`${prefix}-${first === 'fullName' ? 'name' : first === 'stateCode' ? 'state' : first}`) : null))
       else setFormError(result.message)
     } catch (error) {
       setFormError(oldPage(error) ?? 'We could not save your address. Please try again.')

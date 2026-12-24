@@ -1,11 +1,14 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { countLabel } from '@/lib/admin-format'
 import { altTextProblem, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
+import { refused } from '@/lib/admin-result'
 import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { fileSize, PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useRefresh } from '@/ui/admin/useRefresh'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -42,11 +45,13 @@ interface Chosen {
 /**
  * Uploads photographs, one or several at once, all of one colour. Each is reduced in the browser
  * (src/lib/photo-file.ts) and shown with its use, description and caption to fill in; they are sent
- * one after another in the order chosen, and any that could not be sent stays with the reason.
+ * one after another in the order chosen, and any that could not be sent stays with the reason. That
+ * takes a while: whoever has gone on to another part of the product by then is told in a message.
  */
 export function UploadPhotographs({ slug, colours, images }: { slug: string; colours: { id: number; name: string }[]; images: readonly PhotographItem[] }) {
   const id = useId()
   const refresh = useRefresh()
+  const late = useLateRefusal()
   const box = useRef<HTMLFormElement>(null)
   const nextKey = useRef(0)
   const [chosen, setChosen] = useState<Chosen[]>([])
@@ -114,8 +119,9 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
       return
     }
     if (checked.some((item) => item.errors.alt)) return showProblems()
+    const from = late.madeOn(box.current)
     let sent = 0
-    let failed = false
+    let failed = 0
     let addedBefore = false
     for (const [index, item] of checked.entries()) {
       setWorking(checked.length === 1 ? 'Uploading the photograph' : `Uploading photograph ${index + 1} of ${checked.length}`)
@@ -131,7 +137,7 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
         sent++
         drop(item)
       } else {
-        failed = true
+        failed++
         if (result.conflict) addedBefore = true
         const errors = result.fieldErrors ?? {}
         change(item.key, { role: roleOf(item, index), errors: Object.keys(errors).length ? errors : { file: result.message } })
@@ -141,7 +147,7 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
     if (sent) toast({ message: sent === 1 ? 'Photograph uploaded.' : `${sent} photographs uploaded.` })
     // Asked for, not awaited: without a connection, what has not been sent yet stays on the page.
     if (sent || addedBefore) void refresh()
-    if (failed) showProblems()
+    if (failed && !late.tell(refused(`${countLabel(failed, 'photograph was', 'photographs were')} not uploaded. Please check the details marked.`), from)) showProblems()
   }
 
   return (

@@ -77,11 +77,13 @@ export function DispatchTable({ orders, onHold, carriers, askCode, today, told, 
   const gone = refusedGone.filter((o) => !listed.has(o.number) && (!o.onHold || onHold.includes(o.number)))
   const marked = Object.keys(errors).filter((number) => listed.has(number)).length
 
-  // Once the fields can be used again: to the orders named above the table, else to the first field marked.
+  // Once the fields can be used again: to the orders named above the table, else to the first field marked. Whoever has gone on is told in a message.
   const refused = useRef(false)
+  const goneOn = useRef(false)
   useEffect(() => {
     if (pending || !refused.current) return
     refused.current = false
+    if (goneOn.current) return
     const fields = Object.entries(errors).flatMap(([number, wrong]) => Object.keys(wrong).map((name) => `[name="${number}-${name}"]`))
     ;(goneRef.current ?? form.current?.querySelector<HTMLElement>(fields.join(', ')))?.focus()
   }, [pending, errors])
@@ -118,7 +120,7 @@ export function DispatchTable({ orders, onHold, carriers, askCode, today, told, 
     event.preventDefault()
     if (pending) return
     setProblem(null)
-    const from = late.madeOn()
+    const from = late.madeOn(form.current)
     startSending(async () => {
       const result = await send(null, new FormData())
       startTransition(() => {
@@ -129,7 +131,7 @@ export function DispatchTable({ orders, onHold, carriers, askCode, today, told, 
         refused.current = notDone > 0
         if (result.ok) toast({ message: result.message ?? 'Marked as dispatched.' })
         else if (!refused.current) setProblem(result.message)
-        if (!result.ok) late.tell({ ok: false, message: refused.current ? `${countLabel(notDone, 'order')} not dispatched. Please check the details marked.` : result.message }, from)
+        goneOn.current = !result.ok && late.tell({ ok: false, message: refused.current ? `${countLabel(notDone, 'order')} not dispatched. Please check the details marked.` : result.message }, from)
       })
     })
   }

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { markManyPackedAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
 import { refused } from '@/lib/admin-result'
@@ -15,7 +15,9 @@ import { useSendOnce } from '@/ui/admin/useSendOnce'
 import { pinnedBar } from '@/ui/PinnedBar'
 import { Checkbox } from '@/ui/Checkbox'
 import { Notice } from '@/ui/Notice'
+import { sentFrom } from '@/ui/still-there'
 import { toast } from '@/ui/Toast'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useSending } from '@/ui/useSending'
 import styles from './OrderTicks.module.css'
 
@@ -41,14 +43,13 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [notDone, setNotDone] = useState<string[]>([])
   const notDoneRef = useRef<HTMLDivElement>(null)
+  const focus = useFocusOnceDrawn()
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
   const send = useSendOnce(
     (_previous: TogetherResult | null, form: FormData) => markManyPackedAction(form),
     () => String(pageRead()),
   )
-  // The answer stands above the list, which can be far from the bar that was pressed.
-  useEffect(() => notDoneRef.current?.focus(), [notDone])
   // Only what the page shows now: an order that has left the list since is no longer ticked.
   const ticked = orders.filter((o) => chosen.has(o.number))
   const numbers = ticked.map((o) => o.number)
@@ -66,9 +67,17 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
     setChosen(next)
   }
 
+  /** Above the list, which can be far from the bar that was pressed. Whoever has gone on ticking keeps their place, and is told in a message too. */
+  function show(why: string[], there: boolean) {
+    setNotDone(why)
+    if (there) focus(() => notDoneRef.current)
+    else toast({ message: why.join(' '), tone: 'info' })
+  }
+
   function pack() {
     setNotDone([])
     const from = late.madeOn()
+    const there = sentFrom()
     startSending(async () => {
       const form = new FormData()
       form.set('orders', toPack.join(','))
@@ -78,10 +87,10 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
       if (result.ok) {
         setChosen((now) => new Set([...now].filter((number) => !numbers.includes(number))))
         const why = result.notDone.map((n) => n.why)
-        if (!why.length || !late.tell(refused(why.join(' ')), from)) setNotDone(why)
+        if (why.length && !late.tell(refused(why.join(' ')), from)) show(why, there())
         if (result.message) toast({ message: result.message })
       } else if (!late.tell(result, from)) {
-        setNotDone([result.message])
+        show([result.message], there())
       }
     })
   }

@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { stillIn } from '@/ui/still-there'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
 import styles from './NotifyMe.module.css'
@@ -31,6 +32,7 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
   const id = useId()
   const item = size === 'One size' ? 'this item' : `size ${size}`
   const soldOut = sizeSoldOut(size)
+  const root = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const doneRef = useRef<HTMLParagraphElement>(null)
   const [contact, setContact] = useState('')
@@ -45,8 +47,8 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
   }, [autoFocus])
 
   useEffect(() => {
-    // The field and button have gone; keep the shopper's place on the confirmation.
-    if (done) doneRef.current?.focus()
+    // The field and button have gone; keep the shopper's place on the confirmation, unless they are elsewhere by then.
+    if (done && stillIn(root.current)) doneRef.current?.focus()
   }, [done])
 
   async function submit() {
@@ -63,7 +65,7 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
       const result = await notifyMeAction(variantId, value)
       if (!result.ok) {
         setError(result.message)
-        inputRef.current?.focus()
+        if (stillIn(root.current)) inputRef.current?.focus()
         return
       }
       setDone(
@@ -87,7 +89,7 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
 
   const introId = `${id}-intro`
   return (
-    <div role="group" aria-labelledby={introId} className={className ? `${styles.notify} ${className}` : styles.notify}>
+    <div ref={root} role="group" aria-labelledby={introId} className={className ? `${styles.notify} ${className}` : styles.notify}>
       <p id={introId} className={styles.intro}>
         {done
           ? soldOut

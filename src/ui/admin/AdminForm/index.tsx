@@ -7,6 +7,7 @@ import { toast } from '@/ui/Toast'
 import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
 import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
+import { stillIn } from '@/ui/still-there'
 import { useSending } from '@/ui/useSending'
 import { useFinished } from '@/ui/useWhenHidden'
 import styles from './AdminForm.module.css'
@@ -26,8 +27,8 @@ export function fieldsFilled(form: HTMLFormElement | null | undefined, names: re
 export type AdminFormAction<Result extends AdminResult<object>> = (previous: Result | null, form: FormData) => Promise<Result>
 
 export interface UseAdminFormOptions<Result extends AdminResult<object>> {
-  /** After a success. By default its message is shown as a toast. */
-  onSuccess?: (result: Extract<Result, { ok: true }>) => void
+  /** After a success. By default its message is shown as a toast. `there`: whether whoever sent the form is still at it, so that the focus may be moved. */
+  onSuccess?: (result: Extract<Result, { ok: true }>, there: boolean) => void
   /** Empty the form after a success (an adjustment, a new colour), so it is ready for the next. */
   resetOnSuccess?: boolean
   /** What makes a form that is sent again another one, not the first corrected (useSendOnce): the words of a note. */
@@ -52,7 +53,7 @@ export interface AdminForm<Result extends AdminResult<object>> {
  * a field's problem clears as soon as that field is changed (and a field changed while the form
  * was on its way gets none: what was judged is no longer there), the form cannot be sent twice while
  * it is working, and a success is confirmed in a toast. A refusal that comes after its page has been left is
- * told in one too, with the way back.
+ * told in one too, with the way back; and one that comes once they are at another form of the page, where they keep the focus.
  *
  *   const form = useAdminForm(updatePriceAction)
  *   <OfficeForm onSubmit={form.onSubmit} noValidate>
@@ -76,6 +77,8 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   // changed while the form is on its way counts too: the refusal that comes back after it does not
   // put a problem back on a field already corrected.
   const sending = useRef<{ number: number; changed: Set<string> }>({ number: 0, changed: new Set() })
+  // The refusal was told in a message, as whoever sent the form had gone on.
+  const told = useRef(false)
   // The sending the result answers, and the fields rendered as changed since a sending.
   const [answered, setAnswered] = useState(0)
   const [edited, setEdited] = useState<{ sending: number; names: ReadonlySet<string> }>({ sending: 0, names: new Set() })
@@ -120,9 +123,9 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   }
 
   // After a refusal, focus moves to the first field with a problem, in the form's order, else to the
-  // message; unless every field with a problem has been changed since (the person is already at it).
+  // message; unless every field with a problem has been changed since (the person is already at it), or they have gone on.
   useEffect(() => {
-    if (!result || result.ok) return
+    if (!result || result.ok || told.current) return
     const form = formRef.current
     if (!form) return
     const all = Object.keys(result.fieldErrors ?? {})
@@ -149,7 +152,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
     // The button pressed is sent too when it has a name ("Save draft" and "Publish" in one form send `intent`).
     const submitter = (event.nativeEvent as SubmitEvent).submitter
     const data = new FormData(form, submitter && submitter.getAttribute('name') ? submitter : undefined)
-    const from = late.madeOn()
+    const from = late.madeOn(form)
     startSending(async () => {
       const next = await send(result, data)
       // The fields changed while it was on its way (by name).
@@ -168,9 +171,9 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
         if (next.ok) {
           finished()
           if (options.resetOnSuccess) formRef.current?.reset()
-          if (options.onSuccess) options.onSuccess(next as Extract<Result, { ok: true }>)
+          if (options.onSuccess) options.onSuccess(next as Extract<Result, { ok: true }>, stillIn(form))
           else if (next.message) toast({ message: next.message })
-        } else late.tell(next, from)
+        } else told.current = late.tell(next, from)
       })
     })
   }

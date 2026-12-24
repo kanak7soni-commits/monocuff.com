@@ -13,6 +13,7 @@ import { oldPage } from '@/ui/old-page'
 import { lineDetail } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { QuantityStepper } from '@/ui/QuantityStepper'
+import { sentFrom } from '@/ui/still-there'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
 import styles from './BagLine.module.css'
@@ -22,6 +23,8 @@ export interface BagLineChange {
   kind: 'quantity' | 'removed' | 'moved' | 'gone'
   /** The line as it was before the change (for "The Oxford Shirt has been removed" and Undo). */
   line: CartLineView
+  /** Whether the customer is still where they pressed it, so that the focus may be moved (src/ui/still-there.ts). */
+  there: () => boolean
 }
 
 export interface BagLineProps {
@@ -52,11 +55,12 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
   function run(kind: BagLineChange['kind'], action: () => Promise<BagResult>) {
     if (pending) return
     setError(null)
+    const there = sentFrom()
     startSending(async () => {
       try {
         const result = await action()
-        if (result.ok) return onChange(result.cart, { kind, line })
-        if (result.cart) onChange(result.cart, result.cart.lines.some((l) => l.id === line.id) ? undefined : { kind: 'gone', line })
+        if (result.ok) return onChange(result.cart, { kind, line, there })
+        if (result.cart) onChange(result.cart, result.cart.lines.some((l) => l.id === line.id) ? undefined : { kind: 'gone', line, there })
         setError(result.message)
       } catch (error) {
         setError(oldPage(error) ?? 'Something went wrong. Please try again.')
