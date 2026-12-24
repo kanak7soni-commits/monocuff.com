@@ -3,11 +3,12 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { actor, auditOf, deliver, nextAwb, packAndShip, place, sent, variant, type Placed } from './office-orders'
 import { auditDetail } from '@/lib/admin-orders'
+import { formatINR } from '@/lib/money'
 import { listActions } from '@/server/admin/audit'
 import { cancelItem } from '@/server/admin/order-changes'
 import { getOrderDetail } from '@/server/admin/orders'
 import { issueRefund, listRefunds, payRefund, withdrawRefund } from '@/server/admin/refunds'
-import { bookReturn, changeReturnItem, getBookable, itemSeen, saveRefundAccount } from '@/server/admin/return-changes'
+import { bookReturn, changeReturnItem, closeReturn, getBookable, itemSeen, saveRefundAccount } from '@/server/admin/return-changes'
 import { accountMark, getReturnDetail, markReceived, outcomesSeen, refundReturn } from '@/server/admin/returns'
 import { db } from '@/server/db/client'
 import { orderLines, rateLimitHits, refunds, returns } from '@/server/db/schema'
@@ -115,6 +116,45 @@ describe('a refund the payment provider is asked to pay', () => {
   })
 })
 
+describe('another refund of an order, while the payment provider is asked to pay one', () => {
+  it('is paid beside it, each with its own reference and message', async () => {
+    const { order, id, amount } = await due()
+    const [arjun, priya] = [await actor('manager'), await actor('owner')]
+    const goodwill = async () => issueRefund(priya, { number: order.number, amount: '100', reason: 'goodwill', method: 'original', seen: String((await getOrderDetail(order.number))!.money.refundable) })
+    const provider = vi.spyOn(paymentProvider(), 'refund').mockImplementationOnce(async () => {
+      expect(await goodwill()).toMatchObject({ ok: true })
+      return { providerRef: 'rfnd_item' }
+    })
+    provider.mockImplementation(async () => ({ providerRef: 'rfnd_goodwill' }))
+    expect(await payRefund(arjun, { refundId: id })).toMatchObject({ ok: true })
+    expect((await refundsOf(order)).sort((a, b) => b.amount - a.amount)).toMatchObject([
+      { id, amount, status: 'processed', reason: 'items_cancelled', providerRef: 'rfnd_item' },
+      { amount: 100_00, status: 'processed', reason: 'goodwill', providerRef: 'rfnd_goodwill' },
+    ])
+    expect(provider.mock.calls.map(([asked]) => asked.amount)).toEqual([amount, 100_00])
+    expect(await sent(order.email, 'refund-issued')).toHaveLength(2)
+  })
+
+  it('is never more than what that one leaves, and is refused from a page opened before it', async () => {
+    const { order, id, amount } = await due()
+    const [arjun, priya] = [await actor('manager'), await actor('owner')]
+    const all = { number: order.number, reason: 'goodwill', method: 'upi', upiId: 'meera@okicici', reference: '812233445566' }
+    answers('rfnd_item', async () => {
+      const { refundable } = (await getOrderDetail(order.number))!.money
+      expect(refundable).toBe(order.total - amount)
+      expect(await issueRefund(priya, { ...all, amount: String(order.total / 100), seen: String(refundable) })).toEqual({
+        ok: false,
+        message: 'Please check the details.',
+        fieldErrors: { amount: `The maximum refund is ${formatINR(refundable)}: ${formatINR(order.total)} was paid and a refund of ${formatINR(amount)} is already due.` },
+      })
+      // The page was opened before the item was cancelled, when all of it could still be refunded.
+      expect(await issueRefund(priya, { ...all, amount: '100', seen: String(order.total) })).toEqual({ ok: false, conflict: true, message: expect.stringMatching(/^Arjun Shah changed this order .+\. Open the latest version to see their changes\.$/) })
+    })
+    expect(await payRefund(arjun, { refundId: id })).toMatchObject({ ok: true })
+    expect(await refundsOf(order)).toMatchObject([{ id, providerRef: 'rfnd_item' }])
+  })
+})
+
 describe('an answer of the payment provider that comes after its time', () => {
   const [asked, later] = [new Date(), minutes(5)]
 
@@ -190,6 +230,70 @@ async function form(number: string, over: Record<string, unknown> = {}) {
   const { ret, lines } = (await getReturnDetail(number))!
   return { number, amount: String(ret.refundAmount / 100), method: 'original', seen: outcomesSeen(lines), seenAmount: String(ret.refundAmount), ...over }
 }
+
+describe('the refund of a return the payment provider is asked to pay', () => {
+  const statusOf = async (number: string) => (await getReturnDetail(number))!.ret.status
+
+  it('is recorded once, and nothing of the return changes while its answer may still come', async () => {
+    const { order, number } = await received('card', 'L')
+    const [neha, arjun, priya] = [await actor('assistant'), await actor('manager'), await actor('owner')]
+    const { ret, lines } = (await getReturnDetail(number))!
+    const [colleague, line] = [await form(number), lines.find((l) => l.exchangeSize === 'L')!]
+    const provider = answers('rfnd_return', async () => {
+      const [refund] = await listRefunds(order.id)
+      expect(refund).toMatchObject({ asked: 'waiting', returnNumber: number, amount: ret.refundAmount })
+      expect(await refundReturn(priya, colleague)).toEqual({ ok: false, message: `A refund of ${formatINR(ret.refundAmount)} is already due for return ${number}. Pay that refund on this page instead.` })
+      expect(await payRefund(priya, byUpi(refund!.id, { checked: 'on' }))).toEqual(BEING_PAID)
+      expect(await withdrawRefund(priya, { refundId: refund!.id, reason: 'Paid at the shop', checked: 'on' })).toEqual(BEING_PAID)
+      expect(await changeReturnItem(neha, { number, lineId: line.id, outcome: 'refund' })).toEqual({ ok: false, message: 'A refund for this return is already due. Pay it before changing an item.' })
+      expect(await statusOf(number)).toBe('received')
+    })
+    expect(await refundReturn(arjun, await form(number))).toMatchObject({ ok: true })
+    expect(provider).toHaveBeenCalledTimes(1)
+    expect(await refundsOf(order)).toMatchObject([{ amount: ret.refundAmount, status: 'processed', providerRef: 'rfnd_return' }])
+    expect(await statusOf(number)).toBe('refunded')
+    expect(await sent(order.email, 'refund-issued')).toHaveLength(0)
+    expect(await sent(order.email, 'return-refunded')).toHaveLength(1)
+  })
+
+  it('that it did not confirm leaves the return waiting, to be paid by asking again', async () => {
+    const { order, number } = await received()
+    const arjun = await actor('manager')
+    const failed = silent()
+    const { refundAmount } = (await getReturnDetail(number))!.ret
+    expect(await refundReturn(arjun, await form(number))).toEqual({
+      ok: true,
+      pending: true,
+      refundId: expect.any(String),
+      message: `A refund of ${formatINR(refundAmount)} is due on order ${order.number}. The payment provider did not confirm it. Please pay it from the order in a few minutes.`,
+    })
+    const [refund] = await listRefunds(order.id)
+    expect(refund).toMatchObject({ status: 'pending', asked: 'unconfirmed', returnNumber: number })
+    expect(await statusOf(number)).toBe('received')
+    expect(await closeReturn(arjun, { number, reason: 'refunded' })).toEqual({ ok: false, message: 'A refund for this return is already due. Pay it instead.' })
+    failed.mockRestore()
+    answers('rfnd_later')
+    expect(await payRefund(arjun, { refundId: refund!.id })).toMatchObject({ ok: true })
+    expect(await refundsOf(order)).toMatchObject([{ status: 'processed', providerRef: 'rfnd_later' }])
+    expect(await statusOf(number)).toBe('refunded')
+    expect(await sent(order.email, 'return-refunded')).toHaveLength(1)
+  })
+
+  it('that it has not made is withdrawn once staff have looked it up, and the return is refunded another way', async () => {
+    const { order, number } = await received()
+    const arjun = await actor('manager')
+    silent()
+    expect(await refundReturn(arjun, await form(number))).toMatchObject({ ok: true, pending: true })
+    const [refund] = await listRefunds(order.id)
+    expect(await withdrawRefund(arjun, { refundId: refund!.id, reason: 'Paid to a UPI ID instead' })).toEqual(PERHAPS_PAID)
+    expect(await withdrawRefund(arjun, { refundId: refund!.id, reason: 'Paid to a UPI ID instead', checked: 'on' })).toMatchObject({ ok: true })
+    expect(await statusOf(number)).toBe('received')
+    expect(await refundReturn(arjun, await form(number, { method: 'upi', upiId: 'meera@okicici', reference: '912233445566' }))).toMatchObject({ ok: true })
+    expect(await refundsOf(order)).toMatchObject([{ amount: order.total, status: 'processed', method: 'upi', providerRef: '912233445566' }])
+    expect(await statusOf(number)).toBe('refunded')
+    expect(await sent(order.email, 'return-refunded')).toHaveLength(1)
+  })
+})
 
 describe('the refund of a return, from a page opened before a change', () => {
   it('is refused once another item has been changed to a refund, which it would have left unpaid', async () => {
