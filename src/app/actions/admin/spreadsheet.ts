@@ -47,15 +47,16 @@ export async function applySheetAction(text: unknown, key: unknown, form?: unkno
   if (!access.ok) return access
   if (typeof text !== 'string' || typeof key !== 'string') return refused('Please choose the file again.')
   if (text.length > SHEET_MAX_TEXT) return tooLarge()
-  const answer = await sameAnswer({ [FORM_KEY]: form, text, key }, async (): Promise<SheetAnswer> => {
+  const answer = await sameAnswer({ [FORM_KEY]: form, text, key }, async (): Promise<SheetAnswer | { ok: false; plan: SheetPlan }> => {
     const plan = await planSheet(text)
     if (!plan.ok) return plan
-    if (plan.key !== key) return { ok: true, step: 'plan', plan, message: 'Prices or stock have changed in the shop since you checked the file. Please check the changes again.' }
+    if (plan.key !== key) return { ok: false, plan }
     const refusals = await applySheet(access.staff, plan)
     const changed = plan.prices.length + plan.stock.length - refusals.length
     return { ok: true, step: 'done', message: `${countLabel(changed, 'change')} saved.`, refused: refusals }
   })
-  if (answer.ok && answer.step === 'done') {
+  if ('plan' in answer) return { ok: true, step: 'plan', plan: answer.plan, message: 'Prices or stock have changed in the shop since you checked the file. Please check the changes again.' }
+  if (answer.ok) {
     expireCatalogue()
     revalidateStock()
     refresh()
