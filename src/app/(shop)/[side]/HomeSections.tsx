@@ -93,27 +93,33 @@ export async function FabricSection({ chosen, words, storeName, scope }: { chose
         <dl className={styles.fabricFacts}>
           <div>
             <dt>Origin</dt>
-            <dd>{fabric.origin}</dd>
+            <dd>
+              <Typeset text={fabric.origin} />
+            </dd>
           </div>
           {fabric.weight ? (
             <div>
               <dt>Weight</dt>
-              <dd>{fabric.weight}</dd>
+              <dd>
+                <Typeset text={fabric.weight} />
+              </dd>
             </div>
           ) : null}
           {fabric.usedFor ? (
             <div>
               <dt>Used for</dt>
-              <dd>{fabric.usedFor}</dd>
+              <dd>
+                <Typeset text={fabric.usedFor} />
+              </dd>
             </div>
           ) : null}
         </dl>
         <p className={styles.fabricLinks}>
           <Link href={`/fabrics/${fabric.slug}`} className={styles.textLink}>
-            {words.fabricLink || `Shop ${sentenceName(fabric)}`} ({fabric.count})
+            <Typeset text={words.fabricLink || `Shop ${sentenceName(fabric)}`} /> ({fabric.count})
           </Link>
           <Link href="/fabrics" className={styles.textLink}>
-            {words.fabricsLink} ({fabrics.length})
+            <Typeset text={words.fabricsLink} /> ({fabrics.length})
           </Link>
         </p>
       </div>

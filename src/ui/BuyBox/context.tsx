@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation'
 import { createContext, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react'
 import { COLOUR_PARAM, colourAsked, colourWord } from '@/lib/product-address'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 
 /**
  * What the parts of a product page share: the colour and size chosen in the buy box, which the
@@ -47,6 +48,9 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
   const [colourId, setColour] = useState(firstColour)
   const [size, setSize] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
+  // Left open with Back, it would show for a moment as the page is opened next: the buy box is then drawn anew until the
+  // live stock has come, and its guide with it.
+  useWhenHidden(() => setGuideOpen(false))
   // The colours as they are now, for a choice made or an address read later: a refresh brings them afresh.
   const latest = useRef(colours)
   // The address the page was last shown at, and whether it was changed here since the router showed it (keepPlace, below).

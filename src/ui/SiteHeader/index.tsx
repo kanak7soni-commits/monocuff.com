@@ -264,15 +264,13 @@ export async function SiteHeader({ scope: given, menus }: { scope?: ShopScope; m
         </Suspense>
       )}
 
-      <Suspense fallback={null}>
-        <SearchDialog
-          categories={data.search.categories}
-          fabrics={data.search.fabrics}
-          newIn={data.search.newIn}
-          newInName={data.search.newInName}
-          words={{ brand, popularSearches: data.popularSearches, hours, phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}
-        />
-      </Suspense>
+      <SearchDialog
+        categories={data.search.categories}
+        fabrics={data.search.fabrics}
+        newIn={data.search.newIn}
+        newInName={data.search.newInName}
+        words={{ brand, popularSearches: data.popularSearches, hours, phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}
+      />
     </header>
   )
 }

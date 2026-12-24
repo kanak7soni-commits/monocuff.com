@@ -15,7 +15,7 @@ export default async function CheckoutLayout({ children }: { children: ReactNode
           Skip to content
         </a>
         <CheckoutHeader />
-        <main id="main" tabIndex={-1} className={styles.main}>
+        <main id="main" className={styles.main}>
           {children}
         </main>
         <CheckoutFooter />

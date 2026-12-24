@@ -7,7 +7,7 @@ import type { Paise } from '@/lib/money'
 import { nameInColour, soldOutAnswer } from '@/lib/product-display'
 import { cutRelaxed, type GarmentMeasurement } from '@/lib/size-chart'
 import { startingSize, type SizeSystem } from '@/lib/sizes'
-import { useBag } from '@/ui/BagDrawer'
+import { useAdded } from '@/ui/BagDrawer/useAdded'
 import { useNotAdded } from '@/ui/BagDrawer/useNotAdded'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
@@ -17,6 +17,7 @@ import { pinnedBar } from '@/ui/PinnedBar'
 import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePicker'
+import { sentFrom } from '@/ui/still-there'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import { WishlistButton, type WishlistButtonProps } from '@/ui/WishlistButton'
 import { ProductChoiceProvider, useProductChoice, type ProductChoice } from './context'
@@ -103,7 +104,7 @@ function prefersReducedMotion() {
 
 function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
   const { colourId, setColourId, size, setSize, guideOpen, setGuideOpen } = choice
-  const { openBag } = useBag()
+  const added = useAdded()
   const notTaking = useNotTakingOrders()
   const picker = useRef<SizePickerHandle>(null)
   const sizesRef = useRef<HTMLDivElement>(null)
@@ -173,9 +174,10 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
     setError(null)
     setAdding(true)
     const item = { title: nameInColour(product.name, colour?.name, product.colours.length), href: window.location.pathname + window.location.search }
+    const there = sentFrom()
     try {
       const result = await addToBagAction(chosen.variantId)
-      if (result.ok) openBag(result.cart, { added: true })
+      if (result.ok) added(result.cart, [chosen.variantId], there)
       else notAdded(item, result.message)
     } catch (error) {
       notAdded(item, oldPage(error))
@@ -302,7 +304,7 @@ function StickyAddBar({
   // Hidden, the bar is inert at once: it slides away for a moment while still drawn, and its buttons
   // must not be reached by Tab (or read as focusable inside aria-hidden) meanwhile.
   return (
-    <div ref={barRef} className={styles.bar} data-shown={shown || undefined} aria-hidden={!shown || undefined} inert={!shown || undefined}>
+    <div ref={barRef} className={styles.bar} data-scrolls-away="" data-shown={shown || undefined} aria-hidden={!shown || undefined} inert={!shown || undefined}>
       <WishlistButton variant="square" {...heart} />
       <Button fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={onAdd} className={styles.barAdd}>
         Add to bag

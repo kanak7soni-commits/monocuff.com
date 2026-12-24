@@ -255,7 +255,7 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
                 <td role="cell" className={styles.cellItems}>
                   {order.lines.map((l) => (
                     <span key={l.id} className={styles.itemName}>
-                      {l.name}
+                      <Typeset text={l.name} />
                       {l.quantity > 1 ? (
                         <>
                           {' '}

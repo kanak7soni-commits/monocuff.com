@@ -7,9 +7,11 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
+import { sayAloud } from '@/ui/say-aloud'
 import { stillIn } from '@/ui/still-there'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import styles from './NotifyMe.module.css'
 
 export interface NotifyMeProps {
@@ -42,14 +44,14 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
   const { sends } = useShopChoices()
   const asked = !sends.sms ? 'email address' : sends.email ? 'email address or mobile number' : 'mobile number'
 
-  useEffect(() => {
-    if (autoFocus) inputRef.current?.focus()
-  }, [autoFocus])
+  const focus = useFocusOnceDrawn()
 
+  // As the form appears, and not again as Back shows its page once more.
+  const appeared = useRef(false)
   useEffect(() => {
-    // The field and button have gone; keep the shopper's place on the confirmation, unless they are elsewhere by then.
-    if (done && stillIn(root.current)) doneRef.current?.focus()
-  }, [done])
+    if (autoFocus && !appeared.current) inputRef.current?.focus()
+    appeared.current = true
+  }, [autoFocus])
 
   async function submit() {
     if (busy) return
@@ -68,11 +70,16 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
         if (stillIn(root.current)) inputRef.current?.focus()
         return
       }
-      setDone(
-        value.includes('@')
-          ? `Thank you. We will email you when ${item} is back in stock.`
-          : `Thank you. We will send you an SMS when ${item} is back in stock.`,
-      )
+      const thanks = value.includes('@')
+        ? `Thank you. We will email you when ${item} is back in stock.`
+        : `Thank you. We will send you an SMS when ${item} is back in stock.`
+      setDone(thanks)
+      // The field and button have gone: the shopper's place is on the confirmation. One who is elsewhere by then hears it.
+      focus(() => {
+        if (stillIn(root.current)) return doneRef.current
+        sayAloud(thanks)
+        return null
+      })
     } catch (error) {
       setError(oldPage(error) ?? 'We could not save your request. Please try again.')
     } finally {
@@ -124,14 +131,12 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
           )}
         </Field>
       )}
-      <p ref={doneRef} tabIndex={-1} role="status" className={done ? styles.done : 'visually-hidden'}>
-        {done ? (
-          <>
-            <Icon name="check-circle" size={18} strokeWidth={1.4} className={styles.doneIcon} />
-            <span>{done}</span>
-          </>
-        ) : null}
-      </p>
+      {done ? (
+        <p ref={doneRef} tabIndex={-1} className={styles.done}>
+          <Icon name="check-circle" size={18} strokeWidth={1.4} className={styles.doneIcon} />
+          <span>{done}</span>
+        </p>
+      ) : null}
     </div>
   )
 }

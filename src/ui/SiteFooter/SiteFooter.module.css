@@ -110,6 +110,12 @@
   cursor: progress;
 }
 
+@media (forced-colors: active) {
+  .subscribe {
+    border: 1px solid ButtonText;
+  }
+}
+
 .messageSlot:empty {
   margin-top: -10px;
 }

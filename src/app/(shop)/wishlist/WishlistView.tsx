@@ -11,7 +11,7 @@ import { wishlistGroupSentence } from '@/lib/no-longer-available'
 import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
 import { ONE_SIZE, startingSize } from '@/lib/sizes'
 import { wishlistKey } from '@/lib/wishlist'
-import { useBag } from '@/ui/BagDrawer'
+import { useAdded } from '@/ui/BagDrawer/useAdded'
 import { useNotAdded } from '@/ui/BagDrawer/useNotAdded'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -24,6 +24,7 @@ import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
 import { oldPage } from '@/ui/old-page'
+import { sayAloud } from '@/ui/say-aloud'
 import { sentFrom } from '@/ui/still-there'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
@@ -122,10 +123,14 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
   // Anything saved here, on sale or not: a guest's sign-in line then keeps its "saved" wording (§14).
   const anythingSaved = shown.length + unavailable.length > 0
 
-  /** Says what was done, and keeps the shopper's place there: the card, or the Undo, that was pressed has gone. One who is at another card by then stays there. */
+  /** Says what was done, and keeps the shopper's place there: the card, or the Undo, that was pressed has gone. One who is at another card by then stays there, and hears it. */
   function say(done: Notice, there: () => boolean) {
     setNotice(done)
-    focus(() => (there() ? noticeRef.current : null))
+    focus(() => {
+      if (there()) return noticeRef.current
+      sayAloud(done.text)
+      return null
+    })
   }
 
   /** Removes a piece of the "No longer available" group. It cannot be saved again while it is off the shop, so there is no Undo. */
@@ -168,7 +173,7 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
     <>
       <WishlistHead count={shown.length} />
 
-      <p ref={noticeRef} role="status" tabIndex={-1} className={notice ? styles.notice : styles.noticeEmpty}>
+      <p ref={noticeRef} tabIndex={-1} className={notice ? styles.notice : styles.noticeEmpty}>
         {notice ? (
           <>
             <span>{notice.text}</span>
@@ -236,7 +241,7 @@ function WishlistCard({
   onRemove: (size: string | null) => void
 }) {
   const id = useId()
-  const { openBag } = useBag()
+  const added = useAdded()
   const { low, notify: notifyOffered } = useShopChoices()
   const [picked, setPicked] = useState<string | null>(piece.size)
   // A size saved elsewhere since (moved here from the bag in another) replaces the one shown.
@@ -278,9 +283,10 @@ function WishlistCard({
     }
     setError(null)
     setAdding(true)
+    const there = sentFrom()
     try {
       const result = await addToBagAction(chosen.variantId)
-      if (result.ok) openBag(result.cart, { added: true })
+      if (result.ok) added(result.cart, [chosen.variantId], there)
       else notAdded(piece, result.message)
     } catch (error) {
       notAdded(piece, oldPage(error))
@@ -321,14 +327,16 @@ function WishlistCard({
         <Link id={`${id}-name`} href={piece.href} className={styles.name}>
           <Typeset text={piece.name} />
         </Link>
-        <span className={styles.fabric}>{piece.fabricLine}</span>
+        <span className={styles.fabric}>
+          <Typeset text={piece.fabricLine} />
+        </span>
       </div>
 
       <div className={styles.meta}>
         <Price amount={piece.price} was={piece.priorPrice} />
         <span className={styles.colour}>
           <span className={styles.chip} style={{ backgroundColor: piece.colour.hex }} aria-hidden="true" />
-          {piece.colour.name}
+          <Typeset text={piece.colour.name} />
         </span>
       </div>
 

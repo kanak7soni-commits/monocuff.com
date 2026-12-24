@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { linkWritten } from '@/content/text'
 import type { OneSideWording, ShopState } from '@/content/types'
 import { markedWords } from '@/lib/site/block-editing'
@@ -16,6 +16,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { FactsMenu, hintWithReading, insertAtCursor, onTheShop } from '@/ui/admin/FactsMenu'
 import { LinkField, addressProblem, type LinkValue } from '@/ui/admin/LinkField'
 import styles from './BlockEditor.module.css'
@@ -157,9 +158,7 @@ export function AddLink({ target }: { target: string }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (open) panelRef.current?.querySelector<HTMLInputElement>('input')?.focus()
-  }, [open])
+  const focus = useFocusOnceDrawn()
 
   function start() {
     const element = document.getElementById(target) as HTMLInputElement | HTMLTextAreaElement | null
@@ -173,6 +172,7 @@ export function AddLink({ target }: { target: string }) {
     })
     setErrors({})
     setOpen(true)
+    focus(() => panelRef.current?.querySelector('input'))
   }
 
   function close() {

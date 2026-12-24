@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { moreReviewsAction } from '@/app/actions/reviews'
 import { formatFullDate } from '@/lib/dates'
 import { FIT_LABELS } from '@/lib/review-words'
@@ -12,6 +12,7 @@ import { oldPage } from '@/ui/old-page'
 import { sentFrom } from '@/ui/still-there'
 import { Stars } from '@/ui/Stars'
 import { Typeset } from '@/ui/Typeset'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useSending } from '@/ui/useSending'
 import styles from './Reviews.module.css'
 
@@ -20,9 +21,8 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
   const [older, setOlder] = useState<ReviewPage | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [pending, startLoading] = useSending()
-  const [focus, setFocus] = useState<number | null>(null)
   const list = useRef<HTMLUListElement>(null)
-  const there = useRef<() => boolean>(() => true)
+  const focus = useFocusOnceDrawn()
   const shown = [...first.reviews, ...(older?.reviews ?? [])]
   const more = older ? older.more : first.more
 
@@ -34,20 +34,17 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
     setOlder(null)
   }
 
-  useEffect(() => {
-    if (focus !== null && there.current()) list.current?.querySelector<HTMLElement>(`[data-review="${focus}"]`)?.focus()
-  }, [focus])
-
   function showMore() {
     const last = shown.at(-1)
     if (pending || !last) return
     setFailed(null)
-    there.current = sentFrom()
+    const there = sentFrom()
     startLoading(async () => {
       try {
         const next = await moreReviewsAction(slug, last.id)
         setOlder({ reviews: [...(older?.reviews ?? []), ...next.reviews], more: next.more })
-        if (next.reviews[0]) setFocus(next.reviews[0].id)
+        const [added] = next.reviews
+        if (added) focus(() => (there() ? list.current?.querySelector<HTMLElement>(`[data-review="${added.id}"]`) : null))
       } catch (error) {
         setFailed(oldPage(error) ?? 'Something went wrong. Please try again.')
       }
@@ -86,7 +83,9 @@ function Review({ review }: { review: ReviewView }) {
           <span className="visually-hidden">Rated {review.rating} out of 5</span>
           <Stars tenths={review.rating * 10} />
         </p>
-        <p className={styles.name}>{review.name}</p>
+        <p className={styles.name}>
+          <Typeset text={review.name} />
+        </p>
         {review.city ? <p className={`${styles.small} ${styles.city}`}>{review.city}</p> : null}
         <p className={styles.verified}>
           <Icon name="check" size={14} />
@@ -105,7 +104,7 @@ function Review({ review }: { review: ReviewView }) {
           </p>
         ))}
         <p className={styles.small}>
-          <time dateTime={new Date(review.writtenAt).toISOString()}>{formatFullDate(new Date(review.writtenAt))}</time>. Bought in {bought.join('. ')}.
+          <time dateTime={new Date(review.writtenAt).toISOString()}>{formatFullDate(new Date(review.writtenAt))}</time>. Bought in <Typeset text={bought.join('. ')} />.
         </p>
       </div>
     </article>

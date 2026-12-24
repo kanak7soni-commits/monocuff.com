@@ -106,18 +106,15 @@ describe('colours', () => {
   })
 })
 
-describe('frames that scroll sideways', () => {
-  it('hold what is placed in them, so words for screen readers never widen the page', () => {
-    // The gallery's photographs each have a frame of their own.
-    const own = ['src/ui/ProductGallery/ProductGallery.module.css .track']
+describe('parts that scroll', () => {
+  it('hold what is placed in them, so words for screen readers never widen the page, nor push a drawer out of view as they are read', () => {
     const found = code
       .filter(({ path }) => path.endsWith('.css'))
-      .flatMap(({ path, text }) =>
-        [...withoutComments(text).matchAll(/([^{}]*)\{([^{}]*overflow(?:-x)?:\s*(?:auto|scroll)[^{}]*)\}/g)]
-          .filter(([, , rules]) => /overflow-x/.test(rules!) && !/position:/.test(rules!))
-          .map(([, selector]) => `${path} ${selector!.trim()}`),
-      )
-      .filter((frame) => !own.includes(frame))
+      .flatMap(({ path, text }) => {
+        const rules = [...withoutComments(text).matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector!.trim(), body: body! }))
+        const holds = new Set(rules.filter(({ body }) => /(?:^|[\s;])position:/.test(body)).map(({ selector }) => selector))
+        return rules.filter(({ selector, body }) => /overflow(?:-[xy])?:[^;]*(?:auto|scroll)/.test(body) && !holds.has(selector)).map(({ selector }) => `${path} ${selector}`)
+      })
     expect(found).toEqual([])
   })
 })

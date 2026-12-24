@@ -123,6 +123,12 @@ export function contrastFailures(colour: (role: string) => string): ContrastFail
   return CONTRAST_PAIRS.map((pair) => ({ pair, ratio: measureOf(pair, colour) })).filter(({ pair, ratio }) => ratio < pair.min)
 }
 
+/** Whether a palette passes with another colour in place of the page background (a journal story's own). */
+export function readableOn(ground: string, colour: (role: string) => string): boolean {
+  const there = (role: string) => (role === '--ground' ? ground : colour(role))
+  return CONTRAST_PAIRS.every((pair) => pair.ground !== '--ground' || measureOf(pair, there) >= pair.min)
+}
+
 /** A ratio as staff read it, rounded down so a pair just short never reads as passing: 4.49 → "4.4". */
 export function ratioWords(ratio: number): string {
   return (Math.floor(ratio * 10) / 10).toFixed(1).replace(/\.0$/, '')

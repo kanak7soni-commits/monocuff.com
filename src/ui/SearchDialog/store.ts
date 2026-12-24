@@ -3,8 +3,8 @@
 import { useSyncExternalStore } from 'react'
 
 /*
- * Whether the search dialog is open. A tiny module store, so the header buttons, the phone
- * menu and the "/" shortcut can open the one dialog without a provider.
+ * Whether the search dialog is open. A tiny module store, so the header buttons and the phone
+ * menu can open the one dialog without a provider.
  */
 
 let open = false

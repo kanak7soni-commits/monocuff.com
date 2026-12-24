@@ -7,14 +7,20 @@
  */
 
 import { STARTING_HOUSE_FACE, type HouseFaceKey } from '@/theme/faces'
-import { CONTRAST_PAIRS, contrastFailures, contrastMessage, contrastRatio, measureOf, type ContrastFailure } from './contrast'
+import { JOURNAL_THEMES } from './content'
+import { CONTRAST_PAIRS, contrastFailures, contrastMessage, contrastRatio, measureOf, readableOn, type ContrastFailure } from './contrast'
 import { NAMED_COLOURS, type AppearanceSettings, type NamedColour } from './settings'
+
+/** A background colour that a journal story may have ("slate"). */
+export type StoryGround = (typeof JOURNAL_THEMES)[number]
 
 /** The dye book of a stylesheet like tokens.css: each named colour's value, and which named colour each role points at. */
 export interface DyeBook {
   colours: Record<NamedColour, string>
   /** "--ink-muted" → "graphite": every role whose value is a named colour, or worked out from one (the scrim). */
   roles: Record<string, NamedColour>
+  /** The background colours of journal stories: light ones, the same in every palette (DESIGN.md §4.5). */
+  storyGrounds: Record<StoryGround, string>
   /** The wordmark's letter spacing in em. */
   wordmarkTracking: number
 }
@@ -37,8 +43,14 @@ export function dyeBookFrom(css: string): DyeBook {
     const ref = /var\(--c-([\w-]+)\)/.exec(value!)
     if (ref && named.has(ref[1]!)) roles[role] = ref[1] as NamedColour
   }
+  const storyGrounds = {} as Record<StoryGround, string>
+  for (const theme of JOURNAL_THEMES) {
+    const ground = new RegExp(`--c-${theme}-ground:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(css)
+    if (!ground) throw new Error(`No --c-${theme}-ground in tokens.css`)
+    storyGrounds[theme] = ground[1]!.toLowerCase()
+  }
   const tracking = /--tracking-wordmark:\s*([\d.]+)\s*;/.exec(css)
-  return { colours, roles, wordmarkTracking: tracking ? Number(tracking[1]) : 0.34 }
+  return { colours, roles, storyGrounds, wordmarkTracking: tracking ? Number(tracking[1]) : 0.34 }
 }
 
 /** A colour's code as staff type it, with or without its #, or null while it is not one: "1A6047" → "#1a6047". */
@@ -127,6 +139,15 @@ export function appearanceFailures(appearance: Pick<AppearanceSettings, 'colours
 }
 
 /**
+ * The background colours of journal stories on which the shop's words cannot be read in these colours: all three in a
+ * dark look. A story that has one is shown on the page background.
+ */
+export function storyGroundsLeftOut(appearance: Pick<AppearanceSettings, 'colours'>, book: DyeBook): StoryGround[] {
+  const palette = paletteOf(appearance, book)
+  return JOURNAL_THEMES.filter((theme) => !readableOn(book.storyGrounds[theme], (role) => palette[colourOfRole(role, palette, book)]))
+}
+
+/**
  * Why a palette is refused, in words, by the colour field that shows it ("colours.graphite"):
  * each failing pair is said beside the colours it is made of that were changed (both, if both
  * were), or beside the colour in front if neither was. Empty when every pair passes.
@@ -152,6 +173,9 @@ export function contrastReport(appearance: Pick<AppearanceSettings, 'colours'>, 
     return { label: pair.label, ratio: measureOf(pair, colour), min: pair.min, ok: !failure, message: failure ? contrastMessage(failure) : null }
   })
 }
+
+/** What the drawings are made in. They are files, so their ink and letters stay as tokens.css has them, whatever the owner's colours. */
+const DRAWN_IN = ['--ink', '--thread-text'] as const
 
 /** The CSS variable that names a house face's family (src/theme/fonts.ts loads each under its own). */
 export function houseFaceVariable(key: HouseFaceKey): string {
@@ -179,6 +203,11 @@ export function appearanceStyle(appearance: AppearanceSettings, book: DyeBook): 
   } else if (contrastRatio(palette.poplin, palette[book.roles['--inverse'] ?? 'madras-green-deep']) < 4.5) {
     // They take the colour of the footer on hover, on which their words cannot be read here: a lighter ink instead.
     style['--button-hover'] = 'color-mix(in srgb, var(--c-button) 85%, var(--c-poplin))'
+  }
+  const paper = book.roles['--pattern-paper'] ?? 'marker-paper'
+  if (DRAWN_IN.some((role) => contrastRatio(book.colours[book.roles[role]!], palette[paper]) < 3)) {
+    // A dark look: the drawings cannot be seen on its paper, and lie on the light one they were drawn for.
+    style['--drawing-paper'] = book.colours[paper]
   }
   if (appearance.houseFace !== STARTING_HOUSE_FACE) style['--font-house-face'] = `var(${houseFaceVariable(appearance.houseFace)})`
   if (appearance.wordmarkTracking !== null && Math.abs(appearance.wordmarkTracking - book.wordmarkTracking) > 1e-9) style['--tracking-wordmark'] = String(appearance.wordmarkTracking)

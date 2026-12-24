@@ -218,6 +218,7 @@ A campaign or a journal story may borrow a ground and a meta colour from its pho
 
 - Only one season is live for customers at a time; it is currently **Winter 2026**.
 - The theme names below are internal design tokens and never appear in customer copy.
+- The grounds are light in every palette. With colours chosen in Settings, Appearance that could not be read on one (a dark look), the story is shown on the page background. The technical drawings of products are files in ink of their own: in a dark look they keep the light marker paper.
 
 | Theme | Ground | Meta | Ratio |
 |---|---|---|---|

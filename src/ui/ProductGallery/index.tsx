@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { coverSizes, cropStyle } from '@/lib/images'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { Typeset } from '@/ui/Typeset'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { arrangeGallery, CELL_FRAME, CELL_SIZES, cellSizes, frameKind, frameNames, photoPosition } from './layout'
 import { Lightbox } from './Lightbox'
@@ -60,8 +61,12 @@ function Caption({ text, note }: { text?: string | null; note?: string | null })
   const match = lead?.match(/^(.+?[.!?])(\s+[\s\S]*)?$/)
   return (
     <>
-      {lead ? <span className={styles.lead}>{match ? match[1] : lead}</span> : null}
-      {match?.[2] ?? null}
+      {lead ? (
+        <span className={styles.lead}>
+          <Typeset text={match?.[1] ?? lead} />
+        </span>
+      ) : null}
+      {match?.[2] ? <Typeset text={match[2]} /> : null}
       {note ? (lead ? ` ${note}` : note) : null}
     </>
   )
@@ -155,13 +160,16 @@ export function ProductGallery({
     track.scrollTo({ left: index * track.clientWidth, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
 
+  /** The photograph that has the focus is the one on view: the browser itself leaves the slide before it there, of which a fraction of a pixel shows this one. */
+  function bringIntoView(index: number) {
+    const track = trackRef.current
+    if (track && getComputedStyle(track).overflowX !== 'visible') track.scrollTo({ left: index * track.clientWidth, behavior: 'instant' })
+  }
+
   function closeZoom(last: number) {
     setZoom(null)
     // Back to where the shopper was: on a phone, the slide they reached in the enlarged view.
-    const track = trackRef.current
-    if (track && getComputedStyle(track).overflowX !== 'visible') {
-      track.scrollTo({ left: last * track.clientWidth })
-    }
+    bringIntoView(last)
     // After the dialog has closed (the page behind is inert until then).
     requestAnimationFrame(() => frameRefs.current[last]?.focus())
   }
@@ -208,6 +216,7 @@ export function ProductGallery({
                   type="button"
                   className={styles.frame}
                   onClick={() => setZoom(index)}
+                  onFocus={() => bringIntoView(index)}
                   aria-haspopup="dialog"
                 >
                   <span className="visually-hidden">

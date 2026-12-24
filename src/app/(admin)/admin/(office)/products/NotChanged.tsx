@@ -11,8 +11,14 @@ import styles from './products.module.css'
 /** The products a change to several was refused for, each with the reason and a link to it. Focus moves here when it appears. */
 export function NotChanged({ outcomes, onClose }: { outcomes: readonly ProductOutcome[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  const told = useRef<readonly ProductOutcome[]>(null)
   useEffect(() => {
-    const focus = () => ref.current?.focus()
+    // Not again as Back shows its page once more.
+    if (told.current === outcomes) return
+    const focus = () => {
+      told.current = outcomes
+      ref.current?.focus()
+    }
     // The question it answers is still sliding away: until that has closed, nothing behind it takes the focus.
     const question = document.querySelector('dialog[open]')
     if (!question) return focus()

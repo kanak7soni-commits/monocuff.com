@@ -141,8 +141,12 @@ export function LineItem({ line, size = 'md', children }: { line: LineItemData; 
         ) : (
           name
         )}
-        <span className={styles.lineFabric}>{line.fabricLine}</span>
-        <span className={styles.lineMeta}>{lineDetail(line)}</span>
+        <span className={styles.lineFabric}>
+          <Typeset text={line.fabricLine} />
+        </span>
+        <span className={styles.lineMeta}>
+          <Typeset text={lineDetail(line)} />
+        </span>
         <span className={styles.lineMeta}>
           Qty <span className="num">{line.quantity}</span>
         </span>

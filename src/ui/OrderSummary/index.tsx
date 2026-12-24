@@ -229,8 +229,12 @@ function SummaryRow({ line }: { line: SummaryLine }) {
         ) : (
           name
         )}
-        <span className={styles.fabric}>{line.fabricLine}</span>
-        <span className={styles.meta}>{lineDetail(line)}</span>
+        <span className={styles.fabric}>
+          <Typeset text={line.fabricLine} />
+        </span>
+        <span className={styles.meta}>
+          <Typeset text={lineDetail(line)} />
+        </span>
         <span className={styles.meta}>
           Qty <span className="num">{line.quantity}</span>
         </span>

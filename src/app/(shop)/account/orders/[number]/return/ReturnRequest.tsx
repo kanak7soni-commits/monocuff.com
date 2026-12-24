@@ -455,9 +455,15 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                   className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}
                 />
                 <div className={styles.itemText}>
-                  <span className={styles.itemName}>{line.name}</span>
-                  <span className={styles.itemFabric}>{line.fabricLine}</span>
-                  <span className={styles.itemMeta}>{lineDetail(line)}</span>
+                  <span className={styles.itemName}>
+                    <Typeset text={line.name} />
+                  </span>
+                  <span className={styles.itemFabric}>
+                    <Typeset text={line.fabricLine} />
+                  </span>
+                  <span className={styles.itemMeta}>
+                    <Typeset text={lineDetail(line)} />
+                  </span>
                   {line.note ? (
                     <span className={styles.itemNote}>
                       {line.note.text} {line.note.link ? <Link href={line.note.link.href}>{line.note.link.label}</Link> : null}
@@ -616,9 +622,15 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                 className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}
               />
               <span className={styles.summaryText}>
-                <span className={styles.summaryName}>{line.name}</span>
-                <span className={styles.summaryFabric}>{line.fabricLine}</span>
-                <span className={styles.small}>{lineDetail(line)}</span>
+                <span className={styles.summaryName}>
+                  <Typeset text={line.name} />
+                </span>
+                <span className={styles.summaryFabric}>
+                  <Typeset text={line.fabricLine} />
+                </span>
+                <span className={styles.small}>
+                  <Typeset text={lineDetail(line)} />
+                </span>
                 {choice.quantity > 1 ? (
                   <span className={styles.small}>
                     Qty <span className="num">{choice.quantity}</span>
@@ -779,11 +791,13 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                     />
                     <div className={styles.itemText}>
                       <label htmlFor={`${uid}-line-${line.orderLineId}`} id={nameId} className={styles.itemName}>
-                        {line.name}
+                        <Typeset text={line.name} />
                       </label>
-                      <span className={styles.itemFabric}>{line.fabricLine}</span>
+                      <span className={styles.itemFabric}>
+                        <Typeset text={line.fabricLine} />
+                      </span>
                       <span id={detailId} className={styles.itemMeta}>
-                        {lineDetail(line)}
+                        <Typeset text={lineDetail(line)} />
                       </span>
                       {disabled ? null : (
                         <span className={styles.itemMeta}>
@@ -949,21 +963,23 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
 
       <aside aria-label="Your return" className={styles.aside}>
         {summary}
-        <Button type="submit" size="lg" fullWidth loading={pending} loadingLabel={sent ? 'Requesting return' : 'Requesting pickup'} className={styles.submit}>
-          {sent ? 'Request return' : 'Request pickup'}
-        </Button>
-        {noneChosen ? (
-          <p id={`${uid}-none`} role="alert" className={styles.error}>
-            <Icon name="alert" size={16} />
-            {open.length === 1 ? 'Choose the item you would like to return.' : 'Choose at least one item to return.'}
-          </p>
-        ) : null}
-        {formError ? (
-          <p role="alert" className={styles.error}>
-            <Icon name="alert" size={16} />
-            {formError}
-          </p>
-        ) : null}
+        <div className={styles.send}>
+          <Button type="submit" size="lg" fullWidth loading={pending} loadingLabel={sent ? 'Requesting return' : 'Requesting pickup'} className={styles.submit}>
+            {sent ? 'Request return' : 'Request pickup'}
+          </Button>
+          {noneChosen ? (
+            <p id={`${uid}-none`} role="alert" className={styles.error}>
+              <Icon name="alert" size={16} />
+              {open.length === 1 ? 'Choose the item you would like to return.' : 'Choose at least one item to return.'}
+            </p>
+          ) : null}
+          {formError ? (
+            <p role="alert" className={styles.error}>
+              <Icon name="alert" size={16} />
+              {formError}
+            </p>
+          ) : null}
+        </div>
         <NextSteps
           id={`${uid}-h-next`}
           className={styles.next}

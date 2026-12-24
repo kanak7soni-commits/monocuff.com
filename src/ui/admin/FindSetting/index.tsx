@@ -19,9 +19,9 @@ const MIN_QUERY = 2
 /**
  * Find a setting, in the office's header: a button like the shop's search (its icon alone below 1080 px)
  * that opens a search of the office's screens and settings. "free delivery" leads to the field that sets it,
- * with where it is said beside it. Opens with "/" too; Enter follows the first result, the arrow keys
- * move through them; Esc, Close and a press on the scrim close it, and focus returns to the
- * button. Before the page is ready the button opens Settings, which lists its screens.
+ * with where it is said beside it. Enter follows the first result, the arrow keys move through them;
+ * Esc, Close and a press on the scrim close it, and focus returns to the button. Before the page is
+ * ready the button opens Settings, which lists its screens.
  */
 export function FindSetting({ places }: FindSettingProps) {
   const id = useId()
@@ -48,19 +48,12 @@ export function FindSetting({ places }: FindSettingProps) {
 
   const close = () => dialogRef.current?.close()
 
+  // Left while it is open: the next page scrolls again, and it is not open on the way back.
   useEffect(() => {
-    function onKey(event: globalThis.KeyboardEvent) {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
-      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return
-      // Not over another dialog, and only from the header in view (the router keeps pages it has left).
-      if (document.querySelector('dialog[open]') || !buttonRef.current?.getClientRects().length) return
-      event.preventDefault()
-      open()
-    }
-    document.addEventListener('keydown', onKey)
+    const dialog = dialogRef.current
     return () => {
-      document.removeEventListener('keydown', onKey)
       document.documentElement.style.overflow = ''
+      dialog?.close()
     }
   }, [])
 

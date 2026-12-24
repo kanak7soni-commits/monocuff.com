@@ -59,6 +59,8 @@
   align-items: flex-start;
   gap: 2px;
   min-width: 0;
+  /* A name of one long word breaks, rather than widen a phone's page. */
+  overflow-wrap: anywhere;
 }
 
 .name {

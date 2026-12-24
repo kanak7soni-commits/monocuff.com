@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import styles from './QuantityStepper.module.css'
 
 export interface QuantityStepperProps {
@@ -22,6 +23,9 @@ export function QuantityStepper({ value, min = 1, max, onChange, label, disabled
   const atMin = disabled || value <= min
   const atMax = disabled || value >= max
   const noun = label.charAt(0).toLowerCase() + label.slice(1)
+  // Read out as the figure changes, never because the item is called otherwise: its size is no longer named once it is the only one.
+  const [said, setSaid] = useState({ value, label })
+  if (said.value !== value) setSaid({ value, label })
 
   return (
     <div role="group" aria-label={label} className={className ? `${styles.stepper} ${className}` : styles.stepper} data-disabled={disabled || undefined}>
@@ -42,7 +46,7 @@ export function QuantityStepper({ value, min = 1, max, onChange, label, disabled
         {value}
       </span>
       <span className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {`${label}: ${value}`}
+        {`${said.label}: ${said.value}`}
       </span>
       <button
         type="button"

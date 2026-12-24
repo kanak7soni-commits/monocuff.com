@@ -7,6 +7,7 @@ import { contentState, draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { editorTitle, loadStoryEditor } from '@/server/admin/site/written'
+import { getStoryGroundsLeftOut } from '@/server/site/dye-book'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
@@ -34,7 +35,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff('content.view', `/admin/site/journal/${encodeURIComponent(raw)}`)
   const id = rowIdIn(raw)
   if (id === null) notFound()
-  const data = await loadStoryEditor(id)
+  const [data, groundsLeftOut] = await Promise.all([loadStoryEditor(id), getStoryGroundsLeftOut()])
   if (!data) notFound()
   const { story, history, context, products, stories, linkedFrom, state, kinds, journalShown } = data
   const canEdit = can(staff.role, 'content.edit')
@@ -69,6 +70,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         history={historyRows(history)}
         linkedFrom={linkedFrom}
         shopState={state}
+        groundsLeftOut={groundsLeftOut}
         readOnly={canEdit ? null : 'You can view this story. Only managers and owners can edit it.'}
         canUpload={canEdit}
       />

@@ -114,9 +114,11 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
           <span className={styles.itemName}>
             <Typeset text={form.name} />
           </span>
-          <span className={styles.itemFabric}>{form.fabricLine}</span>
+          <span className={styles.itemFabric}>
+            <Typeset text={form.fabricLine} />
+          </span>
           <span className={styles.small}>
-            {form.colourName}, {sizeAfterColour(form.sizeLabel)}
+            <Typeset text={`${form.colourName}, ${sizeAfterColour(form.sizeLabel)}`} />
           </span>
         </p>
       </div>

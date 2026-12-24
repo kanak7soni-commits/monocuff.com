@@ -15,6 +15,7 @@ import {
 import { Icon } from '@/ui/Icon'
 import { followsLinkHere } from '@/ui/link-click'
 import { Selvedge } from '@/ui/Selvedge'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './Drawer.module.css'
 
 export interface DrawerProps {
@@ -86,11 +87,14 @@ function openerOf(dialog: Element): HTMLElement | null {
   for (let from: Element | null = dialog; from && !passed.has(from); ) {
     passed.add(from)
     const opener = openers.get(from)
-    if (!opener || opener.getClientRects().length > 0) return opener ?? null
+    if (!opener || isDrawn(opener)) return opener ?? null
     from = opener.closest('dialog')
   }
   return null
 }
+
+/** Whether the window has a place for it: a part of the page for phones alone has none in a wide one. */
+const isDrawn = (element: Element) => element.getClientRects().length > 0
 
 /* Page scroll lock, shared by every open drawer. */
 let scrollLocks = 0
@@ -146,6 +150,12 @@ export function Drawer({
   const shownRef = useRef(false)
   const pressStartedOnScrim = useRef(false)
   const titleId = useId()
+  // The router keeps the page that was left as it was: with its size guide open, put away on a phone with Back, or with
+  // the bag open behind "Go to checkout". It stood open again over the page opened next.
+  const leftOpen = useRef(false)
+  useWhenHidden(() => {
+    leftOpen.current = open
+  })
 
   function finishClose(dialog: HTMLDialogElement) {
     if (!shownRef.current) return
@@ -160,8 +170,11 @@ export function Drawer({
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
+    const wasLeft = leftOpen.current
+    leftOpen.current = false
 
     if (open) {
+      if (wasLeft) return onClose()
       if (!shownRef.current) {
         if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) openers.set(dialog, document.activeElement)
         else openers.delete(dialog)
@@ -176,8 +189,9 @@ export function Drawer({
     }
 
     if (!shownRef.current) return
-    dialog.setAttribute('data-state', 'closing')
     const finish = () => finishClose(dialog)
+    if (!isDrawn(dialog)) return finish()
+    dialog.setAttribute('data-state', 'closing')
     const onAnimationEnd = (event: AnimationEvent) => {
       if (event.target === panelRef.current) finish()
     }
@@ -187,9 +201,21 @@ export function Drawer({
       dialog.removeEventListener('animationend', onAnimationEnd)
       window.clearTimeout(fallback)
     }
-    // finishClose reads only refs, so the effect needs to rerun only when `open` changes.
+    // finishClose reads only refs, and onClose is asked for as the page is shown again: the effect needs to rerun only when `open` changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // The phone menu is not drawn beside the wide header. Left open as a tablet is turned, it would still hold the page
+  // behind it: nothing would answer a finger, with nothing to be seen.
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog || !open) return
+    const size = new ResizeObserver(() => {
+      if (dialog.open && !isDrawn(dialog)) onClose()
+    })
+    size.observe(dialog)
+    return () => size.disconnect()
+  }, [open, onClose])
 
   // If the drawer unmounts while open, release the scroll lock and return focus.
   useEffect(() => {
@@ -245,7 +271,7 @@ export function Drawer({
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== 'Tab' || !panelRef.current) return
     const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (element) => element.getClientRects().length > 0 && !element.closest('[inert]'),
+      (element) => isDrawn(element) && !element.closest('[inert]'),
     )
     const first = focusable[0]
     const last = focusable[focusable.length - 1]

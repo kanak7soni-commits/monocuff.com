@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { latestOrderAction } from '@/app/actions/auth'
 import type { LatestOrderNote } from '@/lib/latest-order'
@@ -54,6 +55,15 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
       setStep('address')
     }
   }
+
+  // Back, with the drawer open, leads to another page.
+  const pathname = usePathname()
+  const lastPath = useRef(pathname)
+  useEffect(() => {
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
+    onClose()
+  }, [pathname, onClose])
 
   const returnPath = next ? safeReturnPath(next) : null
   // Without guest orders (Settings, Policies) the way on is closing the drawer, back to the shop.

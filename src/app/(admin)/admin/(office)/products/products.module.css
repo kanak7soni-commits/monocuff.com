@@ -61,6 +61,7 @@
 }
 
 .bulkNames {
+  position: relative;
   max-height: 12rem;
   margin: 0;
   padding-left: 1.2em;
@@ -177,6 +178,7 @@
 }
 
 .sheetProblems {
+  position: relative;
   max-height: 20rem;
   margin: var(--s-2) 0 0;
   padding-left: 1.2em;

@@ -160,18 +160,24 @@ export default async function FabricPage({ params, searchParams }: { params: Pro
           <dl className={styles.facts}>
             <div>
               <dt>Origin</dt>
-              <dd>{fabric.origin}</dd>
+              <dd>
+                <Typeset text={fabric.origin} />
+              </dd>
             </div>
             {fabric.weight ? (
               <div>
                 <dt>Weight</dt>
-                <dd>{fabric.weight}</dd>
+                <dd>
+                  <Typeset text={fabric.weight} />
+                </dd>
               </div>
             ) : null}
             {fabric.usedFor && fabric.count ? (
               <div>
                 <dt>Used for</dt>
-                <dd>{fabric.usedFor}</dd>
+                <dd>
+                  <Typeset text={fabric.usedFor} />
+                </dd>
               </div>
             ) : null}
           </dl>

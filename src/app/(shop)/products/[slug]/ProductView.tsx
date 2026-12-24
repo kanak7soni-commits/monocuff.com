@@ -162,7 +162,9 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
               </div>
               <h1 className={styles.name}>
                 <Typeset text={product.name} />{' '}
-                <span className={styles.fabricLine}>{product.fabricLine}</span>
+                <span className={styles.fabricLine}>
+                  <Typeset text={product.fabricLine} />
+                </span>
               </h1>
               <p className={styles.priceBlock}>
                 {product.price > 0 ? (
@@ -232,7 +234,9 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
               <h2 id="complete-the-look" className={styles.h2}>
                 Complete the look
               </h2>
-              <p className={styles.railNote}>Recommended to wear with {product.name.replace(/^The /, 'the ')}.</p>
+              <p className={styles.railNote}>
+                Recommended to wear with <Typeset text={product.name.replace(/^The /, 'the ')} />.
+              </p>
             </div>
             <ProductGrid
               columns={{ phone: 2, tablet: 3, desktop: 3 }}
@@ -419,7 +423,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
                 <span key={line} className={styles.satinLine}>
                   {index > 0 ? <br /> : null}
                   {/* A percentage stays with its fibre: "55% linen," above "45% cotton". */}
-                  {line.replaceAll('% ', '%\u00a0')}
+                  <Typeset text={line.replaceAll('% ', '%\u00a0')} />
                 </span>
               ))}
             </span>
@@ -439,7 +443,9 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
               {d.lining ? (
                 <>
                   <dt>Lining</dt>
-                  <dd>{d.lining}</dd>
+                  <dd>
+                    <Typeset text={d.lining} />
+                  </dd>
                 </>
               ) : null}
               {care ? (
@@ -472,7 +478,11 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       title: 'Size & fit',
       content: (
         <>
-          {model ? <p>{[modelNote(model), model.note].filter(Boolean).join(' ')}</p> : null}
+          {model ? (
+            <p>
+              <Typeset text={[modelNote(model), model.note].filter(Boolean).join(' ')} />
+            </p>
+          ) : null}
           {d.fit ? (
             <p>
               <Typeset text={d.fit} />
@@ -524,7 +534,9 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           </div>
           <div>
             <dt>Country of origin</dt>
-            <dd>{d.countryOfOrigin}</dd>
+            <dd>
+              <Typeset text={d.countryOfOrigin} />
+            </dd>
           </div>
           {makerRows(d, contact).map((row) => (
             <div key={row.term}>

@@ -38,6 +38,11 @@
   height: auto;
 }
 
+/* A technical drawing, in ink of its own: on light paper in a dark look too (src/ui/ProductGallery). */
+.drawn {
+  background: var(--drawing-paper, var(--surface-sunk));
+}
+
 .figcaption {
   font-size: var(--fs-small);
   line-height: 1.55;
@@ -624,6 +629,10 @@
 }
 
 @media (forced-colors: active) {
+  .drawn {
+    forced-color-adjust: none;
+  }
+
   .bracket {
     stroke: CanvasText;
   }

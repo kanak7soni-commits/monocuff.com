@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { GarmentMeasurement } from '@/lib/size-chart'
 import { ONE_SIZE } from '@/lib/sizes'
+import { Typeset } from '@/ui/Typeset'
 import { Measure } from '@/ui/Typeset/Measure'
 import styles from './ProductGallery.module.css'
 
@@ -27,7 +28,9 @@ export function MeasurementsPanel({ size, measurements, action }: MeasurementsPa
         {rows.map((m) => (
           <div key={m.point} className={styles.measureRow}>
             <dt className={styles.measurePoint}>{m.point}</dt>
-            <dd>{m.label}</dd>
+            <dd>
+              <Typeset text={m.label} />
+            </dd>
             <dd className={styles.measureValue}>
               <Measure value={m.bySize[size]} /> cm
             </dd>

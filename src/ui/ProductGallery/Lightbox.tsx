@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react'
 import { Icon } from '@/ui/Icon'
 import type { GalleryImage } from './index'
 import { frameNames } from './layout'
@@ -21,15 +21,23 @@ interface LightboxProps {
 
 const SWIPE = 48
 
+/** Whether two fingers have enlarged the page: one then moves the photograph about, and is no swipe to the next. */
+const isEnlarged = () => (window.visualViewport?.scale ?? 1) > 1.01
+function onEnlarge(changed: () => void) {
+  window.visualViewport?.addEventListener('resize', changed)
+  return () => window.visualViewport?.removeEventListener('resize', changed)
+}
+
 /**
  * The enlarged view (Product board): a modal dialog on the inverse ground with the position,
  * previous and next, the photograph at the largest size that fits, and its caption. Esc closes,
- * the arrow keys and a swipe move, and Tab stays inside.
+ * the arrow keys and a swipe move, and Tab stays inside. Two fingers enlarge the photograph further.
  */
 export function Lightbox({ label, images, index, onIndexChange, onClose }: LightboxProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const pointerStart = useRef<number | null>(null)
+  const enlarged = useSyncExternalStore(onEnlarge, isEnlarged, () => false)
   const open = index !== null
   const total = images.length
   const image = index !== null ? images[index] : undefined
@@ -99,7 +107,7 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
     if (pointerStart.current === null) return
     const moved = event.clientX - pointerStart.current
     pointerStart.current = null
-    if (Math.abs(moved) >= SWIPE) step(moved < 0 ? 1 : -1)
+    if (Math.abs(moved) >= SWIPE && !isEnlarged()) step(moved < 0 ? 1 : -1)
   }
 
   return (
@@ -131,6 +139,7 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
             )}
             <div
               className={image.role === 'flat' ? `${styles.zoomStage} ${styles.zoomFlat}` : styles.zoomStage}
+              data-enlarged={enlarged || undefined}
               onPointerDown={onPointerDown}
               onPointerUp={onPointerUp}
               onPointerCancel={() => (pointerStart.current = null)}

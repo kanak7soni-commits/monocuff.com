@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import styles from './BlockEditor.module.css'
 
 export interface AddMenuProps<T extends string> {
@@ -26,9 +27,7 @@ export function AddMenu<T extends string>({ label, kinds, onAdd, end = false, fu
   const buttonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
-  useEffect(() => {
-    if (open) listRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
-  }, [open])
+  const focus = useFocusOnceDrawn()
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Escape') return
@@ -49,7 +48,10 @@ export function AddMenu<T extends string>({ label, kinds, onAdd, end = false, fu
         data-add={end ? 'end' : 'below'}
         aria-expanded={open}
         aria-controls={`${id}-kinds`}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setOpen(!open)
+          focus(() => listRef.current?.querySelector('button'))
+        }}
         icon={<Icon name="plus" size={16} />}
       >
         {label}

@@ -21,7 +21,7 @@ export default function OfficeLayout({ children }: { children: ReactNode }) {
         <div className={styles.navSlot}>
           <StaffSections />
         </div>
-        <main id="main" className={styles.main} tabIndex={-1}>
+        <main id="main" className={styles.main}>
           {children}
         </main>
       </div>

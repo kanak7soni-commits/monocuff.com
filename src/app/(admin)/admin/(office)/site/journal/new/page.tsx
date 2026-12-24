@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { istDay } from '@/lib/dates'
 import { requireStaff } from '@/server/admin/session'
 import { blankStory, loadNewStoryEditor } from '@/server/admin/site/written'
+import { getStoryGroundsLeftOut } from '@/server/site/dye-book'
 import { Skeleton } from '@/ui/Skeleton'
 import { FreshVisit } from '@/ui/useWhenHidden'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
@@ -27,7 +28,7 @@ export default function NewStoryScreen() {
 
 async function Screen() {
   await requireStaff('content.edit', '/admin/site/journal/new')
-  const { context, stories, state, kinds } = await loadNewStoryEditor()
+  const [{ context, stories, state, kinds }, groundsLeftOut] = await Promise.all([loadNewStoryEditor(), getStoryGroundsLeftOut()])
   const today = istDay()
   return (
     <FreshVisit>
@@ -48,6 +49,7 @@ async function Screen() {
         history={[]}
         linkedFrom={[]}
         shopState={state}
+        groundsLeftOut={groundsLeftOut}
         readOnly={null}
         canUpload
       />

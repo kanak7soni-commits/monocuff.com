@@ -70,7 +70,7 @@ async function Frame({ children, scope: given, menus }: { children: ReactNode; s
           </Suspense>
         ) : null}
         <SiteHeader scope={scope} menus={menus} />
-        <main id="main" tabIndex={-1} className={styles.main}>
+        <main id="main" className={styles.main}>
           {children}
         </main>
         <SiteFooter menus={menus} />

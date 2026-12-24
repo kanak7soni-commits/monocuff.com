@@ -7,9 +7,15 @@
  * out; where it stays on a link of the header, the name of the page is spoken instead. Back returns to the link
  * that was followed. Another search on the search page is a new page too, by its heading.
  *
+ * "Skip to content" gives the focus to the page's content, for as long as it has it. Were `main` able to take it all
+ * the time, a press on any words of the page would give it the focus, and the next Tab went back to the beginning.
+ *
  * A step finished: its button has gone ("Mark as packed"), or its row has moved, and the focus with it. A button
  * that comes back, or is drawn anew, gets it back; otherwise it goes to the row now in that place, or to the heading
  * of the part. One that is switched off by its own work ("Move up", once the row is at the top) gives it to its row.
+ *
+ * A bar that is there only while the page stands at a certain place (a product's Add to bag at the foot of a phone,
+ * `data-scrolls-away`) goes with the focus in it as the page is scrolled: nothing was finished, and it is left at that.
  *
  * "Next" under a list: the view goes back to the top, and the focus with it, to the beginning of the list.
  *
@@ -17,11 +23,19 @@
  * itself comes first.
  */
 
-import { isNowhere, isShown, placedOn, sayAloud } from './still-there'
+import { focusOn } from './focus-on'
+import { sayAloud } from './say-aloud'
+import { isNowhere, isShown, placedOn } from './still-there'
 
 const isUsable = (element: Element) => isShown(element) && !element.matches(':disabled') && !element.closest('[inert]')
+const hasScrolledAway = (element: Element) => Boolean(element.closest('[data-scrolls-away][inert]'))
 /** Its form is being sent: the button that sends it stays in the tab order and says that it is at work (Button, `loading`). */
 const isSending = (element: Element) => Boolean(element.closest('form, dialog')?.querySelector('button[aria-disabled="true"]'))
+
+/** How long the heading of a new page is waited for on a slow connection, a dialog that closes as the page changes, and a page that is still being filled in. */
+const DRAWN_MS = 15_000
+const CLOSING_MS = 1000
+const BUSY_MS = 3000
 
 const HEADINGS = 'h1, h2, h3, h4'
 const shownIn = (part: ParentNode, selector: string) => [...part.querySelectorAll<HTMLElement>(selector)].find(isShown)
@@ -47,14 +61,6 @@ function namedByAddress() {
   return part.matches(HEADINGS) ? part : (shownIn(part, HEADINGS) ?? part)
 }
 
-function focusOn(element: HTMLElement) {
-  if (element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
-    element.tabIndex = -1
-    element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true })
-  }
-  element.focus({ preventScroll: true })
-}
-
 interface Place {
   control: HTMLElement
   /** The elements round it from the inside out, each with the place of the one inside it. */
@@ -76,8 +82,8 @@ export function keepFocus(): void {
   let timer = 0
 
   let path = location.pathname
-  /** A page has been opened and not named yet: until when to wait for its heading, and whether by Back. */
-  let arrival: { until: number; back: boolean } | null = null
+  /** A page has been opened and not named yet: when, and whether by Back. */
+  let arrival: { at: number; back: boolean } | null = null
   let poppedTo: string | null = null
   /** What had the focus on each page when it was left. */
   const left = new Map<string, WeakRef<HTMLElement>>()
@@ -119,18 +125,23 @@ export function keepFocus(): void {
     return shownIn(document, 'h1')
   }
 
-  function arrive({ until, back }: { until: number; back: boolean }) {
+  function arrive({ at, back }: { at: number; back: boolean }) {
+    const waited = performance.now() - at
+    // The drawer or the menu that led here is closing, and gives the focus back to what opened it.
+    if (waited < CLOSING_MS && document.querySelector('dialog:modal')) return lookSoon()
     const heading = shownIn(document, 'h1')
+    // The page is on its way, with its title already there: its own title comes next, and would be read out as well.
+    if (waited < BUSY_MS && heading?.closest('[aria-busy="true"]')) return lookSoon()
     const was = back ? left.get(path)?.deref() : undefined
     if (was && isNowhere() && isUsable(was)) focusOn(was)
     const main = shownIn(document, 'main')
     if (isNowhere() || document.activeElement === main || (heading && !back && isOutOfView())) {
       if (heading) focusOn(namedByAddress() ?? heading)
       else if (main) focusOn(main)
-      // Behind a drawer that is still sliding away nothing takes the focus yet.
-      if (heading && isNowhere() && performance.now() < until) return lookSoon()
+      // Behind a dialog nothing takes the focus.
+      if (heading && isNowhere() && waited < DRAWN_MS) return lookSoon()
     } else if (heading) sayAloud(wordsOf(heading))
-    if (heading || performance.now() > until) arrival = null
+    if (heading || waited > DRAWN_MS) arrival = null
   }
 
   /** The same page for other words ("Results for linen"), once they are there. */
@@ -202,7 +213,8 @@ export function keepFocus(): void {
 
   document.addEventListener('focusout', ({ target, relatedTarget }) => {
     if (relatedTarget || !last || target !== last.control) return
-    if (!isUsable(last.control)) {
+    if (hasScrolledAway(last.control)) last = null
+    else if (!isUsable(last.control)) {
       lost = true
       lostAt = performance.now()
       lookSoon()
@@ -211,6 +223,12 @@ export function keepFocus(): void {
     else setTimeout(() => {
       if (last?.control === target && !lost && isNowhere()) last = null
     })
+  })
+
+  document.addEventListener('click', ({ target }) => {
+    const link = target instanceof Element ? target.closest<HTMLAnchorElement>('.skip-link') : null
+    const content = link && document.getElementById(link.hash.slice(1))
+    if (content) focusOn(content)
   })
 
   addEventListener('popstate', () => (poppedTo = location.pathname))
@@ -222,7 +240,7 @@ export function keepFocus(): void {
       query = location.search
       turning = false
       searched = 0
-      arrival = { until: performance.now() + 15_000, back: poppedTo === path }
+      arrival = { at: performance.now(), back: poppedTo === path }
       poppedTo = null
       look()
       return
@@ -230,12 +248,13 @@ export function keepFocus(): void {
     if (location.search !== query) {
       query = location.search
       turning = pages !== undefined
-      searched = performance.now() + 15_000
+      searched = performance.now() + DRAWN_MS
     }
     // Asked at every change of the page, so without measuring it.
     if (last && !lost && (document.activeElement ?? document.body) === document.body) {
       const from = last.control
-      lost = !isUsable(from) || records.some(({ removedNodes }) => [...removedNodes].some((node) => node.contains(from)))
+      if (hasScrolledAway(from)) last = null
+      else lost = !isUsable(from) || records.some(({ removedNodes }) => [...removedNodes].some((node) => node.contains(from)))
       if (lost) lostAt = performance.now()
     }
     if (lost || away || arrival || turning || searched) lookSoon()

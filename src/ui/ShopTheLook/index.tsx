@@ -9,8 +9,8 @@ import { lookStockAction } from '@/app/actions/editorial'
 import { formatINR, sum } from '@/lib/money'
 import { returnsSentence } from '@/lib/return-terms'
 import { startingSize } from '@/lib/sizes'
-import { useBag } from '@/ui/BagDrawer'
 import { useBagPromises } from '@/ui/BagDrawer/parts'
+import { useAdded } from '@/ui/BagDrawer/useAdded'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Drawer } from '@/ui/Drawer'
@@ -21,6 +21,7 @@ import { Price } from '@/ui/Price'
 import { SizePicker, type SizePickerHandle } from '@/ui/SizePicker'
 import { Skeleton } from '@/ui/Skeleton'
 import { useShopChoices } from '@/ui/ShopChoices'
+import { sentFrom } from '@/ui/still-there'
 import { Typeset } from '@/ui/Typeset'
 import type { LookPiece } from './types'
 import { addAllLabel, inSentence, pieceList } from './words'
@@ -73,7 +74,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const pickers = useRef(new Map<number, SizePickerHandle>())
-  const { openBag } = useBag()
+  const added = useAdded()
   const { returnTerms: returns } = useBagPromises()
   // A page can hold the same look twice (the collection's desktop row and its phone row), so the
   // pieces' heading ids are scoped to this panel.
@@ -140,7 +141,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
     if (missing.length) {
       setState((current) => {
         const next = { ...current }
-        for (const p of missing) next[p.id] = { ...next[p.id]!, error: 'Please choose a size.' }
+        for (const p of missing) next[p.id] = { ...next[p.id]!, error: `Please choose a size for ${inSentence(p.name)}.` }
         return next
       })
       pickers.current.get(missing[0]!.id)?.focus()
@@ -148,7 +149,9 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
     }
 
     setBusy(true)
+    const there = sentFrom()
     let cart: Cart | null = null
+    const inBag: number[] = []
     const failed: string[] = []
     for (const piece of pending) {
       const chosen = state[piece.id]!
@@ -160,6 +163,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
       }))
       if (result.ok) {
         cart = result.cart
+        inBag.push(variant.id)
         update(piece.id, { added: true, error: null })
       } else {
         failed.push(piece.name)
@@ -170,7 +174,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
 
     if (failed.length === 0 && cart) {
       setOpen(false)
-      openBag(cart, { added: true })
+      added(cart, inBag, there)
       return
     }
     if (cart) setNotice(`Your bag has been updated, but ${inSentence(pieceList(failed))} could not be added. Please see the message beside ${failed.length > 1 ? 'each item' : 'the item'}.`)
@@ -242,7 +246,9 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                         <Typeset text={piece.name} />
                       </Link>
                     </h3>
-                    <span className={styles.fabric}>{piece.fabricLine}</span>
+                    <span className={styles.fabric}>
+                      <Typeset text={piece.fabricLine} />
+                    </span>
                     <Price amount={piece.price} was={piece.priorPrice} />
                   </div>
                 </div>

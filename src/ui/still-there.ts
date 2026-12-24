@@ -9,7 +9,7 @@
  *   if (there()) field.focus()               // once the answer has been drawn
  *
  * Whoever has gone on is told in another way: a field's problem and a message are read out by themselves, and
- * `sayAloud` reads out words that otherwise only the focus would.
+ * `sayAloud` (say-aloud.ts) reads out words that otherwise only the focus would.
  */
 
 /** To be seen: not in a dialog that is closed, though it may still be sliding away. */
@@ -42,20 +42,4 @@ export function stillIn(part?: Element | null): boolean {
 export function sentFrom(part?: Element | null): () => boolean {
   const pressed = document.activeElement
   return () => document.activeElement === pressed || stillIn(part)
-}
-
-let spoken: HTMLElement | null = null
-
-/** Read out by a screen reader, and not to be seen. */
-export function sayAloud(words: string): void {
-  if (!spoken) {
-    spoken = document.createElement('p')
-    spoken.className = 'visually-hidden'
-    spoken.setAttribute('aria-live', 'polite')
-    document.body.append(spoken)
-  }
-  // A screen reader speaks a change in a region it knows already, and the words are not left for it to find again.
-  const region = spoken
-  setTimeout(() => (region.textContent = words), 150)
-  setTimeout(() => (region.textContent = ''), 3000)
 }

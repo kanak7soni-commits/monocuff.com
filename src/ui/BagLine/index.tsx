@@ -114,9 +114,13 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
           <span className={styles.name}>
             <Typeset text={line.name} />
           </span>
-          <span className={styles.fabric}>{line.fabricLine}</span>
+          <span className={styles.fabric}>
+            <Typeset text={line.fabricLine} />
+          </span>
         </Link>
-        <span className={styles.meta}>{lineDetail(line)}</span>
+        <span className={styles.meta}>
+          <Typeset text={lineDetail(line)} />
+        </span>
         {itemReturnsNote(line) ? <span className={styles.meta}>{itemReturnsNote(line)}</span> : null}
         {stockNote ? (
           <span role={stockNote === error ? 'alert' : undefined} className={styles.stock}>

@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { createContext, Suspense, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { cropStyle } from '@/lib/images'
 import { nameInColour } from '@/lib/product-display'
 import { searchAction } from '@/app/actions/search'
@@ -22,6 +22,7 @@ import { InlineText } from '@/ui/ContentPage/InlineText'
 import { followsLinkHere } from '@/ui/link-click'
 import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { Wordmark } from '@/ui/Wordmark'
 import { closeSearch, openSearch, takeOpener, useSearchOpen } from './store'
@@ -95,12 +96,22 @@ interface Results {
  * The search dialog from the Search board: the field focused with the last query kept,
  * debounced quick results (searchAction) with matching categories and fabrics, "See all
  * results", popular searches and categories before typing, and a no-results state with
- * suggestions. Opens from the header Search control, the phone menu and the "/" key; Esc, the
- * Close button and a press on the scrim close it, and focus returns to the opener. Uses the
- * path, so render it inside <Suspense>.
+ * suggestions. Opens from the header Search control and the phone menu; Esc, the Close button and
+ * a press on the scrim close it, and focus returns to the opener.
  */
-export function SearchDialog({ categories, fabrics, newIn, newInName, words }: SearchDialogProps) {
+export function SearchDialog(props: SearchDialogProps) {
   const open = useSearchOpen()
+  // It uses the path, so it has a boundary of its own, and comes to life last on the page: while a form of the page waits
+  // for its answer not at all, since React keeps for later what nobody has touched. Told from outside its boundary that
+  // it is open, it comes to life at once.
+  return (
+    <Suspense fallback={null}>
+      <Dialog {...props} open={open} />
+    </Suspense>
+  )
+}
+
+function Dialog({ open, categories, fabrics, newIn, newInName, words }: SearchDialogProps & { open: boolean }) {
   const router = useRouter()
   const pathname = usePathname()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -109,7 +120,7 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
   const request = useRef(0)
   const lastPath = useRef(pathname)
   const pressOnScrim = useRef(false)
-  const shown = useRef(false)
+  const leftOpen = useRef(false)
   const side = useSide()
   const only = useOnlySide()
   const [query, setQuery] = useState('')
@@ -117,39 +128,30 @@ export function SearchDialog({ categories, fabrics, newIn, newInName, words }: S
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Show or hide the native modal dialog with the store.
+  // Left open as the shop is left (Back to the checkout), it is not open again on the way back.
+  useWhenHidden(() => {
+    leftOpen.current = open
+  })
+
+  // Shows the native modal dialog while the store says so, and closes it whichever way it ends: the checkout, opened
+  // over it with Back, did not scroll while it was kept open behind.
   useEffect(() => {
     const dialog = dialogRef.current
-    if (!dialog) return
-    if (open) {
-      if (!dialog.open) dialog.showModal()
-      shown.current = true
-      document.documentElement.style.overflow = 'hidden'
-      inputRef.current?.focus()
-      inputRef.current?.select()
-      return
+    const wasLeft = leftOpen.current
+    leftOpen.current = false
+    if (!dialog || !open) return
+    if (wasLeft) return closeSearch()
+    dialog.showModal()
+    document.documentElement.style.overflow = 'hidden'
+    inputRef.current?.focus()
+    inputRef.current?.select()
+    return () => {
+      if (dialog.open) dialog.close()
+      document.documentElement.style.overflow = ''
+      const opener = takeOpener()
+      if (opener?.isConnected) opener.focus({ preventScroll: true })
     }
-    if (!shown.current) return
-    shown.current = false
-    if (dialog.open) dialog.close()
-    document.documentElement.style.overflow = ''
-    const opener = takeOpener()
-    if (opener?.isConnected) opener.focus({ preventScroll: true })
   }, [open])
-
-  // The "/" key opens search from anywhere outside a field.
-  useEffect(() => {
-    function onKey(event: globalThis.KeyboardEvent) {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
-      const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return
-      if (document.querySelector('dialog[open]')) return
-      event.preventDefault()
-      openSearch()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
 
   // Following a result closes the dialog, once its page is there (one to the page already open: `onClick`).
   useEffect(() => {
@@ -703,10 +705,10 @@ function highlight(text: string, words: string[]): ReactNode {
   return searchedWords(text, words).map((part, index) =>
     index % 2 === 1 ? (
       <mark key={index} className={styles.mark}>
-        {part}
+        <Typeset text={part} />
       </mark>
     ) : (
-      part
+      <Typeset key={index} text={part} />
     ),
   )
 }

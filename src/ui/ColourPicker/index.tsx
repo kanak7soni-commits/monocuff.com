@@ -2,6 +2,7 @@
 
 import { getImageProps } from 'next/image'
 import type { CSSProperties } from 'react'
+import { Typeset } from '@/ui/Typeset'
 import styles from './ColourPicker.module.css'
 
 export interface ColourOption {
@@ -58,7 +59,10 @@ export function ColourPicker({ colours, value, onChange, swatchImage, className 
   const classes = className ? `${styles.picker} ${className}` : styles.picker
   const legend = (
     <>
-      Colour: <span className={styles.value}>{chosen.name}</span>
+      Colour:{' '}
+      <span className={styles.value}>
+        <Typeset text={chosen.name} />
+      </span>
     </>
   )
 
@@ -70,7 +74,7 @@ export function ColourPicker({ colours, value, onChange, swatchImage, className 
         <div className={`${styles.swatch} ${styles.chosen} ${styles.only}`}>
           <span className={styles.cloth} style={cloth(chosen)} aria-hidden="true" />
           <span className={styles.name} aria-hidden="true">
-            {chosen.name}
+            <Typeset text={chosen.name} />
           </span>
           <Check />
         </div>
@@ -96,7 +100,7 @@ export function ColourPicker({ colours, value, onChange, swatchImage, className 
             >
               <span className={styles.cloth} style={cloth(colour)} aria-hidden="true" />
               <span className={styles.name}>
-                {colour.name}
+                <Typeset text={colour.name} />
                 {colour.soldOut ? (
                   <span className={styles.note}>
                     <span className="visually-hidden">, </span>Sold out

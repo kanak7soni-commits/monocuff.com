@@ -25,7 +25,9 @@ import {
   ROLE_WORDS,
   startingAppearance,
   themeColourOf,
+  storyGroundsLeftOut,
 } from '@/lib/site/appearance'
+import { JOURNAL_THEMES } from '@/lib/site/content'
 import {
   categoryAddressProblem,
   categoryDetailsSchema,
@@ -45,7 +47,7 @@ import {
   swatchCaption,
 } from '@/lib/site/catalogue'
 import { ILLUSTRATION_NOTE, isIllustration, photoCredit } from '@/lib/images'
-import { colourDifference, CONTRAST_PAIRS, contrastMessage, ratioWords } from '@/lib/site/contrast'
+import { colourDifference, CONTRAST_PAIRS, contrastMessage, contrastRatio, ratioWords } from '@/lib/site/contrast'
 import { checkCopy } from '@/lib/site/copy-checks'
 import type { FactValues } from '@/lib/site/facts'
 import { appearanceSettingsSchema, NAMED_COLOURS, type AppearanceSettings } from '@/lib/site/settings'
@@ -428,6 +430,38 @@ describe('the contrast check of a palette (DESIGN.md §4.3)', () => {
   })
 })
 
+/** A dark look that passes the contrast check. */
+const DARK_LOOK: AppearanceSettings['colours'] = {
+  oxford: '#14181a',
+  'oxford-deep': '#101314',
+  poplin: '#1c2123',
+  sky: '#26323c',
+  ink: '#f2f4f3',
+  graphite: '#b8c0bc',
+  rule: '#3a4340',
+  pencil: '#8a948f',
+  'madras-green': '#86c8a6',
+  'bengal-red': '#ff8a80',
+  'marker-paper': '#1c2123',
+}
+
+describe('the background colours of journal stories', () => {
+  it('are left out where the shop’s words cannot be read on them: all in a dark look, none in a light one', () => {
+    expect(storyGroundsLeftOut(appearance(), book)).toEqual([])
+    expect(storyGroundsLeftOut(appearance({ oxford: '#f2f0ec', 'bengal-red': '#8a2b22' }), book)).toEqual([])
+    expect(appearanceFailures(appearance(DARK_LOOK), book)).toEqual([])
+    expect(storyGroundsLeftOut(appearance(DARK_LOOK), book)).toEqual([...JOURNAL_THEMES])
+  })
+
+  it('are left out one by one, by the faintest words of the page', () => {
+    // Secondary text at 4.5 to 1 on a white page: readable there, and not on a background a shade darker.
+    const pale = appearance({ oxford: '#ffffff', poplin: '#ffffff', 'oxford-deep': '#ffffff', sky: '#ffffff', graphite: '#707070' })
+    expect(appearanceFailures(pale, book).filter(({ pair }) => pair.text === '--ink-muted')).toEqual([])
+    expect(storyGroundsLeftOut(pale, book)).toEqual([...JOURNAL_THEMES])
+    expect(storyGroundsLeftOut(pale, { ...book, storyGrounds: { ...book.storyGrounds, rust: '#fffefe' } })).toEqual(['slate', 'sage'])
+  })
+})
+
 describe('what the shop sets on <html>', () => {
   it('is nothing for the starting appearance, stored whole or left empty', () => {
     expect(appearanceStyle(appearance(), book)).toEqual({})
@@ -445,6 +479,14 @@ describe('what the shop sets on <html>', () => {
     expect(houseFaceVariable('albert-sans')).toBe('--font-house')
     expect(houseFaceVariable('baskervville')).toBe('--font-house-baskervville')
     expect(houseFaceVariable('brygada-1918')).toBe('--font-house-brygada-1918')
+  })
+
+  it('keeps the drawings of products on light paper in a dark look: they are files, in ink of their own', () => {
+    expect(appearanceStyle(appearance(DARK_LOOK), book)['--drawing-paper']).toBe(book.colours['marker-paper'])
+    // Paper in a mid tone: the lines can be seen, not the green letters.
+    expect(contrastRatio(book.colours.ink, '#8f9c94')).toBeGreaterThan(3)
+    expect(appearanceStyle(appearance({ 'marker-paper': '#8f9c94' }), book)['--drawing-paper']).toBe(book.colours['marker-paper'])
+    for (const paper of ['#ffffff', '#efe2c4', '#d9e5f0']) expect(appearanceStyle(appearance({ 'marker-paper': paper }), book)).toEqual({ '--c-marker-paper': paper })
   })
 
   it('gives filled buttons their own colour with words that read on it, and the ink’s until they have one', () => {

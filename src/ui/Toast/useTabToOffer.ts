@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { focusOn } from '@/ui/focus-on'
 
 /** What had the focus before a message, while the message has it. */
 let before: HTMLElement | null = null
@@ -9,9 +10,9 @@ let taken: number | undefined
 
 const inMessage = () => Boolean(document.activeElement?.closest('[data-toast]'))
 
-/** Gives the focus back to where it was: once an offer has been taken, or passed over. */
+/** Gives the focus back to where it was, a heading or a row too: once an offer has been taken, or passed over. */
 export function leaveOffer() {
-  if (inMessage()) before?.focus({ preventScroll: true })
+  if (before && inMessage()) focusOn(before)
   before = null
 }
 

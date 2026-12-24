@@ -1,13 +1,14 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { giveRefundAccountAction } from '@/app/actions/returns'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
-import { sentFrom, stillIn } from '@/ui/still-there'
+import { sayAloud } from '@/ui/say-aloud'
+import { sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import forms from './forms.module.css'
@@ -97,19 +98,8 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
   const [pending, setPending] = useState(false)
   const status = useRef<HTMLParagraphElement>(null)
   const change = useRef<HTMLButtonElement>(null)
-  /** Cancel was chosen: the keyboard goes back to the button that opened the form. */
-  const cancelled = useRef(false)
-  const focus = useFocusOnceDrawn()
-
   // The button gives way to the form and the form to the button, so the keyboard is moved each time.
-  useEffect(() => {
-    if (open) document.getElementById(`${id}-upiId`)?.focus()
-    else if (cancelled.current) change.current?.focus()
-    cancelled.current = false
-  }, [open, id])
-  useEffect(() => {
-    if (saved && stillIn()) status.current?.focus()
-  }, [saved])
+  const focus = useFocusOnceDrawn()
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -124,6 +114,11 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
         setOpen(false)
         setValue({ ...NO_ACCOUNT, method: 'upi' })
         setErrors({})
+        focus(() => {
+          if (there()) return status.current
+          sayAloud(result.message)
+          return null
+        })
         return
       }
       const found = result.fieldErrors ?? {}
@@ -140,8 +135,8 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
 
   /** What was typed and its problems go with the form: opened again, it starts empty. */
   function cancel() {
-    cancelled.current = true
     setOpen(false)
+    focus(() => change.current)
     setValue({ ...NO_ACCOUNT, method: 'upi' })
     setErrors({})
     setProblem(null)
@@ -151,7 +146,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
     return (
       <div className={styles.account}>
         {given ? null : <p className={styles.call}>{call} You can also enter them here.</p>}
-        <p ref={status} tabIndex={-1} role="status" className={forms.status}>
+        <p ref={status} tabIndex={-1} className={forms.status}>
           {saved ? (
             <>
               <Icon name="check" size={16} />
@@ -166,6 +161,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
           onClick={() => {
             setSaved(null)
             setOpen(true)
+            focus(() => document.getElementById(`${id}-upiId`))
           }}
         >
           {given ? 'Change refund account' : 'Add refund account'}

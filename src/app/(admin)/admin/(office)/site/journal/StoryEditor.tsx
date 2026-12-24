@@ -11,6 +11,7 @@ import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import { storyFields } from '@/lib/site/copy-fields'
 import { resolveFacts, withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { ShopState } from '@/lib/sides'
+import type { StoryGround } from '@/lib/site/appearance'
 import type { HistoryRow } from '@/lib/site/versions'
 import { siteIndexOf, type LinkChoice } from '@/lib/site/links'
 import type { PickedProduct } from '@/server/admin/site/products'
@@ -99,6 +100,8 @@ export interface StoryEditorProps {
   linkedFrom: readonly { label: string; officeHref: string }[]
   /** What the shop sells now: the reading time is worked out from what shows. */
   shopState: ShopState
+  /** The background colours the shop leaves out, because its words could not be read on them in the colours of Settings, Appearance. */
+  groundsLeftOut: readonly StoryGround[]
   readOnly: string | null
   canUpload: boolean
 }
@@ -251,7 +254,17 @@ export function StoryEditor(props: StoryEditorProps) {
                 <Field id={`${uid}date`} label="Date" hint={value.date > istDay() ? 'This date is in the future. To publish the story that day, choose the time in Publish on below.' : 'Stories are listed by this date, newest first.'} error={errors.date}>
                   {(p) => <TextInput {...p} name="date" type="date" value={value.date} onChange={(e) => set({ date: e.target.value as StoryDocument['date'] })} />}
                 </Field>
-                <Field id={`${uid}theme`} label="Background colour" optional hint="The background colour of the story page." error={errors.theme}>
+                <Field
+                  id={`${uid}theme`}
+                  label="Background colour"
+                  optional
+                  hint={
+                    value.theme && props.groundsLeftOut.includes(value.theme)
+                      ? 'With the colours chosen in Settings, Appearance, text would not be readable on this background. The story is shown on the page background.'
+                      : 'The background colour of the story page.'
+                  }
+                  error={errors.theme}
+                >
                   {(p) => (
                     <Select {...p} name="theme" value={value.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || undefined) as StoryDocument['theme'] })}>
                       <option value="">Default</option>

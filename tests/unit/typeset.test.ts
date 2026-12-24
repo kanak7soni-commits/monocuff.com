@@ -64,6 +64,19 @@ describe('words in another language of India', () => {
     expect(byLanguage('வணக்கம் and নমস্কার').map((run) => run.lang)).toEqual(['ta', undefined, 'bn'])
   })
 
+  it('are marked wherever the shop writes what an item is made of, its colour and its name', () => {
+    const shown = ['src/app/(shop)', 'src/app/(checkout)', 'src/ui']
+      .flatMap((dir) => readdirSync(dir, { recursive: true }).map((name) => join(dir, String(name))))
+      .filter((path) => path.endsWith('.tsx') && !path.startsWith(join('src', 'ui', 'admin')))
+    const asTheyAre = shown.flatMap((path) =>
+      [...readFileSync(path, 'utf8').matchAll(/(?:>|^\s*)\{((?:line|piece|item|form|product|card|colour|chosen|fabric|l)(?:\.\w+)*\.(?:fabricLine|colourName|name|origin|weight|usedFor)|lineDetail\(\w+\))\}(?:<|$)/gm)].map(
+        ([, words]) => `${path}: ${words}`,
+      ),
+    )
+    expect(shown.length).toBeGreaterThan(100)
+    expect(asTheyAre).toEqual([])
+  })
+
   it('change nothing in the words, and nothing at all in English ones', () => {
     for (const text of ['₹999 से अधिक के ऑर्डर पर मुफ़्त डिलीवरी', 'Kurtas कुर्ते, 100% cotton', 'నమస్కారం', '।'])
       expect(byLanguage(text).map((run) => run.text).join(''), text).toBe(text)

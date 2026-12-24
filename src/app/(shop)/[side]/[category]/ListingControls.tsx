@@ -47,6 +47,7 @@ import { Icon } from '@/ui/Icon'
 import { Radio } from '@/ui/RadioCard'
 import { sentFrom } from '@/ui/still-there'
 import { TapeMeasure } from '@/ui/TapeMeasure'
+import { Typeset } from '@/ui/Typeset'
 import styles from './ListingControls.module.css'
 
 /*
@@ -306,7 +307,13 @@ export function FilterControls({ facets, offered, total }: FilterControlsProps) 
 /** "Price: Under ₹20,000" keeps its amount in the shop face as a price. */
 function ChipText({ label }: { label: string }) {
   const [title, ...rest] = label.split(': ')
-  if (!rest.length) return <span>{label}</span>
+  if (!rest.length) {
+    return (
+      <span>
+        <Typeset text={label} />
+      </span>
+    )
+  }
   return (
     <span>
       {title}: <span className="price">{rest.join(': ')}</span>
@@ -554,7 +561,7 @@ function OptionRow({
         <span className={styles.swatch} style={{ backgroundColor: option.hex }} aria-hidden="true" />
       ) : null}
       <span className={facetKey === 'sizes' ? styles.sizeLabel : styles.optionLabel}>
-        {facetKey === 'prices' ? <span className="price">{option.label}</span> : option.label}
+        {facetKey === 'prices' ? <span className="price">{option.label}</span> : <Typeset text={option.label} />}
       </span>
       {facetKey === 'sizes' ? <span className={styles.optionNote}>{option.note ?? ''}</span> : null}
       <Count n={option.count} />
@@ -647,7 +654,9 @@ function SheetForm({ facets, offered, total, change, hydrated }: { facets: Facet
                     className={styles.hiddenInput}
                   />
                   <span className={styles.pinked} style={{ backgroundColor: option.hex }} aria-hidden="true" />
-                  <span className={styles.optionLabel}>{option.label}</span>
+                  <span className={styles.optionLabel}>
+                    <Typeset text={option.label} />
+                  </span>
                   <Count n={option.count} />
                 </label>
               )

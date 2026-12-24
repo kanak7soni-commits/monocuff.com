@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
+import { sayAloud } from '@/ui/say-aloud'
 import styles from './Toast.module.css'
 import { leaveOffer, useTabToOffer } from './useTabToOffer'
 
@@ -43,7 +44,6 @@ const EMPTY: ToastRecord[] = []
  * single region renders the queue. On the server it is never written to.
  */
 let records: ToastRecord[] = []
-let announcement: { id: number; text: string } | null = null
 let regionOwner: symbol | null = null
 let nextId = 1
 const listeners = new Set<() => void>()
@@ -64,7 +64,7 @@ export function toast(options: ToastOptions): number {
   const id = nextId++
   records = [...records, { ...options, id }].slice(-MAX_VISIBLE)
   const said = [options.message, options.detail, options.action?.label].filter((words) => words !== undefined)
-  announcement = { id, text: said.map((words) => words.replace(/[^.?]$/, '$&.')).join(' ') }
+  sayAloud(said.map((words) => words.replace(/[^.?]$/, '$&.')).join(' '))
   emit()
   return id
 }
@@ -73,8 +73,6 @@ export function dismissToast(id: number) {
   const next = records.filter((record) => record.id !== id)
   if (next.length === records.length) return
   records = next
-  // Gone from the page, its words are not left at the end of it for a screen reader to find.
-  if (announcement?.id === id) announcement = null
   emit()
 }
 
@@ -84,7 +82,7 @@ export function useToast() {
 }
 
 /**
- * Renders the toasts, bottom centre, and announces each one politely; the next Tab goes to what the
+ * Renders the toasts, bottom centre (`toast` has each one read out); the next Tab goes to what the
  * newest one offers. Put it once in the root layout. A second region on the same page stays empty, so a page may include one safely.
  */
 export function ToastRegion() {
@@ -92,7 +90,6 @@ export function ToastRegion() {
   const vacant = useSyncExternalStore(subscribe, () => regionOwner === null, () => true)
   const isOwner = useSyncExternalStore(subscribe, () => regionOwner === token, () => false)
   const list = useSyncExternalStore(subscribe, () => records, () => EMPTY)
-  const said = useSyncExternalStore(subscribe, () => announcement, () => null)
   const regionRef = useRef<HTMLElement>(null)
   useTabToOffer(isOwner ? list.findLast((record) => record.action)?.id : undefined)
 
@@ -124,20 +121,15 @@ export function ToastRegion() {
 
   if (!isOwner) return null
 
+  // A named region landmark, so the toasts sit in a landmark and the name is allowed.
   return (
-    <>
-      <div role="status" className="visually-hidden">
-        {said ? <p key={said.id}>{said.text}</p> : null}
-      </div>
-      {/* A named region landmark, so the toasts sit in a landmark and the name is allowed. */}
-      <section ref={regionRef} popover="manual" className={styles.region} aria-label="Notifications">
-        <ol className={styles.list}>
-          {list.map((record) => (
-            <ToastView key={record.id} record={record} />
-          ))}
-        </ol>
-      </section>
-    </>
+    <section ref={regionRef} popover="manual" className={styles.region} aria-label="Notifications">
+      <ol className={styles.list}>
+        {list.map((record) => (
+          <ToastView key={record.id} record={record} />
+        ))}
+      </ol>
+    </section>
   )
 }
 

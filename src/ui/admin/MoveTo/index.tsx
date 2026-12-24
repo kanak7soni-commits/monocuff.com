@@ -33,8 +33,11 @@ export function MoveTo({ index, count, name, onMove, pending = false, focused = 
     setFrom(index)
     setTo(index)
   }
+  const had = useRef(false)
   useEffect(() => {
-    if (focused) selectRef.current?.focus()
+    // Not again as Back shows its page once more.
+    if (focused && !had.current) selectRef.current?.focus()
+    had.current = focused
   }, [focused])
   return (
     <div className={styles.moveTo}>

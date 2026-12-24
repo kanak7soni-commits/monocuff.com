@@ -8,7 +8,8 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
-import { sayAloud, sentFrom } from '@/ui/still-there'
+import { sayAloud } from '@/ui/say-aloud'
+import { sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
 import { useSending } from '@/ui/useSending'
@@ -40,7 +41,8 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
     if (!target) return
     if (there.current()) target.focus()
     else if (focus === 'code') sayAloud(target.textContent)
-    setFocus(null)
+    // Unless a press has asked for another place since.
+    setFocus((wanted) => (wanted === focus ? null : wanted))
   }, [focus, code, open])
 
   // A code tried and refused is forgotten with the visit.

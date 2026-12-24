@@ -307,7 +307,7 @@ export function SizeGuideDrawer({
                                   <b className={styles.term}>{note.name}:</b> {note.text}
                                 </>
                               ) : (
-                                p.label
+                                <Typeset text={p.label} />
                               )}
                             </dd>
                           </div>

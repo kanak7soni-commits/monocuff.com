@@ -481,9 +481,11 @@ export function figureCaption(figure: Pick<Figure, 'src' | 'caption'>): string |
 export function FigureView({ figure, sizes, className, preload = false, eager = false }: FigureViewProps) {
   const { src, width, height } = editorialImage(figure)
   const caption = figureCaption(figure)
+  // A technical drawing is an SVG, served as it is (the image optimiser takes photographs only).
+  const drawing = /\.svg$/i.test(src)
   return (
     <figure className={className ? `${styles.figure} ${className}` : styles.figure}>
-      <div className={styles.frame}>
+      <div className={drawing ? `${styles.frame} ${styles.drawn}` : styles.frame}>
         <Image
           src={src}
           width={width}
@@ -491,8 +493,7 @@ export function FigureView({ figure, sizes, className, preload = false, eager = 
           alt={figure.alt}
           sizes={sizes}
           style={cropStyle(figure)}
-          // A technical drawing is an SVG, served as it is (the image optimiser takes photographs only).
-          unoptimized={/\.svg$/i.test(src)}
+          unoptimized={drawing}
           {...(preload ? { preload: true } : { loading: eager ? ('eager' as const) : ('lazy' as const) })}
         />
       </div>

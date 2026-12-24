@@ -10,7 +10,7 @@ export default function BareLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <StaffHeader quiet />
-      <main id="content" className={styles.main} tabIndex={-1}>
+      <main id="content" className={styles.main}>
         {children}
       </main>
     </>

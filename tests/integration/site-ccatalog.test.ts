@@ -7,6 +7,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { GET as exportSubscribersRoute } from '@/app/(admin)/admin/(office)/newsletter/export/route'
+import { StoryArticle } from '@/app/(shop)/journal/StoryArticle'
 import { addSubscriberAction, recordLeaversAction, removeSubscriberAction } from '@/app/actions/admin/newsletter'
 import { addCategoryAction, moveCategoryAction, removeCategoryAction, setCategoryHiddenAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
@@ -39,8 +40,8 @@ import { categories, contentRevisions, fabrics, newsletterSubscribers, products,
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
 import { readCollectionSlugs } from '@/server/listing-paths'
 import { getCollection } from '@/server/listing'
-import { getSettings, getSizeCharts } from '@/server/site'
-import { getDyeBook } from '@/server/site/dye-book'
+import { getSettings, getSizeCharts, getStory } from '@/server/site'
+import { getDyeBook, getStoryGroundsLeftOut } from '@/server/site/dye-book'
 import { loadStartingContent } from '@/server/site/load'
 import { sizeCharts as startingCharts } from '@/content/size-charts'
 
@@ -563,6 +564,20 @@ describe('the appearance', () => {
     expect((await getSettings()).appearance).toMatchObject({ houseFace: 'brygada-1918', colours: expect.objectContaining({ 'bengal-red': '#8a2b22' }) })
     const [entry] = await listActions({ entity: 'document', entityId: 'settings.appearance' }, { limit: 1 })
     expect(entry).toMatchObject({ action: 'document.saved' })
+  })
+
+  it('shows a journal story without its background colour while text could not be read on it', async () => {
+    const story = { ...(await getStory('how-a-shirt-should-fit'))!, theme: 'slate' as const }
+    const ground = async () => (await StoryArticle({ story, next: null })).props.style?.['--story-ground']
+    expect(await ground()).toBe('var(--c-slate-ground)')
+
+    const before = await readDocument('settings.appearance')
+    const dark = { ink: '#f2f4f3', oxford: '#14181a', 'oxford-deep': '#101314', poplin: '#1c2123', sky: '#26323c', graphite: '#b8c0bc', rule: '#3a4340', pencil: '#8a948f', 'madras-green': '#86c8a6', 'bengal-red': '#ff8a80', 'marker-paper': '#1c2123' }
+    expect(await save({ ...before.value, colours: { ...before.value.colours, ...dark } })).toMatchObject({ ok: true })
+    expect(await getStoryGroundsLeftOut()).toEqual(['slate', 'sage', 'rust'])
+    expect(await ground()).toBeUndefined()
+    expect(await save(before.value)).toMatchObject({ ok: true })
+    expect(await ground()).toBe('var(--c-slate-ground)')
   })
 
   it('refuses to restore a version that fails the check, and restores one that passes', async () => {

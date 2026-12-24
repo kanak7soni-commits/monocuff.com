@@ -595,6 +595,12 @@
   padding-bottom: 18px;
 }
 
+.send {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
 .submit {
   min-height: 58px;
   font-size: var(--fs-body-long);
@@ -748,5 +754,15 @@
     margin: -4px;
     padding: 4px;
     overflow-y: auto;
+    scroll-padding-bottom: 80px;
+  }
+
+  /* The button stays in view while the column is longer than the window. */
+  .send {
+    position: sticky;
+    bottom: 0;
+    margin: -8px -4px;
+    padding: 8px 4px;
+    background: var(--ground);
   }
 }

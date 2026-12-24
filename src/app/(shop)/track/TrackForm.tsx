@@ -154,9 +154,15 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
                     className={swatch(line.image.src) ? `${styles.lineImage} ${styles.pinked}` : styles.lineImage}
                   />
                   <span className={styles.lineText}>
-                    <span className={styles.lineName}>{line.name}</span>
-                    <span className={styles.lineFabric}>{line.fabricLine}</span>
-                    <span className={styles.muted}>{lineDetail(line)}</span>
+                    <span className={styles.lineName}>
+                      <Typeset text={line.name} />
+                    </span>
+                    <span className={styles.lineFabric}>
+                      <Typeset text={line.fabricLine} />
+                    </span>
+                    <span className={styles.muted}>
+                      <Typeset text={lineDetail(line)} />
+                    </span>
                     <span className={styles.muted}>
                       Qty <span className="num">{line.quantity}</span>
                     </span>

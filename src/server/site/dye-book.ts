@@ -2,7 +2,8 @@ import 'server-only'
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { dyeBookFrom, type DyeBook } from '@/lib/site/appearance'
+import { dyeBookFrom, storyGroundsLeftOut, type DyeBook, type StoryGround } from '@/lib/site/appearance'
+import { getSettings } from './index'
 
 /*
  * The dye book of src/theme/tokens.css, read from the stylesheet itself: its named colours, the
@@ -26,4 +27,10 @@ export function getDyeBook(): DyeBook | null {
     book = null
   }
   return book
+}
+
+/** The background colours of journal stories that the shop leaves out with the colours chosen in the office: its words could not be read on them. */
+export async function getStoryGroundsLeftOut(): Promise<StoryGround[]> {
+  const read = getDyeBook()
+  return read ? storyGroundsLeftOut((await getSettings()).appearance, read) : []
 }

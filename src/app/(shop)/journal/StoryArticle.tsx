@@ -10,6 +10,7 @@ import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
 import { getCardStock, getLookPieces } from '@/server/editorial'
 import { getSettings } from '@/server/site'
+import { getStoryGroundsLeftOut } from '@/server/site/dye-book'
 import { getShopScope } from '@/server/site/sides'
 import { railPlan } from '@/lib/rails'
 import { railParts, railSection } from '@/ui/RailForms'
@@ -30,7 +31,7 @@ import styles from './journal.module.css'
  * preview of a draft (/admin/preview/stories/<id>), so the preview is the shop's own article.
  */
 
-/** The story's seasonal ground, from its photographs (DESIGN.md §4.5). */
+/** The story's seasonal ground, from its photographs (DESIGN.md §4.5). Left out where the shop's words could not be read on it. */
 function themeStyle(theme: JournalStory['theme']): CSSProperties | undefined {
   if (!theme) return undefined
   const hairline = theme === 'rust' ? 'var(--c-rust-hairline)' : 'var(--hairline)'
@@ -58,11 +59,12 @@ export interface StoryArticleProps {
 
 export async function StoryArticle({ story, next }: StoryArticleProps) {
   const blockSlugs = story.blocks.flatMap((b) => (b.type === 'product' ? [b.slug] : []))
-  const [cards, pieces, settings, scope] = await Promise.all([
+  const [cards, pieces, settings, scope, leftOut] = await Promise.all([
     listProducts({ slugs: [...new Set([...story.productSlugs, ...blockSlugs])] }),
     getLookPieces(story.productSlugs),
     getSettings(),
     getShopScope(),
+    getStoryGroundsLeftOut(),
   ])
   const bySlug = Object.fromEntries(cards.map((c) => [c.slug, c]))
   const shopCards = story.productSlugs.flatMap((slug) => (bySlug[slug] ? [bySlug[slug]] : []))
@@ -111,7 +113,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
   ) : null
 
   return (
-    <div className={styles.themed} style={themeStyle(story.theme)}>
+    <div className={styles.themed} style={story.theme && leftOut.includes(story.theme) ? undefined : themeStyle(story.theme)}>
       <JsonLd
         data={[
           articleJsonLd({ ...story, hero: { src: story.hero.src, alt: story.hero.alt } }, settings.store.name),

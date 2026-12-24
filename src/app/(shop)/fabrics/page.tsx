@@ -80,7 +80,7 @@ async function NoFabrics({ title }: { title: string }) {
       </header>
       <EmptyView id="no-fabrics" title="No fabrics available" text="There are currently no fabrics available. Please check back soon, or explore our collections.">
         <Button href={shop.href} className={styles.wayOn}>
-          {shop.label}
+          <Typeset text={shop.label} />
         </Button>
       </EmptyView>
     </div>

@@ -2,7 +2,8 @@
 
 import { useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { appearanceProblems, appearanceStyle, colourCode, colourName, contrastReport, houseFaceVariable, paletteOf, rolesOf, startingAppearance, type DyeBook } from '@/lib/site/appearance'
+import { listed } from '@/lib/pay-methods'
+import { appearanceProblems, appearanceStyle, colourCode, colourName, contrastReport, houseFaceVariable, paletteOf, rolesOf, startingAppearance, storyGroundsLeftOut, type DyeBook } from '@/lib/site/appearance'
 import type { AppearanceSettings, Brand, NamedColour } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import { wordmarkDrawing } from '@/lib/wordmark'
@@ -62,6 +63,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
   const failed = form.result && !form.result.ok ? form.result : null
   const live = useMemo(() => appearanceProblems(value, book), [value, book])
   const report = useMemo(() => contrastReport(value, book), [value, book])
+  const leftOut = useMemo(() => storyGroundsLeftOut(value, book), [value, book])
   const failing = report.filter((pair) => !pair.ok)
   const preview = useMemo(() => appearanceStyle(value, book) as CSSProperties, [value, book])
   const disabled = Boolean(readOnly)
@@ -208,7 +210,15 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
                   </ul>
                 </>
               ) : (
-                <p className={styles.checkTitle}>All {report.length} colour pairs are easy to read.</p>
+                <>
+                  <p className={styles.checkTitle}>All {report.length} colour pairs are easy to read.</p>
+                  {leftOut.length ? (
+                    <p>
+                      Journal stories with a {listed(leftOut, 'or')} background are shown on the page background, because text would not be readable on {leftOut.length === 1 ? 'it' : 'them'} in these
+                      colours.
+                    </p>
+                  ) : null}
+                </>
               )}
             </div>
           </section>
