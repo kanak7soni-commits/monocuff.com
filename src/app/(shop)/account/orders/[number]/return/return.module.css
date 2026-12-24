@@ -739,8 +739,9 @@
     flex: 4 1 360px;
   }
 
-  /* Taller than the window with many items: it then scrolls by itself, as at checkout. */
+  /* Taller than the window with many items: it then scrolls by itself, as at checkout. The 4 px round it are for the focus rings, and no part of the column's width. */
   .aside {
+    flex-basis: 368px;
     position: sticky;
     top: 20px;
     max-height: calc(100dvh - 40px);
