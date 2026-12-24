@@ -24,6 +24,21 @@ describe('the links of a renamed collection', () => {
   })
 })
 
+describe('the links of a renamed page kept at an old address of it', () => {
+  it('take the new name too: they open the same page', () => {
+    const before = {
+      nav: [{ label: 'Linen shirts', href: '/men/linen' }, { label: 'Linen shirts', href: '/men/linen-shirts?sort=new' }],
+      text: 'See [Linen shirts](/men/linen#new), [linen](/men/linen) and [Linen shirts](/men/linen-trousers).',
+    }
+    const opens = (linked: string) => ['/men/linen', '/men/linen-shirts'].includes(linked)
+    expect(withLinksRenamed(before, opens, 'Linen shirts', 'Summer linen')).toEqual({
+      nav: [{ label: 'Summer linen', href: '/men/linen' }, { label: 'Summer linen', href: '/men/linen-shirts?sort=new' }],
+      text: 'See [Summer linen](/men/linen#new), [linen](/men/linen) and [Linen shirts](/men/linen-trousers).',
+    })
+    expect(withLinksRenamed(before, () => false, 'Linen shirts', 'Summer linen')).toBeNull()
+  })
+})
+
 describe('running text around a renamed link', () => {
   const renamed = (text: string, to = 'Linen', from = 'Linen shirts') => withLinksRenamed({ text }, '/men/linen-shirts', from, to)?.text ?? null
 

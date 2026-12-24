@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addressesLeading, oldAddressFrom, withAddressesMoved } from '@/lib/site/addresses'
+import { addressesLeading, addressesThrough, oldAddressFrom, withAddressesMoved } from '@/lib/site/addresses'
+import { ownAddress, withOwnLinks } from '@/lib/site/own-links'
 
 /* Addresses that change (Change address) and the old ones that send visitors on (Site, Old addresses). */
 
@@ -38,6 +39,57 @@ describe('where old addresses lead', () => {
   it('leaves out an address that answers itself, one that leads nowhere and any that go round', () => {
     const rows = [{ path: '/own', target: '/c' }, { path: '/lost', target: '/gone' }, { path: '/x', target: '/y' }, { path: '/y', target: '/x' }, { path: '/self', target: '/self' }]
     expect(addressesLeading(rows, answers('/c', '/own')).size).toBe(0)
+  })
+})
+
+describe('what a link at an old address goes through', () => {
+  const answers = (...paths: string[]) => (path: string) => paths.includes(path)
+
+  it('is each address it is sent on to, up to the page that opens, so the page can say it is linked from there', () => {
+    const through = addressesThrough([{ path: '/a', target: '/b' }, { path: '/b', target: '/c#part' }, { path: '/c', target: '/d' }], answers('/c', '/d'))
+    expect(through('/a')).toEqual(['/a', '/b', '/c'])
+    expect(through('/b')).toEqual(['/b', '/c'])
+    // The page itself, and an address nobody sends on.
+    expect(through('/c')).toEqual(['/c'])
+    expect(through('/gone')).toEqual(['/gone'])
+  })
+
+  it('ends where the page has gone, and where the addresses go round', () => {
+    const rows = [{ path: '/lost', target: '/gone' }, { path: '/x', target: '/y' }, { path: '/y', target: '/x' }, { path: '/self', target: '/self' }]
+    const through = addressesThrough(rows, answers())
+    expect(through('/lost')).toEqual(['/lost', '/gone'])
+    expect(through('/x')).toEqual(['/x', '/y'])
+    expect(through('/self')).toEqual(['/self'])
+  })
+})
+
+describe('a link typed with the shop’s own address in full', () => {
+  it('is the page’s address in the shop, with its search and its heading, with or without www and https', () => {
+    for (const typed of ['https://www.stitchford.com/help/care', 'https://stitchford.com/help/care', 'http://stitchford.com/help/care', ' HTTPS://WWW.Stitchford.com/help/care ']) expect(ownAddress(typed, SITE), typed).toBe('/help/care')
+    expect(ownAddress('https://stitchford.com/help/care?from=a#wash', SITE)).toBe('/help/care?from=a#wash')
+    for (const typed of ['https://stitchford.com', 'https://stitchford.com/']) expect(ownAddress(typed, SITE), typed).toBe('/')
+    expect(ownAddress('http://localhost:3463/help/care', 'http://localhost:3463')).toBe('/help/care')
+  })
+
+  it('stays as it was typed for another website, for what is no page of the shop, and for a detail of the store', () => {
+    const others = ['https://example.com/help/care', 'https://care.stitchford.com/x', 'https://stitchford.com.example.com/x', 'https://stitchford.com:8080/help', 'mailto:care@stitchford.com', 'tel:+912269000418', '/help/care', 'stitchford.com/help/care', '']
+    const noPages = ['https://stitchford.com/images/a.jpg', 'https://stitchford.com/uploads/a.jpg', 'https://stitchford.com/invoice/SF-0419', 'https://stitchford.com/admin', 'https://stitchford.com/api/x', 'https://stitchford.com//example.com', 'https://stitchford.com/{{returnsPath}}']
+    for (const typed of [...others, ...noPages]) expect(ownAddress(typed, SITE), typed).toBeNull()
+  })
+
+  it('is kept so wherever a document holds a link: a link’s own field and the links inside words, nothing else', () => {
+    const page = {
+      title: 'https://stitchford.com/help/care',
+      actions: [{ label: 'Read', href: 'https://stitchford.com/help/care' }, { label: 'Map', href: 'https://example.com/a' }],
+      blocks: [{ type: 'p', text: 'See [**care**](https://www.stitchford.com/help/care#wash), [a map](https://example.com/a) and https://stitchford.com/help/care.' }],
+    }
+    expect(withOwnLinks(page, SITE)).toEqual({
+      ...page,
+      actions: [{ label: 'Read', href: '/help/care' }, page.actions[1]],
+      blocks: [{ type: 'p', text: 'See [**care**](/help/care#wash), [a map](https://example.com/a) and https://stitchford.com/help/care.' }],
+    })
+    const none = { title: 'Care', blocks: [{ type: 'p', text: 'See [care](/help/care).' }], count: 3, none: null }
+    expect(withOwnLinks(none, SITE)).toBe(none)
   })
 })
 

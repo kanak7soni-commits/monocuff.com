@@ -5,15 +5,19 @@ import { asBrowser, newBrowser } from './setup'
 import { generateMetadata } from '@/app/(shop)/fabrics/[slug]/page'
 import sitemap from '@/app/sitemap'
 import { updateCategoryAction } from '@/app/actions/admin/site/categories'
+import { changeAddressAction } from '@/app/actions/admin/site/addresses'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { addFabricAction, setFabricHiddenAction, updateFabricAction } from '@/app/actions/admin/site/fabrics'
 import { putWordBackAction } from '@/app/actions/admin/site/word-history'
 import type { DocumentKey, DocumentValue } from '@/lib/site/documents'
 import { addressShown } from '@/lib/site/home'
+import { listActions } from '@/server/admin/audit'
+import { subjectsOf } from '@/server/admin/audit-subjects'
 import { signInStaff } from '@/server/admin/auth'
 import { getOfficeCategory } from '@/server/admin/site/categories'
 import { readDocument } from '@/server/admin/site/documents'
 import { fabricFormValue, listOfficeFabrics } from '@/server/admin/site/fabrics'
+import { historyOf } from '@/server/admin/site/word-history'
 import { getFabrics, getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, contentPages, contentRevisions, products, rateLimitHits, staffActions } from '@/server/db/schema'
@@ -118,6 +122,21 @@ describe('a fabric shown or hidden', () => {
     expect(entry!.detail).toMatchObject({ changed: { name: { from: 'Kota Doria', to: 'Kota' }, weight: { from: before.weight, to: '60 g' } } })
     expect(await act(putWordBackAction, { entity: 'fabric', entityId: 'kota-doria', entry: String(entry!.id), field: 'name' })).toMatchObject({ ok: true })
     expect(await fabric('kota-doria')).toMatchObject({ name: 'Kota Doria', weight: '60 g', knitted: true })
+  })
+
+  it('has a History of its own, also at an address that another had before it', async () => {
+    const value = { ...fabricFormValue(await fabric('oxford-cotton')), name: 'Handloom', slug: 'handloom', hidden: true }
+    const actions = async (slug: string) => (await listActions(await historyOf('fabric', slug))).map((entry) => entry.action)
+    expect(await act(addFabricAction, { value: JSON.stringify(value) })).toMatchObject({ ok: true })
+    const { id, version } = await fabric('handloom')
+    expect(await act(updateFabricAction, { id: String(id), version: String(version), value: JSON.stringify({ ...value, weight: '110 g' }) })).toMatchObject({ ok: true })
+    expect(await act(changeAddressAction, { kind: 'fabric', id: String(id), version: String((await fabric('handloom')).version), slug: 'handloom-cotton' })).toMatchObject({ ok: true })
+    expect(await act(addFabricAction, { value: JSON.stringify(value) })).toMatchObject({ ok: true })
+    expect(await actions('handloom-cotton')).toEqual(['fabric.address_changed', 'fabric.updated', 'fabric.created'])
+    expect(await actions('handloom')).toEqual(['fabric.created'])
+    const [, updated] = await listActions(await historyOf('fabric', 'handloom-cotton'))
+    expect(await subjectsOf([updated!])).toEqual([{ name: 'Handloom', href: `/admin/fabrics/${id}` }])
+    expect(await act(putWordBackAction, { entity: 'fabric', entityId: 'handloom', entry: String(updated!.id), field: 'weight' })).toMatchObject({ ok: false })
   })
 
   it('asks to check its products when its name, origin or weight changes, as they state their own', async () => {

@@ -325,9 +325,13 @@ test.describe('in the office', () => {
     await expect(main(page).getByText(line)).toBeVisible()
     await check(page)
     await page.goto('/checkout')
+    // Beside the form from 1080 px, behind "Show order summary" below.
+    const told = main(page).getByText(line).filter({ visible: true })
     const folded = main(page).getByRole('button', { name: 'Show order summary' })
-    if (await folded.isVisible()) await folded.click()
-    await expect(main(page).getByText(line).filter({ visible: true })).toBeVisible()
+    await expect(async () => {
+      if (await folded.isVisible()) await folded.click()
+      await expect(told).toBeVisible({ timeout: 1000 })
+    }).toPass()
     await removeDiscount(manager)
     await manager.context().close()
   })

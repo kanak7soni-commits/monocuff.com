@@ -656,7 +656,8 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
     symbol: c.symbol,
     label: text(`careLabel.${c.symbol}`)?.trim() || c.label,
   }))
-  const measurements: { label: string; point: string; bySize: Record<string, number> }[] = []
+  // Each with its row in the form, where a problem with it is named: one left blank is no measurement.
+  const measurements: { row: number; label: string; point: string; bySize: Record<string, number> }[] = []
   for (let index = 0; index < MEASUREMENT_ROWS; index++) {
     const label = text(`measurements.${index}.label`)?.trim() ?? ''
     const point = text(`measurements.${index}.point`)?.trim() ?? ''
@@ -668,7 +669,7 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
       bySize[key.slice(prefix.length)] = typedNumber(value) ?? Number.NaN
     }
     if (!label && !point && !Object.keys(bySize).length) continue
-    measurements.push({ label, point, bySize })
+    measurements.push({ row: index, label, point, bySize })
   }
   const chosen = (name: string) => form.getAll(name).filter((slug): slug is string => typeof slug === 'string' && slug.trim() !== '')
   const facts = Array.from({ length: FACT_ROWS + 1 }, (_, index) => ({ label: text(`facts.${index}.label`), text: text(`facts.${index}.text`) })).filter((f) => f.label !== undefined)
@@ -728,8 +729,9 @@ export function detailsFieldName(path: readonly PropertyKey[], raw: Record<strin
     return symbol ? `careLabel.${symbol}` : 'care'
   }
   if (head === 'measurements' && typeof index === 'number') {
-    if (key === 'bySize') return `measurements.${index}.size.${String(path[3] ?? '')}`
-    return `measurements.${index}.${String(key ?? 'label')}`
+    const row = (raw.measurements as { row: number }[] | undefined)?.[index]?.row ?? index
+    if (key === 'bySize') return `measurements.${row}.size.${String(path[3] ?? '')}`
+    return `measurements.${row}.${String(key ?? 'label')}`
   }
   if (head === 'completeTheLook') return typeof index === 'number' ? `look.${index}` : 'look.0'
   if (head === 'alsoLike' && typeof index === 'number') return `alsoLike.${index}`

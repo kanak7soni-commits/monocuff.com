@@ -459,6 +459,26 @@ describe('consents, notes and writing to a customer', () => {
     expect(seen?.consents.newsletter).toMatchObject({ subscribed: false, unsubscribedAt: expect.any(Date) })
   })
 
+  it('shows and ends the newsletter of the customer, never that of somebody else whose address their account only typed', async () => {
+    const arjun = await actor('manager')
+    const onList = async (email: string) => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)))[0]
+    const seen = async (customer: { id: string; mobile: string }) => ({
+      page: (await getCustomer(customer.id))!.consents.newsletter,
+      filtered: (await listCustomers({ q: customer.mobile, newsletter: 'yes' })).total,
+    })
+    // Somebody joined in the footer; the account typed that address and nothing confirmed it.
+    const [without, joined] = [await account({ emailVerifiedAt: null }), await account({ emailVerifiedAt: null })]
+    for (const { email } of [without, joined]) await subscribe(db, email, 'footer')
+    expect(await seen(without)).toEqual({ page: { subscribed: false, unsubscribedAt: null }, filtered: 0 })
+    expect(await withdrawConsent(arjun, { customer: without.id, which: 'newsletter' })).toMatchObject({ ok: false, message: 'This customer is not subscribed to the newsletter.' })
+    // The other joined in their account as well: that ends, and what was joined in the footer goes on.
+    expect(await asBrowser(joined.browser, () => updateDetails({ newsletter: true }))).toMatchObject({ ok: true })
+    expect(await seen(joined)).toMatchObject({ page: { subscribed: true, source: 'account' }, filtered: 1 })
+    expect(await withdrawConsent(arjun, { customer: joined.id, which: 'newsletter' })).toMatchObject({ ok: true })
+    expect(await seen(joined)).toEqual({ page: { subscribed: false, unsubscribedAt: null }, filtered: 0 })
+    for (const { email } of [without, joined]) expect(await onList(email)).toMatchObject({ source: 'footer', unsubscribedAt: null })
+  })
+
   it('shows a note on the customer beside each of their orders', async () => {
     const guest = await place([{ id: oxford }], { method: 'cod' })
     const neha = await actor('assistant')

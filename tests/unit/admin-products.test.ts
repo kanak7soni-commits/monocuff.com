@@ -214,6 +214,29 @@ describe('the details form', () => {
     expect(detailsFieldName(['summary'], raw)).toBe('summary')
   })
 
+  it('names a measurement’s own row, below one that was cleared to remove it', () => {
+    const raw = detailsFromForm(
+      form({
+        ...fields,
+        // The first row is cleared ("Clear a row to remove it."), the third left as it was added.
+        'measurements.0.label': '',
+        'measurements.0.point': '',
+        'measurements.0.size.M': '',
+        'measurements.1.label': 'Chest, laid flat',
+        'measurements.1.point': '5',
+        'measurements.1.size.M': 'wide',
+        'measurements.2.label': '',
+        'measurements.3.label': 'Length',
+        'measurements.3.point': 'B',
+      }),
+    )
+    const refused = productDetailsSchema.safeParse(raw)
+    expect(refused.error!.issues.map((issue) => detailsFieldName(issue.path, raw)).sort()).toEqual(['measurements.1.point', 'measurements.1.size.M', 'measurements.3.label'])
+    // What is kept is the measurement alone, as before.
+    const kept = productDetailsSchema.parse(detailsFromForm(form({ ...fields, 'measurements.0.label': '', 'measurements.1.label': 'Length', 'measurements.1.point': 'B', 'measurements.1.size.M': '70' })))
+    expect(kept.measurements).toEqual([{ label: 'Length', point: 'B', bySize: { M: 70 } }])
+  })
+
   it('needs a fixed GST rate when the rate is fixed, and the model’s height and size together', () => {
     const fixed = productDetailsSchema.safeParse(detailsFromForm(form({ ...fields, gstKind: 'fixed', gstRate: '' })))
     expect(fixed.error!.issues.map((i) => i.path.join('.'))).toContain('gstRate')

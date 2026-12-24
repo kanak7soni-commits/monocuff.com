@@ -205,7 +205,7 @@ export async function addFabric(actor: Actor, input: unknown): Promise<SiteResul
       .insert(fabrics)
       .values({ slug, ...columns(value), hidden, sort: last + 1, version: 1, updatedAt: new Date(), updatedBy: actor.id })
       .returning({ id: fabrics.id })
-    await recordAction(tx, actor, 'fabric.created', 'fabric', slug, { name: value.name, hidden })
+    await recordAction(tx, actor, 'fabric.created', 'fabric', slug, { id: row!.id, name: value.name, hidden })
     return { ok: true, version: 1, id: row!.id, path: `/fabrics/${slug}`, notes: verdict.notes, message: hidden ? `${value.name} added. The fabric is hidden until you show it.` : `${value.name} added. Its page ${seen}.` }
   })
   if (result.ok) expire()
@@ -251,7 +251,7 @@ export async function updateFabric(actor: Actor, id: number, input: unknown, ver
     )
     if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: verdict.notes, message: 'No changes to save.' }
     await tx.update(fabrics).set({ ...next, version: row.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, id))
-    await recordAction(tx, actor, 'fabric.updated', 'fabric', row.slug, { name: value.name, changed })
+    await recordAction(tx, actor, 'fabric.updated', 'fabric', row.slug, { id, name: value.name, changed })
     const toCheck = STATED_BY_PRODUCTS.some((key) => key in changed) ? await tx.$count(products, eq(products.fabricId, id)) : 0
     return { ok: true, version: row.version + 1, notes: verdict.notes, message: `${value.name} saved.${productsToCheck(toCheck)}`, ...(toCheck ? { productsToCheck: toCheck } : {}) }
   })
@@ -271,7 +271,7 @@ export async function setFabricHidden(actor: Actor, id: number, hidden: boolean)
     if (!row) return refused(GONE_MESSAGE)
     if (row.hidden === hidden) return { ok: true, version: row.version, message: hidden ? `${row.name} is already hidden.` : `${row.name} is already visible.` }
     await tx.update(fabrics).set({ hidden, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, id))
-    await recordAction(tx, actor, hidden ? 'fabric.hidden' : 'fabric.shown', 'fabric', row.slug, { name: row.name })
+    await recordAction(tx, actor, hidden ? 'fabric.hidden' : 'fabric.shown', 'fabric', row.slug, { id, name: row.name })
     return {
       ok: true,
       version: row.version,
@@ -304,7 +304,7 @@ export async function moveFabric(actor: Actor, id: number, direction: 'up' | 'do
     for (const [index, fabric] of order.entries()) {
       if (fabric.sort !== index) await tx.update(fabrics).set({ sort: index }).where(eq(fabrics.id, fabric.id))
     }
-    await recordAction(tx, actor, 'fabric.moved', 'fabric', row.slug, { name: row.name, from: at + 1, to: to + 1 })
+    await recordAction(tx, actor, 'fabric.moved', 'fabric', row.slug, { id, name: row.name, from: at + 1, to: to + 1 })
     return { ok: true, version: row.version, message: `${row.name} moved to position ${to + 1} of ${list.length}.` }
   })
   if (result.ok) expire()
@@ -340,7 +340,7 @@ export async function removeFabric(actor: Actor, id: number, version: number): P
       return refused(`${row.name} cannot be removed while new products in ${placesSentence(starts.map((c) => ({ label: c.name, officeHref: '/admin/categories' })))} start with it. Choose another fabric under New products in ${starts.length === 1 ? 'that category' : 'those categories'} first.`)
     }
     await tx.delete(fabrics).where(eq(fabrics.id, id))
-    await recordAction(tx, actor, 'fabric.removed', 'fabric', row.slug, { name: row.name })
+    await recordAction(tx, actor, 'fabric.removed', 'fabric', row.slug, { id, name: row.name })
     return { ok: true, version: row.version + 1, message: `${row.name} removed. Its page at /fabrics/${row.slug} is no longer available.` }
   })
   if (result.ok) expire()

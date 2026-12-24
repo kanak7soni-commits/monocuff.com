@@ -264,13 +264,14 @@ export async function replacePhotograph(actor: Actor, from: string, to: Replacem
   const places = replaceable((await photographUsage()).get(from) ?? [])
   if (!places.length) return refused('This photograph is no longer used on the site. Please reload the page.')
   await db.transaction(async (tx) => {
+    // The fabrics first, as when the address of one changes: two such steps at the same moment wait for one another.
+    const swatches = await tx.select().from(fabrics).where(eq(fabrics.swatchImage, from)).for('update')
     // The picture for shared links is a file made from its photograph, so Store details makes it again.
     await rewriteContent(tx, actor, (value, _, item) => (item.ref === 'settings.store' ? value : withPhotographReplaced(value, from, to)), { action: 'photograph_replaced', note: 'Photograph replaced', detail: { from, to: to.src } })
-    const swatches = await tx.select().from(fabrics).where(eq(fabrics.swatchImage, from)).for('update')
     for (const fabric of swatches) {
       const { width, height } = editorialImage(to)
       await tx.update(fabrics).set({ swatchImage: to.src, swatchWidth: width, swatchHeight: height, swatchAlt: to.alt, version: fabric.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, fabric.id))
-      await recordAction(tx, actor, 'fabric.updated', 'fabric', fabric.slug, { name: fabric.name, changed: ['swatchImage'] })
+      await recordAction(tx, actor, 'fabric.updated', 'fabric', fabric.slug, { id: fabric.id, name: fabric.name, changed: ['swatchImage'] })
     }
     await recordAction(tx, actor, 'media.replaced', 'media', from, { from, to: to.src })
   })

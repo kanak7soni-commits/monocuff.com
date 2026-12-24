@@ -13,6 +13,7 @@ import { contactToForm, deliveryToForm, policiesToForm, statusToForm, storeToFor
 import { drawableMenus } from '@/lib/site/drafts'
 import { istDateTimeValue, STANDARD_HEADING, STANDARD_MESSAGES } from '@/lib/site/shop-status'
 import { startingSettings } from '@/lib/site/starting-settings'
+import { NO_LINKS } from '@/lib/written-links'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { documentHistory, readDocument } from '@/server/admin/site/documents'
@@ -288,6 +289,28 @@ describe('the checks before saving', () => {
     expect(cache.tags).toEqual([])
   })
 
+  it('refuses a link written as on a page beside each field that holds one, since the words of these screens show none', async () => {
+    const link = '[contact us](/help/contact)'
+    const refused = (fields: string[]) => ({
+      ok: false,
+      message: `Please check the ${fields.length === 1 ? 'highlighted field' : `${fields.length} highlighted fields`}. Your changes have not been saved.`,
+      fieldErrors: Object.fromEntries(fields.map((name) => [name, NO_LINKS])),
+    })
+    expect(await saveSettings('owner', 'contact', { 'clientServices.hours': `Monday to Saturday, ${link}` })).toEqual(refused(['clientServices.hours']))
+    expect(await saveSettings('owner', 'policies', { packing: `Paper only, ${link}.`, 'promises.pickupHours': `10 am, ${link}` })).toEqual(refused(['promises.pickupHours', 'packing']))
+    const holidays = JSON.stringify([{ name: `Holi, ${link}`, from: '2027-03-22', to: '' }])
+    expect(await saveSettings('owner', 'delivery', { notServedMessage: `We do not deliver there. Please ${link}.`, holidays })).toEqual(refused(['notServedMessage', 'holidays.0.name']))
+    expect(await saveSettings('owner', 'status', { mode: 'closed', message: `We are taking stock. Please ${link}.` })).toEqual(refused(['message']))
+    // One the shop does not read stops nothing: the message, while the shop is open.
+    expect(await saveSettings('owner', 'status', { mode: 'open', message: `We are taking stock. Please ${link}.` })).toMatchObject({ ok: true, changed: { message: STANDARD_MESSAGES.paused } })
+
+    const charts = await readDocument('size-charts')
+    const kurta = { key: 'chart:kurta1', name: 'Kurta sizes', drawing: null, note: `Not sure? Please ${link}.`, columns: [{ label: 'Chest', unit: 'cm' }], sizes: [{ size: 'M', values: [104] }] }
+    const value = JSON.stringify({ ...charts.value, added: [kurta] })
+    expect(await asBrowser(office.owner!, () => saveDocumentAction(null, formOf({ key: 'size-charts', version: String(charts.info.version), value, intent: 'publish' })))).toEqual(refused(['added.0.note']))
+    for (const key of ['settings.contact', 'settings.policies', 'settings.delivery', 'size-charts'] as const) expect((await readDocument(key)).info.version, key).toBe(1)
+  })
+
   it('reads rupees as typed, with commas and the rupee sign, and stores paise', async () => {
     const saved = await saveSettings('owner', 'policies', { codMaxOrder: '₹ 75,000', expressFee: '900' })
     expect(saved.ok).toBe(true)
@@ -420,6 +443,22 @@ describe('two people, versions and the history', () => {
       ok: false,
       message: 'This version cannot be restored because its dates have already passed. Please choose another version, or enter new dates and save your changes. The shop has not changed.',
     })
+  })
+
+  it('does not restore a version whose words hold a link they cannot show, and names no field of the screen for it', async () => {
+    const kept = async (key: 'settings.status' | 'settings.contact', snapshot: object) => {
+      const { version } = (await readDocument(key)).info
+      const [row] = await db.insert(contentRevisions).values({ kind: 'document', ref: key, version: version + 1, snapshot, state: 'published' }).returning({ id: contentRevisions.id })
+      return asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key, version: String(version), revision: String(row!.id) })))
+    }
+    const outdated =
+      'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.'
+    const { value: status } = await readDocument('settings.status')
+    expect(await kept('settings.status', { ...status, mode: 'closed', message: 'We are closed for stocktaking. Please [contact us](/help/contact).' })).toEqual({ ok: false, message: outdated, fieldErrors: { message: NO_LINKS } })
+    const { value: contact } = await readDocument('settings.contact')
+    expect(await kept('settings.contact', { ...contact, clientServices: { ...contact.clientServices, hours: 'See [our hours](/help/contact)' } })).toEqual({ ok: false, message: outdated, fieldErrors: { 'clientServices.hours': NO_LINKS } })
+    // The shop goes on with what it has.
+    expect([(await readDocument('settings.status')).info.version, (await readDocument('settings.contact')).info.version]).toEqual([1, 1])
   })
 
   it('refuses a PIN code that is both express and remote however it is written, and a tracking address of one parcel', async () => {

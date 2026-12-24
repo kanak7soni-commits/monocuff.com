@@ -110,6 +110,8 @@ describe('a discount as typed', () => {
     expect(errors(offer({ goods: 'Shirts' })).goods).toBe('Use lower case, as in a sentence: shirts.')
     expect(errors(offer({ goods: 'T-shirts' })).goods).toBeUndefined()
     expect(errors(offer({ goods: 'shirts!' })).goods).toBe('Enter up to 30 letters, for example “linen shirts”, or leave this field blank.')
+    // Text far too long is refused like any other, never read as a blank field, which would call the items something else.
+    for (const length of [31, 201, 5_000]) expect(errors(offer({ goods: 'linen '.repeat(1_000).slice(0, length - 1) + 's' })).goods, String(length)).toMatch(/^Enter up to 30 letters/)
     expect(errors(offer({ covers: 'categories' })).categoryIds).toBe('Choose at least one category.')
     expect(errors(offer({ covers: 'collection' })).collectionId).toBe('Choose a collection.')
     expect(errors(offer({ covers: 'products' })).productIds).toBe('Choose at least one product.')

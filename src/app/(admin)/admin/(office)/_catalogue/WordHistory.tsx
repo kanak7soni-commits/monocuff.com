@@ -1,6 +1,6 @@
 import { wordChanges } from '@/lib/site/word-history'
 import { listActions } from '@/server/admin/audit'
-import { historyIds, type WordOwner } from '@/server/admin/site/word-history'
+import { historyOf, type WordOwner } from '@/server/admin/site/word-history'
 import { Timeline } from '@/ui/admin/Timeline'
 import { RestoreWord } from './RestoreWord'
 import styles from './catalogue.module.css'
@@ -17,7 +17,7 @@ const quoted = (text: string | null) => (text ? `“${text}”` : 'blank')
 
 /** The History of a category, a fabric or a collection: what changed, by whom, and each name and text from … to …, with Restore. */
 export async function WordHistory({ entity, entityId, current, canEdit }: WordHistoryProps) {
-  const history = await listActions({ entity, entityId: await historyIds(entity, entityId) }, { limit: 30 })
+  const history = await listActions(await historyOf(entity, entityId), { limit: 30 })
   return (
     <div className={styles.history}>
       <Timeline

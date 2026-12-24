@@ -4,6 +4,7 @@ import { actor, place, sent, variant } from './office-orders'
 import { istDateTimeValue } from '@/lib/admin-orders'
 import { answerBy, complaintSeen } from '@/lib/complaints'
 import { formatFullDate, istDay } from '@/lib/dates'
+import { NO_LINKS, NO_LINKS_IN_MESSAGES } from '@/lib/written-links'
 import { acknowledgeComplaint, addComplaintNote, answerComplaint, complaintCounts, getComplaint, listComplaints, recordComplaint, updateComplaint } from '@/server/admin/complaints'
 import { messagesAbout, writeToCustomer } from '@/server/admin/messages'
 import { overviewWork } from '@/server/admin/overview'
@@ -53,6 +54,11 @@ describe('a complaint', () => {
     const answer = 'We have refunded the shirt in full, because the cuff was torn when it was packed.'
     expect(await answerComplaint(neha, { number: 'GR-0001', answer })).toMatchObject({ ok: false })
     expect(await answerComplaint(arjun, { number: 'GR-0001', answer: 'No.' })).toMatchObject({ ok: false, fieldErrors: { answer: expect.any(String) } })
+    // A link written as on a page would be read with its brackets; a whole address opens from the email.
+    expect(await answerComplaint(arjun, { number: 'GR-0001', answer: `${answer} See [returns](/help/returns).` })).toMatchObject({ ok: false, fieldErrors: { answer: NO_LINKS_IN_MESSAGES } })
+    const written = { about: 'complaint', ref: 'GR-0001', subject: 'See [our size guide](/help/size-guide)', body: 'Please choose your size with [our size guide](/help/size-guide).' }
+    expect(await writeToCustomer(neha, written)).toMatchObject({ ok: false, fieldErrors: { subject: NO_LINKS, body: NO_LINKS_IN_MESSAGES } })
+    expect(await messagesAbout('GR-0001', [order.email])).toHaveLength(2)
     expect(await answerComplaint(arjun, { number: 'GR-0001', answer })).toEqual({ ok: true, message: 'Answer sent to the customer.' })
     expect(await answerComplaint(arjun, { number: 'GR-0001', answer })).toMatchObject({ ok: false, message: 'This complaint has already been answered.' })
     expect((await sent(order.email, 'complaint-answered'))[0]!.body).toContain(answer)

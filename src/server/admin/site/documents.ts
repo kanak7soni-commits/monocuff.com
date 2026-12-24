@@ -143,6 +143,15 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
   return { tags, lists }
 }
 
+/** The refusal of a link written in the words of a settings screen, which draw none; the checks of a document that says which of its words are which refuse them there. */
+function linkRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
+  const definition: DocumentDefinition = DOCUMENTS[key]
+  const linked = definition.copy || typeof definition.facts === 'function' ? [] : whereWrittenAsLink(value)
+  if (!linked.length) return null
+  const fields = linked.length === 1 ? 'the highlighted field' : `the ${linked.length} highlighted fields`
+  return { ok: false, message: `Please check ${fields}. Your changes have not been saved.`, fieldErrors: Object.fromEntries(linked.map((path) => [path.join('.'), NO_LINKS])) }
+}
+
 /**
  * What a document must pass beyond its schema and the copy checks: a palette (Settings, Appearance)
  * whose text would be too faint to read is refused, with each pair named beside its colours
@@ -152,13 +161,6 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
  * Null when it passes.
  */
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
-  // The words of a settings screen draw no links; the checks of a document that says which of its words are which refuse them there.
-  const definition: DocumentDefinition = DOCUMENTS[key]
-  const linked = definition.copy || typeof definition.facts === 'function' ? [] : whereWrittenAsLink(value)
-  if (linked.length) {
-    const fields = linked.length === 1 ? 'the highlighted field' : `the ${linked.length} highlighted fields`
-    return { ok: false, message: `Please check ${fields}. Your changes have not been saved.`, fieldErrors: Object.fromEntries(linked.map((path) => [path.join('.'), NO_LINKS])) }
-  }
   if (key === 'settings.status') {
     const { mode, startsAt, opensAt } = value as ShopStatus
     const isPast = (at: string | null) => mode !== 'open' && at !== null && Date.parse(at) <= Date.now()
@@ -235,7 +237,7 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
   if (newer) return newer
   const verdict = await checkFor({ publish: live, at }, definition.schema, input, { copy: definition.copy, factsAllowed: definition.facts, before })
   if (!verdict.ok) return verdict
-  const refusal = documentRefusal(key, verdict.value)
+  const refusal = linkRefusal(key, verdict.value) ?? documentRefusal(key, verdict.value)
   if (refusal) return refusal
   const value = verdict.value
   const words = live ? await wordsOfDatedPages() : null
@@ -411,6 +413,9 @@ export async function homeVersion(snapshot: unknown): Promise<unknown> {
   return { making: now.making ?? starting.making, services: now.services ?? starting.services, ...(snapshot as object) }
 }
 
+const OUTDATED_VERSION =
+  'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.'
+
 /**
  * Brings back a version as a new one (nothing is lost: the version replaced stays in the history).
  * Settings and lists are published at once; a document that keeps a draft gets it as the draft, to
@@ -428,9 +433,9 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   const snapshot = await withAddressesNow(definition.schema, key === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot)
   const live = !definition.drafts
   const verdict = await checkFor({ publish: live }, definition.schema, snapshot, { copy: definition.copy, factsAllowed: definition.facts, before })
-  if (!verdict.ok) {
-    return { ...verdict, message: 'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.' }
-  }
+  if (!verdict.ok) return { ...verdict, message: OUTDATED_VERSION }
+  const linked = linkRefusal(key, verdict.value)
+  if (linked) return { ...linked, message: OUTDATED_VERSION }
   const refusal = documentRefusal(key, verdict.value)
   if (refusal) {
     if (key === 'settings.status') return refused('This version cannot be restored because its dates have already passed. Please choose another version, or enter new dates and save your changes. The shop has not changed.')

@@ -106,6 +106,11 @@ function addressesIn(value: unknown, through: (path: string) => string[]): Set<s
   )
 }
 
+/** Whether a stored value links to an address itself: a button, a link in its words or a row of a collection's newest products. */
+export function linksTo(value: unknown, path: string): boolean {
+  return addressesIn(value, (address) => [address]).has(path)
+}
+
 /** whereLinked for every address at once, for a list: what links to each, old addresses included. A page that links only to itself is not in it. */
 export async function linkedPlaces(): Promise<Map<string, Place[]>> {
   const [items, pages, through] = await Promise.all([scanSite(), pageRows(), readAddressesThrough()])

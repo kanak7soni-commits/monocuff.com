@@ -544,6 +544,15 @@ export async function lockProduct(tx: Tx, slug: string) {
   return row ? settleProduct(tx, row) : null
 }
 
+/**
+ * Keeps the addresses of products for a step that gives one: two people who do so at the same moment wait for one
+ * another, before either holds a product. So the second is told of an address just taken, and two products that name
+ * each other in Complete the look both move.
+ */
+async function holdAddresses(tx: Tx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.product-addresses'))`)
+}
+
 const NOT_FOUND = 'This product could not be found. Please go back to Products.'
 
 /** The details as the products table and its `details` column keep them. */
@@ -660,6 +669,7 @@ export async function createProduct(staff: Staff, input: NewProductInput): Promi
   const refusal = denied(staff, 'products.create') ?? (input.prices ? (denied(staff, 'products.price') ?? priceRefusal(input.prices)) : null)
   if (refusal) return refusal
   return db.transaction(async (tx) => {
+    await holdAddresses(tx)
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
     const errors = await checkChoices(tx, input.details, input.colour?.sizes ?? [], input.slug)
@@ -830,6 +840,7 @@ export async function updateProductDetails(
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   const result = await db.transaction(async (tx) => {
+    if (input.newSlug && input.newSlug !== slug) await holdAddresses(tx)
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     if (product.version !== version) return changedSince(tx, staff, product.id, DETAILS_CHANGED)
@@ -923,6 +934,7 @@ export async function changeProductAddress(staff: Staff, slug: string, typed: st
   const problem = (message: string) => ({ ok: false as const, message: 'Please check the highlighted field. The web address has not been changed.', fieldErrors: { slug: message } })
   if (!next.success) return problem(next.error.issues[0]!.message)
   const result = await db.transaction(async (tx) => {
+    await holdAddresses(tx)
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     if (product.version !== version) return changedSince(tx, staff, product.id, DETAILS_CHANGED)
@@ -1072,6 +1084,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
   const refusal = denied(staff, 'products.create') ?? denied(staff, 'products.price')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
+    await holdAddresses(tx)
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))

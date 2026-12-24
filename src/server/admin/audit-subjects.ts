@@ -73,8 +73,8 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
     read(numbers('media'), () => db.select({ id: media.id, name: media.name }).from(media).where(inArray(media.id, numbers('media')))),
     read(numbers('category'), () => db.select({ id: categories.id, name: categories.name }).from(categories).where(inArray(categories.id, numbers('category')))),
     // New in, Sale and All products have a row only once they have been changed.
-    read(about('collection'), async () => [...(await db.select({ slug: collections.slug, name: collections.name }).from(collections).where(eq(collections.side, 'men'))), ...(await readStandingCollections())]),
-    read(ids('fabric'), () => db.select({ id: fabrics.id, slug: fabrics.slug, name: fabrics.name }).from(fabrics).where(inArray(fabrics.slug, ids('fabric')))),
+    read(about('collection'), async () => [...(await db.select({ id: collections.id, slug: collections.slug, name: collections.name }).from(collections).where(eq(collections.side, 'men'))), ...(await readStandingCollections()).map((c) => ({ ...c, id: null }))]),
+    read(about('fabric'), () => db.select({ id: fabrics.id, slug: fabrics.slug, name: fabrics.name }).from(fabrics)),
     read(numbers('discount'), () => db.select({ id: discounts.id }).from(discounts).where(inArray(discounts.id, numbers('discount')))),
     read(numbers('review'), () => db.select({ id: reviews.id }).from(reviews).where(inArray(reviews.id, numbers('review')))),
     read(ids('complaint'), () => db.select({ number: complaints.number }).from(complaints).where(inArray(complaints.number, ids('complaint')))),
@@ -96,6 +96,8 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
     // A name kept with the entry, for something since removed.
     const kept = text(detail.name) ?? text(detail.title)
     const removed = named(kept, null)
+    // By the number the entry kept: the address may have changed since, or be another's now. Without one, by its address.
+    const isIt = (row: { id: number | null }, address: string, number: unknown) => (Number(number) ? row.id === Number(number) : address === entityId)
     switch (entity) {
       case 'order':
         if (entityId === 'gst') return { name: 'GST for a month', href: '/admin/orders/gst' }
@@ -108,9 +110,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
       case 'message':
         return typeof detail.template === 'string' ? { name: templateLabel(detail.template), href: null } : null
       case 'product': {
-        // By the number the entry kept: its address may have changed since, or be another product's now.
-        const number = Number(detail.productId)
-        const product = productRows.find((p) => (number ? p.id === number : p.slug === entityId))
+        const product = productRows.find((p) => isIt(p, p.slug, detail.productId))
         return product ? named(product.name, auditSubjectHref('product', product.slug)) : { name: kept ?? entityId, href: null }
       }
       case 'variant': {
@@ -147,11 +147,11 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
         return category ? named(category.name, `/admin/categories/${id}`) : (removed ?? named(text(detail.slug), null))
       }
       case 'collection': {
-        const collection = collectionRows.find((c) => `/men/${c.slug}` === entityId)
-        return collection ? named(collection.name, `/admin/site/collections${entityId}`) : (removed ?? { name: entityId, href: null })
+        const collection = collectionRows.find((c) => isIt(c, `/men/${c.slug}`, detail.id))
+        return collection ? named(collection.name, `/admin/site/collections/men/${collection.slug}`) : (removed ?? { name: entityId, href: null })
       }
       case 'fabric': {
-        const fabric = fabricRows.find((f) => f.slug === entityId)
+        const fabric = fabricRows.find((f) => isIt(f, f.slug, detail.id))
         return fabric ? named(fabric.name, `/admin/fabrics/${fabric.id}`) : (removed ?? { name: entityId, href: null })
       }
       case 'address':

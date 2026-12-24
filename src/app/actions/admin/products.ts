@@ -110,8 +110,9 @@ export async function createProductAction(_previous: AdminResult | null, form: F
   if (!access.ok) return refused(access.message)
   const fields = fieldsOf(form)
   const typed = detailsFromForm(form)
-  const start = await newProductStart(Number(typed.categoryId))
-  const raw: Record<string, unknown> = { countryOfOrigin: 'India', ...start, ...Object.fromEntries(Object.entries(typed).filter(([key, value]) => value !== undefined && !(key === 'care' && Array.isArray(value) && !value.length))) }
+  // The category's care is taken as it was saved there: this form does not show it, so nothing in it could be corrected here.
+  const { care, careNote, ...start } = (await newProductStart(Number(typed.categoryId))) ?? {}
+  const raw: Record<string, unknown> = { countryOfOrigin: 'India', ...start, ...Object.fromEntries(Object.entries(typed).filter(([, value]) => value !== undefined)) }
   const details = productDetailsSchema.safeParse(raw)
   const slug = slugField.safeParse(fields.slug)
   const prices = fields.price || fields.salePrice ? priceSchema.safeParse(fields) : null
@@ -126,7 +127,7 @@ export async function createProductAction(_previous: AdminResult | null, form: F
   }
   if (!details.success || !slug.success || prices?.success === false || colour?.success === false || Object.keys(opening.errors).length) return { ok: false, message: 'Please check the details.', fieldErrors: problems }
   const product = {
-    details: details.data,
+    details: { ...details.data, care: details.data.care.length ? details.data.care : (care ?? []), careNote: details.data.careNote ?? careNote },
     slug: slug.data,
     prices: prices?.data ?? null,
     colour: colour ? { name: colour.data.colourName, hex: colour.data.colourHex, sizes: colour.data.sizes, stock: opening.stock } : null,

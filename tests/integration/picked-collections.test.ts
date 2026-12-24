@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import {
@@ -13,20 +13,24 @@ import {
 } from '@/app/actions/admin/site/collections'
 import { changeCollectionAddressAction } from '@/app/actions/admin/site/addresses'
 import { addCategoryAction, setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
+import { publishDocumentAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { putWordBackAction } from '@/app/actions/admin/site/word-history'
 import sitemap from '@/app/sitemap'
 import { collectionTitle } from '@/content/collections'
 import { EMPTY_QUERY, parseListingQuery } from '@/lib/listing'
 import { MEN_ONLY } from '@/lib/sides'
+import type { CollectionsDocument } from '@/lib/site/content'
+import { listActions } from '@/server/admin/audit'
 import { subjectsOf } from '@/server/admin/audit-subjects'
 import { signInStaff } from '@/server/admin/auth'
 import { readDocument } from '@/server/admin/site/documents'
 import { loadHomeEditor, officeCollections } from '@/server/admin/site/home-editors'
 import { sitePathIndex } from '@/server/admin/site/paths'
 import { listPickedCollections } from '@/server/admin/site/picked-collections'
-import { historyIds } from '@/server/admin/site/word-history'
+import { historyOf } from '@/server/admin/site/word-history'
 import { getCategories, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, collections, contentPages, oldAddresses, products, rateLimitHits, staffActions } from '@/server/db/schema'
+import { categories, collections, contentPages, contentRevisions, oldAddresses, products, rateLimitHits, staffActions } from '@/server/db/schema'
 import { getCollection, getListingPage } from '@/server/listing'
 import { readCollectionSlugs } from '@/server/listing-paths'
 import { getSettings } from '@/server/site'
@@ -168,13 +172,39 @@ describe('a hand-picked collection', () => {
     expect((await readDocument('collections')).published.introductions['men/office-wear']).toBe(EDIT.introduction)
     expect((await listProducts({ side: 'men', category: 'office-wear' })).map((p) => p.slug)).toEqual(['the-denim-shirt', 'the-linen-shirt', 'the-oxford-shirt'])
     expect(await db.select({ target: oldAddresses.target, reason: oldAddresses.reason }).from(oldAddresses).where(eq(oldAddresses.path, '/men/office-edit'))).toEqual([{ target: '/men/office-wear', reason: 'moved' }])
-    expect(await historyIds('collection', '/men/office-wear')).toEqual(['/men/office-wear', '/men/office-edit'])
+    // Its History holds what was done at both addresses, and names it by the one it has now.
+    const history = await listActions(await historyOf('collection', '/men/office-wear'))
+    expect([history[0]!.entityId, history.at(-1)!.action, history.at(-1)!.entityId]).toEqual(['/men/office-wear', 'collection.created', '/men/office-edit'])
+    expect(new Set((await subjectsOf(history)).map((subject) => subject?.href))).toEqual(new Set(['/admin/site/collections/men/office-wear']))
     const [entry] = await db.select().from(staffActions).where(eq(staffActions.action, 'collection.address_changed'))
     expect(await subjectsOf([{ ...entry!, detail: entry!.detail as Record<string, unknown> }])).toEqual([{ name: 'Office Wear', href: '/admin/site/collections/men/office-wear' }])
 
     expect(await change('office-wear', 'office-edit')).toMatchObject({ ok: true, slug: 'office-edit' })
     expect(await db.select({ path: oldAddresses.path, target: oldAddresses.target }).from(oldAddresses)).toEqual([{ path: '/men/office-wear', target: '/men/office-edit' }])
     await show(true)
+  })
+
+  it('takes no words typed on a screen that was opened before its address changed, and says so', async () => {
+    const opened = await readDocument('collections')
+    const write = (slug: string, text: string, intent: string) =>
+      act(saveDocumentAction, { key: 'collections', version: String(opened.info.version), value: JSON.stringify({ ...opened.value, introductions: { ...opened.value.introductions, [`men/${slug}`]: text } }), intent })
+    const { version } = (await listPickedCollections()).find((c) => c.slug === 'gifts')!
+    expect(await act(changeCollectionAddressAction, { collection: 'gifts', slug: 'presents', version: String(version) })).toMatchObject({ ok: true })
+    // Gifts had no words that would have followed it, so the screen still holds their latest version.
+    expect((await readDocument('collections')).info.version).toBe(opened.info.version)
+    for (const intent of ['draft', 'publish']) {
+      expect(await write('gifts', 'Shirts to give, wrapped by hand.', intent)).toEqual({
+        ok: false,
+        message:
+          'This collection has been removed, or its web address has been changed, since you opened this screen. Your changes have not been saved. Copy any text you want to keep, then open the collection again from Collections.',
+      })
+    }
+    expect((await readDocument('collections')).value.introductions).not.toHaveProperty('men/gifts')
+    // At its address of now, and for Sale, which has no row among the categories and collections, they are taken.
+    expect(await write('presents', 'Shirts to give, wrapped by hand.', 'draft')).toMatchObject({ ok: true })
+    const { value, info } = await readDocument('collections')
+    expect(await act(saveDocumentAction, { key: 'collections', version: String(info.version), value: JSON.stringify({ ...value, introductions: { ...value.introductions, 'men/sale': 'Our last pieces of the season.' } }), intent: 'publish' })).toMatchObject({ ok: true })
+    expect((await readDocument('collections')).published.introductions).toMatchObject({ 'men/presents': 'Shirts to give, wrapped by hand.', 'men/sale': 'Our last pieces of the season.' })
   })
 
   it('is removed with its words and menu links, unless a page links to it', async () => {
@@ -190,5 +220,54 @@ describe('a hand-picked collection', () => {
     expect((await db.select().from(staffActions).where(eq(staffActions.entityId, '/men/office-edit'))).map((entry) => entry.action)).toEqual(
       expect.arrayContaining(['collection.created', 'collection.products_changed', 'collection.shown', 'collection.updated', 'collection.hidden', 'collection.removed']),
     )
+  })
+
+  it('starts with the words given to it alone, although an earlier version brought back those of a removed one at its address', async () => {
+    const restore = async (intent: 'draft' | 'publish') => {
+      const versions = await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'collections')))
+      const kept = versions.find((version) => 'men/office-edit' in (version.snapshot as CollectionsDocument).introductions)!
+      expect(await act(restoreDocumentAction, { key: 'collections', version: String((await readDocument('collections')).info.version), revision: String(kept.id) })).toMatchObject({ ok: true })
+      if (intent === 'publish') expect(await act(publishDocumentAction, { key: 'collections', version: String((await readDocument('collections')).info.version) })).toMatchObject({ ok: true })
+      const { value, published } = await readDocument('collections')
+      expect((intent === 'publish' ? published : value).introductions['men/office-edit']).toBe(EDIT.introduction)
+    }
+    const add = async (introduction: string) => {
+      expect(await act(addCollectionAction, { name: 'The Office Edit', slug: 'office-edit', introduction })).toMatchObject({ ok: true })
+      const { value, published } = await readDocument('collections')
+      return [published.introductions['men/office-edit'], value.introductions['men/office-edit']]
+    }
+    await restore('publish')
+    expect(await add('')).toEqual([undefined, undefined])
+    const { version } = (await listPickedCollections()).find((c) => c.slug === 'office-edit')!
+    expect(await act(removeCollectionAction, { slug: 'office-edit', version: String(version) })).toMatchObject({ ok: true })
+    await restore('draft')
+    expect(await add('Shirts for a new office.')).toEqual(['Shirts for a new office.', 'Shirts for a new office.'])
+  })
+
+  it('has a History of its own, also at an address that another had before it', async () => {
+    const version = async (slug: string) => String((await listPickedCollections()).find((c) => c.slug === slug)!.version)
+    const history = async (slug: string) => listActions(await historyOf('collection', `/men/${slug}`))
+    const actions = async (slug: string) => (await history(slug)).map((entry) => entry.action)
+    expect(await act(addCollectionAction, { name: 'Summer edit', slug: 'summer-edit' })).toMatchObject({ ok: true })
+    expect(await act(renameCollectionAction, { slug: 'summer-edit', name: 'Resort edit', inSentence: 'Resort edit', version: await version('summer-edit') })).toMatchObject({ ok: true })
+    expect(await act(changeCollectionAddressAction, { collection: 'summer-edit', slug: 'resort-edit', version: await version('summer-edit') })).toMatchObject({ ok: true })
+    expect(await act(addCollectionAction, { name: 'Summer edit', slug: 'summer-edit' })).toMatchObject({ ok: true })
+    expect(await actions('resort-edit')).toEqual(['collection.address_changed', 'collection.updated', 'collection.created'])
+    expect(await actions('summer-edit')).toEqual(['collection.created'])
+
+    // Restore puts a name back on the collection that had it, and in History each entry names the one it is about.
+    const [, renamed] = await history('resort-edit')
+    const restore = (slug: string) => act(putWordBackAction, { entity: 'collection', entityId: `/men/${slug}`, entry: String(renamed!.id), field: 'name' })
+    expect(await restore('summer-edit')).toMatchObject({ ok: false })
+    expect(await subjectsOf([renamed!, ...(await history('summer-edit'))])).toEqual([
+      { name: 'Resort edit', href: '/admin/site/collections/men/resort-edit' },
+      { name: 'Summer edit', href: '/admin/site/collections/men/summer-edit' },
+    ])
+    expect(await restore('resort-edit')).toMatchObject({ ok: true })
+    expect((await listPickedCollections()).find((c) => c.slug === 'resort-edit')).toMatchObject({ name: 'Summer edit' })
+
+    // One kept without its number, as they were at first, is found by the address.
+    await db.update(staffActions).set({ detail: { name: 'Summer edit' } }).where(eq(staffActions.id, (await history('summer-edit'))[0]!.id))
+    expect(await actions('summer-edit')).toEqual(['collection.created'])
   })
 })

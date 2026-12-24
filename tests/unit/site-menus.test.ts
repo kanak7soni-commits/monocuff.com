@@ -136,6 +136,20 @@ describe('what may be left empty', () => {
     expect(problems({ ...MENUS, menuLinks: [], footer: { ...MENUS.footer, regionLine: '', acceptedPaymentsSentence: '' } })).toEqual({})
   })
 
+  it('is the name typed for a service of the list, which has its own: it is asked for with another service only', () => {
+    const social = (service: string, name?: string) => ({ ...MENUS, social: [{ service, name, href: 'https://www.instagram.com/yourstore' }] })
+    const long = 'The name of a service, longer than any'
+    expect(problems(social('instagram'))).toEqual({})
+    // Typed with "Another service" chosen, then hidden by a service of the list: it stops nothing, and is not kept.
+    expect(problems(social('instagram', long))).toEqual({})
+    expect(menusSettingsSchema.parse(social('instagram', 'Threads')).social).toEqual([{ service: 'instagram', name: '', href: 'https://www.instagram.com/yourstore' }])
+    expect(problems(social('other', long))).toEqual({ 'social.0.name': 'Keep the name to 24 characters.' })
+    expect(problems(social('other', ' '))).toEqual({ 'social.0.name': 'Enter the name of the service, for example Threads.' })
+    expect(menusSettingsSchema.parse(social('other', ' Threads ')).social[0]?.name).toBe('Threads')
+    // A service that does not exist is refused as before, whatever its name.
+    expect(problems(social('', long))).toHaveProperty('social.0.service')
+  })
+
   it('is the newsletter’s text, while the newsletter is turned off', () => {
     const newsletter = (on: boolean) => ({ ...MENUS, footer: { ...MENUS.footer, newsletter: { on, title: '', text: '' } } })
     expect(problems(newsletter(false))).toEqual({})

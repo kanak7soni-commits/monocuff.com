@@ -567,11 +567,16 @@ test('a section added from the menu takes the keyboard to its first field or cho
     const add = page.getByRole('button', { name: 'Add section', exact: true })
     await add.focus()
     await page.keyboard.press('Enter')
-    await page.getByRole('button', { name: kind }).first().focus()
+    // The list opens on its first kind, and Tab leads on to the others.
+    const option = page.getByRole('button', { name: kind }).first()
+    for (let i = 0; i < 20 && !(await option.evaluate((button) => button === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await expect(option).toBeFocused()
     await page.keyboard.press('Enter')
     const focused = page.locator(':focus')
     await expect(focused).toHaveCount(1)
     expect(await focused.evaluate((element) => element.closest('[data-section]') === [...document.querySelectorAll('[data-section]')].at(-1))).toBe(true)
     await check(focused)
+    // On with Tab: Enter on another control straight after this one would be one press too many (src/ui/steady-press.ts).
+    await page.keyboard.press('Tab')
   }
 })

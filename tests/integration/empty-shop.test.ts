@@ -9,6 +9,7 @@ import ProductsPage from '@/app/(admin)/admin/(office)/products/page'
 import NewProductPage from '@/app/(admin)/admin/(office)/products/new/page'
 import StockPage from '@/app/(admin)/admin/(office)/stock/page'
 import FabricsPage, { generateMetadata as fabricsMetadata } from '@/app/(shop)/fabrics/page'
+import JournalPage, { generateMetadata as journalMetadata } from '@/app/(shop)/journal/page'
 import SearchPage from '@/app/(shop)/search/page'
 import { createProductAction } from '@/app/actions/admin/products'
 import { addCategoryAction } from '@/app/actions/admin/site/categories'
@@ -21,7 +22,7 @@ import { openingList } from '@/server/admin/before-opening'
 import { duplicateProduct } from '@/server/admin/products'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { loadDocumentEditor } from '@/server/admin/site/editor'
-import { listOfficeStories, publishStory, readStory, saveStory } from '@/server/admin/site/stories'
+import { listOfficeStories, publishStory, readStory, saveStory, unpublishStory } from '@/server/admin/site/stories'
 import { db } from '@/server/db/client'
 import { categories, products, staff } from '@/server/db/schema'
 import { getDocument } from '@/server/site'
@@ -226,5 +227,29 @@ describe('the first products', () => {
     await db.update(categories).set({ hidden: false })
     expect(await firstProduct()).toBeUndefined()
     expect(await words(SearchPage as Page)).toContain('Shop by category')
+  })
+})
+
+describe('the journal once every story is unpublished', () => {
+  it('says there are none, introduces nothing and leads on; no search engine is sent to it until a story is back', async () => {
+    const journalPath = async () => (await sitemap()).map((entry) => new URL(entry.url).pathname).filter((path) => path.startsWith('/journal'))
+    const [actor] = await db.select({ id: staff.id, role: staff.role }).from(staff)
+    const rows = await listOfficeStories()
+    expect(await words(JournalPage as Page)).not.toContain('No stories available')
+    expect(await journalPath()).toHaveLength(rows.length + 1)
+    for (const { id } of rows) expect(await unpublishStory(actor!, id, (await readStory(id))!.info.version)).toMatchObject({ ok: true })
+
+    const { title, intro } = await getDocument('journal.index')
+    const page = await words(JournalPage as Page)
+    expect(page).toContain(`${title} No stories available There are currently no stories in the journal. Please check back soon, or explore our collections. ${(await shopLink('men')).label}`)
+    expect(page).not.toContain(intro)
+    expect(await journalMetadata()).toMatchObject({ robots: { index: false } })
+    expect(await journalPath()).toEqual([])
+
+    const { id } = rows[0]!
+    expect(await publishStory(actor!, id, (await readStory(id))!.info.version)).toMatchObject({ ok: true })
+    expect(await words(JournalPage as Page)).toContain(intro)
+    expect((await journalMetadata()).robots).toBeUndefined()
+    expect(await journalPath()).toHaveLength(2)
   })
 })
