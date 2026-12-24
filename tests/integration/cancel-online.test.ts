@@ -9,7 +9,7 @@ import { signInStaff } from '@/server/admin/auth'
 import { holdOrder } from '@/server/admin/order-changes'
 import { getOrderDetail, markPacked } from '@/server/admin/orders'
 import { saveOfficeAddress } from '@/server/admin/office-notices'
-import { payRefund } from '@/server/admin/refunds'
+import { issueRefund, payRefund } from '@/server/admin/refunds'
 import { readDocument } from '@/server/admin/site/documents'
 import { cancelOwnOrder, cancelTrackedOrder } from '@/server/cancel-online'
 import { addToBag } from '@/server/cart'
@@ -104,6 +104,34 @@ describe('Cancelling an order online', () => {
     expect(await payRefund(owner, { refundId: detail.refunds[0]!.id, method: 'original' })).toMatchObject({ ok: true })
     expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { refund: 'Your payment has been refunded in full.' } })
     expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toEqual({ ok: false, message: 'This order has already been cancelled.' })
+  })
+
+  it('of an order refunded in part says in Track an order that the rest will be refunded, without naming an amount', async () => {
+    await allow()
+    const order = await place('card')
+    const { order: placed } = (await getOrderDetail(order.number))!
+    const read = async () => {
+      const found = await trackOrder(order.number, order.typed)
+      if (!found.ok) throw new Error(found.message)
+      return found.order
+    }
+    expect((await read()).cancel).toBe('We will refund the full amount you paid within 5 to 7 working days.')
+    // Goodwill for a late delivery: until it is paid, all of the payment is still to go back.
+    expect(await issueRefund(owner, { number: order.number, amount: '100', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true })
+    expect((await read()).cancel).toBe('We will refund the remaining amount of your payment within 5 to 7 working days.')
+    expect(JSON.stringify(await read())).not.toContain('₹')
+    expect(await cancelTrackedOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { status: 'cancelled', cancel: null, refund: 'Your payment will be refunded to your original payment method within 5 to 7 working days.' } })
+    const rest = (await getOrderDetail(order.number))!.refunds.filter((refund) => refund.status === 'pending')
+    expect(rest).toMatchObject([{ amount: placed.total - 100_00, reason: 'cancelled' }])
+    expect(await payRefund(owner, { refundId: rest[0]!.id, method: 'original' })).toMatchObject({ ok: true })
+    expect((await read()).refund).toBe('Your payment has been refunded in full.')
+
+    // All of it refunded before the order is cancelled: nothing more is promised, before or after.
+    const all = await place('card')
+    expect(await issueRefund(owner, { number: all.number, amount: String(placed.total / 100), reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true })
+    expect(await trackOrder(all.number, all.typed)).toMatchObject({ ok: true, order: { cancel: 'Your payment has already been refunded in full.' } })
+    expect(await cancelTrackedOrder(all.number, all.typed)).toMatchObject({ ok: true, order: { refund: 'Your payment has been refunded in full.' } })
+    expect((await getOrderDetail(all.number))!.refunds).toHaveLength(1)
   })
 
   it('tells the office of the refund due, and of none where nothing was paid', async () => {

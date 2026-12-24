@@ -80,27 +80,40 @@ describe('an order’s money, as its customer reads it', () => {
     expect(says({ paymentMethod: null, payments: [], refunds: [] })).toBe('Any payment made will be refunded to your original payment method within 3 working days for UPI and within 5 to 7 working days for cards and net banking.')
     expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, { ...rest, ...paidOn }] })).toBe('Your payment has been refunded in full.')
     expect(says({ paymentMethod: 'upi', payments: [], refunds: [] })).toContain('Any payment made will be refunded')
-    // Nothing is taken for an order to pay on delivery, unless a payment begun before that arrived.
+    // Nothing is taken for an order to pay on delivery, or for one of ₹0, unless a payment begun before that arrived.
     expect(says({ paymentMethod: 'cod', payments: [], refunds: [] })).toBe('You have not been charged.')
     expect(says({ paymentMethod: 'cod', payments: [card], refunds: [] })).toContain('Your payment will be refunded')
+    expect(cancelledRefund({ paymentMethod: null, total: 0 }, orderMoney({ paymentMethod: null, payments: [], refunds: [] }, WINDOWS))).toBe('You have not been charged.')
+    expect(cancelledRefund({ paymentMethod: null, total: 0 }, orderMoney({ paymentMethod: null, payments: [card], refunds: [] }, WINDOWS))).toContain('Your payment will be refunded')
   })
 
   it('before they cancel it themselves, is what is left to refund', () => {
     const policies = { ...startingSettings.policies, customerCancelOn: true }
-    const says = (paymentMethod: 'upi' | 'cod', payments: Parameters<typeof orderMoney>[0]['payments'], refunds: Parameters<typeof orderMoney>[0]['refunds']) =>
-      onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, policies, orderMoney({ paymentMethod, payments, refunds }, WINDOWS))
-    expect(says('upi', [upi], [])).toBe('We will refund the full amount you paid within 3 working days.')
-    expect(says('upi', [upi], [refund])).toBe('We will refund the full amount you paid within 3 working days.')
-    expect(says('upi', [upi], [{ ...refund, ...paidOn }])).toBe('We will refund the remaining ₹1,283.33 of your payment within 3 working days.')
-    expect(says('upi', [upi], [{ ...refund, ...paidOn, amount: upi.amount, reason: 'other' }])).toBe('Your payment has already been refunded in full.')
-    expect(says('cod', [], [])).toBe('You have not been charged.')
+    /** On the order's own page, and in Track an order, which names no amount. */
+    const says = (paymentMethod: 'upi' | 'cod' | null, payments: Parameters<typeof orderMoney>[0]['payments'], refunds: Parameters<typeof orderMoney>[0]['refunds'] = []) => {
+      const [order, money] = [{ status: 'confirmed' as const, source: 'shop' as const, paymentMethod }, orderMoney({ paymentMethod, payments, refunds }, WINDOWS)]
+      return [onlineCancellation(order, policies, money), onlineCancellation(order, policies, money, { amounts: false })]
+    }
+    const both = (words: string) => [words, words]
+    expect(says('upi', [upi])).toEqual(both('We will refund the full amount you paid within 3 working days.'))
+    expect(says('upi', [upi], [refund])).toEqual(both('We will refund the full amount you paid within 3 working days.'))
+    expect(says('upi', [upi], [{ ...refund, ...paidOn }])).toEqual(['We will refund the remaining ₹1,283.33 of your payment within 3 working days.', 'We will refund the remaining amount of your payment within 3 working days.'])
+    expect(says('upi', [upi], [{ ...refund, ...paidOn, amount: upi.amount, reason: 'other' }])).toEqual(both('Your payment has already been refunded in full.'))
+    expect(says('cod', [])).toEqual(both('You have not been charged.'))
     // Cash on delivery, with a payment begun before that arriving late.
-    expect(says('cod', [card], [])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
-    // Track an order has not read the payments: how the order was to be paid says it.
-    const unread = (paymentMethod: 'upi' | 'card' | null) => onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, policies)
-    expect(unread('upi')).toBe('We will refund the full amount you paid within 3 working days.')
-    expect(unread('card')).toBe('We will refund the full amount you paid within 5 to 7 working days.')
-    expect(unread(null)).toBe('We will refund the full amount you paid within 3 working days for UPI and within 5 to 7 working days for cards and net banking.')
+    expect(says('cod', [card])).toEqual(both('We will refund the full amount you paid within 5 to 7 working days.'))
+    // An order of ₹0, which staff took with a discount that covers all of it.
+    expect(says(null, [])).toEqual(both('You have not been charged.'))
+  })
+
+  it('is not read by the step itself, which asks only whether the order can still be cancelled', () => {
+    const policies = { ...startingSettings.policies, customerCancelOn: true }
+    for (const paymentMethod of ['upi', 'card', 'cod', null] as const) {
+      expect(onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, policies)).not.toBeNull()
+      for (const status of ['pending_payment', 'packed', 'shipped', 'delivered', 'cancelled'] as const) expect(onlineCancellation({ status, source: 'shop', paymentMethod }, policies), status).toBeNull()
+      expect(onlineCancellation({ status: 'confirmed', source: 'replacement', paymentMethod }, policies)).toBeNull()
+      expect(onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, { ...policies, customerCancelOn: false })).toBeNull()
+    }
   })
 
   it('without a button to cancel it, an order says how it is changed or cancelled until it is dispatched', () => {
