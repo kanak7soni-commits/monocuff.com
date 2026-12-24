@@ -505,6 +505,22 @@ describe('a return with a fee', () => {
     expect((await card(order)).says).toContain(`We have refunded ₹817.66 for the Oxford Shirt. It will reach your card ending 1111 by [day]. ${before}`)
   })
 
+  it.each([
+    // The Linen Shirt is worth ₹981.34, and ₹881.34 is due for it.
+    ['the fee left out and the paise dropped', 981_00, '₹981'],
+    ['the paise rounded up', 882_00, '₹882, after deducting the ₹100 return fee,'],
+    ['half of the fee left out', 931_34, '₹931.34, after deducting the ₹50 return fee,'],
+  ])('names no fee of a few paise when staff round the amount: %s', async (_, amount, refunded) => {
+    const { order, number } = await request(BOTH, FEE)
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, BOTH)
+    await finish(number, { amount })
+    expect((await told(order))['return-refunded']).toContain(`We have refunded ${refunded} for your Stitchford return RT-0`)
+    expect((await card(order)).says).toContain(`We have refunded ${refunded} for the Linen Shirt.`)
+    const [paid, fee = ''] = refunded.split(',')
+    expect((await onOrder(order)).line).toBe(`Return RT-0: ${paid} refunded for the Linen Shirt on [today]${fee && `,${fee}`}. Exchange completed for the Oxford Shirt.`)
+  })
+
   it('says nothing of a fee that staff left out, or that was not due', async () => {
     const [refund, fault] = [await request(BOTH, FEE), await request([came('exchange'), came('exchange')], FEE)]
     for (const [{ order, number }, amount] of [[refund, 981_34], [fault, undefined]] as const) {
