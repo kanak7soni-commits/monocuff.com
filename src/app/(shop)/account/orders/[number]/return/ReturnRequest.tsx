@@ -64,9 +64,9 @@ export interface ReturnLineOption {
 export interface RefundRoute {
   /** "your card ending 4417", for "₹899 to your card ending 4417" */
   destination: string
-  /** "Your refund will arrive within 5 to 7 working days after we receive the item." */
+  /** "Your refund will arrive within 5 to 7 working days after we receive your return." */
   detail: string
-  /** "within 5 to 7 working days after we receive the item" */
+  /** "within 5 to 7 working days after we receive your return" */
   timing: string
 }
 

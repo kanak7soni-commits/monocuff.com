@@ -384,6 +384,7 @@ test('a wordmark of 24 letters: fits every header, down to 320 px, and every pap
   await page.emulateMedia({ media: 'screen' })
   await page.setViewportSize(test.info().project.use.viewport!)
 
+  await page.goto('/admin/settings/store')
   await restoreStarting(page)
   await shop.close()
 })

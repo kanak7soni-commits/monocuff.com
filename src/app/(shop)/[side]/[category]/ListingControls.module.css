@@ -350,6 +350,11 @@
   text-decoration: none;
 }
 
+/* Inside the row: the list scrolls, and would cut off the sides of a frame round it. */
+.sortOption:focus-visible {
+  outline-offset: -2px;
+}
+
 .sortOption:hover {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink);

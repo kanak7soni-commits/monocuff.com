@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from './base'
 import { deliveredOrder, newCustomer } from './customers'
-import { forgetSignInCodeLimits, interactive, latestCode, listenTo } from './helpers'
+import { cutFrames, forgetSignInCodeLimits, interactive, latestCode, listenTo } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, toast } from './office'
 
 /*
@@ -137,21 +137,34 @@ test.describe('The shop', () => {
   })
 
   test('the frame that shows where one is is whole, in parts that scroll too', async ({ page }) => {
-    // The menu beside a help page on a computer, the small photographs beside the large one on a phone.
-    await page.goto(isPhone(page) ? '/products/the-oxford-shirt' : '/legal/terms')
-    const part = isPhone(page) ? main(page).getByRole('group', { name: 'Images' }) : main(page).getByRole('navigation', { name: 'On this page' }).locator('xpath=..')
-    const controls = part.locator('a, button')
-    await expect(controls.nth(4)).toBeAttached()
-    const cut = await part.evaluate((scrolls) => {
-      return [...scrolls.querySelectorAll<HTMLElement>('a, button')].flatMap((control) => {
-        control.focus({ focusVisible: true } as FocusOptions)
-        const { outlineOffset, outlineWidth, outlineStyle } = getComputedStyle(control)
-        const [frame, box, edge] = [parseFloat(outlineOffset) + parseFloat(outlineWidth), control.getBoundingClientRect(), scrolls.getBoundingClientRect()]
-        const whole = outlineStyle !== 'none' && box.left - frame >= edge.left - 0.5 && box.right + frame <= edge.right + 0.5 && box.top - frame >= edge.top - 0.5 && box.bottom + frame <= edge.bottom + 0.5
-        return whole ? [] : [control.textContent || control.getAttribute('aria-label')]
-      })
-    })
-    expect(cut).toEqual([])
+    if (isPhone(page)) {
+      // The small photographs beside the large one.
+      await page.goto('/products/the-oxford-shirt')
+      const strip = main(page).getByRole('group', { name: 'Images' })
+      await expect(strip.getByRole('button').nth(4)).toBeAttached()
+      expect(await cutFrames(strip)).toEqual([])
+      return
+    }
+    // The menu beside a help page, the list under Sort, and the columns beside the bag and the checkout.
+    await page.goto('/legal/terms')
+    await expect(main(page).getByRole('navigation', { name: 'On this page' }).getByRole('link').nth(4)).toBeAttached()
+    expect(await cutFrames(main(page).getByRole('navigation', { name: 'On this page' }).locator('xpath=..'))).toEqual([])
+
+    await page.goto('/men/oxford-shirts')
+    await main(page).locator('summary').filter({ hasText: /^Sort/ }).click()
+    await expect(main(page).getByRole('list', { name: 'Sort by' }).getByRole('link').first()).toBeVisible()
+    expect(await cutFrames(main(page).getByRole('list', { name: 'Sort by' }))).toEqual([])
+
+    await addToBag(page, 'the-oxford-shirt', 'M')
+    await page.goto('/bag')
+    const pay = main(page).getByRole('link', { name: 'Go to checkout' })
+    await expect(pay).toBeVisible()
+    expect(await cutFrames(pay.locator('xpath=ancestor::div[contains(@class, "secondary")]'))).toEqual([])
+
+    await openCheckout(page)
+    const column = page.getByRole('complementary', { name: 'Your order' })
+    await expect(column.getByRole('button').first()).toBeVisible()
+    expect(await cutFrames(column)).toEqual([])
   })
 
   test('Back returns to the link that was followed, also where something was done on the page before', async ({ page }) => {

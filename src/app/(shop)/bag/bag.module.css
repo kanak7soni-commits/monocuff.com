@@ -223,8 +223,8 @@
     position: sticky;
     top: 20px;
     max-height: calc(100dvh - 40px);
-    margin: calc(var(--fs-h1) * 1.1 + 12px) -4px -4px;
-    padding: 4px;
+    margin: calc(var(--fs-h1) * 1.1 + 11px) -5px -5px;
+    padding: 5px;
     overflow-y: auto;
   }
 

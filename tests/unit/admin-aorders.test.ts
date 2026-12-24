@@ -429,7 +429,7 @@ describe('a return and the order’s fees', () => {
     expect(page().replace(/<[^>]+>/g, '')).toContain('Please pack each item in its original bag, with all tags attached. The courier will bring the return label.')
     expect(page({ packing: '' })).not.toContain('original bag')
     // Paid in cash: the account is asked for, and a call promised only while none is given.
-    const cash = page({ account: { times: { upi: 'Within 3 working days after we receive the item', bank: 'Within 5 to 7 working days after we receive the item' }, call: 'We will call you on 99002 10001 for your account details before the pickup.' } })
+    const cash = page({ account: { times: { upi: 'Within 3 working days after we receive your return', bank: 'Within 5 to 7 working days after we receive your return' }, call: 'We will call you on 99002 10001 for your account details before the pickup.' } })
     for (const words of ['Where should we send your refund?', 'UPI ID', 'Bank account', 'By phone', 'We will call you on 99002 10001 for your account details before the pickup.']) expect(cash).toContain(words)
     expect(cash).not.toContain('Refund to your card')
     // Two of an item for exchange only: a size with one left is named, and cannot be chosen for both.

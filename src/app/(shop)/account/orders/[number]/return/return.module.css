@@ -745,14 +745,14 @@
     flex: 4 1 360px;
   }
 
-  /* Taller than the window with many items: it then scrolls by itself, as at checkout. The 4 px round it are for the focus rings, and no part of the column's width. */
+  /* Taller than the window with many items: it then scrolls by itself, as at checkout. The 5 px round it are for the focus rings, and no part of the column's width. */
   .aside {
-    flex-basis: 368px;
+    flex-basis: 370px;
     position: sticky;
     top: 20px;
     max-height: calc(100dvh - 40px);
-    margin: -4px;
-    padding: 4px;
+    margin: -5px;
+    padding: 5px;
     overflow-y: auto;
     scroll-padding-bottom: 80px;
   }
@@ -761,8 +761,8 @@
   .send {
     position: sticky;
     bottom: 0;
-    margin: -8px -4px;
-    padding: 8px 4px;
+    margin: -8px -5px;
+    padding: 8px 5px;
     background: var(--ground);
   }
 }

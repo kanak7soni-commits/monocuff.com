@@ -555,6 +555,7 @@ WELCOME10 (10% off a first order, up to ₹200).
 - Verified buyers only: from Account, Orders, a delivered line, "Write a review". One review per
   product per customer; they can edit it, and an edit goes back to moderation. A review sent again unchanged
   is told where it stands; one can be changed or removed after the product has left the shop.
+  "Remove review" asks first, in place, as deleting an address does: the words cannot be brought back.
 - Fields: rating 1–5 (required), title (optional, 80 characters), text (required, 20–1,500
   characters), size bought (from the order), fit (runs small, true to size, runs large).
 - Moderation in the office (Reviews section, Catalogue group): pending, published, rejected;

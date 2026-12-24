@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './base'
-import { expectProfessionalCopy, stockOf } from './helpers'
+import { expectProfessionalCopy, setStock, stockOf } from './helpers'
 
 /*
  * The product page (Product and MProduct boards) and the wishlist (Wishlist board), at 1440 px
@@ -40,6 +40,13 @@ async function saveToWishlist(page: Page, name: string) {
   await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('status').filter({ hasText: `Added to your wishlist. ${name}` })).toHaveCount(1)
 }
+
+/** The sizes these tests read and buy, as a new shop has them, whatever was sold or stocked before. */
+test.beforeAll(async () => {
+  for (const [colour, size, stock] of [['White', 'S', 6], ['White', 'M', 14], ['White', '3XL', 0], ['Sky', 'S', 5], ['Sky', 'M', 12], ['Sky', 'L', 2], ['Sky', '3XL', 3], ['Pink', 'M', 9]] as const)
+    await setStock('the-oxford-shirt', colour, size, stock)
+  await setStock('the-everyday-oxford-04', 'Grey', 'M', 2)
+})
 
 test.describe('product page', () => {
   test('reads as the Product board, with structured data and an accessibility check', async ({ page }) => {

@@ -66,6 +66,7 @@
 .account {
   font-size: var(--fs-ui);
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .account a,

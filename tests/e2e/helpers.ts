@@ -46,6 +46,12 @@ export async function latestMessage(recipient: string, template: string): Promis
   throw new Error(`No ${template} message for ${recipient}`)
 }
 
+/** Sets the stock of a size: what the tests before this one have sold or added does not matter then. */
+export async function setStock(productSlug: string, colour: string, size: string, stock: number) {
+  await db`update variants v set stock = ${stock} from products p, product_colours c
+    where p.id = v.product_id and c.id = v.colour_id and p.slug = ${productSlug} and c.name = ${colour} and v.size = ${size}`
+}
+
 /** The stock of a size, in the colour named or the product's first colour. */
 export async function stockOf(productSlug: string, size: string, colour?: string): Promise<number> {
   const rows = colour
@@ -55,6 +61,25 @@ export async function stockOf(productSlug: string, size: string, colour?: string
 }
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
+
+/**
+ * The links and buttons of a part that scrolls by itself whose focus frame is not whole: such a part cuts off
+ * whatever reaches past its edge.
+ */
+export async function cutFrames(part: Locator): Promise<string[]> {
+  return part.evaluate((scrolls) => {
+    if (getComputedStyle(scrolls).overflowY !== 'auto') return ['this part does not scroll by itself']
+    return [...scrolls.querySelectorAll<HTMLElement>('a, button')]
+      .filter((control) => control.checkVisibility())
+      .flatMap((control) => {
+        control.focus({ focusVisible: true } as FocusOptions)
+        const { outlineOffset, outlineWidth, outlineStyle } = getComputedStyle(control)
+        const [frame, box, edge] = [parseFloat(outlineOffset) + parseFloat(outlineWidth), control.getBoundingClientRect(), scrolls.getBoundingClientRect()]
+        const whole = outlineStyle !== 'none' && box.left - frame >= edge.left - 0.5 && box.right + frame <= edge.right + 0.5 && box.top - frame >= edge.top - 0.5 && box.bottom + frame <= edge.bottom + 0.5
+        return whole ? [] : [control.textContent || control.getAttribute('aria-label') || control.outerHTML.slice(0, 80)]
+      })
+  })
+}
 
 /** The house copy rules (design/DESIGN.md §12–13) that can be read off a rendered page. */
 const TEMPLATE = 'template variable'

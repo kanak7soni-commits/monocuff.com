@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, tick, type Page } from './base'
 import { deliveredOrder, newCustomer, signInCustomer } from './customers'
 import { db } from './db'
-import { dayIn2026, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
+import { cutFrames, dayIn2026, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
  * The account (Account board), an order, a return (ReturnRequest board), details and addresses,
@@ -329,6 +329,7 @@ test.describe('Orders & returns', () => {
       const summaryWidth = (await page.getByRole('complementary', { name: 'Your return' }).getByRole('region', { name: 'Return summary' }).boundingBox())!.width
       expect(summaryWidth).toBeGreaterThan(478)
       expect(summaryWidth).toBeLessThanOrEqual(480)
+      expect(await cutFrames(page.getByRole('complementary', { name: 'Your return' }))).toEqual([])
     }
     await dates.nth(1).check()
     const value = (await dates.nth(1).getAttribute('value'))!
@@ -343,7 +344,7 @@ test.describe('Orders & returns', () => {
     await form.getByRole('button', { name: 'Request pickup' }).click()
     const done = form.getByRole('status').filter({ hasText: 'Your pickup is booked' })
     await expect(done).toBeFocused()
-    await expect(done).toContainText(new RegExp(`Your return number is RT-\\d{4}\\. A Delhivery courier will collect the Seersucker Shirt on ${escape(day)}, between 10 am and 6 pm\\.`))
+    await expect(done).toContainText(new RegExp(`Your return number is RT-\\d{4}\\. A Delhivery courier will collect the Seersucker Shirt on ${escape(day)}, between 10\\sam and 6\\spm\\.`))
     const returnNumber = (await done.innerText()).match(/RT-\d{4}/)![0]
     // A return's messages go by SMS and email, though this order's updates go on WhatsApp.
     await expect(done).toContainText('We have sent the details by SMS to +91 98200 41873 and by email to ananya.rao@gmail.com.')

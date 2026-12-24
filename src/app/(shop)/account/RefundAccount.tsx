@@ -44,7 +44,7 @@ interface AccountFieldsProps {
   value: AccountChoice
   onChange: (change: Partial<AccountChoice>) => void
   errors: Record<string, string>
-  /** How soon a refund reaches each of the two: "Within 3 working days after we receive the item." */
+  /** How soon a refund reaches each of the two: "Within 3 working days after we receive your return." */
   times?: { upi: string; bank: string }
   /** "We will call you on +91 98200 41873 for your account details." Left out where an account is being entered. */
   call?: string

@@ -295,7 +295,7 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   }
 }
 
-const AFTER = 'after we receive the item'
+const AFTER = 'after we receive your return'
 
 /** Where a refund goes and how soon, from how the order was paid (Returns & exchanges page). */
 function refundRoute(paid: PaidWith | null | undefined, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {

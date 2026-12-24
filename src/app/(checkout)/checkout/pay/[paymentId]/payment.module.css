@@ -362,8 +362,8 @@
     position: sticky;
     top: 20px;
     max-height: calc(100dvh - 40px);
-    margin: -4px;
-    padding: 4px;
+    margin: -5px;
+    padding: 5px;
     overflow-y: auto;
     scroll-padding-bottom: 180px;
     --sum-position: sticky;

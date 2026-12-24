@@ -129,8 +129,8 @@ test.describe('Shop status', () => {
     await expect(main(page).getByLabel('From')).toHaveValue(`${day(3)}T21:00`)
 
     await page.goto('/admin')
-    await expect(main(page).getByText(/^The shop closes on \w+ \d+ \w+ at 9 pm\.$/)).toBeVisible()
-    await expect(main(page).getByText(/It opens again automatically on \w+ \d+ \w+ at 10 am\./)).toBeVisible()
+    await expect(main(page).getByText(/^The shop closes on \w+ \d+ \w+ at 9\spm\.$/)).toBeVisible()
+    await expect(main(page).getByText(/It opens again automatically on \w+ \d+ \w+ at 10\sam\./)).toBeVisible()
     const shopper = await shopperOf(page)
     expect((await shopper.goto('/'))?.status()).toBe(200)
   })
