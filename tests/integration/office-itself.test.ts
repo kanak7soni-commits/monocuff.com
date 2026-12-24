@@ -17,6 +17,7 @@ import ReviewScreen from '@/app/(admin)/admin/(office)/reviews/[id]/page'
 import ContactPage from '@/app/(admin)/admin/(office)/settings/contact/page'
 import SettingsPage from '@/app/(admin)/admin/(office)/settings/page'
 import StatusPage from '@/app/(admin)/admin/(office)/settings/status/page'
+import StaffPage from '@/app/(admin)/admin/(office)/staff/page'
 import ClosedPreview from '@/app/(admin)/admin/(preview)/preview/closed/page'
 import Closed from '@/app/(closed)/closed/page'
 import { ReviewEditor } from '@/app/(shop)/account/orders/[number]/review/[line]/ReviewEditor'
@@ -263,9 +264,12 @@ describe('Before you open', () => {
   })
 
   it('asks for a second way in until the owner has recovery codes, and names the sample accounts still in use', async () => {
+    // The page of the staff advises the same, and no longer than it is needed.
     expect(await done('second-way-in')).toBe(false)
+    expect(await pageFor('owner', StaffPage)).toContain('There is one owner. Add a second, or create recovery codes')
     expect(await asBrowser(office.owner, () => createRecoveryCodes(PASSWORD))).toMatchObject({ ok: true })
     expect(await done('second-way-in')).toBe(true)
+    expect(await pageFor('owner', StaffPage)).not.toContain('There is one owner')
 
     expect((await line('sample-staff'))!.text).toContain('arjun@stitchford.com, neha@stitchford.com and priya@stitchford.com')
     expect(await deactivateStaff(actor.owner, { id: actor.assistant.id })).toMatchObject({ ok: true })

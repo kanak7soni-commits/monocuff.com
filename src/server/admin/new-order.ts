@@ -18,7 +18,7 @@ import { isReplacement, needsReference, OFFICE_PAYMENTS, type OfficePayment } fr
 import { arrivalLabel, paidBy } from '@/lib/order-summary'
 import { priceLine } from '@/lib/pricing'
 import { parseRupees } from '@/lib/refunds'
-import { limitedReturnsIn, promisedReturns } from '@/lib/return-terms'
+import { promisedReturns } from '@/lib/return-terms'
 import { shopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
 import { isReached } from '@/lib/updates'
@@ -30,7 +30,7 @@ import { db, type Tx } from '../db/client'
 import { addresses, orderLines, orders, payments, users, type AddressSnapshot } from '../db/schema'
 import { getOffers } from '../discounts'
 import { issueInvoice } from '../invoices'
-import { sendOrderConfirmation, sendStallReceipt } from '../messages'
+import { returnsOf, sendOrderConfirmation, sendStallReceipt } from '../messages'
 import { firstAnswer, transactOnce } from '../once'
 import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, nextOrderNumber, paymentProvider, snapshot, typedLine } from '../orders'
 import { settleSales } from '../sale-dates'
@@ -364,7 +364,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
     })
     if (first) await recordAction(tx, actor, 'order.replacement_sent', 'order', first.number, { number })
 
-    const returns = { limited: limitedReturnsIn(lines), fee: order.returnFee, courierCap: order.returnCourierCap }
+    const returns = returnsOf(order, lines)
     const to = await recipientOf(order, tx)
     if (handedOver && input.payment !== 'cod') {
       const [invoiced] = await tx.select().from(orders).where(eq(orders.id, order.id))

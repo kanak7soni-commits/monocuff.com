@@ -10,6 +10,7 @@ import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock
 import { wordsOf } from './page-words'
 import OfficeReturnPage from '@/app/(admin)/admin/(office)/returns/[number]/page'
 import { PickupActions, ReturnActions } from '@/app/(admin)/admin/(office)/returns/[number]/parts'
+import PackingSlipsPage from '@/app/(admin)/admin/(print)/orders/packing-slips/page'
 import InvoicePage from '@/app/(print)/invoice/[number]/page'
 import { accountOrder, isActiveReturn, nothingToReturn, returnNotes } from '@/app/(shop)/account/orders-data'
 import AccountPage from '@/app/(shop)/account/page'
@@ -122,6 +123,10 @@ async function onOrder(order: Pick<Placed, 'number' | 'browser'>) {
     }
   })
 }
+
+/** The items the account still offers to take back. */
+const offered = ({ number, browser }: Pick<Placed, 'number' | 'browser'>) =>
+  asBrowser(browser, async () => (await accountOrder((await getOrderForViewer(number))!, await listAccountReturns())).returnable.map((l) => l.name))
 
 /** One of a return's items: what the customer asks for, how many are booked, how many the parcel held, and why they are not accepted. */
 interface Item {
@@ -654,8 +659,11 @@ describe('the end of a return of which an item was exchanged', () => {
     expect((await onOrder(order)).line).toBe(`Return RT-0: ${refund} refunded for the Linen Shirt on [today]. Exchange completed for the Poplin Shirt. No refund was due for the Oxford Shirt.`)
   })
 
-  it('is an exchange when neither of two pieces came back whose new size was handed over, and they cannot be returned again', async () => {
-    const items: Items = [refused('refund'), { wants: 'exchange', booked: 2, came: 0 }]
+  it.each([
+    [0, 'neither', 'The parcel did not contain the Oxford Shirt.'],
+    [1, 'only one', 'For the Oxford Shirt, we received 1 item instead of 2.'],
+  ])('is an exchange when %i (%s) of two pieces came back whose new size was handed over, and they cannot be returned again', async (pieces, _, says) => {
+    const items: Items = [refused('refund'), { wants: 'exchange', booked: 2, came: pieces }]
     const { order, number } = await request(items, { exchangeHandover: 'pickup' })
     const l = await variant('the-oxford-shirt', 'Sky', 'L')
     const before = await stockOf(l.id)
@@ -666,7 +674,9 @@ describe('the end of a return of which an item was exchanged', () => {
     await finish(number)
 
     expect(await inOffice(number)).toEqual({ list: ['exchanged', 'Exchange', 0], download: ['Exchanged', 'Exchange', 0] })
-    expect((await onOrder(order)).line).toBe(`Return RT-0: exchange completed for the Oxford Shirt. The parcel did not contain the Oxford Shirt. ${SENT_BACK}`)
+    // Both new ones are the customer's, so nothing is offered again.
+    expect((await onOrder(order)).line).toBe(`Return RT-0: exchange completed for the Oxford Shirt (quantity 2). ${says} ${SENT_BACK}`)
+    expect(await offered(order)).toEqual([])
     expect(await left(order)).toEqual([[0, 0], [0, 0]])
     expect(await stockOf(l.id)).toBe(before - 2)
   })
@@ -1064,6 +1074,25 @@ describe('an item that comes in one size', () => {
     expect(messages['return-new-size-sent']).toMatch(/^We have dispatched replacements for your Stitchford exchange RT-0 with Delhivery/)
     for (const text of [...Object.values(messages), await page(order, ReturnPage), await page(order, OrderPage)]) expect(text).not.toMatch(/size One size/i)
     expect(await stockOf(id)).toBe(3)
+  })
+})
+
+describe('an order placed before the days to return were changed', () => {
+  it('keeps the days it was sold with, in its messages and on the slip in its parcel', async () => {
+    const { returnDays } = (await readDocument('settings.policies')).published as PoliciesSettings
+    const order = await place([await variant('the-linen-shirt', 'White', 'M')])
+    await savePolicies({ returnDays: returnDays + 6 })
+    try {
+      const staff = newBrowser()
+      done(await asBrowser(staff, () => signInStaff('arjun@stitchford.com', 'stitchford-office-2026')))
+      const slip = await page({ number: order.number, browser: staff }, () => PackingSlipsPage({ searchParams: Promise.resolve({ orders: order.number }) }))
+      expect(slip).toContain(`return it within ${returnDays} days of delivery.`)
+      const later = await place([await variant('the-linen-shirt', 'White', 'M')])
+      expect((await told(order))['order-confirmed']).toContain(`return it within ${returnDays} days of delivery.`)
+      expect((await told(later))['order-confirmed']).toContain(`return it within ${returnDays + 6} days of delivery.`)
+    } finally {
+      await savePolicies({ returnDays })
+    }
   })
 })
 

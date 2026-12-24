@@ -5,7 +5,7 @@ import { lineTitle, type CancelReason } from '@/lib/admin-orders'
 import { courierInSentence, usualCourier, withCourier, type ParcelCourier } from '@/lib/courier'
 import { labelInSentence } from '@/lib/discounts'
 import { INVOICE_OPENS, SUMMARY_OPENS, SUMMARY_TOTAL } from '@/lib/email-html'
-import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
+import { amountInWords, orderReturnDays, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
@@ -15,7 +15,7 @@ import { givenName } from '@/lib/given-name'
 import { mobileEnding } from '@/lib/order-status'
 import { productHref } from '@/lib/product-address'
 import { refundedTo, refundInWords, refundWithin, type RefundAmount, type RefundRoute } from '@/lib/refunds'
-import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type ItemReturns, type LimitedReturns } from '@/lib/return-terms'
+import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type ItemReturns, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
@@ -74,28 +74,37 @@ export function shopDetails(s: SiteSettings): Details {
 }
 
 /**
- * How to exchange or return an item, with the return window from the settings (Settings, Policies):
- * the help page's words, for the order confirmation and the delivery message. `until` dates the
- * window when it has started ("until Saturday 13 November"); before delivery it is counted in days.
- * The cost and the way back are those the order was sold with; items sold on other terms
- * (src/lib/return-terms.ts) are said to be so.
+ * How to exchange or return an item: the help page's words, for the order confirmation and the delivery
+ * message. `until` dates the window when it has started ("until Saturday 13 November"); before delivery it
+ * is counted in days. The days, the cost and the way back are those the order was sold with, whatever the
+ * settings say now; items sold on other terms (src/lib/return-terms.ts) are said to be so.
  */
 function sizeHelp(s: SiteSettings, until: string | undefined, returns: OrderReturns): string {
   const { limited } = returns
   if (limited?.all) return limitedOrderSentence(limited)
-  const terms = { ...returnTerms(s.policies), fee: returns.fee, ...promisedWay(returns.courierCap, s.policies), noAddress: returns.noAddress }
+  const terms = { ...returnTerms(s.policies), days: returns.days, fee: returns.fee, ...promisedWay(returns.courierCap, s.policies), noAddress: returns.noAddress }
   const window = until ? `until ${until}` : `within ${terms.days} days of delivery`
   return `If an item does not fit, you can ${terms.exchanges ? 'exchange it for another size or ' : ''}return it ${window}. ${returnCostSentence(terms)}${limited ? ` ${limitedItemsSentence(limited)}` : ''}`
 }
 
-/** How an order's items can be returned: the fee and the way back it was sold with, as it keeps them, and its items sold on other terms (limitedReturnsIn). */
+/** How an order's items can be returned: the days, the fee and the way back it was sold with, as it keeps them, and its items sold on other terms. */
 export interface OrderReturns {
   limited?: LimitedReturns
+  /** Counted from delivery. */
+  days: number
   fee: Paise
   /** `orders.return_courier_cap`: none for doorstep pickup. */
   courierCap?: Paise | null
   /** Handed over at a stall, with no address to collect from. */
   noAddress?: boolean
+}
+
+/** The same, of an order and its items. */
+export function returnsOf(
+  order: { returnDays: number | null; returnFee: Paise; returnCourierCap: Paise | null; shippingAddress: { line1: string } },
+  lines: readonly ItemReturns[],
+): OrderReturns {
+  return { limited: limitedReturnsIn(lines), days: orderReturnDays(order), fee: order.returnFee, courierCap: order.returnCourierCap, noAddress: !order.shippingAddress.line1 }
 }
 
 /**

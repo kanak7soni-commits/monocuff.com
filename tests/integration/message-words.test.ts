@@ -133,7 +133,7 @@ const confirmation = {
   deliveryFee: 0,
   codFee: 0,
   arrives: 'Thursday 29 October',
-  returns: { fee: 0 },
+  returns: { days: 15, fee: 0 },
 }
 
 const invoice = {
@@ -197,7 +197,7 @@ const orderConfirmed: Case[] = [
   ['order confirmed, a delivery fee', (m) => m.sendOrderConfirmation({ ...confirmation, deliveryFee: 79_00, total: 1_677_00 })],
   ['order confirmed, two items by express delivery', (m) => m.sendOrderConfirmation({ ...confirmation, items: [OXFORD, LINEN], express: true, deliveryFee: 149_00, total: 2_946_00 })],
   ['order confirmed, items with their own return terms', (m) =>
-    m.sendOrderConfirmation({ ...confirmation, items: [OXFORD, { ...LINEN, noReturns: true }, { ...OXFORD, colourName: 'White', exchangeOnly: true }], total: 4_395_00, returns: { limited: { all: false, none: true, exchange: true }, fee: 0 } })],
+    m.sendOrderConfirmation({ ...confirmation, items: [OXFORD, { ...LINEN, noReturns: true }, { ...OXFORD, colourName: 'White', exchangeOnly: true }], total: 4_395_00, returns: { limited: { all: false, none: true, exchange: true }, days: 15, fee: 0 } })],
   ['order confirmed, an address with a landmark', (m) => m.sendOrderConfirmation({ ...confirmation, address: { ...confirmation.address, landmark: 'opposite the post office' } })],
   ['order confirmed, updates on WhatsApp', (m) => m.sendOrderConfirmation({ ...confirmation, whatsapp: true })],
   ['order confirmed, updates on WhatsApp, which the shop does not offer', (m) => m.sendOrderConfirmation({ ...confirmation, whatsapp: true }), WHATSAPP_OFF],
@@ -217,20 +217,20 @@ const orderConfirmed: Case[] = [
     [{}, NO_EXCHANGES].flatMap((changed) =>
       ([0, 99_00] as const).map((fee): Case => [
         `order confirmed, ${what}, ${changed === NO_EXCHANGES ? 'no exchanges' : 'exchanges'}, return fee ${fee / 100}`,
-        (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { limited, fee } }),
+        (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { limited, days: 15, fee } }),
         changed,
       ]),
     ),
   ),
-  ['order confirmed, another courier and return window', (m) => m.sendOrderConfirmation(confirmation), { delivery: { couriers: [{ name: 'Blue Dart', trackingUrl: '', on: true }] }, policies: { returnDays: 30 }, store: { name: 'Loom & Thread' } }],
-  ['order confirmed, the customer sends returns', (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { fee: 0, courierCap: 500_00 } })],
-  ['order confirmed, the customer sends returns at their own cost, a return fee', (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { fee: 99_00, courierCap: 0 } })],
+  ['order confirmed, another courier and return window', (m) => m.sendOrderConfirmation({ ...confirmation, returns: { days: 30, fee: 0 } }), { delivery: { couriers: [{ name: 'Blue Dart', trackingUrl: '', on: true }] }, policies: { returnDays: 30 }, store: { name: 'Loom & Thread' } }],
+  ['order confirmed, the customer sends returns', (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { days: 15, fee: 0, courierCap: 500_00 } })],
+  ['order confirmed, the customer sends returns at their own cost, a return fee', (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { days: 15, fee: 99_00, courierCap: 0 } })],
   ['replacement confirmed', (m) => m.sendOrderConfirmation({ ...confirmation, orderNumber: 'SF-0431', replaces: 'SF-0418' })],
   ['replacement confirmed, on WhatsApp', (m) => m.sendOrderConfirmation({ ...confirmation, orderNumber: 'SF-0431', replaces: 'SF-0418', whatsapp: true })],
   ...([true, false] as const).flatMap((account): Case[] => [
-    [`stall receipt${account ? '' : ', no WhatsApp'}`, (m) => m.sendStallReceipt({ ...ANANYA, name: 'Ananya Rao', total: 1_572_10, paid: account ? 'by UPI' : 'in cash', returnUntil: 'Saturday 28 November', returns: { fee: 0 }, invoice }), account ? {} : WHATSAPP_OFF],
+    [`stall receipt${account ? '' : ', no WhatsApp'}`, (m) => m.sendStallReceipt({ ...ANANYA, name: 'Ananya Rao', total: 1_572_10, paid: account ? 'by UPI' : 'in cash', returnUntil: 'Saturday 28 November', returns: { days: 15, fee: 0 }, invoice }), account ? {} : WHATSAPP_OFF],
   ]),
-  ['stall receipt, some items exchange only, a fee for returns', (m) => m.sendStallReceipt({ ...ANANYA, name: 'Ananya Rao', total: 1_572_10, paid: 'by card', returnUntil: 'Saturday 28 November', returns: { fee: 99_00, limited: { all: false, none: false, exchange: true } }, invoice: interStateInvoice })],
+  ['stall receipt, some items exchange only, a fee for returns', (m) => m.sendStallReceipt({ ...ANANYA, name: 'Ananya Rao', total: 1_572_10, paid: 'by card', returnUntil: 'Saturday 28 November', returns: { days: 15, fee: 99_00, limited: { all: false, none: false, exchange: true } }, invoice: interStateInvoice })],
 ]
 
 const orderChanged: Case[] = [
@@ -287,17 +287,17 @@ const delivery: Case[] = [
     [true, false].flatMap((hasAccount) =>
       [{}, NO_EXCHANGES].map((changed): Case => [
         `delivered, ${hasAccount ? 'an account' : 'a guest'}, ${what}, ${changed === NO_EXCHANGES ? 'no exchanges' : 'exchanges'}`,
-        (m) => m.sendOrderDelivered({ ...ANANYA, mobile: '', deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { limited, fee: 0 }, hasAccount }),
+        (m) => m.sendOrderDelivered({ ...ANANYA, mobile: '', deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { limited, days: 15, fee: 0 }, hasAccount }),
         changed,
       ]),
     ),
   ),
-  ['delivered, recorded once the return window had closed', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: null, returns: { fee: 0 }, hasAccount: true })],
-  ['delivered, a return fee, by SMS too', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 99_00 }, hasAccount: true })],
-  ['delivered, a guest, no WhatsApp', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: false }), WHATSAPP_OFF],
-  ['delivered, a guest, WhatsApp on a number of its own', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: false }), WHATSAPP_APART],
-  ['delivered, the customer sends returns', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0, courierCap: 500_00 }, hasAccount: true })],
-  ['delivered, a guest who sends returns at their own cost', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0, courierCap: 0 }, hasAccount: false })],
+  ['delivered, recorded once the return window had closed', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: null, returns: { days: 15, fee: 0 }, hasAccount: true })],
+  ['delivered, a return fee, by SMS too', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { days: 15, fee: 99_00 }, hasAccount: true })],
+  ['delivered, a guest, no WhatsApp', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { days: 15, fee: 0 }, hasAccount: false }), WHATSAPP_OFF],
+  ['delivered, a guest, WhatsApp on a number of its own', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { days: 15, fee: 0 }, hasAccount: false }), WHATSAPP_APART],
+  ['delivered, the customer sends returns', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { days: 15, fee: 0, courierCap: 500_00 }, hasAccount: true })],
+  ['delivered, a guest who sends returns at their own cost', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { days: 15, fee: 0, courierCap: 0 }, hasAccount: false })],
   ['delivery corrected', (m) => m.sendDeliveredWithdrawn({ ...ANANYA, comingBack: false })],
   ['delivery corrected, the parcel comes back', (m) => m.sendDeliveredWithdrawn({ ...ANANYA, comingBack: true })],
 ]
@@ -451,7 +451,7 @@ async function packingSlips(shop: Shop): Promise<string> {
     await withSettings(shop, changed, async () => {
       const settings = await shop.getSettings()
       for (const hasAccount of [true, false]) {
-        for (const [items, limited] of LIMITED) out.push(`${what}, ${hasAccount ? 'an account' : 'a guest'}, ${items}\n${shop.messages.returnHelp(settings, { orderNumber: 'SF-0418', hasAccount, returns: { limited, fee: 0 } })}`)
+        for (const [items, limited] of LIMITED) out.push(`${what}, ${hasAccount ? 'an account' : 'a guest'}, ${items}\n${shop.messages.returnHelp(settings, { orderNumber: 'SF-0418', hasAccount, returns: { limited, days: 15, fee: 0 } })}`)
       }
     })
   }

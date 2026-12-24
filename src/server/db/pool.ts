@@ -23,9 +23,13 @@ export const valuesUntold: Logger = {
 }
 
 /** The database gives the values of a row as the detail of its error: "Key (mobile)=(…) already exists". Its code, table and constraint say what failed. */
-function untold(error: unknown): unknown {
-  for (let at = error; at instanceof Error; at = at.cause) delete (at as { detail?: string }).detail
-  return error
+async function withoutValues<T>(work: PromiseLike<T>): Promise<T> {
+  try {
+    return await work
+  } catch (error) {
+    for (let at = error; at instanceof Error; at = at.cause) delete (at as { detail?: string }).detail
+    throw error
+  }
 }
 
 const READS = /^\s*(select|with)\b/i
@@ -60,12 +64,12 @@ export function connectionPool(url: string, max: number): postgres.Sql {
   async function run<T>(work: (sql: postgres.Sql) => PromiseLike<T>, done: () => boolean): Promise<T> {
     const given = pool
     try {
-      return await work(given)
+      return await withoutValues(work(given))
     } catch (error) {
-      if (!isGone(error)) throw untold(error)
+      if (!isGone(error)) throw error
       renew(given)
       if (done()) throw error
-      return await work(pool)
+      return await withoutValues(work(pool))
     }
   }
 

@@ -147,11 +147,11 @@ export function CheckoutForm({
   const [whatsappUpdates, setWhatsappUpdates] = useState(defaults.whatsappUpdates)
   const [newsletter, setNewsletter] = useState(false)
   const [address, setAddress] = useState<AddressValue>(defaults.address ?? EMPTY_ADDRESS)
-  const [billingSame, setBillingSame] = useState(true)
-  const [billing, setBilling] = useState<AddressValue>(EMPTY_ADDRESS)
-  const [gstOpen, setGstOpen] = useState(false)
-  const [gstin, setGstin] = useState('')
-  const [instructions, setInstructions] = useState('')
+  const [billingSame, setBillingSame] = useState(!defaults.billing)
+  const [billing, setBilling] = useState<AddressValue>(defaults.billing ?? EMPTY_ADDRESS)
+  const [gstOpen, setGstOpen] = useState(words.gstin && defaults.gstin !== '')
+  const [gstin, setGstin] = useState(defaults.gstin)
+  const [instructions, setInstructions] = useState(defaults.instructions)
   const [deliveryChoice, setDeliveryChoice] = useState<'standard' | 'express'>('standard')
 
   const [payment, setPayment] = useState<PaymentState>({

@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, isNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { bagFigures, type DiscountWords } from '@/lib/bag-pricing'
 import { customersAddress, givenName } from '@/lib/given-name'
 import type { Totals } from '@/lib/pricing'
@@ -14,8 +14,9 @@ import { getViewer } from './session'
 /**
  * What the checkout form starts with: a signed-in customer's saved details and default address
  * (or, without one, the address of their last order that has one), or, for a guest, the details from
- * the last order placed in this browser (a payment that did not go through, say). Request-time:
- * render inside Suspense.
+ * the last order placed in this browser. An order begun lately and not paid for (its payment did not go
+ * through, or its time ran out) is gone on with instead: everything typed for it, whoever it is going to.
+ * Request-time: render inside Suspense.
  */
 
 export interface CheckoutAddress {
@@ -40,6 +41,10 @@ export interface CheckoutDefaults {
   /** The customer's earlier choice; never ticked for someone who has not chosen it. */
   whatsappUpdates: boolean
   address: CheckoutAddress | null
+  /** Typed for the order gone on with, where it was given a billing address of its own; its GSTIN; and what the courier is told. */
+  billing: CheckoutAddress | null
+  gstin: string
+  instructions: string
   /** Where the details came from. */
   source: 'account' | 'previous-order' | null
 }
@@ -51,7 +56,40 @@ const EMPTY: CheckoutDefaults = {
   email: '',
   whatsappUpdates: false,
   address: null,
+  billing: null,
+  gstin: '',
+  instructions: '',
   source: null,
+}
+
+/** How long an order that was not paid for is gone on with. */
+const GONE_ON_WITH_MS = 24 * 3_600_000
+
+/** An address as the form holds it. */
+const typed = (a: Omit<CheckoutAddress, 'landmark'> & { landmark?: string | null }): CheckoutAddress => ({
+  fullName: a.fullName,
+  pin: a.pin,
+  line1: a.line1,
+  line2: a.line2,
+  landmark: a.landmark ?? '',
+  city: a.city,
+  stateCode: a.stateCode,
+})
+
+/** The order this customer began last, if it still waits for its payment or was given up without one: the checkout goes on with it. */
+async function begunLast(whose: SQL): Promise<Omit<CheckoutDefaults, 'userId' | 'source'> | null> {
+  const [order] = await db.select().from(orders).where(whose).orderBy(desc(orders.createdAt)).limit(1)
+  if (!order || order.placedAt || order.source !== 'shop' || Date.now() - order.createdAt.getTime() > GONE_ON_WITH_MS) return null
+  return {
+    firstName: givenName(customersAddress(order).fullName),
+    mobile: typedMobile(order.mobile),
+    email: order.email,
+    whatsappUpdates: order.whatsappUpdates,
+    address: typed(order.shippingAddress),
+    billing: order.billingAddress && typed(order.billingAddress),
+    gstin: order.gstin ?? '',
+    instructions: order.deliveryInstructions ?? '',
+  }
 }
 
 /** "+919820041873" → "98200 41873" */
@@ -63,10 +101,14 @@ function typedMobile(e164: string | null | undefined): string {
 export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
   const viewer = await getViewer()
   if (!viewer) return EMPTY
+  const asGuest = and(eq(orders.sessionId, viewer.sessionId), isNull(orders.userId))!
 
   if (viewer.userId) {
     const [user] = await db.select().from(users).where(eq(users.id, viewer.userId)).limit(1)
     if (!user) return EMPTY
+    // One begun in this browser before signing in is theirs too.
+    const begun = await begunLast(or(eq(orders.userId, user.id), asGuest)!)
+    if (begun) return { ...begun, userId: user.id, firstName: givenName(user.name) ?? begun.firstName, source: 'account' }
     const [saved] = await db
       .select()
       .from(addresses)
@@ -82,49 +124,27 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
     const address = saved ?? (await lastOrder(sql`${orders.shippingAddress}->>'line1' <> ''`))?.address ?? null
     const email = user.email ?? (await lastOrder(ne(orders.email, '')))?.email ?? ''
     return {
+      ...EMPTY,
       userId: user.id,
       firstName: givenName(user.name) ?? givenName(address?.fullName),
       mobile: typedMobile(user.mobile ?? saved?.mobile),
       email,
       whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
-      address: address
-        ? {
-            fullName: address.fullName,
-            pin: address.pin,
-            line1: address.line1,
-            line2: address.line2,
-            landmark: address.landmark ?? '',
-            city: address.city,
-            stateCode: address.stateCode,
-          }
-        : null,
+      address: address && typed(address),
       source: 'account',
     }
   }
 
-  const [order] = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.sessionId, viewer.sessionId), isNull(orders.userId)))
-    .orderBy(desc(orders.createdAt))
-    .limit(1)
+  const begun = await begunLast(asGuest)
+  if (begun) return { ...begun, userId: null, firstName: null, source: 'previous-order' }
+  const [order] = await db.select().from(orders).where(asGuest).orderBy(desc(orders.createdAt)).limit(1)
   if (!order) return EMPTY
-  const a = customersAddress(order)
   return {
-    userId: null,
-    firstName: null,
+    ...EMPTY,
     mobile: typedMobile(order.mobile),
     email: order.email,
     whatsappUpdates: order.whatsappUpdates,
-    address: {
-      fullName: a.fullName,
-      pin: a.pin,
-      line1: a.line1,
-      line2: a.line2,
-      landmark: a.landmark ?? '',
-      city: a.city,
-      stateCode: a.stateCode,
-    },
+    address: typed(customersAddress(order)),
     source: 'previous-order',
   }
 }

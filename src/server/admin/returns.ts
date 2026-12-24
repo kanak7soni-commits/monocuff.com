@@ -186,7 +186,7 @@ export function listConditions(filter: ReturnFilter): SQL | undefined {
 /** When a return was marked as received, from the history. */
 const receivedAt = sql<string | null>`(select max(a.created_at) from staff_actions a where a.entity = 'return' and a.entity_id = "returns"."number" and a.action = 'return.received')`
 
-/** Of these returns, those with a new size of which too few are in stock, each with the first of them (../../lib/admin-orders.ts exchangedOf says how many are needed). */
+/** Of these returns, those with a new size of which too few are in stock for all their items together, each with the first of them (../../lib/admin-orders.ts exchangedOf says how many are needed). */
 async function newSizesShort(ids: readonly string[]): Promise<Map<string, { size: string; stock: number }>> {
   if (!ids.length) return new Map()
   const [bought, wanted] = [alias(variants, 'bought'), alias(variants, 'wanted')]
@@ -197,8 +197,10 @@ async function newSizesShort(ids: readonly string[]): Promise<Map<string, { size
     .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
     .innerJoin(bought, eq(bought.id, orderLines.variantId))
     .innerJoin(wanted, and(eq(wanted.productId, orderLines.productId), eq(wanted.colourId, bought.colourId), eq(wanted.size, returnLines.exchangeSize)))
-    .where(and(inArray(returnLines.returnId, [...ids]), sql`${wanted.stock} < ${needed}`))
-    .orderBy(desc(returnLines.id))
+    .where(inArray(returnLines.returnId, [...ids]))
+    .groupBy(returnLines.returnId, wanted.id)
+    .having(sql`${wanted.stock} < sum(${needed})`)
+    .orderBy(desc(sql`min(${returnLines.id})`))
   return new Map(rows.map(({ returnId, size, stock }) => [returnId, { size, stock }]))
 }
 

@@ -20,7 +20,7 @@ import { codAtPin, PAY_METHOD_LABELS, withoutCash, type PayMethod } from '@/lib/
 import { clothingRatesOn } from '@/lib/gst'
 import { priceLine, type Totals } from '@/lib/pricing'
 import { REFUND_DUE, whyRefundDue } from '@/lib/refunds'
-import { limitedReturnsIn, promisedReturns } from '@/lib/return-terms'
+import { promisedReturns } from '@/lib/return-terms'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
 import { goneItem, unavailableRefusal } from '@/lib/no-longer-available'
@@ -48,7 +48,7 @@ import {
 import { codBlockedFor } from './cod-blocks'
 import { codeRefusedNow, discountChoices, pricingLines, type DiscountCustomer } from './discounts'
 import { isTestPayments } from './env'
-import { sendOrderConfirmation } from './messages'
+import { returnsOf, sendOrderConfirmation } from './messages'
 import { noticeNewOrder, noticeRefundDue } from './office-notices'
 import { setAccountNewsletter, subscribe } from './newsletter'
 import { categoryShown, variantOffered } from './off-shop'
@@ -693,7 +693,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       arrives: formatWeekdayDate(chosen.arrives),
       cashOnDelivery: true,
       mayCall: awaitsConfirming(result.order),
-      returns: { limited: limitedReturnsIn(cart.lines), fee: result.order.returnFee, courierCap: result.order.returnCourierCap },
+      returns: returnsOf(result.order, cart.lines),
     })
     await noticeNewOrder(result.order)
     return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
@@ -854,7 +854,7 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
     cashOnDelivery,
     mayCall: awaitsConfirming(confirmed),
-    returns: { limited: limitedReturnsIn(ordered), fee: confirmed.returnFee, courierCap: confirmed.returnCourierCap },
+    returns: returnsOf(confirmed, ordered),
   }, via)
   await noticeNewOrder(cashOnDelivery ? { ...confirmed, paymentMethod: 'cod' } : confirmed, via)
 }

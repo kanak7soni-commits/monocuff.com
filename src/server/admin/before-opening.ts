@@ -136,7 +136,7 @@ async function catalogueFacts(): Promise<Pick<OpeningFacts, 'productsInShop' | '
 }
 
 /** Whether an owner who forgets their password can still get in: another owner resets it, or a recovery code does. */
-async function canRecover(): Promise<boolean> {
+export async function canRecover(): Promise<boolean> {
   const activeOwner = and(staff.active, eq(staff.role, 'owner'))
   const [owners, codes] = await Promise.all([
     db.select({ id: staff.id }).from(staff).where(activeOwner).limit(2),

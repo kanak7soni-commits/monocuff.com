@@ -170,8 +170,18 @@ test.describe('search', () => {
       ]
       for (const opener of windows) {
         await interactive(opener)
+        // Where it stands in the very moment the page is held, and once it has been drawn.
+        const atOnce = title.evaluate((heading) => new Promise<number>((resolve) => {
+          const held = new MutationObserver(() => {
+            if (document.documentElement.style.overflow !== 'hidden') return
+            held.disconnect()
+            resolve(heading.getBoundingClientRect().left)
+          })
+          held.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+        }))
         await opener.click()
         await expect(shop.locator('dialog[open]')).toBeVisible()
+        expect(await atOnce).toBe(before.left)
         expect(await place()).toEqual({ left: before.left, width: 1440 })
         await shop.keyboard.press('Escape')
         await expect(shop.locator('dialog[open]')).toHaveCount(0)

@@ -26,7 +26,7 @@ import { getMessageSettings, getSettings } from './site'
  */
 
 export type { InvoiceForMessage, OrderRecipient, OrderReturns } from './message-details'
-export { invoiceText, returnHelp } from './message-details'
+export { invoiceText, returnHelp, returnsOf } from './message-details'
 
 type Channel = 'sms' | 'whatsapp' | 'email'
 

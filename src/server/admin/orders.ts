@@ -34,7 +34,6 @@ import { isRunningLate } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
 import { currentScans, isCurrentParcel, isLateScan, stateAfter, type ParcelState } from '@/lib/parcels'
 import { parseRupees, refundRoutes, refundSummary, type RefundDestinationInput, type RefundSummary } from '@/lib/refunds'
-import { limitedReturnsIn } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
 import { orderInvoice } from '@/lib/tax-invoice'
 import { customerTold, isReached } from '@/lib/updates'
@@ -62,6 +61,7 @@ import {
   sendOrderDelivered,
   sendOrderDispatched,
   sendOutForDelivery,
+  returnsOf,
   type InvoiceForMessage,
 } from '../messages'
 import { getSettings } from '../site'
@@ -849,11 +849,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
         deliveredOn: formatWeekdayDate(at),
         returnUntil: closes > now ? formatWeekdayDate(closes) : null,
         hasAccount: returnsFromAccount(order),
-        returns: {
-          limited: limitedReturnsIn(await tx.select({ noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, order.id))),
-          fee: order.returnFee,
-          courierCap: order.returnCourierCap,
-        },
+        returns: returnsOf(order, await tx.select({ noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, order.id))),
       },
       tx,
     )

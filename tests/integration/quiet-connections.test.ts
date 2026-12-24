@@ -131,7 +131,12 @@ describe('a statement that fails', () => {
     await db.execute(sql`create table if not exists kept_accounts (number text constraint one_of_each unique, name text not null default '')`)
     await db.execute(sql`truncate kept_accounts`)
     await keep(db)
-    const wrong = [() => keep(db), () => db.transaction((tx) => keep(tx)), () => db.execute(sql`insert into kept_accounts values (${account} || '1', null)`)]
+    const inTransaction = () => db.transaction((tx) => keep(tx))
+    const begunAgain = () => {
+      giveUp()
+      return inTransaction()
+    }
+    const wrong = [() => keep(db), inTransaction, begunAgain, () => db.execute(sql`insert into kept_accounts values (${account} || '1', null)`)]
     for (const step of wrong) {
       const error = await step().then(() => null, (failure: Error) => failure)
       const log = `${inspect(error, { depth: 9 })} ${error!.message} ${error!.stack}`

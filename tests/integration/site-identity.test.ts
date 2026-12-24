@@ -127,7 +127,7 @@ const CONFIRMATION = {
   deliveryFee: 0,
   codFee: 0,
   arrives: 'Thursday 29 October',
-  returns: { fee: 0 },
+  returns: { days: 15, fee: 0 },
 }
 
 describe('WhatsApp', () => {

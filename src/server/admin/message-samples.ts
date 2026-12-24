@@ -23,7 +23,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
   const refund = { amount: total, destination: 'your card ending 4417', timing: 'slow' as const }
   const terms = promisedReturns(s.policies)
   const { returnFee } = terms
-  const returns = { fee: returnFee, courierCap: terms.returnCourierCap }
+  const returns = { days: terms.returnDays, fee: returnFee, courierCap: terms.returnCourierCap }
   const courierCharge = { cap: s.policies.promises.selfShipCap, fault: false }
   const item: say.ReturnedItem = { name: 'The Oxford Shirt', colourName: 'Sky', size: 'M' }
   const carrier = couriersOn(s.delivery)[0]!

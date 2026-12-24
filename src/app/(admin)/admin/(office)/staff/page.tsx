@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { ADMIN_PASSWORD } from '@/lib/admin-paths'
 import { formatDay } from '@/lib/admin-format'
+import { canRecover } from '@/server/admin/before-opening'
 import { ROLE_LABELS } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { listStaff, type StaffListRow } from '@/server/admin/staff'
@@ -44,16 +45,16 @@ export default function StaffPage() {
 
 async function StaffOffice() {
   const viewer = await requireStaff('staff.manage', PATH)
-  const rows = await listStaff(viewer)
+  const [rows, secondWayIn] = await Promise.all([listStaff(viewer), canRecover()])
   const now = new Date()
   return (
     <>
       <PageHeader title="Staff" description={DESCRIPTION} actions={<AddStaffButton roles={ROLE_OPTIONS} />} />
-      {rows.filter((s) => s.active && s.role === 'owner').length === 1 ? (
+      {secondWayIn ? null : (
         <p className={styles.note}>
           There is one owner. Add a second, or create recovery codes under <Link href={ADMIN_PASSWORD}>Change password</Link>, so that you can sign in even if a password is forgotten.
         </p>
-      ) : null}
+      )}
       <DataTable<StaffListRow>
         caption="Staff accounts"
         rows={rows}

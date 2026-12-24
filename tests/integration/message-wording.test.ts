@@ -66,7 +66,7 @@ const written = async () => (await db.select().from(outbox).orderBy(asc(outbox.c
 const NOTHING: MessageSettings = { kinds: {} }
 const ANANYA = { email: 'ananya.rao@gmail.com', mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0418' }
 const PARCEL = { carrier: 'Delhivery', awb: '77312045881', trackingUrl: null, deliveryCode: '4821' }
-const DELIVERED = { deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: true }
+const DELIVERED = { deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { days: 15, fee: 0 }, hasAccount: true }
 const RECEIVED = { ...ANANYA, returnNumber: 'RT-0120', newSizes: [], sizesFollow: false, exchangeOnly: false, refund: { amount: 1_598_00, destination: 'your card ending 4417', timing: 'slow' as const }, missing: [], refused: [] }
 
 describe('saving the words', () => {
@@ -178,7 +178,7 @@ describe('the owner’s words', () => {
       deliveryFee: 0,
       codFee: 0,
       arrives: 'Thursday 29 October',
-      returns: { fee: 0 },
+      returns: { days: 15, fee: 0 },
     }
     await messages.sendOrderConfirmation(order)
     await messages.sendOrderConfirmation({ ...order, discount: { label: 'Any 2 shirts for ₹1,598', amount: 200_00 } })

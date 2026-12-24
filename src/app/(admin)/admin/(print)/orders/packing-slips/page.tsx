@@ -4,11 +4,11 @@ import { countLabel } from '@/lib/admin-format'
 import type { SearchParamsRecord } from '@/lib/admin-query'
 import { formatFullDate } from '@/lib/dates'
 import { isReplacement, numbersFrom, returnsFromAccount } from '@/lib/office-orders'
-import { itemReturnsNote, limitedReturnsIn } from '@/lib/return-terms'
+import { itemReturnsNote } from '@/lib/return-terms'
 import { brandOf, type SiteSettings } from '@/lib/site/settings'
 import { orderPapers, type OrderPaper } from '@/server/admin/order-papers'
 import { requireStaff } from '@/server/admin/session'
-import { returnHelp } from '@/server/messages'
+import { returnHelp, returnsOf } from '@/server/messages'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -119,7 +119,7 @@ function Slip({ paper: { order, lines, replaces }, settings }: { paper: OrderPap
           </p>
         ) : null}
         <h2 className={styles.label}>{settings.policies.exchangesOn ? 'Returns and exchanges' : 'Returns'}</h2>
-        <p>{returnHelp(settings, { orderNumber: order.number, hasAccount: returnsFromAccount(order), returns: { limited: limitedReturnsIn(lines), fee: order.returnFee, courierCap: order.returnCourierCap, noAddress: !order.shippingAddress.line1 } })}</p>
+        <p>{returnHelp(settings, { orderNumber: order.number, hasAccount: returnsFromAccount(order), returns: returnsOf(order, lines) })}</p>
         <p className={styles.small}>
           Customer care {care.phone}, {care.email}.
         </p>

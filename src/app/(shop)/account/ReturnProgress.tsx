@@ -47,9 +47,11 @@ function dayOf(date: string | null): Date | null {
   return date ? new Date(`${date}T12:00:00+05:30`) : null
 }
 
-/** "the Oxford Shirt", "the Oxford Shirt (quantity 1 of 2) and the Linen Shirt", for the middle of a sentence. */
-function items(lines: AccountReturn['lines']): string {
-  return piecesInSentence(lines.map((l) => withQuantity(l.named, l.quantity, l.ordered)))
+type Line = AccountReturn['lines'][number]
+
+/** "the Oxford Shirt", "the Oxford Shirt (quantity 1 of 2) and the Linen Shirt", for the middle of a sentence: `pieces` of each, by default those that came back. */
+function items(lines: Line[], pieces: (line: Line) => number = (l) => l.quantity): string {
+  return piecesInSentence(lines.map((l) => withQuantity(l.named, pieces(l), l.ordered)))
 }
 
 /** Once the parcel has left the customer: collected, or received when they sent it themselves. */
@@ -411,7 +413,7 @@ export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolea
           {ret.returnFee ? <Typeset text={`, ${afterReturnFee(ret.returnFee)}`} /> : null}.
         </>
       ) : null}
-      {exchanged.length ? `${exchange} ${items(exchanged)}.` : null}
+      {exchanged.length ? `${exchange} ${items(exchanged, (l) => l.newSizes)}.` : null}
       {ret.status === 'closed' || free ? null : <NotRefunded ret={ret} />}
       <NotAccepted ret={ret} />
       <CourierPaid ret={ret} />

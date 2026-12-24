@@ -11,7 +11,7 @@ import { paymentStatusAction } from '@/app/actions/payments'
 import { addToBag, getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
-import { applyPaymentOutcome, getOrderForViewer, listOrdersForUser, placeOrder, REFUND_DUE } from '@/server/orders'
+import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, listOrdersForUser, placeOrder, REFUND_DUE } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
 import { testGateway } from '@/server/payments/test-gateway'
 import type { PaymentChoice } from '@/server/payments/types'
@@ -88,6 +88,9 @@ describe('getCheckoutDefaults', () => {
       email: '',
       whatsappUpdates: false,
       address: null,
+      billing: null,
+      gstin: '',
+      instructions: '',
       source: null,
     })
   })
@@ -362,6 +365,32 @@ describe('an order that goes to somebody else', () => {
     expect((await db.select().from(users).where(eq(users.id, account!.id)))[0]).toMatchObject({ name: 'Farida Khan' })
     expect(await saved(account!.id)).toMatchObject(both)
     expect(await getCheckoutDefaults()).toMatchObject({ firstName: 'Farida', address: { fullName: 'Farida Khan', pin: '500034' } })
+  })
+
+  it('is gone on with as it was typed when its payment did not go through, by a guest and with an account, for a day', async () => {
+    const [account] = await db.insert(users).values({ email: 'farida.again@example.in', emailVerifiedAt: new Date(), name: 'Farida Khan' }).returning()
+    await db.insert(addresses).values({ userId: account!.id, ...farida, mobile: '+919845098450', isDefault: true })
+    for (const who of [null, account!]) {
+      if (who) await signInAs(who.id)
+      await addToBag((await variantId('the-oxford-shirt', 'M')).id)
+      const begun = await placeOrder({ ...present('98450 98450', 'farida.again@example.in'), payment: { method: 'upi', flow: 'collect', upiId: 'farida@okaxis' } })
+      if (!begun.ok) throw new Error(begun.message)
+      const goneOnWith = { mobile: '98450 98450', address: { fullName: 'Nikhil Menon', pin: '682001' }, billing: { fullName: 'Farida Khan', pin: '500034' }, gstin: '36AABCF1234M1Z7', instructions: 'Please ring twice' }
+      const its = eq(orders.number, begun.orderNumber)
+      await db.update(orders).set({ gstin: goneOnWith.gstin, deliveryInstructions: goneOnWith.instructions }).where(its)
+      expect(await getCheckoutDefaults()).toMatchObject(goneOnWith)
+      await db.update(orders).set({ paymentDueBy: sql`now() - interval '1 minute'` }).where(its)
+      await expireStaleOrders()
+      expect((await db.select({ status: orders.status }).from(orders).where(its))[0]).toEqual({ status: 'cancelled' })
+      expect(await getCheckoutDefaults()).toMatchObject(goneOnWith)
+      // On another day, or once an order has been placed, the next one is the customer's own again.
+      const theirs = { address: { fullName: 'Farida Khan', pin: '500034' }, billing: null, gstin: '', instructions: '' }
+      await db.update(orders).set({ gstin: null, createdAt: new Date(Date.now() - 25 * 3_600_000) }).where(its)
+      expect(await getCheckoutDefaults()).toMatchObject(theirs)
+      await db.update(orders).set({ createdAt: new Date() }).where(its)
+      expect(await placeOrder(present('98450 98450', 'farida.again@example.in'))).toMatchObject({ ok: true })
+      expect(await getCheckoutDefaults()).toMatchObject(theirs)
+    }
   })
 
   it('gives an account made after it the same name and addresses', async () => {

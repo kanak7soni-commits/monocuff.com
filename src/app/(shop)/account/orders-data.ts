@@ -100,7 +100,8 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   const named = namesApart(order.lines)
   const returnable = order.lines
     .map((l, i) => {
-      const taken = returns.flatMap((r) => r.lines).filter((rl) => rl.orderLineId === l.id).reduce((n, rl) => n + rl.quantity, 0)
+      // Never fewer than the customer has been given a new size for, whatever the parcel held (unitsTaken, src/server/returns.ts).
+      const taken = returns.flatMap((r) => r.lines).filter((rl) => rl.orderLineId === l.id).reduce((n, rl) => n + Math.max(rl.quantity, rl.newSizes), 0)
       return { orderLineId: l.id, name: l.name, named: named[i]!, quantity: l.quantity - taken, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly }
     })
     .filter((l) => l.quantity > 0)

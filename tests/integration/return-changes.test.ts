@@ -735,6 +735,17 @@ describe('an exchange whose new size is out of stock', () => {
     expect(await short()).toBeNull()
     await setStock(s.id, 8)
   })
+
+  it('counts two items of one return together when both are to become the same size', async () => {
+    const [s, order] = [await linen('S'), await delivered([{ id: (await linen('M')).id }, { id: (await linen('L')).id }])]
+    await setStock(s.id, 5)
+    const number = await returned(order, 'Too big', 'S')
+    await setStock(s.id, 1)
+    expect((await listReturns({ q: number })).rows[0]!.short).toEqual({ size: 'S', stock: 1 })
+    await setStock(s.id, 2)
+    expect((await listReturns({ q: number })).rows[0]!.short).toBeNull()
+    await setStock(s.id, 8)
+  })
 })
 
 describe('a return with an item to refund and a new size to send', () => {
