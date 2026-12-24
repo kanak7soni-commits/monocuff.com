@@ -20,6 +20,7 @@ import { cashOnDeliveryListed, cashOnDeliveryPhrase, deliveryChargesPhrase, expr
 import { refundPlace, refundWithin } from '@/lib/refunds'
 import { courierChargePolicy, packingFor, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { dispatchPhrase, standardTimesPhrase, weekdaysPhrase } from '@/lib/working-days'
+import { HOUSE_FACES, STARTING_HOUSE_FACE } from '@/theme/faces'
 import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
 import { returnAddress } from './parcels'
@@ -61,6 +62,12 @@ export interface FactDefinition {
   address?: 'href' | 'mailto'
   /** The value, from the settings. */
   compute: (settings: SiteSettings) => string
+}
+
+/** To complete "Headings are set in …": the house typeface in use and whose it is. */
+function headingTypeface({ appearance }: SiteSettings): string {
+  const { label, source } = HOUSE_FACES.find((face) => face.key === appearance.houseFace) ?? HOUSE_FACES.find((face) => face.key === STARTING_HOUSE_FACE)!
+  return `[${label}](${source}) by the ${label} Project Authors`
 }
 
 const homeState = (s: SiteSettings) => sellerStateName(s.contact.gstin) ?? 'the home state'
@@ -152,6 +159,7 @@ export const FACTS = [
   // The shop: men's clothing (STITCHFORD.md §1, §3)
   { name: 'sidesPhrase', label: 'Who we sell to', description: 'Who the shop sells to, for example “Clothing for men, made in India”.', group: 'Store', compute: sidesPhrase },
   { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells, for example “Shop men’s clothing for work and the weekend”.', group: 'Store', compute: clothingPhrase },
+  { name: 'headingTypeface', label: 'Heading font', description: 'The heading font chosen in Appearance, with a link to its source, for the Credits page.', group: 'Store', link: true, compute: headingTypeface },
 
   // Contact and legal
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },

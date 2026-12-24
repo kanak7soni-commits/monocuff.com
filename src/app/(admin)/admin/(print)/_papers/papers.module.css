@@ -164,6 +164,13 @@
   white-space: nowrap;
 }
 
+/* On a phone's screen an SKU goes on to a second line, so that the quantity beside it stays in view. */
+@media screen and (max-width: 767.98px) {
+  .nowrap {
+    white-space: normal;
+  }
+}
+
 .item {
   display: block;
   font-weight: 500;

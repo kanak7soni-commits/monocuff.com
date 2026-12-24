@@ -910,11 +910,14 @@ rules below are the ones a builder must keep; the screens' own words say the res
   reason and never takes an order below ₹0.
 - **A replacement** is free of charge and linked to its first order. It takes stock, has a delivery
   note in place of an invoice, and counts neither in the sales figures nor among the customer's orders.
-- **Until the first dispatch** the details, a size or an item can be changed. When an item is cancelled,
-  the others keep their share of the discount, the fees stay as charged, and the refund is what was paid
-  for the item. After it, an order is sent again whole or cancelled. Its name, address, contact details
-  and delivery date can still be corrected while it is with us, but its GST invoice has been sent: the
-  state, the billing name and the GSTIN stay, and the first address is kept as the billing address.
+- **An order that a discount covers in full** has nothing to pay: no payment is taken or recorded, no cash on
+  delivery fee is charged, and nothing is collected at the door. Its invoice says that no payment is due.
+- **Until the first dispatch** the details, a size or an item can be changed. When an item is cancelled, the
+  others keep their share of the discount, the fees stay as charged, and the refund is what was paid for the
+  item. Once the order has a credit note, its items stay as they are. After the first dispatch, an order is
+  sent again whole or cancelled. Its name, address, contact details and delivery date can still be corrected
+  while it is with us, but its GST invoice has been sent: the state, the billing name and the GSTIN stay,
+  and the first address is kept as the billing address.
 - **Undelivered parcels.** A failed attempt, a parcel returning to us and one lost by the courier are
   recorded on the order. Meanwhile customers read "Delivery not completed", with no delivery code.
 - **The latest tracking update says where a parcel is.** One recorded late, with its earlier time, takes its
@@ -926,8 +929,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   payment; the order's page says why. Removing an update puts back the delivery date it had moved. A
   parcel that has turned back stays on its way back until the courier tries again, and no update is
   removed while the order is on hold.
-- **Two people at one order.** A form opened before someone else changed the order saves nothing. It
-  says who changed it and when, and opens the latest version.
+- **Two people at one order.** A form opened before someone else changed the order saves nothing. It says
+  who changed it and when, and opens the latest version. The same holds for a return, a customer and a
+  product.
 - **When no message can reach a customer** (an order without an email address while only emails are
   sent), every step of an order, a return or a refund asks staff to tell them by phone, and to give them
   there what the message would hold: the tracking number and the delivery code at dispatch, the return
@@ -1002,6 +1006,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
   never part of the refund, nor of a credit note.
 - **The Refund panel** says who makes the refund, by the way chosen: the payment provider at once, or staff
   first, by a transfer or in cash, before they record it.
+- **A refund is paid once.** While the payment provider is being asked, nobody can withdraw the refund or pay it
+  another way. When the provider has not confirmed it, either is possible only after staff have ticked that the
+  provider has not made it. An answer that comes later is recorded all the same: a refund that had been withdrawn
+  is back in the books, and one already paid another way is written in History, with a warning to staff.
 - **How soon a refund arrives** is said for how it is made, in the shop and in messages: the UPI time for a
   payment by UPI or a refund to a UPI ID, the time for cards and banks for the others, and both, each with
   its payment methods, where that is not known (`refundWithin`, src/lib/refunds.ts). The time to check a
@@ -1022,11 +1030,13 @@ rules below are the ones a builder must keep; the screens' own words say the res
   write to them and download a copy of their data. A consent is given only by the customer. They can also
   add an order placed without signing in to the customer's account, after checking its name, date and total
   with them.
-- **Erasing** a customer keeps orders, payments, invoices, returns and answered complaints, as the law asks, and
-  waits for anything still open. History keeps their number and address masked. A number or address that
+- **Erasing** a customer keeps orders, payments, invoices, returns and answered complaints, as the law asks,
+  and waits for anything still open. History keeps their number and address masked. A number or address that
   another customer has too stays with them, and only messages about the erased customer's own orders and
-  returns go. The contact details an account had before are kept with it and erased with it. When an erased
-  order is returned later, what is written about it goes 48 hours after nothing about it is open.
+  returns go. The same holds for an address a customer has only typed, which one wrong letter makes somebody
+  else's: everything held for it is given out, or erased, only when staff know that it is the customer's
+  own. The contact details an account had before are kept with it and erased with it. When an erased order
+  is returned later, what is written about it goes 48 hours after nothing about it is open.
 - **An unused account** is closed 48 hours after its notice was sent. A notice never sent closes nothing.
   An order placed without signing in, with the account's mobile number or confirmed email address, counts
   as use.
@@ -1130,10 +1140,12 @@ rules below are the ones a builder must keep; the screens' own words say the res
   full checks run on Publish. Pages, stories, the journal page, the home page, collections and menus can be
   published at a set time (Indian time); the change shows within a few minutes of it.
 - **Links** are chosen by name, or typed as another address. A link to something not in the shop reads as
-  plain words, and a button, tile or menu link to it is left out until it returns. A new link to an
-  address without a page is refused; one already published is noted and never stops a save, so the owner
-  of a shop that starts empty can change every screen before its first product. Words written like a link
-  that the shop cannot open are refused with how to add one, so no page shows a link's brackets.
+  plain words, and a button, tile or menu link to it is left out until it returns. A new link to an address
+  without a page is refused; one already published is noted and never stops a save, so the owner of a shop
+  that starts empty can change every screen before its first product. Words written like a link that the
+  shop cannot open are refused with how to add one, and so is any link in words that are shown as they are
+  typed (a product, a setting, a message), so no page shows a link's brackets. A link to the shop's own page
+  pasted in full is kept as its address in the shop, and follows the page when it moves.
 - **Lines.** A line break typed in a text of several lines (a paragraph, a caption, an introduction, the
   description of a product or a fabric) is a line break in the shop, as in a message, so an address or
   opening hours keep their lines.
@@ -1145,8 +1157,11 @@ rules below are the ones a builder must keep; the screens' own words say the res
   adds others). A link in a text without room for the new address keeps the old one, which leads on.
   Browsers ask again each time (308, `Cache-Control: no-cache`), so an address can be changed back.
 - **Earlier versions** can be viewed and restored; a removed page or story comes back as a draft.
-- **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
-  to start with), and "Read next" is optional.
+- **Words being typed are never lost to another button.** On a screen with several forms, a step that opens the
+  screen anew (Change address, Restore) waits until what is typed is saved; one that does not (Hide, Pause,
+  Unpublish) leaves it as it is, and it can still be saved.
+- **The journal** can be hidden as a whole, stays out of search engines until it has a story, its story
+  categories are the owner's list (Fit, Fabric and Care to start with), and "Read next" is optional.
 - **Standard wording** holds the shop's standing lines: Page not found, the empty bag and wishlist, a
   search without results, the error page, signing in, the headings of the order confirmation (with a
   sentence of the owner's own), and the introduction and notes of Track an order. The labels of the shop's
@@ -1209,10 +1224,17 @@ rules below are the ones a builder must keep; the screens' own words say the res
   page ("made in India", "badge", "composition") lead to Products. Policies, Delivery, and Menus and
   footer start with links to their sections.
 - **A form waits until its page is ready** (`OfficeForm`), so nothing typed early is lost.
-- **A form is saved once.** When the connection is lost before the answer arrives, the office says so and the same
-  button can be pressed again: a refund is never paid twice, nor stock received, a complaint recorded, a note
-  added or a customer written to twice. When the form was changed in between, it says what had been saved. A
+- **A form is saved once.** When the connection is lost before the answer arrives, the office says so and
+  the same button can be pressed again. Every form is then answered "Already done." with what was saved, and
+  nothing happens twice: no refund is paid, no price raised, no stock received and no customer written to
+  again. When the form was changed in between, it is saved as changed, or it says what had been saved. A
   refund from a page opened before a colleague refunded the same order is refused, with who and when.
+- **Nothing done with the keyboard happens twice.** Enter held down, or pressed on after a step has been
+  confirmed, does not open its dialog again and repeat it.
+- **Without a connection** every screen stays as it is, the Overview and the sign-in page included, and says that
+  the office could not be reached. A page opened before an update of the shop asks to be reloaded.
+- **Links work while something is being saved.** The work goes on after the page has been left. If it is refused, a
+  message names the page it was made on, with the way back.
 
 ## 14. Ideas for later
 

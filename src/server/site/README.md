@@ -244,14 +244,14 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Area | Functions |
 |---|---|
 | Documents (`documents.ts`) | `readDocument(key)` (draft if any, else published, with `info`: version, hasDraft, who saved and published, when), `saveDocument(actor, key, value, version, { publish, at? })`, `publishDocument`, `unscheduleDocument`, `discardDocumentDraft`, `restoreDocument(actor, key, revisionId, version)`, `documentHistory(key)` |
-| Written pages (`pages.ts`) | `listOfficePages` (`unlinked`: nothing links to it), `readPage(id)`, `pageHistory`, `createPage(actor, { section, slug, document, publication? })`, `savePage(…, { publish, at? })`, `publishPage`, `unschedulePage`, `discardPageDraft`, `unpublishPage` (allowed while linked; refused for fixed pages, but for About and Credits once nothing links to them), `removePage` (refused for fixed pages and while anything links to it, saying where), `movePage`, `restorePage`, `pageHref` |
+| Written pages (`pages.ts`) | `listOfficePages` (`unlinked`: nothing links to it), `readPage(id)`, `pageHistory`, `createPage(actor, { section, slug, document, publication?, copied? })` (Duplicate goes through it with `copied`: a title and an address of its own, `copies.ts`, and one copy however often the form is sent), `savePage(…, { publish, at? })`, `publishPage`, `unschedulePage`, `discardPageDraft`, `unpublishPage` (allowed while linked; refused for fixed pages, but for About and Credits once nothing links to them), `removePage` (refused for fixed pages and while anything links to it, saying where), `movePage`, `restorePage`, `pageHref` |
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `unscheduleStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while anything links to it or the home page's journal section offers it), `restoreStory` |
 | Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used; `kind`: `uploaded`, `built-in`, `product`, `undescribed`; the screen shows 48 to a page), `getUploadedPhotograph(id)`, `getBuiltInPhotograph(src)`, `replacePhotograph(actor, from, to)` (another photograph with its description wherever the site uses one, in the shop and in drafts, and in fabric swatches; not a product's own nor the picture for shared links), `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage; the description may follow), `updatePhotograph`, `removePhotograph` (refused while used) |
 | The menus and footer changed from another screen (`menu-links.ts`) | `changeMenus(actor, change)` (through the engine: versioned and audited; the menus on the shop and a draft of them that is waiting, which stays a draft), `addMenuLink(actor, { label, href }, 'menu' \| 'footer')` (the only way a link is added for the owner: in the menu a collection goes after the last of them and any other link before Sale; `footerWithLink` in src/lib/site/menus.ts chooses the footer column), `menuLinksTo(path)` (`lists`: the menus that link to it, filtered views and panel photographs included; `shown`: those whose link customers find, without one kept hidden), `linksFound(path)` (what the message says of them when a category or a collection is shown), `menusWithoutPage(path)`, `linkPageInMenus(actor, id, 'menu' \| 'footer')` (a page added from its own screen) |
 | Addresses that change (`addresses.ts`) | `changePageAddress`, `changeStoryAddress`, `changeCategoryAddress`, `changeCollectionAddress` (a hand-picked one's), `changeFabricAddress` (a product's: `changeProductAddress` in `../products.ts`), `listOldAddresses`, `addOldAddress`, `removeOldAddress`. `moveAddress(tx, actor, { from, to }, out)` rewrites every link and choice of the address in the documents, pages and stories (published and drafts, each kept as a version), sends the old addresses that led to it to where it is now, a draft's included, and records the address itself once customers could have had it (`out`) or a text without room for the new one keeps it; one call for anything else that gets an address, and `movedLine` is what the message says of it. `withAddressesNow(schema, snapshot)` before an earlier version is restored |
 | One change across the whole site (`rewrite.ts`) | `rewriteContent(tx, actor, change, { action, note, detail })`: every document, page and story, published and draft, each changed one kept as a version and audited (an address followed, a photograph replaced), with `published_at` and who did it where the shop shows the change. Never past the checks of what it changes: a text that would grow too long stays as it was (`changedWithinChecks`, src/lib/site/within-checks.ts), and the answer says where |
 | What waits and what was done | `draftsWaiting()` (`waiting.ts`: every draft with where to open and preview it; on Overview and Site), `subjectsOf(entries)` (`../admin/audit-subjects.ts`: what an audit entry is about, by name, and where it is in the office) |
-| Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `linkedPlaces()` (every address at once, for lists), `whereProductShown(slug)`, `whereStoryChosen(slug)` (the home page's journal section), `photographUsage()`, `placesSentence(places)` |
+| Where things are used (`usage.ts`) | `whereLinked(href, except?)` (through an old address that leads there too: whatever is removed or taken off the shop is still linked to by it), `linkedPlaces()` (every address at once, for lists), `whereProductShown(slug)`, `whereStoryChosen(slug)` (the home page's journal section), `photographUsage()`, `placesSentence(places)` |
 | Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { before, copy, factsAllowed })` (schema, facts, copy checks; problems by field path; a link, product, story or category that `before`, the published value, already names and that is not in the shop is a note and never a problem: `missingIn` in src/lib/site/copy-checks.ts; what a document hides, a section, a link, an announcement, may be unfinished until it is shown again: `whileShown` round its schema and `hiddenIn` for the other checks, src/lib/site/while-shown.ts), `checkForDraft` (what an unfinished draft may not hold), `linkChoices()` (everything a link can open, by name and group, marked when it is hidden or not published), `linkableAddresses()` (and the old addresses that send visitors on to one of those, marked `old`), `sitePathIndex()` (the same as addresses), `shopProductSlugs()`, `offShopProducts()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext(published?)` (facts with values now, `linkableAddresses()`, and what the published words name that has no page, marked `missing`, so the editor’s own checks agree with the server’s), `loadDocumentEditor(key)` (document, history, context) |
 | Pickers (`products.ts`) | `searchShopProducts(q, from)` (twenty from there, with how many there are), `pickedProducts(slugs)` (names, prices and photographs for ProductPicker). A list that knows a product only by its address (`productNamed` in src/ui/admin/ProductPicker/named.ts) has it looked up with `namedProductsAction(slugs)`; one left out of the answer is not in the catalogue |
@@ -267,7 +267,12 @@ draft (`removed.ts`), are the Removed list at the end of Pages and Journal.
 
 **Versions and conflicts**: every form carries the version it was opened at. Saving over a newer
 version is refused, with who saved and when: "Priya Nair saved this at 3:40 pm. Open the latest
-version to see their changes." (`conflict: true`; the editor shows `ConflictNotice`). A save, a publish
+version to see their changes.", or "You saved this at …" for one's own save in another tab
+(`conflict: true`; the editor shows `ConflictNotice`). A form sent again after its answer was lost is
+not refused over its own save (`done` and `versionIn`, src/app/actions/admin/site/shared.ts). A step that leaves the words
+alone (Hide and Show, Pause, an order moved) neither carries nor raises the version, and one that must
+raise it (Unpublish, Cancel schedule) hands it to the editor on the same screen (`moved` in
+src/lib/site/editor-state.ts), so nobody's own step stands in the way of what they have typed. A save, a publish
 and a restore look at this before anything else, so that the second of two people reads who saved first
 and never that a link they did not touch is wrong; they look again inside the transaction, for two saves
 at the same moment. Restoring an
@@ -283,13 +288,18 @@ new place that shows stored words does the same.
 **Checks before saving** (`src/lib/site/checks.ts`, `copy-checks.ts`): problems block saving, each by
 its field path (`blocks.3.text`, `link.href`): a link that is not a site address, https, tel or mailto (`linkKind`; a backslash never
 makes a site address, since browsers read "/\\other.example" as another site), words written like a link that the
-shop would show with their brackets (`unreadLink`: "[our size guide](our size guide)"), a fact inside an address
+shop would show with their brackets (`unreadLink`: "[our size guide](our size guide)"; and any link in a field whose
+words are shown as they are typed, a setting's, a product's, a message's: `whereWrittenAsLink`,
+src/lib/written-links.ts, asked as they are saved, never when they are read), a fact inside an address
 other than the telephone and WhatsApp addresses or an email after mailto: (`addressFactsProblem`, see
 Facts), a site address with no page,
 a photograph that is not one of the shop's own files or in the library's storage (`isPhotoAddress`:
 /images/…, /uploads/…, Vercel Blob; another storage adds its host there, as in next.config.ts),
 missing or poor alt text, a description for search engines over 160 characters with its facts filled
-in, an unknown fact, a product not in the shop, a duplicate address (pages and stories). House-style
+in, an unknown fact, a product not in the shop, a duplicate address (pages and stories). A link to the shop's own
+page typed in full ("https://www.stitchford.com/help/care") is kept as its address in the shop (`withOwnLinks`,
+src/lib/site/own-links.ts), so it is checked, counted and follows the page like any other. Words written for a
+collection that has moved or gone since its screen was opened are refused (`lostCollection`), as nobody would find them. House-style
 notes (exclamation marks, [BRACKETS], "A · B", "click here", the glossary, American spelling, straight
 apostrophes, "10am") come back as `notes` and never block. The editors run the same pure checks as
 staff type (`checkCopy`).
@@ -452,7 +462,8 @@ collection off the shop list where it is linked from (`LinkedFrom`).
 **The journal on or off** (`journal.index.shown`, on unless the owner hides it): while hidden,
 `journalShown()` in stored.ts empties `listStories()`, `getStory()`, the proxy's list, the sitemap
 and the home page's journal section, and every link to the journal goes as above. The office's
-previews read the stories all the same (`whileOff`). `journal.index.kinds` are the categories a story
+previews read the stories all the same (`whileOff`). Shown but without a story yet, or with none left, it says so on
+its page, which then stays out of the sitemap and out of search engines until there is one. `journal.index.kinds` are the categories a story
 can be given (one to eight, starting with `JOURNAL_CATEGORIES`: Fit, Fabric, Care); a story keeps a
 category later taken off the list until it is given another. The SQL in
 drizzle/0033_story_kinds.sql renames the categories of the earliest stories (Fittings, Making and
@@ -725,7 +736,8 @@ Besides store.ts, these are fixed in code on purpose:
   the Reskin board) and the interface face: next/font must name each face in code, and each was
   checked at the house sizes (amounts are never set in it, so none needs the rupee sign); Settings,
   Appearance chooses among them. To offer another, edit src/theme/fonts.ts, faces.ts and
-  house-faces.ts together.
+  house-faces.ts together. The Credits page names the one in use, with its makers and a link to its
+  project (`{{headingTypeface}}`), so the choice never leaves an untrue credit behind.
 - **The wordmark's drawing** (`WORDMARK`, src/theme/logo.ts) and the icons rendered from the mark
   (scripts/brand/icons.mjs): the drawing shows until the owner uploads a logo, while the wordmark in Settings, Store details is the
   word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old

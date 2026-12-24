@@ -166,7 +166,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Typefaces', id: 'typefaces' },
       {
         type: 'p',
-        text: 'Headings, product names and journal articles are set in [Albert Sans](https://github.com/usted/Albert-Sans) by the Albert Sans Project Authors, and our logo is based on the same typeface. Other text, prices and navigation are set in [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) by Schibsted. Both typefaces are used under the [SIL Open Font License](https://openfontlicense.org/).',
+        text: `Headings, product names and journal articles are set in ${f.headingTypeface}. Other text, prices and navigation are set in [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) by Schibsted. Both typefaces are used under the [SIL Open Font License](https://openfontlicense.org/).`,
       },
     ],
   }

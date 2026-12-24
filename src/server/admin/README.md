@@ -51,7 +51,8 @@ office page stays in memory for the next person at a shared computer.
 - `staff_sessions` (id = SHA-256 of the cookie token, staff_id, created_at, last_seen_at,
   expires_at, user_agent).
 - `sent_forms` (id: the key a form was sent with, content: a mark of what was entered, answer, created_at): forms
-  already saved, for one sent again after a lost connection (src/server/once.ts); kept for a week.
+  already saved, for one sent again after a lost connection (src/server/once.ts); kept for a week. An answer that
+  holds a password or an erased address is never kept.
 - `staff_actions`, the audit log (staff_id, null for what a customer did to their own order; action, entity, entity_id, detail jsonb, created_at).
 - `stock_movements` (variant_id, delta ≠ 0, `stock_after`, reason `received | correction | damaged |
   given_out | returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
@@ -72,8 +73,11 @@ office page stays in memory for the next person at a shared computer.
   line's key; the key `list` while an owner has hidden the list.
 - `refunds` (order_id, return_id, payment_id, amount in paise > 0, method `original | upi | bank`,
   payee jsonb for UPI or bank details, reason, status `pending | processed`, provider_ref,
-  staff_id (null when a customer cancelled online), created_at, processed_at). `payment_id` is the payment refunded: a payment whose
+  staff_id (null when a customer cancelled online), created_at, processed_at, asked_until: how long the payment provider's
+  answer is waited for, once it has been asked to pay the refund). `payment_id` is the payment refunded: a payment whose
   events include `REFUND_DUE` (src/server/orders.ts) is settled once a refund names it.
+- `return_lines.new_size_quantity`: how many pieces of the new size have gone to the customer, at the pickup or
+  afterwards, whatever came back. What is still to be sent, how the return ends and what can be returned again follow it.
 - Indexes for the lists: orders by created_at, (status, created_at), (payment_status,
   created_at), placed_at (Overview and Sales figures), email, mobile; returns by (status, created_at); payments' events (GIN, for
   `events @> '[{"type":"refund_due"}]'`); outbox by created_at; users by created_at;
@@ -160,6 +164,9 @@ starts a new one. `changeOwnPassword(current, new)`:
 at least 12 characters, ends the staff member's other sessions. Actions:
 `staffSignInAction`, `staffSessionAction`, `changePasswordAction` (src/app/actions/admin/auth.ts);
 signing out is `POST /admin/sign-out` (same-site only).
+The forms of these pages (`useFormAnswer`, src/ui) keep the page when the connection drops, and one sent again whose
+answer was lost is answered as done: a password that is already the one typed has been changed, a recovery code already
+used with that password signs this browser in.
 
 An owner who forgets the password uses a **recovery code** (recovery.ts): `createRecoveryCodes(current)`
 makes ten under Change password, shown once and kept only as hashes (`staff_recovery_codes`), replacing
@@ -192,7 +199,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   if (!access.ok) return access
   const parsed = schema.safeParse(formValues(form))
   if (!parsed.success) return invalid(parsed.error)
-  const result = await markPacked(access.staff, parsed.data.number)
+  // Sent again after a lost connection, the form gets the answer it had (src/server/once.ts).
+  const result = await sameAnswer(form, () => markPacked(access.staff, parsed.data.number))
   if (result.ok) refresh()           // and revalidateTag('stock' | 'catalog', 'max') when the shop shows it
   return result
 }
@@ -203,16 +211,34 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   are the form fields' `name`s; ConfirmDialog and forms show each beside its field.
 - Check state inside the transaction, under `for('update')`, so two people pressing at once
   cannot ship twice. Several rows → one transaction.
-- **A step that adds something** (a refund, stock received, a complaint, a note, an email, a delivery attempt, a
-  return booked) finds nothing in the state to stop it the second time, so it runs in
-  `transactOnce(raw, input, work)` (src/server/once.ts) instead of `transact`. A form is sent again when the
-  connection was lost before the answer came back: the change has been made, and nobody has been told. Every
-  office form sends a key of its own, the same until it has been saved (`useSendOnce`, src/ui/admin), and the
-  key is kept with the answer in the step's own transaction. The same form then gets the first answer,
-  also when both arrive at the same moment; with other contents it is refused with `conflict: true` and what had
-  been saved. A refusal keeps nothing. What a step reads before its transaction would refuse the second
-  time ("already refunded"), so such a step asks `sentBefore(raw, input)` first. The customer's own return
-  request does the same (`requestReturn`, src/server/returns.ts, with `firstAnswer`).
+- **A form sent again** (src/server/once.ts). When the connection is lost before the answer comes back, the change
+  has been made and nobody has been told, so the form is sent again. Every office form sends a key of its own, the
+  same until it has been saved (`useSendOnce`, src/ui/admin), and the answer is kept with the key: the same form
+  gets it once more, "Already done. " before it, and nothing happens twice. A refusal keeps nothing.
+  - **Every action** runs its step in `sameAnswer(form, step)` (the site's through `done`, site/shared.ts). Without
+    it the second try would be refused over the change the first has made ("You changed this order at 3:40 pm"), or
+    make it twice (prices raised by 5%). Changed since, the form is a new step; with `adds`, for what is added
+    under an address or a name of its own, it is refused and says what was saved.
+  - **A step that adds something** (a refund, stock received, an offer, a complaint, a note, a photograph, an email, a
+    delivery attempt, a return booked, a copy) finds nothing in the state to stop it the second time, so it also runs in
+    `transactOnce(raw, input, work)` instead of `transact`: the key is kept in the step's own transaction, and the
+    form is saved once even when it arrives twice at the same moment. With other contents it is refused with
+    `conflict: true` and what had been saved. What such a step reads before its transaction would refuse the second
+    time ("already refunded"): it asks `sentBefore(raw, input)` first. The customer's own return request does the same
+    (`requestReturn`, src/server/returns.ts, with `firstAnswer`).
+  - Left out are signing in and passwords (auth.ts, recovery.ts say themselves that a form sent again has been done),
+    what shows a password, and reads. tests/unit names them: a new action needs one of the two, or its reason there.
+- **Two people at one thing**: a step that puts something in place of what a page showed sends back what it was
+  opened with (`seen`, or a `version`), compares it under the lock, and answers `conflict: true` when it has been
+  changed since. Who and when comes from History (`changedSince(tx, staff, entity, ref, steps)`, changed-since.ts): "Arjun Shah
+  changed this order at 3:40 pm. Open the latest version to see their changes.", "You changed …" to whoever did it
+  themselves in another tab, "The customer changed …" for a customer's own step. A step that leaves the words of a
+  form alone (hide, pause, a move) carries no version and raises none, so it never stands in the way of that form.
+- **Text from forms** is read with `textFields(form)` or `formValues(form)` (src/lib/form-values.ts), never by hand:
+  a browser sends each line break of a text area as two characters.
+- **Links typed with brackets**, "[size guide](/help/size-guide)", belong on written pages and in stories. Where words
+  are shown as they are typed (a product, a setting, a message) they are refused beside their field as they are saved
+  (src/lib/written-links.ts), and never when they are read: what was stored before stays readable.
 - **Audit**: `recordAction(tx, staff, action, entity, entityId, detail?)` in the same transaction.
   Actions read `entity.past_tense` (`order.shipped`, `refund.issued`, `stock.adjusted`,
   `staff.role_changed`; it throws otherwise); `entityId` is what staff recognise (order or return
@@ -250,7 +276,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   next save clears them),
   `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
   regular price, which is the MRP, waits in `compare_at_price` while a sale price is set; 0 is a
-  draft's price still to come),
+  draft's price still to come; a sale that has ended or begun by its own date since the page was opened is said as such,
+  not as somebody's change: `seenUntil`),
   `setProductStatus` (active needs everything in `publishProblems`, src/lib/admin-products.ts, which
   the product's page lists with a link to each field; with no stock it is published as sold out;
   publishing answers the Notify me requests of sizes in stock),
@@ -378,11 +405,11 @@ Track an order read the order at request time and show the new state on their ne
 | Cancel this order (the customer) | `cancelOwnOrder`, `cancelTrackedOrder` (src/server/cancel-online.ts, while Settings, Policies allows it) | none | confirmed → cancelled | all of it, `order_cancelled`, Notify me | as Cancel order; the history says by the customer |
 | Release the items | `releaseUnpaidOrder` (Overview, Unpaid orders; the order's page) | `orders.cancel` | pending_payment → cancelled | `order_expired`, Notify me | |
 | Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by; of a refund in cash, that it was paid in cash |
-| Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
-| Withdraw refund | `withdrawRefund` (a refund not yet paid, with a reason) | `refunds.issue` | removed | | |
+| Pay a refund due | `payRefund` (after a try the provider may have paid: with a tick that it has not) | `refunds.issue` | pending → processed | | `refund-issued` |
+| Withdraw refund | `withdrawRefund` (a refund not yet paid, with a reason; the same tick) | `refunds.issue` | removed | | |
 | New order | `createOrder` (new-order.ts) | `orders.edit` | confirmed; a stall sale handed over: delivered | `order` | `order-confirmed`, `replacement-confirmed` or `stall-receipt` |
 | Edit details | `correctOrder` (order-changes.ts: name, address, mobile, email, billing name, GSTIN, delivery date; once its invoice has gone with a first parcel, not the state, billing name or GSTIN) | `orders.edit` | GST worked out again when the state changes | | `order-updated`, when ticked |
-| Change size | `changeItemSize` | `orders.edit` | packed → confirmed | the new size out, the old back when ticked | `order-items-changed` |
+| Change size | `changeItemSize` (not once the order has a credit note, nor Cancel item: it is cancelled and placed anew) | `orders.edit` | packed → confirmed | the new size out, the old back when ticked | `order-items-changed` |
 | Cancel item | `cancelItem` (all of it, or a quantity) | `orders.cancel` | packed → confirmed; a paid order leaves a pending refund | back when ticked, Notify me | `order-items-changed` |
 | Put on hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released, and on the Overview under Orders on hold. A cash on delivery order placed online starts on hold (`CONFIRM_FIRST`) while Settings, Policies asks for it (`codCheck`): releasing it is the confirmation | | |
 | Mark as paid | `markPaidAnotherWay` (UPI, bank transfer or cash, reference) | `orders.edit` | pending_payment → confirmed | | `order-confirmed` |
@@ -401,7 +428,7 @@ Track an order read the order at request time and show the new state on their ne
 | Change an item | `changeReturnItem` (a refund, or another size with enough left once the return's other items have theirs; until its new size has been sent; a return without an address asks for the one to send it to) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
 | Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes; it names the day, so one that has passed is refused then |
 | The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
-| Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason; one whose new size has left stock stays exchanged, `return_lines.new_size_quantity`, though it did not come) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
+| Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason; one whose new size has left stock stays exchanged, `return_lines.new_size_quantity`, though it did not come, and cannot be refused) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
 | Send the new size | `sendNewSize` (courier, AWB, date) | `returns.process` | received → exchanged when nothing else is due (`standingAfter`); a return refunded before ends as refunded | `exchange` | `return-new-size-sent` |
 | Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | when nothing else is due, received → exchanged if another of its items was exchanged, else closed; a return refunded before ends as refunded, for what it refunded | | `return-sent-back` |
 | The customer does not want them back | `closeReturn` with the reason `not_wanted` | `returns.cancel` | as Send back, without a parcel | | |
@@ -419,14 +446,18 @@ Track an order read the order at request time and show the new state on their ne
   items-per-order limits (the form says so), never the stock. A replacement (`?replaces=<number>`)
   has every price at ₹0, no payment and no invoice; `/admin/orders/<number>/delivery-note` prints what
   goes with it. Replacements are left out of the sales figures. A replacement and a stall sale without
-  an address are returned through customer care (`returnsThroughCare`, src/lib/office-orders.ts).
+  an address are returned through customer care (`returnsThroughCare`, src/lib/office-orders.ts). An order whose
+  discount covers all of it is an ordinary order with nothing to pay (`freeOfCharge`): no payment is recorded, no fee
+  for cash on delivery is charged, nothing is collected at the door (`cashToCollect`) or waited for in Cash with the
+  courier, and its invoice says that no payment is due. Sent again after its answer was lost, the form is told which
+  order was placed; when it has been changed since, it offers to open that order or to place this one as another.
 - **Two people at one order**: a form on an order's page sends what it was opened with (`seen`:
   `detailsSeen`, `itemSeen` and `itemsSeen` in src/lib/order-changes.ts, the courier and AWB, the delivery
   date), and the step compares it with the order under its lock. When someone else has changed it since,
   nothing is saved: `changedSince` (changed-since.ts) answers `conflict: true` with who and when, and the
   dialog shows it with Open latest version. So an old page never puts an old value back, or takes an item
-  away twice. Issue refund sends what could be refunded when it was opened: once somebody else has refunded the
-  order, a second refund is given only from the latest version. Mark as packed and Dispatch, on the order's page
+  away twice. Issue refund sends what could be refunded when it was opened: once it has been refunded in between, by
+  anybody, a second refund is given only from the latest version. Mark as packed and Dispatch, on the order's page
   and for several orders, send what is in the parcel and where it goes (`parcelSeen`): a parcel put together
   from an old page is not marked as packed or sent.
 - **Whether the customer is told** is said by one helper, in every dialog before a step and in every
@@ -509,9 +540,15 @@ Track an order read the order at request time and show the new state on their ne
   `{ ok: true, pending: true }`, so pressing again cannot record it twice; a return with a pending
   refund refuses a second one. The same form sent again after a lost connection gets the first answer
   (`transactOnce`; `keepAnswer` puts "refunded" in place of "due" once the provider has paid). A reference typed when paying means staff made the refund in the
-  provider's dashboard: it is kept and the provider is not asked again. Cash on delivery goes to a
-  UPI ID or bank account once staff have made the transfer and typed its reference (UTR), in one
-  transaction; the audit keeps only the account's last four digits, or a UPI ID in part.
+  provider's dashboard: it is kept and the provider is not asked again.
+  **While the provider is asked** (`refunds.asked_until`, two minutes), nobody else can pay or withdraw the refund;
+  after a try that brought no answer it may have been paid all the same, so paying it another way, or withdrawing it,
+  asks for a tick that the provider has not made it (`NOT_MADE_BY_PROVIDER`). Should its answer come after all
+  (`stillToPay`): a refund withdrawn meanwhile is put back in the books, since the money has gone; one already paid
+  another way, or one there is no longer room for, is written in History (`refund.also_sent`, with the provider's
+  reference) and staff are told to check whether the customer has been refunded twice.
+  Cash on delivery goes to a UPI ID or bank account once staff have made the transfer and typed its
+  reference (UTR), in one transaction; the audit keeps only the account's last four digits, or a UPI ID in part.
   The customer of an order paid in cash can give that account with the return, and give or change it
   on the return in their account until the refund is paid (`giveRefundAccount`, src/server/returns.ts;
   the checks are shared, src/lib/refund-account.ts; the history says "the customer"). Pages, messages
@@ -525,13 +562,17 @@ Track an order read the order at request time and show the new state on their ne
   Such a payment came for an order already placed, which may still stand, or after its order was
   cancelled: `whyRefundDue` (src/lib/refunds.ts) says which wherever the office names it.
 - **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome,
-  Mark as picked up, Send the new size and Edit customer send back what their page showed (`seen`: `pickupSeen`,
-  `newSizesSeen`, `asSeen`), which is compared under the
-  lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest
-  version), so an old page never puts an old address or mobile number back, and never takes a size from stock
-  that the parcel does not hold. A return's refusal says who
-  changed it and when (`changedSince`, changed-since.ts); a customer's names nobody, as customers change
-  their details in their account too.
+  Mark as picked up, Send the new size, Refund, the refund account and Edit customer send back what their page
+  showed (`seen`: `pickupSeen`, `newSizesSeen`, `outcomesSeen` with the amount due, `accountMark`, `asSeen`),
+  which is compared under the lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest
+  version), so an old page never puts an old address, mobile number or account back, never takes a size from stock
+  that the parcel does not hold, and never closes a return with an item still unpaid. A return's refusal says who
+  changed it and when (`changedSince`, changed-since.ts), the customer included; a customer's names nobody, as customers
+  change their details in their account too.
+- **What is told of an exchange** comes from one place (src/lib/sizes.ts: `newSizeInWords` and its neighbours, for the
+  office, the account and the messages): how many pieces, of which size, and that they are replacements when the size
+  stays the same. What was refunded, exchanged or sent back, and so how the return ended, is `returnOutcome`
+  (src/lib/admin-orders.ts) and `standingAfter` (returns.ts); no screen or message works it out for itself.
 - **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
   `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
@@ -725,9 +766,15 @@ itself, and is guarded:
   when it carries what signed the account in at the time (`guestOrdersOfAccounts`). `customerPerson`
   gives a customer's orders and contacts: a number or address of theirs is their own when they sign in
   with it, or when nobody else has it (`contacts`); of one that somebody else has too (`shared`) only
-  the messages and complaints that name one of their orders or returns are theirs. `users.former_contacts`
+  the messages and complaints that name one of their orders or returns are theirs. **An address or number the customer
+  only typed** (`typed`: never confirmed by a sign-in, in the account or on an order) may be somebody else's by one wrong
+  letter: of it, too, only what names their orders and returns is theirs, and the newsletter only when they joined it
+  in the account or with an order of theirs. When more is held for it, their page names the address (`heldApart`) and the
+  copy of their data says so; staff who know that it is the customer's give it out with a download of its own, or erase it
+  with a tick (`confirmed`, written in History). `users.former_contacts`
   keeps the numbers and addresses an account had before, written wherever they change (`formerContactsAfter`,
-  src/lib/former-contacts.ts).
+  src/lib/former-contacts.ts). A customer's newsletter is asked of `accountNewsletter` (src/server/newsletter.ts), which
+  leaves out one that a stranger joined with an address the account has only typed.
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be
   changed but not removed, and belongs to one account; changing it signs them out everywhere, and the
@@ -778,7 +825,8 @@ itself, and is guarded:
   refunds to pay and sizes an order sells out (`office-*` templates). They never carry the customer's
   details. The list is empty to start.
 - **History** (`history.ts`, `history.view`): the whole audit log by day, with filters and a
-  download. Names and links come from `subjectsOf` (audit-subjects.ts), the words from
+  download. Names and links come from `subjectsOf` (audit-subjects.ts; a product by its id,
+  `detail.productId`, so that an entry still leads to it once its address has changed), the words from
   `historyDetail` (src/lib/admin-history.ts): give a new entity both, and a place in
   `HISTORY_SECTIONS`.
 - **Staff** (`staff.ts`, actions in `src/app/actions/admin/staff.ts`, owners only, `staff.manage`):

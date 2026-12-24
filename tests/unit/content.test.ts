@@ -8,7 +8,9 @@ import { startingSettings } from '@/lib/site/starting-settings'
 import { helpPagesWith } from '@/content/help'
 import { store } from '@/theme/store'
 import type { BuiltInImage } from '@/lib/images'
-import { LICENCES } from '@/content/about'
+import { housePagesWith, LICENCES } from '@/content/about'
+import { linkKind } from '@/lib/site/link-kind'
+import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import {
   contentPages,
   creditedPhotographs,
@@ -273,6 +275,20 @@ describe('content pages', () => {
       '["Security and access logs","1 year, as required by the rules made under the Act"]',
     ])
       expect(text('/legal/privacy')).toContain(kept)
+  })
+
+  it('names on the Credits page the heading font that is in use, with a link to where it comes from', () => {
+    const typefaces = (houseFace: HouseFaceKey) => {
+      const page = housePagesWith(factValues({ ...startingSettings, appearance: { ...startingSettings.appearance, houseFace } })).find((p) => p.href === '/credits')!
+      return pageStrings(page).find((text) => text.startsWith('Headings, product names'))!
+    }
+    expect(plainText(typefaces('albert-sans'))).toBe(
+      'Headings, product names and journal articles are set in Albert Sans by the Albert Sans Project Authors. Other text, prices and navigation are set in Schibsted Grotesk by Schibsted. Both typefaces are used under the SIL Open Font License.',
+    )
+    for (const { key, label, source } of HOUSE_FACES) {
+      expect(typefaces(key)).toContain(`are set in [${label}](${source}) by the ${label} Project Authors.`)
+      expect(linksIn(typefaces(key)).map((link) => linkKind(link.href))).toEqual(['https', 'https', 'https'])
+    }
   })
 
   it('calls the material Fabric in every title and heading, never cloth (DESIGN.md §13)', () => {
