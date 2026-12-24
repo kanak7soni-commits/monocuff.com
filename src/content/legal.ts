@@ -466,6 +466,10 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: `When you check delivery for a PIN code, or enter a delivery address at checkout, the PIN code is saved in your browser’s local storage as ${store.storageKeys.pin}, so that it can be used again for delivery dates and at checkout. It remains on your device until you clear it.`,
       },
+      {
+        type: 'p',
+        text: `As one page gives way to the next, the address you are going to and the confirmation on your screen are held in your browser’s session storage as ${store.storageKeys.note}, so that neither is lost if our website is updated at that moment. The entry is removed as soon as the next page loads, or when you close the tab.`,
+      },
 
       { type: 'h2', text: 'Optional cookies', id: 'optional' },
       {

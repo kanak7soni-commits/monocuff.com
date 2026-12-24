@@ -59,6 +59,8 @@ export const store = {
     session: 'stitchford_session',
     side: 'stitchford_side',
     pin: 'stitchford_pin',
+    /** Where a page was going, for the moment in which a new version of the shop takes its place (src/ui/after-update.ts). */
+    note: 'stitchford_note',
     /** The size address labels print at, on the computer they are printed from (staff only). */
     labelSize: 'stitchford_label_size',
     /** The office's own sign-in (staff only; never set for customers). */

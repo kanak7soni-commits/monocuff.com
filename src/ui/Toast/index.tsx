@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
+import { broughtAlong, carry } from '@/ui/after-update'
 import { Icon } from '@/ui/Icon'
 import { sayAloud } from '@/ui/say-aloud'
 import { Typeset } from '@/ui/Typeset'
@@ -70,6 +71,23 @@ export function toast(options: ToastOptions): number {
   return id
 }
 
+let inPlace: { words: ToastOptions; until: number } | null = null
+
+/**
+ * A confirmation that has taken the place of its form ("Your return is booked"): said in a message as well should the
+ * page be loaded again right after it, for a new version of the shop (src/ui/after-update.ts).
+ */
+export function confirmedInPlace(words: ToastOptions) {
+  inPlace = { words, until: Date.now() + 10_000 }
+}
+
+/** What is being said, for the page that takes this one's place: what a message offers to do there cannot be brought along. */
+function saying(leaving: boolean): ToastOptions[] | null {
+  const said = records.map(({ message, detail, image, tone, action }): ToastOptions => ({ message, detail, image, tone, action: action?.href ? { label: action.label, href: action.href } : undefined }))
+  if (inPlace && !leaving && Date.now() < inPlace.until) said.push(inPlace.words)
+  return said.length ? said : null
+}
+
 export function dismissToast(id: number) {
   const next = records.filter((record) => record.id !== id)
   if (next.length === records.length) return
@@ -106,6 +124,11 @@ export function ToastRegion() {
       }
     }
   }, [token, vacant])
+
+  useEffect(() => {
+    broughtAlong<ToastOptions[]>('said')?.forEach(toast)
+    return carry('said', saying)
+  }, [])
 
   // Show the stack in the top layer (a manual popover) so it stays visible above an open drawer.
   const showing = isOwner && list.length > 0

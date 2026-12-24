@@ -10,6 +10,7 @@ import { ORDER_ANSWER_LOST } from '@/lib/checkout-changes'
 import { bankReversal, REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { formatCountdown } from '@/lib/sign-in'
 import type { PaymentPageView } from '@/server/payment-page'
+import { leaveFor } from '@/ui/after-update'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
@@ -196,7 +197,7 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
         await poll()
         return
       }
-      if (result.next.kind === 'redirect') window.location.assign(result.next.url)
+      if (result.next.kind === 'redirect') leaveFor(result.next.url)
       else if (result.next.kind === 'complete') router.replace(`/order/${result.orderNumber}`)
       else router.replace(`/checkout/pay/${result.paymentId}`)
     })

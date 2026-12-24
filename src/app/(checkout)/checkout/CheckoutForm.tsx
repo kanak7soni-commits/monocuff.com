@@ -16,6 +16,7 @@ import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-default
 import type { ShopRules } from '@/lib/shop-rules'
 import { goneItem, notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { ORDER_ANSWER_LOST, totalChangedRefusal } from '@/lib/checkout-changes'
+import { leaveFor } from '@/ui/after-update'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { DiscountCode } from '@/ui/DiscountCode'
@@ -369,7 +370,7 @@ export function CheckoutForm({
       rememberPin(address.pin)
       const { next, orderNumber, paymentId } = result
       if (next.kind === 'complete') router.push(`/order/${orderNumber}`)
-      else if (next.kind === 'redirect') window.location.assign(next.url)
+      else if (next.kind === 'redirect') leaveFor(next.url)
       else router.push(`/checkout/pay/${paymentId}`)
     })
   }

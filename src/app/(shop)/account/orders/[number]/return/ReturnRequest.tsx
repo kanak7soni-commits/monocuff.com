@@ -23,6 +23,7 @@ import { QuantityStepper } from '@/ui/QuantityStepper'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
+import { confirmedInPlace } from '@/ui/Toast'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useFreshVisit } from '@/ui/useWhenHidden'
@@ -432,6 +433,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
     : `The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : exchanged}, free of charge.`
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
+  const bookedTitle = (pickedUp: boolean) => (pickedUp ? 'Your pickup is booked' : allExchange ? 'Your exchange is booked' : 'Your return is booked')
   const asksAccount = props.account !== null && due.amount > 0
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
   const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}${nothingDue ? '' : `, and then issue your refund${done?.account ? ` to ${done.account}` : ''}`}.`
@@ -584,6 +586,11 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       })
       if (result.ok) {
         setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows, refundable, account: asksAccount ? givenAccount(account) : null })
+        confirmedInPlace({
+          message: bookedTitle(result.pickup !== null),
+          detail: `Your return number is ${result.returnNumber}.`,
+          action: { label: 'View your order', href: `/account/orders/${props.orderNumber}` },
+        })
         onBooked()
         return
       }
@@ -710,7 +717,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       <div className={styles.layout}>
         <div className={`${styles.main} ${styles.bookedMain}`}>
           <div ref={doneRef} tabIndex={-1} role="status" className={styles.booked}>
-            <h2 className={styles.bookedTitle}>{done.pickup ? 'Your pickup is booked' : allExchange ? 'Your exchange is booked' : 'Your return is booked'}</h2>
+            <h2 className={styles.bookedTitle}>{bookedTitle(done.pickup !== null)}</h2>
             <p>
               Your return number is <span className="unbroken" translate="no">{done.returnNumber}</span>.{' '}
               <Typeset text={done.pickup ? `A ${props.carrier} courier will collect ${pieces} on ${done.pickup}, ${props.pickupHours}.` : `Please send ${pieces} to us by tracked courier, with this number inside the parcel.`} />

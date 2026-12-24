@@ -18,6 +18,7 @@ import { Radio } from '@/ui/RadioCard'
 import { Star } from '@/ui/Stars'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
+import { confirmedInPlace } from '@/ui/Toast'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useFreshVisit, useWhenHidden } from '@/ui/useWhenHidden'
@@ -56,6 +57,12 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
     if (sent) thanks.current?.focus()
   }, [sent])
 
+  /** Said in place of the form, and in a message should the page be loaded again. */
+  function confirm(title: string, text: string) {
+    setSent({ title, text })
+    confirmedInPlace({ message: title, detail: text })
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (pending) return
@@ -66,7 +73,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
     try {
       const result = await submitReviewAction(form.orderNumber, form.orderLineId, { rating, title, body, fit })
       if (result.ok) {
-        setSent({ title: 'Your review has been received', text: result.message })
+        confirm('Your review has been received', result.message)
         onSent()
         return
       }
@@ -88,7 +95,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
     try {
       const result = await removeReviewAction(form.orderNumber, form.orderLineId)
       if (result.ok) {
-        setSent({ title: 'Your review has been removed', text: result.message })
+        confirm('Your review has been removed', result.message)
         onSent()
       } else setMessage(result.message)
     } catch (error) {

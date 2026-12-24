@@ -6,6 +6,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -15,6 +16,7 @@ import {
 } from 'react'
 import { getCartAction } from '@/app/actions/bag'
 import type { CartView } from '@/server/cart'
+import { broughtAlong, carry } from '@/ui/after-update'
 import { BagLine } from '@/ui/BagLine'
 import { DiscountCode } from '@/ui/DiscountCode'
 import { Drawer } from '@/ui/Drawer'
@@ -72,6 +74,8 @@ const subscribeNothing = () => () => {}
 export function BagProvider({ promises, children }: { promises: BagPromises; children: ReactNode }) {
   const [state, setState] = useState<BagState>(CLOSED)
   const request = useRef(0)
+  // How it was opened last, until it is closed: known from the moment it is asked for, before it is drawn.
+  const opened = useRef<OpenBagOptions | null>(null)
 
   const load = useCallback(() => {
     const id = ++request.current
@@ -88,6 +92,7 @@ export function BagProvider({ promises, children }: { promises: BagPromises; chi
   const openBag = useCallback(
     (cart?: CartView, options?: OpenBagOptions) => {
       const added = Boolean(options?.added)
+      opened.current = { added }
       if (cart) {
         request.current += 1
         setState((s) => ({ open: true, opened: s.opened + 1, cart, added, loading: false, loadError: null }))
@@ -99,12 +104,26 @@ export function BagProvider({ promises, children }: { promises: BagPromises; chi
     [load],
   )
 
-  const closeBag = useCallback(() => setState((s) => ({ ...s, open: false })), [])
-  const setCart = useCallback((cart: CartView) => setState((s) => ({ ...s, cart, added: false })), [])
+  const closeBag = useCallback(() => {
+    opened.current = null
+    setState((s) => ({ ...s, open: false }))
+  }, [])
+  const setCart = useCallback((cart: CartView) => {
+    if (opened.current) opened.current = { added: false }
+    setState((s) => ({ ...s, cart, added: false }))
+  }, [])
   const retry = useCallback(() => {
     setState((s) => ({ ...s, loading: true, loadError: null }))
     load()
   }, [load])
+
+  // An item added, or a quantity changed, as a new version of the shop goes online: the page is loaded again, with the bag as it was.
+  useEffect(() => {
+    const before = broughtAlong<OpenBagOptions>('bag')
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what the browser kept, read after hydration
+    if (before) openBag(undefined, before)
+    return carry('bag', (leaving) => (leaving ? null : opened.current))
+  }, [openBag])
 
   const api = useMemo(() => ({ openBag, closeBag }), [openBag, closeBag])
   const store = useMemo(() => ({ state, setCart, retry }), [state, setCart, retry])

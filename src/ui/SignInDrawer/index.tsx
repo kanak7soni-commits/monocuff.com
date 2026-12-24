@@ -12,7 +12,7 @@ import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SignInForm, type SignInStep, type SignInSuccess } from '@/ui/SignInForm'
 import { useShopChoices } from '@/ui/ShopChoices'
-import { toast } from '@/ui/Toast'
+import { confirmedInPlace, toast } from '@/ui/Toast'
 import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/notes'
 import { useWhenMoved } from '@/ui/useWhenMoved'
 import styles from './SignInDrawer.module.css'
@@ -78,6 +78,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
         return
       }
       setDone(result)
+      confirmedInPlace({ message: 'You are signed in', action: { label: 'Go to your account', href: '/account' } })
       // A returning customer sees their newest order under the welcome, as on the SignIn board.
       if (!result.isNewCustomer) {
         latestOrderAction()

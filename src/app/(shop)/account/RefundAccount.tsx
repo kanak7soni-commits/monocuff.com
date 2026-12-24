@@ -10,6 +10,7 @@ import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { sayAloud } from '@/ui/say-aloud'
 import { sentFrom } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
+import { confirmedInPlace } from '@/ui/Toast'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import forms from './forms.module.css'
 import styles from './RefundAccount.module.css'
@@ -111,6 +112,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
       const result = await giveRefundAccountAction({ returnNumber, ...accountToSend(value) })
       if (result.ok) {
         setSaved(result.message)
+        confirmedInPlace({ message: result.message })
         setOpen(false)
         setValue({ ...NO_ACCOUNT, method: 'upi' })
         setErrors({})
