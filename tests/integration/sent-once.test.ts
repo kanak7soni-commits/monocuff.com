@@ -1,13 +1,20 @@
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { and, count, eq, sql } from 'drizzle-orm'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import sharp from 'sharp'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
+import { NEW_DISCOUNT } from '@/lib/admin-discounts'
 import { istDateTimeValue, istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
 import { FORM_KEY } from '@/lib/form-key'
 import { addComplaintNote, recordComplaint } from '@/server/admin/complaints'
 import { addCustomerNote } from '@/server/admin/customer-changes'
+import { addDiscount } from '@/server/admin/discounts'
+import { addImage } from '@/server/admin/images'
 import { writeToCustomer } from '@/server/admin/messages'
 import { createOrder } from '@/server/admin/new-order'
 import { recordAttempt } from '@/server/admin/order-parcels'
@@ -15,9 +22,12 @@ import { addOrderNote, addTrackingEvent, getOrderDetail } from '@/server/admin/o
 import { issueRefund, listRefundsOwed, payRefund } from '@/server/admin/refunds'
 import { addReturnNote, bookReturn, getBookable } from '@/server/admin/return-changes'
 import { getReturnDetail, markReceived, refundReturn } from '@/server/admin/returns'
+import { uploadPhotograph } from '@/server/admin/site/media'
+import { duplicatePage } from '@/server/admin/site/pages'
+import { duplicateStory } from '@/server/admin/site/stories'
 import { adjustProductStock, adjustStock } from '@/server/admin/stock'
 import { db } from '@/server/db/client'
-import { complaintNotes, complaints, customerNotes, orderNotes, orders, outbox, rateLimitHits, refunds, returns, sentForms, shipments, stockMovements } from '@/server/db/schema'
+import { complaintNotes, complaints, contentPages, customerNotes, discounts, journalStories, media, orderNotes, orders, outbox, productImages, products, rateLimitHits, refunds, returns, sentForms, shipments, stockMovements } from '@/server/db/schema'
 import { paymentProvider } from '@/server/orders'
 import { guestRef } from '@/lib/admin-customers'
 
@@ -27,8 +37,17 @@ import { guestRef } from '@/lib/admin-customers'
  * moment. The second time gets the answer of the first, and is told that it had been done.
  */
 
+const uploads = mkdtempSync(join(tmpdir(), 'stitchford-sent-once-'))
+const uploadDir = process.env.UPLOAD_DIR
+
 beforeAll(() => {
+  process.env.UPLOAD_DIR = uploads
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
+})
+afterAll(() => {
+  if (uploadDir === undefined) delete process.env.UPLOAD_DIR
+  else process.env.UPLOAD_DIR = uploadDir
+  rmSync(uploads, { recursive: true, force: true })
 })
 beforeEach(async () => {
   await db.delete(rateLimitHits)
@@ -39,6 +58,9 @@ const day = (days: number) => istDateValue(addDays(new Date(), days))
 /** What the same form is told the next time. */
 const again = <Answer extends { message?: string }>(first: Answer) => ({ ...first, message: `Already done. ${first.message}` })
 const poplin = async () => (await variant('the-poplin-shirt', 'White', 'M')).id
+/** A photograph as the browser sends it, and how many are kept: one that is not used is taken away again. */
+const photograph = async () => new Uint8Array(await sharp({ create: { width: 1200, height: 1800, channels: 3, background: '#d9d4c8' } }).jpeg().toBuffer())
+const files = () => readdirSync(uploads, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).length
 
 /** An order on its way, or delivered. */
 async function sentOrder(delivered = false): Promise<Placed> {
@@ -156,6 +178,63 @@ describe('a step that adds something', () => {
           other: { quantity: 12 },
           added: async () => ((await stockOf(id)) - 10) / 20,
         }
+      },
+    ],
+    [
+      'an offer',
+      async () => {
+        const [arjun, before] = [await actor('manager'), await rows(discounts)]
+        const offer = { ...NEW_DISCOUNT, kind: 'offer', type: 'multibuy', quantity: '4', percent: '5' }
+        return { send: ({ percent = '5', ...form }) => addDiscount(arjun, { ...offer, percent }, new Date(), form), other: { percent: '6' }, added: async () => (await rows(discounts)) - before }
+      },
+    ],
+    [
+      'a photograph of a product',
+      async () => {
+        const [arjun, bytes, [product]] = [await actor('manager'), await photograph(), await db.select({ id: products.id }).from(products).where(eq(products.slug, 'the-poplin-shirt'))]
+        const mine = eq(productImages.productId, product!.id)
+        const [before, kept] = [await rows(productImages, mine), files()]
+        return {
+          send: ({ alt = 'The Poplin Shirt in white, laid flat, seen from the front.', ...form }) => addImage(arjun, 'the-poplin-shirt', bytes, { alt: String(alt), caption: null, role: 'gallery', colourId: null, position: null }, form),
+          other: { alt: 'The Poplin Shirt in white, laid flat, seen from the back.' },
+          added: async () => {
+            const added = (await rows(productImages, mine)) - before
+            expect(files() - kept).toBe(added)
+            return added
+          },
+        }
+      },
+    ],
+    [
+      'a photograph for the library',
+      async () => {
+        const [arjun, bytes, kept] = [await actor('manager'), await photograph(), files()]
+        const before = await rows(media)
+        return {
+          send: ({ name = 'Oxford shirt cuff, October', ...form }) => uploadPhotograph(arjun, bytes, { name: String(name), alt: '', credit: null }, form),
+          other: { name: 'Oxford shirt collar, October' },
+          added: async () => {
+            const added = (await rows(media)) - before
+            expect(files() - kept).toBe(added)
+            return added
+          },
+        }
+      },
+    ],
+    [
+      'a copy of a page',
+      async () => {
+        const [arjun, [page, another]] = [await actor('manager'), await db.select({ id: contentPages.id }).from(contentPages).orderBy(contentPages.id).limit(2)]
+        const before = await rows(contentPages)
+        return { send: ({ id = page!.id, ...form }) => duplicatePage(arjun, Number(id), form), other: { id: another!.id }, added: async () => (await rows(contentPages)) - before }
+      },
+    ],
+    [
+      'a copy of a story',
+      async () => {
+        const [arjun, [story, another]] = [await actor('manager'), await db.select({ id: journalStories.id }).from(journalStories).orderBy(journalStories.id).limit(2)]
+        const before = await rows(journalStories)
+        return { send: ({ id = story!.id, ...form }) => duplicateStory(arjun, Number(id), form), other: { id: another!.id }, added: async () => (await rows(journalStories)) - before }
       },
     ],
   ]
