@@ -15,6 +15,8 @@ export const KEPT_YEARS = {
   messages: 2,
   /** Staff sign-ins and downloads in History: at least one, as the Digital Personal Data Protection Rules, 2025 ask. */
   accessLog: 1,
+  /** After the request, for a size that has not come back in stock. */
+  notifyRequests: 1,
 } as const
 
 export const KEPT_DAYS = {
@@ -26,3 +28,5 @@ export const KEPT_DAYS = {
 
 /** "3 years", "1 year". */
 export const keptFor = (what: keyof typeof KEPT_YEARS): string => countLabel(KEPT_YEARS[what], 'year')
+/** "90 days", "1 day". */
+export const keptForDays = (what: keyof typeof KEPT_DAYS): string => countLabel(KEPT_DAYS[what], 'day')

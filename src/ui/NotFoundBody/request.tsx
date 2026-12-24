@@ -14,7 +14,7 @@ import { NotFoundBody } from './index'
 /** The 404's title and description. Next.js adds noindex to 404s. */
 export async function notFoundMetadata(): Promise<Metadata> {
   const { heading, text } = (await getSettings()).words.notFound
-  return { title: heading, description: plainText(text) || undefined }
+  return { title: heading, description: plainText(text).replace(/\s+/g, ' ') || undefined }
 }
 
 /** The 404 body. The page supplies `<main>`. */

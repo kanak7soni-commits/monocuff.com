@@ -432,15 +432,20 @@ describe('the history', () => {
 })
 
 describe('Notify me requests', () => {
-  it('go 90 days after they were answered, and never while they wait', async () => {
+  it('go 90 days after they were answered, or a year after they were made while the size has not come back', async () => {
     await db.delete(notifyRequests)
     await setStock(linen, 0)
-    const asked = (contact: string, notifiedAt: ReturnType<typeof over> | null) => ({ variantId: linen, contact, createdAt: over('4 years'), notifiedAt })
-    await db.insert(notifyRequests).values([asked('answered.long.ago@example.in', over('90 days')), asked('answered@example.in', within('90 days')), asked('waiting@example.in', null)])
+    const asked = (contact: string, createdAt: ReturnType<typeof over>, notifiedAt: ReturnType<typeof over> | null = null) => ({ variantId: linen, contact, createdAt, notifiedAt })
+    await db.insert(notifyRequests).values([
+      asked('answered.long.ago@example.in', over('91 days'), over('90 days')),
+      asked('answered@example.in', over('4 years'), within('90 days')),
+      asked('waiting@example.in', within('1 year')),
+      asked('waiting.too.long@example.in', over('1 year')),
+    ])
     const deleted = await job()
     expect((await db.select().from(notifyRequests)).map((n) => n.contact).sort()).toEqual(['answered@example.in', 'waiting@example.in'])
     expect(await db.select().from(notifyRequests).where(isNull(notifyRequests.notifiedAt))).toHaveLength(1)
-    expect(deleted).toEqual({ ...NOTHING, notifyRequests: 1 })
+    expect(deleted).toEqual({ ...NOTHING, notifyRequests: 2 })
     expect(await job()).toEqual(NOTHING)
   })
 })

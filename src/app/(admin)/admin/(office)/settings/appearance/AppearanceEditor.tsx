@@ -163,7 +163,8 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
                           }}
                           autoComplete="off"
                           spellCheck={false}
-                          maxLength={7}
+                          // Longer than a code: one copied with a space before it is not cut short.
+                          maxLength={20}
                           aria-describedby={problem ? `${id}-problem` : undefined}
                           aria-invalid={problem ? true : undefined}
                         />

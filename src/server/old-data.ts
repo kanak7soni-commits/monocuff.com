@@ -76,8 +76,9 @@ export const deleteOldComplaints = () => deleteOld(complaints, lt(complaints.ans
 /** Staff's sign-ins and downloads in History, where every change stays. */
 export const deleteOldAccessEntries = () => deleteOld(staffActions, and(inArray(staffActions.action, [...ACCESS_ACTIONS]), lt(staffActions.createdAt, yearsAgo(KEPT_YEARS.accessLog))))
 
-/** Notify me requests that have been answered; the others wait. */
-export const deleteAnsweredRequests = () => deleteOld(notifyRequests, lt(notifyRequests.notifiedAt, daysAgo(KEPT_DAYS.notifyRequests)))
+/** Notify me requests that have been answered, and those whose size has not come back in all that time. */
+export const deleteOldRequests = () =>
+  deleteOld(notifyRequests, or(lt(notifyRequests.notifiedAt, daysAgo(KEPT_DAYS.notifyRequests)), and(isNull(notifyRequests.notifiedAt), lt(notifyRequests.createdAt, yearsAgo(KEPT_YEARS.notifyRequests)))))
 
 /** The answers kept for the office's forms, in case one is sent again (./once.ts). */
 export const deleteOldSentForms = () => deleteOld(sentForms, lt(sentForms.createdAt, daysAgo(SENT_FORM_DAYS)))

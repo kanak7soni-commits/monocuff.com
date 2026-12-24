@@ -800,7 +800,7 @@ itself, and is guarded:
   guest's bag and wishlist, sign-in codes a day after they expired, messages two years after they were written,
   complaints three years after the answer, sign-ins and downloads in History after a year
   (`ACCESS_ACTIONS`, audit.ts: a new download joins them) and Notify me requests 90 days after they were
-  answered; and, with them, the answers kept for the office's forms after a week (`SENT_FORM_DAYS`). A return completed three years ago keeps what belongs to its order, and loses its pickup address, the
+  answered, or a year after they were made when the size has not come back; and, with them, the answers kept for the office's forms after a week (`SENT_FORM_DAYS`). A return completed three years ago keeps what belongs to its order, and loses its pickup address, the
   comments, the reasons an item was refused or a late return accepted, the refund account and the AWB numbers:
   its page says “No longer kept”. The notes written on it go too, and its entries in History (`staff_actions`
   of the entity `return`) keep who did what and when: what an entry says in words, a parcel's number or an account

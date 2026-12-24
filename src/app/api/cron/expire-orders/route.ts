@@ -1,7 +1,7 @@
 import { pruneStaffSessions } from '@/server/admin/session'
 import { answerWaitingRequests } from '@/server/back-in-stock'
 import { env } from '@/server/env'
-import { clearOldReturns, deleteAnsweredRequests, deleteEndedSessions, deleteOldAccessEntries, deleteOldComplaints, deleteOldMessages, deleteOldSentForms, deleteOldSignInCodes } from '@/server/old-data'
+import { clearOldReturns, deleteEndedSessions, deleteOldAccessEntries, deleteOldComplaints, deleteOldMessages, deleteOldRequests, deleteOldSentForms, deleteOldSignInCodes } from '@/server/old-data'
 import { expireStaleOrders } from '@/server/orders'
 import { pruneRateLimits } from '@/server/rate-limit'
 import { sendDueMessages } from '@/server/send-messages'
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     complaints: await done('deleting old complaints', deleteOldComplaints),
     returns: await done('clearing old returns', clearOldReturns),
     accessEntries: await done('deleting old sign-ins and downloads from History', deleteOldAccessEntries),
-    notifyRequests: await done('deleting answered Notify me requests', deleteAnsweredRequests),
+    notifyRequests: await done('deleting old Notify me requests', deleteOldRequests),
     sentForms: await done('deleting the answers kept for forms', deleteOldSentForms),
   }
   // What waits for a later try is tried now: on a plan with one run a day, this may be its only one.

@@ -19,14 +19,14 @@
  * reduction is in place: the terms say what "was" means, and src/lib/prior-price.ts works it out.
  */
 
-import { keptFor } from '@/lib/retention'
+import { keptFor, keptForDays } from '@/lib/retention'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { store } from '@/theme/store'
 import { telHref } from '@/lib/site/telephone'
 import type { ContentPage, IsoDate } from './types'
 
 /** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices, discounts and customer reviews; on the 23rd, refund times by payment method and the personal data kept. */
-const UPDATED: IsoDate = '2026-12-23'
+const UPDATED: IsoDate = '2026-12-24'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function legalPagesWith(f: FactValues): ContentPage[] {
@@ -388,6 +388,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Returns and exchanges', `${keptFor('returns')} after the return is completed`],
           ['Complaints and our answers', `${keptFor('complaints')} after we have answered them`],
           ['Messages with customer care', keptFor('messages')],
+          { cells: ['Notification requests', `${keptForDays('notifyRequests')} after we have notified you, or ${keptFor('notifyRequests')} after your request if the size has not returned`], offered: 'notify' },
           ['Reviews', 'Until you remove them or we close your account'],
           ['Marketing consent', 'Until you withdraw it. We may then keep a record that you have opted out, so that we do not contact you again.'],
           ['Security and access logs', `${keptFor('accessLog')}, as required by the rules made under the Act`],
