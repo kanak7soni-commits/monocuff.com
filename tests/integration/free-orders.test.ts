@@ -5,29 +5,34 @@ import { createElement, type ReactNode } from 'react'
 import { prerender } from 'react-dom/static'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
-import { actor, contact, nextAwb, orderOf, packAndShip, sent, setStock, stockOf, variant } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
 import { wordsOf } from './page-words'
 import { PaymentSection } from '@/app/(admin)/admin/(office)/orders/[number]/parts'
 import { DeliverySteps, OrderActions } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
 import InvoicePage from '@/app/(print)/invoice/[number]/page'
 import OrderPage from '@/app/(shop)/account/orders/[number]/page'
+import { NEW_DISCOUNT } from '@/lib/admin-discounts'
 import { istDateTimeValue } from '@/lib/admin-orders'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import { cashWithCouriers } from '@/server/admin/courier-money'
+import { addDiscount } from '@/server/admin/discounts'
 import { createOrder } from '@/server/admin/new-order'
+import { cancelItem } from '@/server/admin/order-changes'
 import { exportOrders } from '@/server/admin/order-export'
 import { addTrackingEvent, cancelOrder, getOrderDetail, markDelivered } from '@/server/admin/orders'
+import { undoDelivered } from '@/server/admin/order-parcels'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { cancelTrackedOrder } from '@/server/cancel-online'
 import { db } from '@/server/db/client'
-import { payments, products, rateLimitHits, refunds, users } from '@/server/db/schema'
+import { discounts, orderLines, payments, products, rateLimitHits, refunds, users } from '@/server/db/schema'
 import { signInAs } from '@/server/session'
 import { trackOrder } from '@/server/track'
 
 /*
- * An order of ₹0 that is not a replacement: staff take one with a discount that covers all of it. Nothing is
- * charged, collected at the door, refunded or expected from the courier, and every page, paper and message says so.
+ * An order of ₹0 that is not a replacement: staff take one with a discount that covers all of it, or a cash on
+ * delivery order keeps only the item an offer made free. Nothing is charged, collected at the door, refunded or
+ * expected from the courier, and every page, paper and message says so.
  */
 
 // The pages are drawn without a request, which they would wait for.
@@ -43,6 +48,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   jar.clear()
   await db.delete(rateLimitHits)
+  await db.update(discounts).set({ active: false })
 })
 
 interface Order {
@@ -183,6 +189,43 @@ describe('an order staff take with a discount that covers all of it', () => {
       expect(await told(order, 'order-cancelled')).toMatch(new RegExp(`^Your Stitchford order ${order.number} has been cancelled at your request\\. You have not been charged\\. `))
       expect(await page(order, OrderPage)).toContain('This order has been cancelled. You have not been charged.')
       expect(await tracked(order)).toMatchObject({ cancel: null, refund: 'You have not been charged.' })
+    }
+  })
+})
+
+describe('a cash on delivery order of which only the item an offer made free is left', () => {
+  it('leaves nothing to collect: not at the door, on the invoice, with the courier, or once Delivered is undone', async () => {
+    const [poplin, linen] = [await variant('the-poplin-shirt', 'White', 'M'), await variant('the-linen-shirt', 'White', 'M')]
+    const [shirt] = await db.select({ id: products.id, price: products.price }).from(products).where(eq(products.slug, 'the-poplin-shirt'))
+    const offer = { ...NEW_DISCOUNT, kind: 'offer' as const, code: '', type: 'amount' as const, amount: String(shirt!.price / 100), minimumGoods: '1500', covers: 'products' as const, productIds: [shirt!.id] }
+    expect(await addDiscount(await actor('manager'), offer)).toMatchObject({ ok: true })
+    const placed = await place([{ id: poplin.id }, { id: linen.id }], { method: 'cod' })
+    await openAccount(placed)
+    const order: Order = { ...placed, typed: placed.mobile.replace('+91', '') }
+    const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id))
+    expect(lines.map((l) => l.unitPrice - l.discount).sort((a, b) => a - b)).toEqual([0, placed.total])
+
+    const cancelled = await cancelItem(await actor('manager'), { number: order.number, line: lines.find((l) => l.variantId === linen.id)!.id, quantity: '1', reason: 'customer', restock: 'on' })
+    expect(cancelled).toMatchObject({ ok: true, message: expect.stringContaining('1 item cancelled and returned to stock. Nothing is left to collect on delivery.') })
+    expect(await orderOf(order.number)).toMatchObject({ total: 0, paymentMethod: 'cod', paymentStatus: 'cash_on_delivery' })
+    expect(await told(order, 'order-items-changed')).toContain('We have cancelled the Linen Shirt in White, size M at your request. The new total is ₹0. ')
+    expect(await page(order, OrderPage)).toMatch(/ Payment Free of charge /)
+
+    await dispatch(order)
+    expect(await told(order, 'out-for-delivery')).not.toMatch(/₹|cash/)
+    expect(await page(order, InvoicePage)).toContain(' No payment is due. ')
+    expect(await office(order.number)).not.toMatch(/Payment collected|Amount collected/)
+    for (const again of [false, true]) {
+      if (again) {
+        // Marked by mistake: nothing is waiting to be collected again.
+        expect(await office(order.number)).toContain('The order is marked as on its way again. This can be done')
+        expect(await undoDelivered(await actor('manager'), { number: order.number, reason: 'Marked by mistake' })).toMatchObject({ ok: true })
+      }
+      await deliver(order.number)
+      expect(await paymentsOf(order)).toMatchObject([{ method: 'cod', status: 'captured', amount: 0, collectedAs: null, events: [{ type: 'created' }, { type: 'captured', detail: 'Nothing was due on delivery.' }] }])
+      await nothingCollected(order)
+      expect(await page(order, OrderPage)).toMatch(/ Payment Free of charge /)
+      expect(await page(order, InvoicePage)).toContain(' No payment is due. ')
     }
   })
 })

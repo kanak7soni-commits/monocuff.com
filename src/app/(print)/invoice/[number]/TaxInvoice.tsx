@@ -138,7 +138,8 @@ export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; cre
   const supply = stateByCode(order.placeOfSupply)
   const seller = stateByCode(sold.stateCode)
   const billing = order.billingAddress ?? order.shippingAddress
-  const paid = order.payments.find((p) => p.status === 'captured')
+  // A cash on delivery order that came to ₹0 is delivered with nothing collected.
+  const paid = order.payments.find((p) => p.status === 'captured' && p.amount > 0)
   // Free delivery takes nothing off the goods: the fee is not charged, so it is not on the invoice.
   const discount = credit || !order.discount ? null : orderDiscountLabel(order)
   const what = credit ? 'credit note' : 'invoice'
