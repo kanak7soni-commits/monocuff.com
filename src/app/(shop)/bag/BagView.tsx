@@ -9,6 +9,7 @@ import type { Paise } from '@/lib/money'
 import { wishlistKey } from '@/lib/wishlist'
 import type { CartView } from '@/server/cart'
 import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery } from '@/ui/BagDrawer'
+import { useNotAdded } from '@/ui/BagDrawer/useNotAdded'
 import { BagLine, inSentence } from '@/ui/BagLine'
 import { DiscountCode } from '@/ui/DiscountCode'
 import { Icon } from '@/ui/Icon'
@@ -133,6 +134,7 @@ function WishlistSection({ items, onMoved }: { items: BagWishlistItem[]; onMoved
 function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMoved }) {
   const [pending, startSending] = useSending()
   const [error, setError] = useState<string | null>(null)
+  const notAdded = useNotAdded(setError)
   const name = inSentence(item.title)
 
   function moveToBag() {
@@ -144,9 +146,9 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: OnMove
         // It then sits in the bag, so it leaves the wishlist: the page is drawn again without this row, busy until then.
         const result = await moveToBagAction(variantId, item.productId, item.colourId)
         if (result.cart) onMoved(result.cart, item.title, result.ok)
-        else if (!result.ok) setError(result.message)
+        else if (!result.ok) notAdded(item, result.message)
       } catch {
-        setError('Something went wrong. Please try again.')
+        notAdded(item)
       }
     })
   }
