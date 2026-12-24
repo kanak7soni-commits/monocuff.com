@@ -711,6 +711,13 @@ itself, and is guarded:
   page, node_modules/next/dist/server/response-cache), so that one visit can still show the words
   of before; the next is drawn afresh.
   tests/unit/sides-page-cache.test.ts shows the race with the built-in cache and the guard.
+- **On Vercel** the host keeps the pages, and hears of an expired tag from a handler of its own, which
+  Next.js uses only while the shop sets none (`globalThis[Symbol.for('@next/cache-handlers')]`,
+  node_modules/next/dist/server/lib/incremental-cache). So `cacheHandler` is left out there
+  (`hostKeepsPages()`, src/lib/hosting.ts), and the guard with it. In its place `expireTags`
+  (shop-cache.ts) expires the tags once more ten seconds after the answer: by then a page begun
+  before the change has been stored, and every running copy of the shop has heard of it. Every
+  `{ expire: 0 }` goes through `expireTags` (tests/unit/publishing.test.ts).
 
 ## Overview, customers and staff (overview.ts, customers.ts, staff.ts)
 

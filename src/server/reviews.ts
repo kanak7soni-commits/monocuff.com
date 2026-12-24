@@ -1,10 +1,11 @@
 import 'server-only'
 
 import { and, avg, count, desc, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
-import { cacheLife, cacheTag, revalidateTag } from 'next/cache'
+import { cacheLife, cacheTag } from 'next/cache'
 import { FITS, type Fit } from '@/lib/review-words'
 import { fitSummary, rejectionReason, reviewerName, reviewSchema, REVIEWS_FIRST, REVIEWS_MORE, type ReviewInput, type ReviewStatus } from '@/lib/reviews'
 import { isOrderNumber } from '@/lib/ids'
+import { expireTags } from './admin/shop-cache'
 import { db, type Tx } from './db/client'
 import { orderLines, orders, products, reviews } from './db/schema'
 import { getProduct } from './catalog'
@@ -304,6 +305,5 @@ export async function recountReviews(tx: Tx, productId: number): Promise<void> {
 
 /** Every page with a review or an average on it is drawn again. */
 export function expireReviews(): void {
-  revalidateTag(REVIEWS_TAG, { expire: 0 })
-  revalidateTag('catalog', { expire: 0 })
+  expireTags([REVIEWS_TAG, 'catalog'])
 }

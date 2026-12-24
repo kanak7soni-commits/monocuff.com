@@ -67,6 +67,21 @@ describe('the names of the Server Actions', () => {
   })
 })
 
+describe('the pages the shop has drawn', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('are kept by its own page cache on a server of its own, and by the host on Vercel, which a cache set here would hide a change from', async () => {
+    const cache = async (host: Record<string, string>) => {
+      for (const name of ['VERCEL', 'NOW_BUILDER']) vi.stubEnv(name, host[name])
+      return (await frameworkSettings('phase-production-build')).cacheHandler
+    }
+    expect(await cache({})).toMatch(/src\/server\/page-cache\.cjs$/)
+    expect(await cache({ VERCEL: '1' })).toBeUndefined()
+    // Vercel names itself to a build also where the project hides its system environment variables.
+    expect(await cache({ NOW_BUILDER: '1' })).toBeUndefined()
+  })
+})
+
 describe('the development site', () => {
   afterEach(() => vi.unstubAllEnvs())
 

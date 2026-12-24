@@ -106,6 +106,15 @@ export function photographStorage(env: Env = process.env): boolean | null {
 }
 
 /**
+ * Whether the host keeps the drawn pages itself, for every running copy of the shop, as Vercel does; on a server of
+ * its own the shop keeps them (`cacheHandler` in next.config.ts). Vercel names itself to every build, and to the
+ * running shop while the project exposes its system environment variables, as it does from the start.
+ */
+export function hostKeepsPages(env: Env = process.env): boolean {
+  return Boolean(first(env.VERCEL, env.NOW_BUILDER))
+}
+
+/**
  * The public address of the site: SITE_URL, else the production address Vercel provides
  * (VERCEL_PROJECT_PRODUCTION_URL, without a scheme), else undefined.
  */

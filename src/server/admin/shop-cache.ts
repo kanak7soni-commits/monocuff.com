@@ -1,7 +1,9 @@
 import 'server-only'
 
 import { revalidateTag } from 'next/cache'
+import { after } from 'next/server'
 import { noteCatalogueChanged, notePathsChanged, type PathList } from '@/lib/catalogue-changes'
+import { hostKeepsPages } from '@/lib/hosting'
 
 /*
  * What the office does to the shop's cached pages after a change (ADMIN.md, Principles).
@@ -23,13 +25,37 @@ import { noteCatalogueChanged, notePathsChanged, type PathList } from '@/lib/cat
  * cannot be called, and one behaviour everywhere is easier to reason about.
  */
 
+/** The longest a page may take from the beginning of its drawing until the host has stored it. */
+const DRAWN_MS = 10_000
+
+/**
+ * Expires tags at once: the next request for a page that shows them draws it anew.
+ *
+ * A page whose drawing began before the change can be stored just after it, with the words of before, and would then
+ * count as new. A shop on a server of its own guards against that in its page cache (src/server/page-cache.cjs). Where the
+ * host keeps the pages (Vercel), and the other running copies of the shop hear of the change a moment later, the tags are
+ * expired once more when every such drawing has ended; the answer does not wait for it.
+ */
+export function expireTags(tags: Iterable<string>): void {
+  const all = [...new Set(tags)]
+  const expire = () => {
+    for (const tag of all) revalidateTag(tag, { expire: 0 })
+  }
+  expire()
+  if (!all.length || !hostKeepsPages()) return
+  after(async () => {
+    await new Promise((resolve) => setTimeout(resolve, DRAWN_MS))
+    expire()
+  })
+}
+
 /**
  * After any change to a product the shop shows. Also tells src/proxy.ts to read its list of
  * product addresses again (src/lib/catalogue-changes.ts), so an archived product answers 404 at
  * once rather than the 200 of a page shell, and a product just published opens at once.
  */
 export function expireCatalogue(): void {
-  revalidateTag('catalog', { expire: 0 })
+  expireTags(['catalog'])
   noteCatalogueChanged()
 }
 
@@ -46,6 +72,6 @@ export function revalidateStock(): void {
  * page answers 200 and a removed one 404 at once. Tags are in src/lib/site/documents.ts.
  */
 export function expireSiteContent(tags: readonly string[], lists: readonly PathList[] = []): void {
-  for (const tag of new Set(tags)) revalidateTag(tag, { expire: 0 })
+  expireTags(tags)
   for (const list of new Set(lists)) notePathsChanged(list)
 }

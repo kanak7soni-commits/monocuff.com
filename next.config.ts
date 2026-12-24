@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import type { NextConfig } from 'next'
 import { PHASE_PRODUCTION_BUILD } from 'next/constants'
-import { hostSiteUrl } from './src/lib/hosting'
+import { hostKeepsPages, hostSiteUrl } from './src/lib/hosting'
 
 const isDev = process.env.NODE_ENV === 'development'
 const isProduction = process.env.NODE_ENV === 'production'
@@ -83,8 +83,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // The page cache: Next.js's own, guarded so a page drawn before a side was turned on or off is
-  // never served after it (src/server/page-cache.cjs; spec/SIDES.md §18).
-  cacheHandler: path.resolve('src/server/page-cache.cjs'),
+  // never served after it (src/server/page-cache.cjs; spec/SIDES.md §18). Not where the host keeps the pages: Vercel is
+  // told of a change by a handler of its own, which the framework uses only while none is set here.
+  ...(hostKeepsPages() ? {} : { cacheHandler: path.resolve('src/server/page-cache.cjs') }),
   poweredByHeader: false,
   reactStrictMode: true,
   images: {

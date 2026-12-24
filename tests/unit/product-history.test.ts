@@ -42,6 +42,10 @@ describe('a product’s history', () => {
     expect(productHistoryDetail({ action: 'product.added_to_collection', detail: { collection: 'The Diwali Edit' } })).toBe('The Diwali Edit')
   })
 
+  it('names the product another was copied from', () => {
+    expect(productHistoryDetail({ action: 'product.duplicated', detail: { from: { name: 'The Oxford Shirt' } } })).toBe('Copied from the Oxford Shirt')
+  })
+
   it('says what became of a photograph, a colour and a size', () => {
     expect(productHistoryDetail({ action: 'product.image_changed', detail: { alt: true, position: true, place: { from: 3, to: 1 } } })).toBe('Description, position in the frame and moved from position 3 to 1')
     expect(productHistoryDetail({ action: 'product.part_hidden', detail: { part: 'Size L' } })).toBe('Size L')

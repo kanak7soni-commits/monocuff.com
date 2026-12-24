@@ -24,6 +24,9 @@
  * page after each change. Tags revalidated in the background ('max', the stock) set no fence: their
  * pages are served stale by design.
  *
+ * Not used on Vercel, which keeps the pages itself: next.config.ts leaves it out there, and
+ * `expireTags` (src/server/admin/shop-cache.ts) expires the tags once more a little later.
+ *
  * Plain CommonJS: Next.js requires this file itself at build and start, outside the bundle.
  */
 

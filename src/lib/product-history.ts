@@ -1,4 +1,5 @@
 import type { products, ProductDetails } from '@/server/db/schema'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { discountDates } from './admin-discounts'
 import { countLabel } from './admin-format'
 import type { ProductReturns } from './admin-products'
@@ -26,7 +27,7 @@ export function productHistoryDetail(entry: { action: string; detail: Record<str
     case 'product.created':
       return [d.price ? formatINR(Number(d.price)) : '', d.colour ? `in ${String(d.colour)}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}` : ''].filter(Boolean).join(', ') || undefined
     case 'product.duplicated':
-      return `Copied from ${(d.from as { name: string }).name}`
+      return `Copied from ${inSentence((d.from as { name: string }).name)}`
     case 'product.updated': {
       const changed = [...((d.changed as string[] | undefined) ?? [])].sort((a, b) => FIELD_ORDER.indexOf(a) - FIELD_ORDER.indexOf(b))
       const slug = d.slug as { from: string; to: string } | undefined
