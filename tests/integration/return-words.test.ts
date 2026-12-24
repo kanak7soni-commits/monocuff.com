@@ -419,6 +419,32 @@ describe('a return of which some items are missing or not accepted', () => {
     expect(await story(...items)).toMatchObject(expected)
   })
 
+  it('is not recorded as received while nothing has come, unless a new size has gone to the customer already', async () => {
+    const NOTHING = { ok: false, message: 'Enter how many items you received. If none have arrived, wait until they do.' }
+    const both: Items = [missing('exchange'), missing('refund')]
+    /** An empty parcel, as staff record it. */
+    const empty = async (number: string) => markReceived(await actor('assistant'), { number, lines: (await detailOf(number)).lines.map((l) => ({ id: l.id, received: 0, restock: false, accepted: true })) })
+    const collected = async (exchangeHandover: 'pickup' | 'after') => {
+      const { number } = await request(both, { exchangeHandover })
+      done(await markPickedUp(await actor('assistant'), { number }))
+      return number
+    }
+    // Handed over at the pickup: whatever became of the parcel, the exchange has been made.
+    const atPickup = await collected('pickup')
+    expect(await empty(atPickup)).toMatchObject({ ok: true })
+    expect((await detailOf(atPickup)).ret.status).toBe('received')
+    // To be sent after it: only once it has been.
+    const after = await collected('after')
+    expect(await empty(after)).toMatchObject(NOTHING)
+    expect((await detailOf(after)).ret).toMatchObject({ status: 'picked_up', receivedAt: null })
+    done(await sendNewSize(await actor('assistant'), { number: after, carrier: 'Delhivery', awb: 'NEW223456', sentOn: istDateValue(new Date()) }))
+    expect(await empty(after)).toMatchObject({ ok: true })
+    // Nothing to exchange.
+    const { number } = await request([missing('refund'), missing('refund')], {})
+    done(await markPickedUp(await actor('assistant'), { number }))
+    expect(await empty(number)).toMatchObject(NOTHING)
+  })
+
   it('tells staff that the item of an exchange already made did not come, until the return is completed', async () => {
     const SAID = 'Please contact the customer before you complete the return.'
     const door: Items = [came('refund'), missing('exchange')]
