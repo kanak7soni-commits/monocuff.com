@@ -460,6 +460,9 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f2f0ec')
   const headline = shop.getByRole('heading', { level: 1 }).first()
   await expect.poll(() => headline.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Castoro/)
+  // The Credits page names the typeface in use, with its makers.
+  await shop.goto('/credits')
+  await expect(shop.getByRole('link', { name: 'Castoro', exact: true })).toHaveAttribute('href', /github\.com\/TiroTypeworks\/Castoro/)
   // The office keeps its own palette and typeface.
   const officeGround = await page.evaluate(() => getComputedStyle(document.querySelector('[data-palette="office"]')!).getPropertyValue('--ground').trim())
   expect(officeGround).toBe('#eef0ee')

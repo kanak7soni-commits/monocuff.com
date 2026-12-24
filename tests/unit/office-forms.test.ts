@@ -37,7 +37,8 @@ describe('a field typed into before the page is ready', () => {
     expect(files.length).toBeGreaterThan(150)
     expect(files.flatMap(({ code }) => tags(code, 'OfficeForm')).length).toBeGreaterThan(35)
     // Find a setting's own field is in a dialog, which only a page that is ready opens; its button is a link to Settings until then.
-    const plain = files.filter(({ file }) => !/OfficeForm|FindSetting/.test(file)).flatMap(({ file, code }) => tags(code, 'form').filter((tag) => tag.includes('onSubmit')).map(() => file))
+    // Sign out has no field, and the browser sends it by itself until the page is ready.
+    const plain = files.filter(({ file }) => !/OfficeForm|FindSetting|SignOutForm/.test(file)).flatMap(({ file, code }) => tags(code, 'form').filter((tag) => tag.includes('onSubmit')).map(() => file))
     expect(plain, 'use OfficeForm (src/ui/admin/OfficeForm)').toEqual([])
   })
 

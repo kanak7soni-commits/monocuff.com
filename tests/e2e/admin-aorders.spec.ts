@@ -680,6 +680,20 @@ test.describe('more that staff do with orders', () => {
     await main(priya).getByRole('link', { name: 'Packing slips' }).click()
     for (const order of both) await expect(priya.getByText(order.number).first()).toBeVisible()
     await expect(priya.getByText('The Oxford Shirt').first()).toBeVisible()
+    // A long SKU goes on to a second line on a phone: the quantity stays in view, on the picking list too.
+    const skus = await db<{ id: number; sku: string }[]>`select v.id, v.sku from variants v join order_lines l on l.variant_id = v.id where l.order_id in ${db(both.map((o) => o.id))}`
+    await db`update variants set sku = 'STITCH-OXFORD-WHITE-42-L' where id = ${skus[0]!.id}`
+    try {
+      for (const paper of [`packing-slips?orders=${both.map((o) => o.number).join(',')}`, `picking-list?orders=${later.number}`]) {
+        await open(priya, `/admin/orders/${paper}`)
+        await expect(priya.getByText('STITCH-OXFORD-WHITE-42-L').first()).toBeVisible()
+        await expect(priya.getByRole('columnheader', { name: 'Quantity' }).first()).toBeInViewport({ ratio: 1 })
+        await check(priya)
+        await noSidewaysScroll(priya)
+      }
+    } finally {
+      await db`update variants set sku = ${skus[0]!.sku} where id = ${skus[0]!.id}`
+    }
     await open(priya, `/admin/orders/labels?orders=${both.map((o) => o.number).join(',')}`)
     await expect(priya.getByText('Carter Road, Bandra West')).toHaveCount(2)
     // The label's size is remembered in this browser.

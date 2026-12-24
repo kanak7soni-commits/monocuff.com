@@ -218,7 +218,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   - **Every action** runs its step in `sameAnswer(form, step)` (the site's through `done`, site/shared.ts). Without
     it the second try would be refused over the change the first has made ("You changed this order at 3:40 pm"), or
     make it twice (prices raised by 5%). Changed since, the form is a new step; with `adds`, for what is added
-    under an address or a name of its own, it is refused and says what was saved.
+    under an address or a name of its own, it is refused and says what was saved. An answer that names a customer
+    gives other words to keep (`kept`): the customer's data may be erased before the answer is.
   - **A step that adds something** (a refund, stock received, an offer, a complaint, a note, a photograph, an email, a
     delivery attempt, a return booked, a copy) finds nothing in the state to stop it the second time, so it also runs in
     `transactOnce(raw, input, work)` instead of `transact`: the key is kept in the step's own transaction, and the
@@ -227,7 +228,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
     time ("already refunded"): it asks `sentBefore(raw, input)` first. The customer's own return request does the same
     (`requestReturn`, src/server/returns.ts, with `firstAnswer`).
   - Left out are signing in and passwords (auth.ts, recovery.ts say themselves that a form sent again has been done),
-    what shows a password, and reads. tests/unit names them: a new action needs one of the two, or its reason there.
+    what shows a password, and reads. tests/unit/office-once.test.ts names them: a new
+    action needs one of the two, or its reason there.
 - **Two people at one thing**: a step that puts something in place of what a page showed sends back what it was
   opened with (`seen`, or a `version`), compares it under the lock, and answers `conflict: true` when it has been
   changed since. Who and when comes from History (`changedSince(tx, staff, entity, ref, steps)`, changed-since.ts): "Arjun Shah

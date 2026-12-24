@@ -516,7 +516,8 @@ form; Add section (end) and Add section below (in an open section) open the plai
 (`BLOCK_KINDS`: Paragraph, Heading, Subheading, List, Table, Note, Terms and descriptions,
 Questions and answers, Photograph, Photographs side by side, Quote, Button, Product, Products, and
 Size chart on pages); Up, Down and Remove name their section, Remove has Undo; an open section also has Move to position and Duplicate section (`copyBlock`: a heading's copy gets an address of its own); a heading's address is worked out
-from its words while it is new (`anchorFor`, kept apart from the others) and editable; tables add,
+from its words while it is new (`anchorFor`, kept apart from the others) and editable (questions, tables and rows of
+products get theirs as the page is drawn, no two alike: `blockIds`, src/ui/ContentPage/Blocks.tsx); tables add,
 remove and move columns (`addColumn`, `removeColumn`, `moveColumn`), mark Numbers columns and add
 rows; photographs through PhotoPicker with their place on the page; products through ProductPicker;
 Products shows up to eight chosen, or the newest of a collection; Add link writes `[words](address)`
