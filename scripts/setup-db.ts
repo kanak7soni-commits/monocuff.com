@@ -25,7 +25,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
 import migrationJournal from '../drizzle/meta/_journal.json'
 import { readHostSettings } from '../src/lib/host-settings'
-import { databaseVariableNames, directDatabaseUrl } from '../src/lib/hosting'
+import { databaseVariableNames, directDatabaseUrl, driverUrl } from '../src/lib/hosting'
 import { hashPassword } from '../src/lib/password'
 import { staffEmailSchema, staffNameSchema, staffPasswordSchema } from '../src/lib/staff-account'
 import * as s from '../src/server/db/schema'
@@ -43,7 +43,7 @@ if (!settings.ok) {
   }
   throw new Error(`Nothing has been changed in the database. These settings are missing or wrong:\n${settings.problems.join('\n')}`)
 }
-const url = directDatabaseUrl()!
+const url = driverUrl(directDatabaseUrl()!)
 console.log(`Database settings found: ${databaseVariableNames()}.`)
 
 const client = postgres(url, { max: 1, prepare: false, onnotice: () => {} })

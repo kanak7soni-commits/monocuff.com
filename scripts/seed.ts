@@ -29,7 +29,7 @@ import { store } from '../src/theme/store'
 import { rupees } from '../src/lib/money'
 import { sizeLabel, STARTING_BODY_CHARTS } from '../src/lib/size-chart'
 import type { SizeSystem } from '../src/lib/sizes'
-import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
+import { directDatabaseUrl, driverUrl, isPooledUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
 import { CATEGORIES, FABRICS, PRODUCTS } from '../src/server/data/catalogue'
@@ -45,7 +45,7 @@ if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.ar
 
 const url = directDatabaseUrl()
 if (!url) throw new Error(MISSING_DATABASE_URL)
-const client = postgres(url, { max: 1, onnotice: () => {} })
+const client = postgres(driverUrl(url), { max: 1, prepare: !isPooledUrl(url), onnotice: () => {} })
 const db = drizzle(client, { schema: s, casing: 'snake_case' })
 
 const dims = JSON.parse(readFileSync(new URL('../src/data/images.json', import.meta.url), 'utf8')) as Record<

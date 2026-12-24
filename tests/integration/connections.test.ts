@@ -9,6 +9,7 @@ import { changeReturnItem } from '@/server/admin/return-changes'
 import { markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { db } from '@/server/db/client'
 import { orders, rateLimitHits, returnLines, returns } from '@/server/db/schema'
+import { driverUrl } from '@/lib/hosting'
 import { getReturnable, requestReturn } from '@/server/returns'
 
 /*
@@ -27,6 +28,16 @@ await vi.hoisted(async () => {
 beforeAll(async () => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
   await db.delete(rateLimitHits)
+})
+
+describe('the address of the database', () => {
+  it('opens it with what a host or another program has written behind the question mark', async () => {
+    const { default: postgres } = await import('postgres')
+    const address = process.env.DATABASE_URL!
+    const sql = postgres(driverUrl(`${address}${address.includes('?') ? '&' : '?'}supa=base-pooler.x&pgbouncer=true&channel_binding=require&schema=public&statement_timeout=4000`), { max: 1 })
+    expect((await sql`select current_setting('statement_timeout') as kept`)[0]!.kept).toBe('4s')
+    await sql.end()
+  })
 })
 
 describe('many orders at the same moment', () => {

@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { blobStore, databaseUrl, databaseVariableNames, directDatabaseUrl, hostSiteUrl, isPooledUrl, photographStorage } from '@/lib/hosting'
+import { blobStore, databaseUrl, databaseVariableNames, directDatabaseUrl, driverUrl, hostSiteUrl, isPooledUrl, photographStorage } from '@/lib/hosting'
 
 describe('database addresses from the host', () => {
   it('prefers DATABASE_URL and falls back to POSTGRES_URL', () => {
@@ -33,6 +34,26 @@ describe('database addresses from the host', () => {
     expect(isPooledUrl('postgres://u:p@db.example.in:5432/shop?pgbouncer=true')).toBe(true)
     expect(isPooledUrl('postgresql://u:p@ep-cool-name-123.ap-southeast-1.aws.neon.tech/neondb?sslmode=require')).toBe(false)
     expect(isPooledUrl('postgres://tenter:tenter@127.0.0.1:5432/tenter')).toBe(false)
+  })
+
+  it('leaves out the words that other programs read in an address, over which PostgreSQL refuses the connection', () => {
+    const supabase = 'postgres://postgres.abc:pa%3Fss@aws-0-ap-south-1.pooler.supabase.com:6543/postgres'
+    expect(driverUrl(`${supabase}?sslmode=require&supa=base-pooler.x`)).toBe(`${supabase}?sslmode=require`)
+    expect(driverUrl(`${supabase}?pgbouncer=true&connection_limit=1&schema=public`)).toBe(supabase)
+    const neon = 'postgresql://u:p@ep-cool-name-123-pooler.ap-southeast-1.aws.neon.tech/neondb'
+    expect(driverUrl(`${neon}?sslmode=require&channel_binding=require`)).toBe(`${neon}?sslmode=require`)
+    expect(driverUrl(`${neon}?channel_binding=require&sslmode=require&options=endpoint%3Dep-cool&TimeZone=UTC`)).toBe(`${neon}?sslmode=require&options=endpoint%3Dep-cool&TimeZone=UTC`)
+    expect(driverUrl('postgres://tenter:tenter@127.0.0.1:5432/tenter')).toBe('postgres://tenter:tenter@127.0.0.1:5432/tenter')
+    expect(driverUrl('postgres://u:p@one.example.in:5432,two.example.in:5432/shop?target_session_attrs=read-write&')).toBe('postgres://u:p@one.example.in:5432,two.example.in:5432/shop?target_session_attrs=read-write')
+  })
+
+  it('gives the driver no other address, in the shop or in a script', () => {
+    const files = ['src/server/db/pool.ts', 'scripts/migrate.ts', 'scripts/seed.ts', 'scripts/setup-db.ts', 'scripts/admin-create.ts'].map((path) => readFileSync(path, 'utf8'))
+    for (const file of files) {
+      const opened = [...file.matchAll(/\bpostgres\((\w+)(\(url\))?/g)]
+      expect(opened.length).toBeGreaterThan(0)
+      for (const [, name] of opened) expect(name === 'driverUrl' || (name === 'url' && file.includes('const url = driverUrl('))).toBe(true)
+    }
   })
 })
 

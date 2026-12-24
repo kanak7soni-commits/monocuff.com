@@ -55,6 +55,23 @@ export function isPooledUrl(url: string): boolean {
   return /-pooler\.|[?&]pgbouncer=true|:6543(?:\/|$)/.test(url)
 }
 
+/** What an address may say behind its question mark: how the driver connects, and PostgreSQL's own settings. */
+const SAID_IN_ADDRESS = new Set([
+  ...['ssl', 'sslmode', 'sslnegotiation', 'target_session_attrs', 'connect_timeout', 'idle_timeout', 'max_lifetime', 'max_pipeline', 'keep_alive', 'backoff', 'fetch_types'],
+  ...['application_name', 'client_encoding', 'options', 'search_path', 'timezone', 'statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout'],
+])
+
+/**
+ * The address as the driver takes it. Hosts and other programs write words of their own behind the question mark
+ * (Supabase's `supa`, Neon's `channel_binding`, Prisma's `schema` and `pgbouncer`), which the driver hands to
+ * PostgreSQL as settings; it knows none of them, and refuses the connection. They are left out.
+ */
+export function driverUrl(url: string): string {
+  const [address, ...rest] = url.split('?')
+  const said = rest.join('?').split('&').filter((word) => SAID_IN_ADDRESS.has(word.split('=')[0]!.toLowerCase()))
+  return said.length ? `${address}?${said.join('&')}` : address!
+}
+
 /** The value of a <PREFIX>_<name> in Blob's own form (the prefix is chosen where the store is connected). */
 function prefixedBlobValue(env: Env, name: string, form: RegExp): string | undefined {
   const keys = Object.keys(env).filter((key) => key.endsWith(`_${name}`) && form.test(env[key]?.trim() ?? ''))
