@@ -1218,7 +1218,8 @@ code reaches every shop that has not changed that text:
   them (`write`), and src/server/admin/message-samples.ts samples every kind for the preview.
 - **The ends of an email**: the closing words (`signOff`), the name it comes from and where a reply goes
   (`messageSender`: the store's name and customer care's address while blank), and the line at the foot
-  (`footer`; src/server/email-look.ts). The address it comes from is the hosting's (`EMAIL_FROM`).
+  (`footer`; src/server/email-look.ts). A logo of the store's own stands on the panels' colour there, so that
+  dark letters on nothing are seen where a mail program turns the email dark. The address it comes from is the hosting's (`EMAIL_FROM`).
 - **Switched off**, a kind is never written, and what promises it does not: `sendsMessage(kind)`
   (src/server/senders/updates.ts) for a page, `isMessageOn(settings, kind)` with the document at hand. A new
   page or office line that promises one of the six asks first.

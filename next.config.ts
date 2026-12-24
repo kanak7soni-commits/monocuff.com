@@ -24,8 +24,9 @@ const siteIsHttps = (hostSiteUrl() ?? '').startsWith('https://')
  *   (React escapes it, and JSON-LD is escaped by serializeJsonLd).
  * - 'unsafe-eval' only in development, where React uses eval for server error stacks.
  * - style-src needs 'unsafe-inline' for the style attributes next/image and React write.
- * - Fonts are self-hosted by next/font and images are served from this origin (next/image
- *   has no remote patterns), so both stay on 'self' (plus data:/blob: for image placeholders).
+ * - Fonts are self-hosted by next/font and stay on 'self'. Images are served from this origin too
+ *   (next/image, which fetches uploaded photographs itself), plus data:/blob: for a picture just
+ *   chosen, and Vercel Blob for an uploaded photograph opened as it is.
  * - frame-ancestors 'none' (with X-Frame-Options DENY for older browsers) blocks framing; the
  *   office's previews alone may be framed, by this origin.
  * - form-action 'self': forms post to Server Actions on this origin. A hosted payment page

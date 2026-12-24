@@ -103,6 +103,8 @@ describe('an email laid out', () => {
 
   it('reads with its picture blocked: the wordmark’s words stand in for it', () => {
     expect(html).toMatch(/<img src="https:\/\/www\.stitchford\.com\/images\/brand\/wordmark-email\.png" width="138" height="24" alt="stitchford"/)
+    // A logo with nothing behind its letters stays readable where the mail program turns the email dark.
+    expect(html).toMatch(/<img [^>]*background-image:linear-gradient\(#fbfcfb,#fbfcfb\);"/)
     const plain = emailHtml({ subject: 'Test', text: 'A line.', look: { ...look, picture: null, wordmark: 'Loom & Thread' } })
     expect(plain).not.toContain('<img')
     expect(plain).toContain('Loom &amp; Thread</a>')

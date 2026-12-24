@@ -68,8 +68,10 @@ export function emailHtml({ subject, text, look }: { subject: string; text: stri
     .join('\n')
 
   const wordmarkStyle = `display:block;border:0;font-family:${FACE};font-size:22px;line-height:24px;font-weight:600;color:${colours.ink};text-decoration:none;`
+  // On a ground of its own: a mail program that turns the email dark leaves pictures as they are, and dark letters drawn on nothing would not be seen there. Such programs leave a gradient as it is too.
+  const pictureStyle = `${wordmarkStyle}background-color:${colours.surface};background-image:linear-gradient(${colours.surface},${colours.surface});`
   const wordmark = look.picture
-    ? `<img src="${attribute(look.picture.src)}" width="${look.picture.width}" height="${look.picture.height}" alt="${attribute(look.wordmark)}" style="${wordmarkStyle}">`
+    ? `<img src="${attribute(look.picture.src)}" width="${look.picture.width}" height="${look.picture.height}" alt="${attribute(look.wordmark)}" style="${pictureStyle}">`
     : escaped(look.wordmark)
 
   return `<!DOCTYPE html>
