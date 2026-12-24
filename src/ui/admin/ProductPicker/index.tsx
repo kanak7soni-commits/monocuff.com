@@ -12,6 +12,7 @@ import { Drawer } from '@/ui/Drawer'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { TextInput } from '@/ui/TextInput'
 import { useSending } from '@/ui/useSending'
 import { RepeatList } from '@/ui/admin/RepeatList'
@@ -151,7 +152,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
         hint={hint}
         items={value}
         onChange={onChange}
-        itemLabel={(p) => p.name}
+        itemLabel={(p) => inSentence(p.name)}
         min={min}
         max={max}
         error={error}

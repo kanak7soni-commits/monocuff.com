@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { bodyForStaff, countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { ADMIN_HOME, adminPageOf, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { dateParam, hrefWith, lastPage, oneOf, pageParam, pageWindow, param, sortParam } from '@/lib/admin-query'
-import { invalid, refusalSummary, refused } from '@/lib/admin-result'
+import { invalid, outcomeLine, refusalSummary, refused } from '@/lib/admin-result'
 import { rowIdIn } from '@/lib/ids'
 import { decoyPasswordCheck, hashPassword, verifyPassword } from '@/lib/password'
 import { generateStaffPassword, staffEmailSchema, staffNameSchema, staffPasswordSchema, staffRoleSchema } from '@/lib/staff-account'
@@ -224,6 +224,13 @@ describe('action results', () => {
     expect(refusalSummary({ ok: false, message: 'Please check the details.', fieldErrors: { ...reason, number: 'This order is no longer here.' } }, ['reason'])).toBe('Please check the details. This order is no longer here.')
     expect(refusalSummary({ ok: false, message: 'Choose a reason.', fieldErrors: reason }, [])).toBe('Choose a reason.')
     expect(refusalSummary(refused('Order SF-0421 has already been shipped.'), ['reason'])).toBe('Order SF-0421 has already been shipped.')
+  })
+
+  it('names the product of an outcome once, at the start of the sentence or inside it', () => {
+    const name = 'The Oxford Shirt'
+    expect(outcomeLine({ name, message: 'It has no photograph yet.' })).toBe('The Oxford Shirt: It has no photograph yet.')
+    expect(outcomeLine({ name, message: 'The Oxford Shirt is already in Linen shirts.' })).toBe('The Oxford Shirt is already in Linen shirts.')
+    expect(outcomeLine({ name, message: 'The price of the Oxford Shirt has changed.' })).toBe('The price of the Oxford Shirt has changed.')
   })
 })
 

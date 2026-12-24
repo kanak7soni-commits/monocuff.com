@@ -4,6 +4,7 @@ import { nearestRupee, type ProductSales } from '@/lib/sales-figures'
 import { Count } from '@/ui/Count'
 import { StatusChip } from '@/ui/admin/StatusChip'
 import { Icon } from '@/ui/Icon'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import styles from './sales.module.css'
 
 const COLUMNS = ['Sold', 'Returned', 'Amount', 'Stock now'] as const
@@ -69,7 +70,7 @@ export function ProductsSold({ products }: { products: readonly ProductSales[] }
               {product.status ? (
                 <p className={styles.open}>
                   <Link href={`/admin/products/${product.slug}`} prefetch={false}>
-                    View {product.name}
+                    View {inSentence(product.name)}
                   </Link>
                 </p>
               ) : null}

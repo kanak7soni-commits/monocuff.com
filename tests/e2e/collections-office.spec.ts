@@ -182,7 +182,7 @@ test('a product moved straight to a position in All products, seen in its catego
     const place = main(page).getByLabel('Move to position')
     await expect(place).toBeFocused()
     await place.selectOption({ value: String(position - 1) })
-    await main(page).getByRole('button', { name: `Move ${last}`, exact: true }).click()
+    await main(page).getByRole('button', { name: `Move ${last.replace(/^The /, 'the ')}`, exact: true }).click()
     await expect(toast(page, new RegExp(`^${last} moved to position ${position} of \\d+\\.$`)).last()).toBeVisible()
     await expect(place).toHaveCount(0)
     await expect(opens).toBeFocused()

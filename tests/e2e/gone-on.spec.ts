@@ -64,6 +64,8 @@ test.describe('in the office', () => {
     saved.answer()
     await expect(toast(page, new RegExp(`now has ${first!.stock + 6} in stock\\.$`))).toBeVisible()
     await stillTypingIn(page, quantity(second!.id), '1', '2')
+    // The list with the new stock has been drawn: sent before, the next step would hold it back until its own answer.
+    await expect(quantity(first!.id)).toBeEnabled()
 
     // Refused, this time: told by the name of its form.
     const refused = await holdNext(page)

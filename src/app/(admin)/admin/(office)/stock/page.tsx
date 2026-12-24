@@ -181,7 +181,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                       title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}
                     />
                       <Link href={`/admin/products/${r.productSlug}/stock`} prefetch={false} className={styles.oneWord}>
-                        All sizes<span className="visually-hidden"> of {r.productName}</span>
+                        All sizes<span className="visually-hidden"> of {inSentence(r.productName)}</span>
                       </Link>
                     </span>
                   ),

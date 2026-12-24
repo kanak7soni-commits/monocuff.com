@@ -59,13 +59,14 @@ export async function stockOf(productSlug: string, size: string, colour?: string
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
 
 /** The house copy rules (design/DESIGN.md §12–13) that can be read off a rendered page. */
+const TEMPLATE = 'template variable'
 const COPY_RULES: [RegExp, string][] = [
   [/\$\s?\d|\bRs\.?\s?\d|\bINR\s?\d/, 'amount not written as ₹'],
   [/₹\s\d/, 'space after ₹'],
   [/·/, 'middot string'],
   [/\w!(\s|$)/, 'exclamation mark'],
   [/\b(lorem|placeholder|TODO|undefined|NaN|null)\b|\[object /i, 'placeholder or leaked value'],
-  [/\[[A-Z ]{3,}\]|\{\{|\}\}/, 'template variable'],
+  [/\[[A-Z ]{3,}\]|\{\{|\}\}/, TEMPLATE],
   [/\b(click|tap) here\b|\bselected\b|\btoggle\b/i, 'interface word'],
   [/\b(basket|cart)\b/i, 'glossary: Bag'],
   [/\blog ?(in|out)\b/i, 'glossary: Sign in'],
@@ -74,17 +75,18 @@ const COPY_RULES: [RegExp, string][] = [
   [new RegExp(`\\b(${MONTHS}) \\d{1,2}\\b(?!,? \\d{4})`), 'date in the American order'],
   [/\b(color|favorite|center|gray|catalog|canceled|organize|customize)\b/i, 'American spelling'],
   [/\b(Add|Remove|of|to|and|with|for|about|from|in|on) The [A-Z][a-z]/, 'product name mid-sentence ("the Oxford Shirt")'],
-  [/\b1 (items|colours|results|tries|seconds|minutes|days|addresses)\b|\b(0|[2-9]|\d{2,}) (item|colour|result|try|second|minute|day)\b(?![-’'])/, 'plural that does not match its number'],
+  [/\b1 (items|colours|results|tries|seconds|minutes|days|addresses)\b|\b(0|[2-9]|\d{2,}) (item|colour|result|try|second|minute|day)\b(?![-’']| pairs)/, 'plural that does not match its number'],
   [/\btext message\b/i, 'glossary: SMS'],
   [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],
   [/\b\d ft 0 in\b/, 'height: "6 ft (183 cm)", not "6 ft 0 in"'],
 ]
 
 /**
- * No customer-facing page may show these, in its text, in the names a screen reader announces, or
- * in the title and description that search results and link previews show.
+ * What the rules refuse on a page, each with the words around it: in its text, in the names a screen reader
+ * announces, or in the title and description that search results and link previews show. The office (`office`) names
+ * the details the owner may write in a text, such as {{season}}.
  */
-export async function expectProfessionalCopy(page: Page) {
+export async function refusedCopy(page: Page, { office = false } = {}): Promise<string[]> {
   const text = await page.locator('body').innerText()
   const names = await page.evaluate(() => [
     ...[...document.querySelectorAll('[aria-label], img[alt], [title]:not(title)')].map(
@@ -95,10 +97,17 @@ export async function expectProfessionalCopy(page: Page) {
       (el) => el.getAttribute('content') ?? '',
     ),
   ])
-  for (const [pattern, rule] of COPY_RULES) {
-    expect(text, rule).not.toMatch(pattern)
-    expect(names.filter((n) => pattern.test(n)), rule).toEqual([])
-  }
+  return COPY_RULES.flatMap(([pattern, rule]) => {
+    if (office && rule === TEMPLATE) return []
+    const at = text.search(pattern)
+    const around = text.slice(Math.max(0, at - 60), at + 80).replace(/\s+/g, ' ')
+    return [...(at < 0 ? [] : [around]), ...names.filter((name) => pattern.test(name))].map((words) => `${rule}: ${words}`)
+  })
+}
+
+/** No customer-facing page may show any of these. */
+export async function expectProfessionalCopy(page: Page) {
+  expect(await refusedCopy(page)).toEqual([])
 }
 
 /** The rails and bands of cards on the shop's pages, by the id of their heading. */
@@ -169,9 +178,25 @@ export async function closeDb() {
   await sql.end()
 }
 
-/** Waits until React has hydrated a control, so a click is not lost before the page is interactive (a long page on a phone hydrates late). */
+/**
+ * Waits until React has hydrated a control, so a click is not lost before the page is interactive (a long page on a phone
+ * hydrates late). React marks a control some time before the part of the page around it answers: as in React itself, a
+ * part still being put in place (2) or hydrated (4096) is not ready.
+ */
 export async function interactive(control: Locator) {
-  await expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')))).toBe(true)
+  await expect
+    .poll(() =>
+      control.evaluate((el) => {
+        type Part = { flags: number; alternate: Part | null; return: Part | null }
+        const mark = Object.keys(el).find((key) => key.startsWith('__reactFiber')) as keyof typeof el | undefined
+        let part = mark ? (el[mark] as unknown as Part) : null
+        if (!part) return false
+        if (part.alternate) return true
+        for (; part; part = part.return) if (part.flags & (2 | 4096)) return false
+        return true
+      }),
+    )
+    .toBe(true)
 }
 
 /** The office's stand-in owner (scripts/seed.ts). */

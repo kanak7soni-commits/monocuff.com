@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { cropStyle } from '@/lib/images'
 import { bagStockNote } from '@/lib/product-display'
 import { itemReturnsNote } from '@/lib/return-terms'
@@ -35,6 +35,13 @@ export interface BagLineProps {
   variant?: 'drawer' | 'page'
 }
 
+/** What was pressed, to be saved. */
+interface Press {
+  kind: 'quantity' | 'removed' | 'moved'
+  save: () => Promise<BagResult>
+  there: () => boolean
+}
+
 /** "The Oxford Shirt" → "the Oxford Shirt", for use inside a sentence. */
 export function inSentence(name: string): string {
   return name.replace(/^The /, 'the ')
@@ -45,27 +52,49 @@ export function inSentence(name: string): string {
  * wishlist and Remove, and the line price. Each change calls its Server Action and hands the
  * returned bag to `onChange`; a refusal ("Only 2 left in M.") is announced under the row, or, where the
  * row says it by itself ("Size M is sold out. Please remove this item to continue."), there.
+ *
+ * No press is lost on a slow connection: the quantity asked for shows at once, and what is pressed while a change is
+ * being saved is done after it, of several the last.
  */
 export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
-  // Until the answer: the new quantity is shown at once, and is pressed on from there.
-  const [, startSending, pending] = useSending()
+  const [pending, startSending] = useSending()
   const [error, setError] = useState<string | null>(null)
+  /** The quantity asked for, until the bag has come back with it, or without. */
+  const [asked, setAsked] = useState<number | null>(null)
+  /** While a change is being saved: what has been pressed since. */
+  const saving = useRef<{ next: Press | null } | null>(null)
   // With its colour when it comes in more than one: two of them can be in the bag.
   const name = inSentence(line.title)
 
-  function run(kind: BagLineChange['kind'], action: () => Promise<BagResult>) {
-    if (pending) return
+  function press(kind: Press['kind'], save: Press['save']) {
     setError(null)
-    const there = sentFrom()
+    const pressed = { kind, save, there: sentFrom() }
+    if (saving.current) {
+      saving.current.next = pressed
+      return
+    }
+    const turn: { next: Press | null } = { next: pressed }
+    saving.current = turn
     startSending(async () => {
+      // As the bag last had it: Undo puts back what was removed.
+      let now = line
       try {
-        const result = await action()
-        if (result.ok) return onChange(result.cart, { kind, line, there })
-        if (result.cart) onChange(result.cart, result.cart.lines.some((l) => l.id === line.id) ? undefined : { kind: 'gone', line, there })
-        setError(result.message)
+        while (turn.next) {
+          const { kind, save, there } = turn.next
+          turn.next = null
+          const result = await save()
+          const left = result.cart?.lines.find((l) => l.id === line.id)
+          if (result.ok) onChange(result.cart, { kind, line: now, there })
+          else if (result.cart) onChange(result.cart, left ? undefined : { kind: 'gone', line: now, there })
+          setError(result.ok ? null : result.message)
+          if (result.cart && !left) break
+          now = left ?? now
+        }
       } catch (error) {
         setError(oldPage(error) ?? 'Something went wrong. Please try again.')
       }
+      saving.current = null
+      setAsked(null)
     })
   }
 
@@ -95,11 +124,14 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
           </span>
         ) : null}
         <QuantityStepper
-          value={line.quantity}
+          value={asked ?? line.quantity}
           min={1}
           max={Math.max(line.quantity, line.maxQuantity)}
           label={`Quantity of ${name}`}
-          onChange={(quantity) => run('quantity', () => setQuantityAction(line.id, quantity))}
+          onChange={(quantity) => {
+            setAsked(quantity)
+            press('quantity', () => setQuantityAction(line.id, quantity))
+          }}
           className={styles.stepper}
         />
       </div>
@@ -118,8 +150,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
           type="button"
           className={styles.textButton}
           aria-label={`Move to wishlist: ${name}`}
-          aria-disabled={pending || undefined}
-          onClick={() => run('moved', () => moveToWishlistAction(line.id))}
+          onClick={() => press('moved', () => moveToWishlistAction(line.id))}
         >
           Move to wishlist
         </button>
@@ -127,8 +158,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
           type="button"
           className={styles.textButton}
           aria-label={`Remove ${name}`}
-          aria-disabled={pending || undefined}
-          onClick={() => run('removed', () => removeLineAction(line.id))}
+          onClick={() => press('removed', () => removeLineAction(line.id))}
         >
           Remove
         </button>

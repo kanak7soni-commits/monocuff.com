@@ -13,6 +13,7 @@ import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Select } from '@/ui/Select'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { toast } from '@/ui/Toast'
 import { badgeTick } from './badge-tick'
 import { NotChanged } from './NotChanged'
@@ -117,7 +118,7 @@ export function BulkActions({ products, choices, children, ...options }: BulkAct
     [chosen],
   )
   const { title, confirm, pending, says } = CHOICES[choice]
-  const what = picks.length === 1 ? picks[0]!.name : countLabel(picks.length, 'product')
+  const what = picks.length === 1 ? inSentence(picks[0]!.name) : countLabel(picks.length, 'product')
   const slugs = picks.map((p) => p.slug).join(',')
   const page = PAGES[choice]
 
@@ -189,7 +190,7 @@ export function PickBox({ slug, name }: Pick<PickableProduct, 'slug' | 'name'>) 
   const picks = use(PicksContext)
   return (
     <WhenReady>
-      <Checkbox className={styles.pick} checked={picks?.picked.has(slug) ?? false} onChange={(event) => picks?.toggle(slug, event.target.checked)} label={<span className="visually-hidden">Choose {name}</span>} />
+      <Checkbox className={styles.pick} checked={picks?.picked.has(slug) ?? false} onChange={(event) => picks?.toggle(slug, event.target.checked)} label={<span className="visually-hidden">Choose {inSentence(name)}</span>} />
     </WhenReady>
   )
 }

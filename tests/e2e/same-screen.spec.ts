@@ -302,7 +302,7 @@ test('words too long for the link to Shop the look stop nothing once one product
     await expect(drawer).toBeHidden()
     const words = m.getByLabel(/^Link text under the photograph/)
     await words.fill('Shop every shirt that is worn in this photograph today')
-    await look.getByRole('button', { name: 'Remove The Linen Shirt' }).click()
+    await look.getByRole('button', { name: 'Remove the Linen Shirt' }).click()
     await expect(words).toHaveCount(0)
     await m.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, 'Home page published.')).toBeVisible()

@@ -8,6 +8,7 @@ import { getPreviewRails } from '@/server/related'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { PreviewFrame } from '@/ui/admin/PreviewFrame'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 
 export const metadata: Metadata = { title: 'Preview' }
@@ -38,14 +39,15 @@ async function Preview({ params, searchParams }: { params: Params; searchParams:
   const { product, status } = found
   const { look, alsoLike } = await getPreviewRails(product, scope)
   const live = status === 'active'
+  const name = inSentence(product.name)
   const where = changes
-    ? `You are viewing ${product.name} with your unsaved changes. Customers will see them once you save${live ? '' : ' and publish'}.`
+    ? `You are viewing ${name} with your unsaved changes. Customers will see them once you save${live ? '' : ' and publish'}.`
     : live
-      ? `You are viewing ${product.name}, as saved.`
-      : `You are viewing ${product.name}, as saved. Customers cannot see it until it is published.`
+      ? `You are viewing ${name}, as saved.`
+      : `You are viewing ${name}, as saved. Customers cannot see it until it is published.`
   return (
     <PreviewFrame
-      what={product.name}
+      what={name}
       text={`${where} Items cannot be ordered from the preview.`}
       backHref={`/admin/products/${product.slug}`}
       backLabel="Back to product"

@@ -61,7 +61,7 @@ export interface ProductOutcome {
   conflict?: true
 }
 
-/** The outcome in a sentence that names its product. */
+/** The outcome in a sentence that names its product ("The Oxford Shirt", or "the Oxford Shirt" inside it). */
 export function outcomeLine({ name, message }: Pick<ProductOutcome, 'name' | 'message'>): string {
-  return message.includes(name) ? message : `${name}: ${message}`
+  return message.toLowerCase().includes(name.toLowerCase()) ? message : `${name}: ${message}`
 }

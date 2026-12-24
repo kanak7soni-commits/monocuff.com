@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from './base'
 import { deliveredOrder, newCustomer } from './customers'
-import { expectNoOverflow, expectProfessionalCopy, interactive } from './helpers'
+import { expectNoOverflow, interactive, refusedCopy } from './helpers'
 import { addToBag, db, main, openOffice } from './office'
 
 /*
@@ -80,12 +80,14 @@ async function expectFocusInSight(dialog: Locator, where: string) {
 
 /** The controls out of reach on each of these pages, whose words are read on the way (the office's nowhere else on every page). */
 async function outOfReachOn(page: Page, paths: string[]): Promise<string[]> {
+  const words: string[] = []
   const found: string[] = []
   for (const path of paths) {
     await page.goto(path)
     found.push(...(await outOfReach(page, path)))
-    await expectProfessionalCopy(page)
+    words.push(...(await refusedCopy(page, { office: path.startsWith('/admin') })).map((problem) => `${path}: ${problem}`))
   }
+  expect(words).toEqual([])
   return found
 }
 

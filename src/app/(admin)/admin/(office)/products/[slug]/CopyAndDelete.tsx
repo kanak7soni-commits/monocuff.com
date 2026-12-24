@@ -8,6 +8,7 @@ import { FormDialog, type FormDialogFieldsProps } from '@/ui/admin/FormDialog'
 import { useRouterHere } from '@/ui/admin/useRouterHere'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 
@@ -16,7 +17,7 @@ export function DuplicateProduct({ slug, name, photographs }: { slug: string; na
   const router = useRouterHere()
   return (
     <FormDialog
-      title={`Duplicate ${name}`}
+      title={`Duplicate ${inSentence(name)}`}
       confirmLabel="Save draft"
       pendingLabel="Saving draft"
       trigger={{ label: 'Duplicate', variant: 'text' }}
@@ -61,8 +62,8 @@ export function DeleteProduct({ slug, name }: { slug: string; name: string }) {
   const router = useRouterHere()
   return (
     <ConfirmDialog
-      title={`Delete ${name}?`}
-      confirmLabel={`Delete ${name}`}
+      title={`Delete ${inSentence(name)}?`}
+      confirmLabel={`Delete ${inSentence(name)}`}
       pendingLabel="Deleting product"
       trigger={{ label: 'Delete', variant: 'text' }}
       hidden={{ product: slug }}

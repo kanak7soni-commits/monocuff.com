@@ -10,6 +10,7 @@ import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Price } from '@/ui/Price'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { MoveButtons } from '../../_catalogue/MoveButtons'
 import { badgeTick } from '../../products/badge-tick'
 import { opensWithNote, SOLD_OUT_LAST_NOTE } from './opens-with'
@@ -93,7 +94,7 @@ export function CollectionProducts({ slug, name, order, opensWith, soldOutLast, 
                   width: removes ? '34%' : '40%',
                   cell: (p: PickedProduct) => {
                     const index = products.indexOf(p)
-                    return <MoveButtons name={p.name} first={index === 0} last={index === products.length - 1} place={{ index, count: products.length }} action={moveProductAction} hidden={{ slug, product: p.slug }} />
+                    return <MoveButtons name={inSentence(p.name)} first={index === 0} last={index === products.length - 1} place={{ index, count: products.length }} action={moveProductAction} hidden={{ slug, product: p.slug }} />
                   },
                 },
               ]
@@ -106,7 +107,7 @@ export function CollectionProducts({ slug, name, order, opensWith, soldOutLast, 
                   cell: (p: PickedProduct) => (
                     <ConfirmDialog
                       trigger={{ label: `Remove from ${name}`, variant: 'text', hiddenText: `: ${p.name}` }}
-                      title={`Remove ${p.name} from ${name}?`}
+                      title={`Remove ${inSentence(p.name)} from ${name}?`}
                       confirmLabel={`Remove from ${name}`}
                       pendingLabel={`Removing from ${name}`}
                       fields={badgeTick([{ isNew: true, badge: p.badge ?? null }])}

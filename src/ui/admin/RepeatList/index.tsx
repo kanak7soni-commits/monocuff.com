@@ -23,7 +23,7 @@ export interface RepeatListProps<T> {
   onChange: (items: T[], order: number[]) => void
   /** The row's fields. `update` replaces the row. */
   render: (item: T, index: number, update: (next: T) => void) => ReactNode
-  /** What the row is called in buttons and announcements ("Oxford shirts"); "Link 3" when empty. */
+  /** What the row is called in buttons and announcements ("Oxford shirts", "the Oxford Shirt"); "Link 3" when empty. */
   itemLabel: (item: T, index: number) => string
   /** A fresh row for "Add". Leave it out for a list that cannot grow (three details). */
   newItem?: () => T
@@ -99,6 +99,8 @@ export function RepeatList<T>({ id: listId, legend, hint, items, onChange, rende
   })
 
   const label = (item: T, index: number) => itemLabel(item, index).trim() || `Row ${index + 1}`
+  /** The same at the start of a sentence. */
+  const labelFirst = (item: T, index: number) => label(item, index).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())
 
   function move(index: number, to: number, act: 'up' | 'down' | 'place') {
     if (to < 0 || to >= items.length || to === index) return
@@ -106,14 +108,14 @@ export function RepeatList<T>({ id: listId, legend, hint, items, onChange, rende
     setKeys(moveItem(rowKeys, index, to))
     setPlacing(null)
     focusNext.current = { key: rowKeys[index]!, act }
-    setSaid(`${label(items[index]!, index)} moved to position ${to + 1} of ${items.length}.`)
+    setSaid(`${labelFirst(items[index]!, index)} moved to position ${to + 1} of ${items.length}.`)
     onChange(moveItem(items, index, to), order)
   }
 
   function remove(index: number) {
     const removed = items[index]!
     const key = rowKeys[index]!
-    const name = label(removed, index)
+    const name = labelFirst(removed, index)
     const order = removeItem(items.map((_, i) => i), index)
     const keysAfter = removeItem(rowKeys, index)
     setKeys(keysAfter)

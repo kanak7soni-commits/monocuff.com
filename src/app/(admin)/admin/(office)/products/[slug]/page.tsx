@@ -322,8 +322,8 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places, 
     product.status !== 'active' && mayPublish ? (
       <ConfirmDialog
         trigger={{ label: 'Publish', variant: 'primary', disabled: product.publishProblems.length > 0 }}
-        title={`Publish ${product.name}?`}
-        confirmLabel={`Publish ${product.name}`}
+        title={`Publish ${inSentence(product.name)}?`}
+        confirmLabel={`Publish ${inSentence(product.name)}`}
         pendingLabel="Publishing"
         hidden={{ product: product.slug, status: 'active' }}
         action={setStatusAction}
@@ -382,8 +382,8 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places, 
           {product.status !== 'draft' ? (
             <ConfirmDialog
               trigger={{ label: product.status === 'active' ? 'Unpublish' : 'Move to draft', variant: 'secondary' }}
-              title={product.status === 'active' ? `Unpublish ${product.name}?` : `Move ${product.name} to draft?`}
-              confirmLabel={product.status === 'active' ? `Unpublish ${product.name}` : 'Move to draft'}
+              title={product.status === 'active' ? `Unpublish ${inSentence(product.name)}?` : `Move ${inSentence(product.name)} to draft?`}
+              confirmLabel={product.status === 'active' ? `Unpublish ${inSentence(product.name)}` : 'Move to draft'}
               pendingLabel={product.status === 'active' ? 'Unpublishing' : 'Moving to draft'}
               hidden={{ product: product.slug, status: 'draft' }}
               action={setStatusAction}
@@ -396,8 +396,8 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places, 
           {product.status !== 'archived' ? (
             <ConfirmDialog
               trigger={{ label: 'Archive', variant: 'text' }}
-              title={`Archive ${product.name}?`}
-              confirmLabel={`Archive ${product.name}`}
+              title={`Archive ${inSentence(product.name)}?`}
+              confirmLabel={`Archive ${inSentence(product.name)}`}
               pendingLabel="Archiving"
               hidden={{ product: product.slug, status: 'archived' }}
               action={setStatusAction}

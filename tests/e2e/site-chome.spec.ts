@@ -348,7 +348,7 @@ test('the first screen closes up on the photograph and the headline, with the ow
     await newIn.getByText('Choose products').click()
     await pickProduct(page, newIn, 'The Pinstripe Shirt')
     await pickProduct(page, newIn, 'The Oxford Shirt')
-    await newIn.getByRole('button', { name: 'Move The Oxford Shirt up' }).click()
+    await newIn.getByRole('button', { name: 'Move the Oxford Shirt up' }).click()
     await pickProduct(page, newIn, 'The Denim Shirt')
     await expectNoOverflow(page)
     await publishHome(page)

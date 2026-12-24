@@ -354,22 +354,36 @@ test.describe('bag', () => {
     await bagAgrees()
   })
 
-  test('a quantity is pressed on as soon as the new one shows, before the page around it has been drawn', async ({ page }) => {
+  test('no press on a row is lost on a slow connection, and the quantity asked for shows at once', async ({ page }) => {
     await sessionWithBag(page)
     await page.goto('/bag', { waitUntil: 'networkidle' })
-    const more = page.getByRole('button', { name: 'Increase quantity of the Linen Shirt' })
-    await interactive(more)
-    await more.evaluate((button: HTMLElement) => {
-      const quantity = button.parentElement!.querySelector('[aria-live]')!
-      const once = new MutationObserver(() => {
-        once.disconnect()
-        button.click()
-      })
-      once.observe(quantity, { childList: true, characterData: true, subtree: true })
-      button.click()
+    let sent = 0
+    await page.route('**/bag', async (route) => {
+      if (route.request().method() === 'POST') {
+        sent += 1
+        await new Promise((done) => setTimeout(done, 1500))
+      }
+      await route.fallback()
     })
-    await expect(page.getByText('Quantity of the Linen Shirt in Sand: 3')).toBeAttached()
-    await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Your bag (4)')
+    const more = page.getByRole('button', { name: 'Increase quantity of the Linen Shirt' })
+    const quantity = (n: number) => page.getByText(`Quantity of the Linen Shirt in Sand: ${n}`, { exact: true })
+    const heading = page.getByRole('heading', { level: 1 }).filter({ visible: true })
+    await interactive(more)
+    for (const n of [2, 3]) {
+      await more.click()
+      await expect(quantity(n)).toBeAttached({ timeout: 700 })
+    }
+    await expect(heading).toHaveText('Your bag (4)')
+    await expect(quantity(3)).toBeAttached()
+    expect(sent).toBe(2)
+
+    // Removed while one more is still on its way: Undo puts back what was in the bag.
+    await more.click()
+    await page.getByRole('button', { name: 'Remove the Linen Shirt' }).click()
+    await expect(page.getByText('The Linen Shirt in Sand has been removed from your bag.')).toBeVisible()
+    await expect(heading).toHaveText('Your bag (1)')
+    await page.getByRole('button', { name: /^Undo/ }).click()
+    await expect(quantity(4)).toBeAttached()
   })
 
   test('a size bought by others while the bag is open is shown as sold out, without a reload', async ({ page }) => {
