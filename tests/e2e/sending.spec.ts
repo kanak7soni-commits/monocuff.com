@@ -1,9 +1,10 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from './base'
 import { expectNoOverflow, expectProfessionalCopy } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, SHOPPER, toast } from './office'
+import { serveShop, stopShop } from './second-shop'
 
 /*
  * The shop with an email provider connected (src/server/send-messages.ts, src/server/senders): the same
@@ -43,28 +44,19 @@ test.beforeAll(async () => {
     })
   })
   await new Promise<void>((done) => provider.listen(0, '127.0.0.1', done))
-  shop = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
-    env: {
-      ...process.env,
-      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test',
-      SESSION_SECRET: 'e2e-session-secret-e2e-session-secret-e2e',
-      SITE_URL: SHOP,
-      PAYMENT_PROVIDER: 'test',
-      NEXT_DIST_DIR: process.env.E2E_DIST_DIR ?? '.next-e2e',
-      MESSAGE_PROVIDER: 'resend',
-      RESEND_API_KEY: 're_test',
-      RESEND_API_URL: `http://127.0.0.1:${(provider.address() as AddressInfo).port}`,
-      EMAIL_FROM: 'orders@stitchford.com',
-    },
-    stdio: 'ignore',
+  // The disk may hold pages with prices and fees that other tests had set, before this one's data was loaded.
+  await db`insert into expired_tags (tag, at) values ('site:sides', now()) on conflict (tag) do update set at = excluded.at`
+  shop = await serveShop(PORT, {
+    MESSAGE_PROVIDER: 'resend',
+    RESEND_API_KEY: 're_test',
+    RESEND_API_URL: `http://127.0.0.1:${(provider.address() as AddressInfo).port}`,
+    EMAIL_FROM: 'orders@stitchford.com',
   })
-  await expect(async () => expect((await fetch(`${SHOP}/api/health`)).ok).toBe(true)).toPass({ timeout: 40_000 })
 })
 
 test.afterAll(async () => {
-  shop.kill()
+  await stopShop(shop)
   await new Promise((done) => provider.close(done))
-  await db.end()
 })
 
 test.beforeEach(async () => {

@@ -4,6 +4,7 @@ import { revalidateTag } from 'next/cache'
 import { after } from 'next/server'
 import { noteCatalogueChanged, notePathsChanged, type PathList } from '@/lib/catalogue-changes'
 import { hostKeepsPages } from '@/lib/hosting'
+import { noteExpired } from '@/server/expired-tags'
 
 /*
  * What the office does to the shop's cached pages after a change (ADMIN.md, Principles).
@@ -32,9 +33,10 @@ const DRAWN_MS = 10_000
  * Expires tags at once: the next request for a page that shows them draws it anew.
  *
  * A page whose drawing began before the change can be stored just after it, with the words of before, and would then
- * count as new. A shop on a server of its own guards against that in its page cache (src/server/page-cache.cjs). Where the
- * host keeps the pages (Vercel), and the other running copies of the shop hear of the change a moment later, the tags are
- * expired once more when every such drawing has ended; the answer does not wait for it.
+ * count as new. A shop on a server of its own guards against that in its page cache (src/server/page-cache.cjs), and
+ * writes the change down for its other running copies, and for itself once it is started again (src/server/expired-tags.ts).
+ * Where the host keeps the pages (Vercel), and tells the other copies itself, the tags are expired once more when every
+ * such drawing has ended. The answer waits for neither.
  */
 export function expireTags(tags: Iterable<string>): void {
   const all = [...new Set(tags)]
@@ -42,11 +44,17 @@ export function expireTags(tags: Iterable<string>): void {
     for (const tag of all) revalidateTag(tag, { expire: 0 })
   }
   expire()
-  if (!all.length || !hostKeepsPages()) return
-  after(async () => {
+  if (!all.length) return
+  const next = async () => {
+    if (!hostKeepsPages()) return noteExpired(all)
     await new Promise((resolve) => setTimeout(resolve, DRAWN_MS))
     expire()
-  })
+  }
+  try {
+    after(next)
+  } catch {
+    // Outside a request (a script, a test) no other copy of the shop is told.
+  }
 }
 
 /**

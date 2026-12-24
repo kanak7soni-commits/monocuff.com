@@ -689,8 +689,8 @@ one-side field only while one is stored. The marks that remain in src/lib/admin-
 such as a women's piece left in an older database.
 
 **Publishing and the page cache.** A publish expires its tags at once ({ expire: 0 }), so the next
-request for any page that shows the change waits for the new words. One race remains in Next.js
-itself, and is guarded:
+request for any page that shows the change waits for the new words. Next.js itself leaves one race and
+one gap, and both are closed:
 - `'use cache'` entries are dated from the moment their work began
   (node_modules/next/dist/server/use-cache/use-cache-wrapper.js, `timestamp: startTime`), so one
   that began before the change and was stored after it is still expired by the change. Safe.
@@ -702,15 +702,24 @@ itself, and is guarded:
   Publish's toast, still showing, and visited the shop before the second Publish was saved. The
   server's log showed the visit before the tags expired. The test now waits for the draft to go.)
   `src/server/page-cache.cjs` (the `cacheHandler` in next.config.ts) is Next.js's own file-system
-  cache with one guard: it notes when each key was first read since it was last written, and when a
-  tag is expired at once it records that tag's fence; a page written afterwards, carrying a fenced
-  tag, whose first read came before the fence is served as missing once more (as an expired tag
-  is), so it is drawn again before it is served. At most one extra render per page per change;
-  tags revalidated in the background ('max', the stock) set no fence. A visit that arrives while
+  cache with one guard: it notes when each key was first read since it was last written, takes the
+  page's words as read then, and serves a page one of whose tags expired after that as missing (as
+  an expired tag is), so it is drawn again before it is served. At most one extra render per page
+  per change; tags revalidated in the background ('max', the stock) do not count. A visit that arrives while
   such a render is still under way shares it (Next.js's response cache joins the requests for one
   page, node_modules/next/dist/server/response-cache), so that one visit can still show the words
   of before; the next is drawn afresh.
-  tests/unit/sides-page-cache.test.ts shows the race with the built-in cache and the guard.
+  tests/unit/page-cache.test.ts shows the race with the built-in cache and the guard.
+- **A new start, and a second copy of the shop.** Next.js remembers which tags have expired in memory
+  only (`tagsManifest`), while a server of one's own keeps the pages on its disk. Started again, it
+  would serve them as they were before a change for as long as they live (up to a day), and so would a
+  second copy, which nobody has told. So `expireTags` writes each tag down with its time once the
+  answer has gone (`noteExpired`, src/server/expired-tags.ts; the table `expired_tags`), and every copy
+  reads what is new before it answers (`hearExpired`, from src/proxy.ts): before its first page, and
+  then at most every two seconds. At its start a tag counts as expired when it did, so that the pages
+  drawn since stay; later, everything the copy has counts as of before. The stock's tag is not written
+  down: cards may be an hour behind, and the product page reads the stock itself.
+  tests/integration/expired-tags.test.ts and tests/e2e/two-copies.spec.ts.
 - **On Vercel** the host keeps the pages, and hears of an expired tag from a handler of its own, which
   Next.js uses only while the shop sets none (`globalThis[Symbol.for('@next/cache-handlers')]`,
   node_modules/next/dist/server/lib/incremental-cache). So `cacheHandler` is left out there

@@ -195,4 +195,6 @@ npm start
 
 `db:setup` applies the migrations and loads the starting content and, into a brand-new database only, the sample data. `--include=dev` is needed because the scripts run with a development package. Then call `POST /api/cron/expire-orders` every few minutes with the `CRON_SECRET` bearer token.
 
+The shop can be restarted at any time, and can run as several copies on one database: a change saved in the office reaches every copy within a few seconds. Several copies on different machines need Vercel Blob, or one shared folder (`UPLOAD_DIR`), for the photographs uploaded in the office.
+
 The limits on sign-in codes, passwords, order tracking, Notify me, the newsletter and search also count by network address, taken from `X-Real-IP` (else the first `X-Forwarded-For` address): the host in front of the shop must set that header itself, replacing whatever the browser sent (Vercel does).

@@ -1761,6 +1761,15 @@ export const oldAddresses = pgTable('old_addresses', {
 })
 
 /**
+ * When each cache tag was last expired by a change saved in the office, for the other running copies of the shop, and for
+ * this one once it is started again (src/server/expired-tags.ts). Not used where the host keeps the pages (Vercel).
+ */
+export const expiredTags = pgTable('expired_tags', {
+  tag: text('tag').primaryKey(),
+  at: timestamp('at', { withTimezone: true }).notNull(),
+})
+
+/**
  * Forms already saved, by the key each is sent with, so that one sent again after a lost connection gets the
  * answer of the first time (src/server/once.ts). Kept for a week.
  */

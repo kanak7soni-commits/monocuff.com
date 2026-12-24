@@ -10,9 +10,10 @@
  * - `status`: the shop opened, paused or closed in the office (Settings, Shop status).
  *
  * Kept on `globalThis` because the proxy and the Server Actions are bundled separately but run in
- * the same Node.js process when the shop is self-hosted; other servers behind a load balancer pick
- * the change up within the proxy's minute, and an address missing from a list is looked up again
- * (at most once a second), so a new page or category opens at once there too.
+ * the same Node.js process when the shop is self-hosted; other copies of it behind a load balancer
+ * hear of the change within two seconds (src/server/expired-tags.ts). Where the host keeps the pages
+ * (Vercel) they pick it up within the proxy's minute, and an address missing from a list is looked up
+ * again (at most once a second), so a new page or category opens at once there too.
  *
  * Pure (no request, no database), so the proxy can import it.
  */
@@ -26,6 +27,8 @@ const KEYS: Record<PathList, symbol> = {
   redirects: Symbol.for('storefront.redirects-changed-at'),
   status: Symbol.for('storefront.status-changed-at'),
 }
+
+export const PATH_LISTS = Object.keys(KEYS) as readonly PathList[]
 
 type Holder = Record<symbol, number | undefined>
 

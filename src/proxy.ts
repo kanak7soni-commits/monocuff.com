@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_RECOVER, ADMIN_SIGN_IN, adminPageOf, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
+import { hostKeepsPages } from '@/lib/hosting'
 import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
 import { signInHref } from '@/lib/sign-in'
 import { answersWhileClosed, retryAfterSeconds, statusAt, type StatusNow } from '@/lib/site/shop-status'
@@ -237,6 +238,30 @@ async function currentStatus(): Promise<StatusNow | null> {
   return loadingStatus
 }
 
+/*
+ * On a server of one's own, what has been published by another running copy of the shop, or before this one was started
+ * (src/server/expired-tags.ts), so that no page of before a change is shown: heard of before the first page, and at most
+ * every two seconds after it. If the database cannot be read, the pages kept are better than none.
+ */
+const HEARD_TTL_MS = 2_000
+let heardAt = 0
+let hearing: Promise<void> | null = null
+
+async function hearPublished(): Promise<void> {
+  if (hostKeepsPages() || Date.now() - heardAt < HEARD_TTL_MS) return
+  const startedAt = Date.now()
+  hearing ??= import('@/server/expired-tags')
+    .then(({ hearExpired }) => hearExpired())
+    .then(() => {
+      heardAt = startedAt
+    })
+    .catch(() => {})
+    .finally(() => {
+      hearing = null
+    })
+  return hearing
+}
+
 /** Whether the request carries a staff session: signed-in staff still see the shop while it is closed. */
 async function fromStaff(request: NextRequest): Promise<boolean> {
   const token = request.cookies.get(store.storageKeys.staff)?.value
@@ -277,6 +302,7 @@ function forgetSideCookie(request: NextRequest, response: NextResponse, scope: S
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   if (!readable(pathname)) return NextResponse.rewrite(new URL('/_not-found', request.url))
+  await hearPublished()
   const segments = pathname.split('/').filter(Boolean)
   const first = segments[0] ?? ''
   if (first === 'admin') return adminResponse(request)
