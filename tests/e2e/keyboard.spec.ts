@@ -398,4 +398,28 @@ test.describe('A press too many', () => {
     expect(await events()).toHaveLength(2)
     expect(await db`select count(distinct template)::int as kinds, count(*)::int as sent from outbox where recipient = ${customer.email}`).toEqual([{ kinds: 1, sent: 1 }])
   })
+
+  test('a double click opens a dialog and leaves it open, and closes one without pressing what lies behind it', async ({ page }) => {
+    const { id, number } = await deliveredOrder(await newCustomer({ guest: true }), [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }])
+    await db`update orders set status = 'packed' where id = ${id}`
+    await db`delete from shipments where order_id = ${id}`
+    await openOffice(page, `/admin/orders/${number}`)
+    const doubleClick = async (control: Locator) => {
+      await control.scrollIntoViewIfNeeded()
+      const box = (await control.boundingBox())!
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 50 })
+      // Longer than a dialog takes to slide in or away.
+      await page.waitForTimeout(600)
+    }
+    const dialog = page.getByRole('dialog')
+    for (const name of ['Mark as dispatched', 'Put on hold', /^Change size/, 'Write to the customer', 'Edit details']) {
+      await doubleClick(position(page, name).first())
+      await expect(dialog, String(name)).toBeVisible()
+      // Ready to be typed in, as after one click.
+      expect(await dialog.evaluate((drawer) => drawer.contains(document.activeElement)), String(name)).toBe(true)
+      await doubleClick(dialog.getByRole('button', { name: /^(Cancel|Keep item|Close)$/ }).last())
+      await expect(dialog, String(name)).toBeHidden()
+      expect(new URL(page.url()).pathname).toBe(`/admin/orders/${number}`)
+    }
+  })
 })

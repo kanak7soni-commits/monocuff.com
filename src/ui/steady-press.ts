@@ -10,6 +10,10 @@
  * the series has ended. It counts from the press, or from the dialog's opening or closing where the answer took longer.
  * Another key, a tap or a change in a form ends it too, and so does an Enter that the page has answered itself, such as
  * the one that goes from an order's AWB to the next.
+ *
+ * A double click is one press too, wherever its first half has opened or closed a dialog. The second half fell beside the
+ * dialog and closed it again, so that a colleague who double-clicks everything never got to see one; or on a button of
+ * the dialog that had come to lie under the pointer.
  */
 
 /** In milliseconds: as a dialog closes over the control that was pressed, and wherever else the page has moved the focus. */
@@ -51,6 +55,8 @@ function presses({ key, target, isComposing, ctrlKey, metaKey, altKey }: Keyboar
   return key === 'Enter' ? !target.closest('textarea') : key === ' ' && Boolean(target.closest('button, summary'))
 }
 
+const dialogOf = ({ target }: Event) => (target instanceof Element ? target.closest('dialog') : null)
+
 export function steadyPress(): void {
   const series = pressesInARow()
   let dropped = false
@@ -80,6 +86,23 @@ export function steadyPress(): void {
   )
   addEventListener('focusin', (event) => series.focusOn(event.target as Element, event.timeStamp), true)
   for (const meant of ['pointerdown', 'input']) addEventListener(meant, series.end, true)
+  /** The dialog the first press of a double click was made in, if any. */
+  let pressedIn: Element | null = null
+  const passOver = (event: MouseEvent) => {
+    // How often in a row, by the computer's own settings.
+    if (event.button !== 0 || event.detail < 2 || dialogOf(event) === pressedIn) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  addEventListener(
+    'mousedown',
+    (event) => {
+      if (event.detail < 2) pressedIn = dialogOf(event)
+      passOver(event)
+    },
+    true,
+  )
+  addEventListener('click', passOver, true)
   addEventListener('keydown', (event) => {
     if (event.defaultPrevented) series.end()
   })
