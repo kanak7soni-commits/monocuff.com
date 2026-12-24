@@ -5,7 +5,7 @@
  * here, so a change is made once. Pure: no request, no database, safe anywhere. Money in paise.
  */
 
-import { formatINR, sum, type Paise } from './money'
+import { formatINR, rupees, sum, type Paise } from './money'
 import { textWithoutPickup } from './site/pickup'
 import type { PoliciesSettings, ReturnWay } from './site/settings'
 
@@ -318,5 +318,13 @@ export function refundsInTurn(items: readonly Omit<ItemBack, 'fault'>[], left: P
 /** Said to the customer beside a refund limited so. */
 export const REFUND_LIMIT = 'Your refund is limited to the amount you paid for this order, less any refund already issued or due.'
 
-/** What a refund was less by for the return's fee: all of it, or less when staff left some out as a gesture. `paid` is the price of its items, `refunded` what was given back of it. */
-export const feeDeducted = (fee: Paise, paid: Paise, refunded: Paise): Paise => Math.min(fee, Math.max(0, paid - refunded))
+/**
+ * What a refund was less by for the return's fee: all of it, or less when staff left some out as a gesture. `paid` is
+ * the price of its items, `refunded` what was given back of it. Less than a rupee is staff rounding the amount: the fee
+ * was then left out, or taken whole.
+ */
+export function feeDeducted(fee: Paise, paid: Paise, refunded: Paise): Paise {
+  const less = paid - refunded
+  if (less < rupees(1)) return 0
+  return fee - less < rupees(1) ? fee : less
+}

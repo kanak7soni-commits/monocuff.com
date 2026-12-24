@@ -16,7 +16,7 @@ import AccountPage from '@/app/(shop)/account/page'
 import OrderPage from '@/app/(shop)/account/orders/[number]/page'
 import ReturnPage from '@/app/(shop)/account/orders/[number]/return/page'
 import { FinishedReturn, ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
-import { istDateTimeValue, istDateValue, nextReturnStep } from '@/lib/admin-orders'
+import { istDateTimeValue, istDateValue, nextReturnStep, returnOutcome } from '@/lib/admin-orders'
 import { addDays, formatDate, formatDayMonth } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
@@ -24,10 +24,11 @@ import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { signInStaff } from '@/server/admin/auth'
 import { createOrder } from '@/server/admin/new-order'
+import { exportReturns } from '@/server/admin/order-export'
 import { cancelOrder, markDelivered } from '@/server/admin/orders'
 import { issueRefund, listRefunds, payRefund } from '@/server/admin/refunds'
 import { bookReturn, changeReturnItem, closeReturn, getBookable, sendBackRefused, sendNewSize } from '@/server/admin/return-changes'
-import { cancelReturn, getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
+import { cancelReturn, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
 import { orderLines, outbox, products, rateLimitHits, returns, users, variants } from '@/server/db/schema'
@@ -370,8 +371,78 @@ describe('a return of which some items are missing or not accepted', () => {
         nothingLeft: ALL_ASKED,
       },
     ],
+    [
+      'two of an item that are not accepted, and another item that was not in the parcel',
+      ['after', { ...refused('refund'), booked: 2 }, missing('refund')],
+      {
+        status: 'closed',
+        checked: {
+          says: 'We have checked your return: We have received your parcel. The parcel did not contain the Oxford Shirt. We could not accept the Linen Shirt: The collar is worn.',
+          steps: 'Picked up [today], Return received, Sent back to you',
+        },
+        message:
+          'We have received and checked your Stitchford return RT-0. The parcel did not contain the Oxford Shirt in Sky, size M. We could not accept the Linen Shirt in White, size M: The collar is worn. We will send the 2 items back to you and share the tracking details.',
+        end: {
+          says: 'Your items are on their way back to you: The parcel did not contain the Oxford Shirt. We could not accept the Linen Shirt: The collar is worn. We dispatched the 2 items back to you on [today] with Delhivery, AWB BACK123456.',
+          steps: 'Picked up [today], Return received, Sent back to you [today]',
+        },
+        line: 'Return RT-0: closed, with no refund due. The parcel did not contain the Oxford Shirt. We could not accept the Linen Shirt: The collar is worn. We dispatched the 2 items back to you on [today] with Delhivery, AWB BACK123456.',
+      },
+    ],
+    [
+      'two items that are not accepted',
+      ['after', refused('refund'), refused('exchange')],
+      {
+        status: 'closed',
+        message:
+          'We have received and checked your Stitchford return RT-0. We could not accept the Linen Shirt in White, size M: The collar is worn. We could not accept the Oxford Shirt in Sky, size M: The collar is worn. We will send these items back to you and share the tracking details.',
+        end: {
+          says: 'Your items are on their way back to you: We could not accept the Linen Shirt: The collar is worn. We could not accept the Oxford Shirt: The collar is worn. We dispatched them back to you on [today] with Delhivery, AWB BACK123456.',
+          steps: 'Picked up [today], Return received, Sent back to you [today]',
+        },
+      },
+    ],
+    [
+      'two exchanges handed over at the pickup, of which nothing was in the parcel',
+      ['pickup', missing('exchange'), missing('exchange')],
+      {
+        status: 'exchanged',
+        checked: {
+          says: 'We have received your parcel: The courier collected your parcel on [today] and delivered your new sizes. The parcel did not contain the Linen Shirt. The parcel did not contain the Oxford Shirt.',
+          steps: 'Picked up [today], New sizes delivered At the time of pickup',
+        },
+        line: 'Return RT-0: exchange completed for the Linen Shirt and the Oxford Shirt. The parcel did not contain the Linen Shirt. The parcel did not contain the Oxford Shirt.',
+        nothingLeft: ALL_RETURNED,
+      },
+    ],
   ])('%s', async (_, items, expected) => {
     expect(await story(...items)).toMatchObject(expected)
+  })
+
+  it('is not recorded as received while nothing has come, unless a new size has gone to the customer already', async () => {
+    const NOTHING = { ok: false, message: 'Enter how many items you received. If none have arrived, wait until they do.' }
+    const both: Items = [missing('exchange'), missing('refund')]
+    /** An empty parcel, as staff record it. */
+    const empty = async (number: string) => markReceived(await actor('assistant'), { number, lines: (await detailOf(number)).lines.map((l) => ({ id: l.id, received: 0, restock: false, accepted: true })) })
+    const collected = async (exchangeHandover: 'pickup' | 'after') => {
+      const { number } = await request(both, { exchangeHandover })
+      done(await markPickedUp(await actor('assistant'), { number }))
+      return number
+    }
+    // Handed over at the pickup: whatever became of the parcel, the exchange has been made.
+    const atPickup = await collected('pickup')
+    expect(await empty(atPickup)).toMatchObject({ ok: true })
+    expect((await detailOf(atPickup)).ret.status).toBe('received')
+    // To be sent after it: only once it has been.
+    const after = await collected('after')
+    expect(await empty(after)).toMatchObject(NOTHING)
+    expect((await detailOf(after)).ret).toMatchObject({ status: 'picked_up', receivedAt: null })
+    done(await sendNewSize(await actor('assistant'), { number: after, carrier: 'Delhivery', awb: 'NEW223456', sentOn: istDateValue(new Date()) }))
+    expect(await empty(after)).toMatchObject({ ok: true })
+    // Nothing to exchange.
+    const { number } = await request([missing('refund'), missing('refund')], {})
+    done(await markPickedUp(await actor('assistant'), { number }))
+    expect(await empty(number)).toMatchObject(NOTHING)
   })
 
   it('tells staff that the item of an exchange already made did not come, until the return is completed', async () => {
@@ -432,6 +503,22 @@ describe('a return with a fee', () => {
     await finish(number)
     expect((await told(order))['return-refunded']).toContain('We have refunded ₹817.66 for your Stitchford return RT-0')
     expect((await card(order)).says).toContain(`We have refunded ₹817.66 for the Oxford Shirt. It will reach your card ending 1111 by [day]. ${before}`)
+  })
+
+  it.each([
+    // The Linen Shirt is worth ₹981.34, and ₹881.34 is due for it.
+    ['the fee left out and the paise dropped', 981_00, '₹981'],
+    ['the paise rounded up', 882_00, '₹882, after deducting the ₹100 return fee,'],
+    ['half of the fee left out', 931_34, '₹931.34, after deducting the ₹50 return fee,'],
+  ])('names no fee of a few paise when staff round the amount: %s', async (_, amount, refunded) => {
+    const { order, number } = await request(BOTH, FEE)
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, BOTH)
+    await finish(number, { amount })
+    expect((await told(order))['return-refunded']).toContain(`We have refunded ${refunded} for your Stitchford return RT-0`)
+    expect((await card(order)).says).toContain(`We have refunded ${refunded} for the Linen Shirt.`)
+    const [paid, fee = ''] = refunded.split(',')
+    expect((await onOrder(order)).line).toBe(`Return RT-0: ${paid} refunded for the Linen Shirt on [today]${fee && `,${fee}`}. Exchange completed for the Oxford Shirt.`)
   })
 
   it('says nothing of a fee that staff left out, or that was not due', async () => {
@@ -510,6 +597,86 @@ describe('an item to be refunded after the others, for which no refund is made',
       else done(await markExchanged(neha, { number }))
       expect(await officePage(number)).toMatch(new RegExp(`The Linen Shirt White, .* Outcome No refund Received Accepted .* The Oxford Shirt Sky, .* Outcome ${second}`))
     }
+  })
+})
+
+describe('the end of a return of which an item was exchanged', () => {
+  /** Its state, outcome and refund: in the office's list, and in the download. */
+  async function inOffice(number: string) {
+    const { rows } = await listReturns({ q: number })
+    const [download] = await exportReturns({ q: number })
+    return { list: rows.map((r) => [r.status, returnOutcome(r), r.refundAmount]).flat(), download: [download!.status, download!.outcome, download!.refundAmount] }
+  }
+  /** What can still be returned of the order: by its customer, and by staff for them. */
+  const left = async (order: Placed) => [
+    (await asBrowser(order.browser, async () => (await getReturnable(order.number))!)).lines.map((l) => l.quantity),
+    (await getBookable(order.number))!.lines.map((l) => l.quantity),
+  ]
+  const newSizeSent = async (number: string) => done(await sendNewSize(await actor('assistant'), { number, carrier: 'Delhivery', awb: 'NEW123456', sentOn: istDateValue(new Date()) }))
+
+  it.each([
+    ['handed over at the pickup', 'pickup', 'Your exchange is complete: We have received the Linen Shirt and the Oxford Shirt.'],
+    ['sent after it', 'after', 'Your exchange has been dispatched: We have received the Linen Shirt and the Oxford Shirt. We dispatched the Oxford Shirt in size L on [today] with Delhivery, AWB NEW123456.'],
+  ] as const)('is an exchange when the other item was refunded from the order, with its new size %s', async (_, exchangeHandover, says) => {
+    const items: Items = [came('refund'), came('exchange')]
+    const { order, number } = await request(items, { exchangeHandover })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    done(await markPickedUp(neha, { number }))
+    await check(number, items)
+    done(await issueRefund(arjun, { number: order.number, amount: String((await detailOf(number)).ret.refundAmount / 100), reason: 'other', method: 'original' }))
+    if (exchangeHandover === 'after') await newSizeSent(number)
+    done(await closeReturn(arjun, { number, reason: 'refunded' }))
+
+    expect(await inOffice(number)).toEqual({ list: ['exchanged', 'Exchange', 0], download: ['Exchanged', 'Exchange', 0] })
+    expect((await card(order)).says).toBe(says)
+    expect((await onOrder(order)).line).toBe('Return RT-0: exchange completed for the Oxford Shirt. No refund was due for the Linen Shirt.')
+  })
+
+  it.each([
+    ['all that was left of the payment', (order: Placed, paid: Paise) => order.total - paid],
+    ['the amount of the item', async (_: Placed, __: Paise, number: string) => (await detailOf(number)).ret.refundAmount],
+  ])('is its refund, with the new size sent, when an item changed to a refund was paid from the order: %s', async (_, given) => {
+    await savePolicies({ returnFee: 0, exchangeHandover: 'after' })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await place([await variant('the-linen-shirt', 'White', 'M'), await variant('the-oxford-shirt', 'Sky', 'M'), await variant('the-poplin-shirt', 'White', 'M')])
+    for (const [slug, colour] of [['the-oxford-shirt', 'Sky'], ['the-poplin-shirt', 'White']] as const) await setStock((await variant(slug, colour, 'L')).id, 5)
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    const number = await ask(order, ['refund', 'exchange', 'exchange'])
+    done(await markPickedUp(neha, { number }))
+    await check(number, [came('refund'), came('exchange'), came('exchange')])
+    const paid = (await detailOf(number)).ret.refundAmount
+    done(await refundReturn(arjun, { number, amount: String(paid / 100), method: 'original' }))
+    done(await changeReturnItem(neha, { number, lineId: (await detailOf(number)).lines[1]!.id, outcome: 'refund' }))
+    done(await issueRefund(arjun, { number: order.number, amount: String((await given(order, paid, number)) / 100), reason: 'goodwill', method: 'original' }))
+    await newSizeSent(number)
+    // With the amount of the item still shown as due, staff say that it was paid already.
+    if ((await detailOf(number)).ret.status === 'received') done(await closeReturn(arjun, { number, reason: 'refunded' }))
+
+    const refund = formatINR(paid)
+    expect(await inOffice(number)).toEqual({ list: ['refunded', 'Refund', paid], download: ['Refunded', 'Refund', paid] })
+    expect((await card(order)).says).toBe(
+      `Your refund has been issued: We have refunded ${refund} for the Linen Shirt. It will reach your card ending 1111 by [day]. No refund was due for the Oxford Shirt. We dispatched the Poplin Shirt in size L on [today] with Delhivery, AWB NEW123456.`,
+    )
+    expect((await onOrder(order)).line).toBe(`Return RT-0: ${refund} refunded for the Linen Shirt on [today]. Exchange completed for the Poplin Shirt. No refund was due for the Oxford Shirt.`)
+  })
+
+  it('is an exchange when neither of two pieces came back whose new size was handed over, and they cannot be returned again', async () => {
+    const items: Items = [refused('refund'), { wants: 'exchange', booked: 2, came: 0 }]
+    const { order, number } = await request(items, { exchangeHandover: 'pickup' })
+    const l = await variant('the-oxford-shirt', 'Sky', 'L')
+    const before = await stockOf(l.id)
+    done(await markPickedUp(await actor('assistant'), { number }))
+    expect(await stockOf(l.id)).toBe(before - 2)
+    await check(number, items)
+    expect(await left(order)).toEqual([[0, 0], [0, 0]])
+    await finish(number)
+
+    expect(await inOffice(number)).toEqual({ list: ['exchanged', 'Exchange', 0], download: ['Exchanged', 'Exchange', 0] })
+    expect((await onOrder(order)).line).toBe(`Return RT-0: exchange completed for the Oxford Shirt. The parcel did not contain the Oxford Shirt. ${SENT_BACK}`)
+    expect(await left(order)).toEqual([[0, 0], [0, 0]])
+    expect(await stockOf(l.id)).toBe(before - 2)
   })
 })
 

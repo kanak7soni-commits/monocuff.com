@@ -497,7 +497,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         fields={[reason(), ...notify(reach)]}
       >
         <p>
-          The order is marked as {comingBack ? 'being returned to us' : 'on its way'} again{order.paymentMethod === 'cod' ? ', and its payment as still to be collected' : ''}. This can be done within a day of marking it as delivered.
+          The order is marked as {comingBack ? 'being returned to us' : 'on its way'} again{order.paymentMethod === 'cod' && order.total ? ', and its payment as still to be collected' : ''}. This can be done within a day of marking it as delivered.
           {isReached(reach) ? '' : ` ${customerTold(reach)}`}
         </p>
       </ConfirmDialog>

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
 import { eq } from 'drizzle-orm'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { istDateValue } from '@/lib/admin-orders'
 
@@ -119,11 +120,11 @@ async function returnPage(number: string): Promise<string> {
 }
 
 /** An order taken by phone, of three of a shirt in size M, delivered. */
-async function deliveredByPhone(email = '') {
+async function deliveredByPhone(email = '', over: Record<string, unknown> = {}) {
   const { office, db, schema, markDelivered } = shop
   const [m, l] = [await office.variant('the-poplin-shirt', 'White', 'M'), await office.variant('the-poplin-shirt', 'White', 'L')]
   await office.setStock(l.id, 20)
-  const { number, order } = await byPhone([{ variantId: m.id, quantity: 3 }], email)
+  const { number, order } = await byPhone([{ variantId: m.id, quantity: 3 }], email, over)
   await office.packAndShip(number, office.nextAwb())
   expect(await markDelivered(await office.actor('assistant'), { number })).toMatchObject({ ok: true })
   const [line] = await db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id))
@@ -291,6 +292,32 @@ describe('an order without an email address, while only emails are sent', () => 
     const other = await deliveredByPhone()
     const called = await bookReturn(neha, { number: other.number, lines: [{ ...other.item, outcome: 'refund' }], sentBy: 'pickup', pickupDate: firstPickup })
     expect(await cancelReturn(manager, { number: (called as { returnNumber: string }).returnNumber, reason: 'customer' })).toEqual({ ok: true, message: expect.stringMatching(new RegExp(`and its pickup cancelled\\. ${BY_PHONE}$`)) })
+  })
+
+  it('has the parcel of a new size to come in its customer’s account, and no message promised', async () => {
+    const { asBrowser, newBrowser, office, db, schema, returns: { bookReturn, getReturnDetail, markReceived, sendNewSize } } = shop
+    const neha = await office.actor('assistant')
+    const [{ ReturnProgress }, { listAccountReturns }, { signInAs }] = await Promise.all([import('@/app/(shop)/account/ReturnProgress'), import('@/server/account'), import('@/server/session')])
+    /** A return sent by the customer's own courier, whose new size follows once it is here: what the account says of it. */
+    const exchange = async (email = '') => {
+      const { mobile, typed } = office.contact()
+      const [user] = await db.insert(schema.users).values({ mobile, name: 'Meera Iyer', ...(email ? { email } : {}) }).returning()
+      const browser = newBrowser()
+      await asBrowser(browser, () => signInAs(user!.id))
+      const { number, item } = await deliveredByPhone(email, { mobile: typed })
+      const booked = await bookReturn(neha, { number, lines: [{ ...item, outcome: 'L' }], sentBy: 'customer', carrier: 'India Post' })
+      const rt = (booked as { returnNumber: string }).returnNumber
+      const says = () => asBrowser(browser, async () => /<h2.*?<\/p>/s.exec(renderToStaticMarkup(await ReturnProgress({ ret: (await listAccountReturns())[0]! })))![0].replace(/<\/h2>/, ': ').replace(/<[^>]+>/g, ''))
+      return { rt, says, line: (await getReturnDetail(rt))!.lines[0]!.id }
+    }
+
+    const [without, withOne] = [await exchange(), await exchange(office.contact().email)]
+    for (const { rt, line } of [without, withOne]) expect(await markReceived(neha, { number: rt, lines: [{ id: line, restock: true }] })).toMatchObject({ ok: true })
+    expect(await without.says()).toBe('We have received your parcel: We have received the Poplin Shirt. We will dispatch size L. The tracking details will be shown here.')
+    expect(await withOne.says()).toBe('We have received your parcel: We have received the Poplin Shirt. We will dispatch size L and send you the tracking details.')
+    const awb = office.nextAwb()
+    expect(await sendNewSize(neha, { number: without.rt, carrier: 'Delhivery', awb, sentOn: istDateValue(new Date()) })).toMatchObject({ ok: true })
+    expect(await without.says()).toContain(`with Delhivery, AWB ${awb}.`)
   })
 
   it('sold and handed over at a stall has its invoice printed', async () => {

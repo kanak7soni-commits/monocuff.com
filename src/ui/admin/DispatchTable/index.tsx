@@ -8,7 +8,7 @@ import { countLabel } from '@/lib/admin-format'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { FORM_KEY } from '@/lib/form-key'
 import { formatINR } from '@/lib/money'
-import type { DispatchResult, OrderToDispatch } from '@/server/admin/orders-together'
+import type { DispatchResult, OrderGone, OrderToDispatch } from '@/server/admin/orders-together'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { nowInFields } from '@/ui/admin/PageRead'
 import { useLateRefusal } from '@/ui/admin/useLateRefusal'
@@ -25,6 +25,8 @@ import styles from './DispatchTable.module.css'
 
 export interface DispatchTableProps {
   orders: readonly OrderToDispatch[]
+  /** The packed orders on hold, by number. */
+  onHold: readonly string[]
   /** The couriers that are on, the usual one first, then the shop's own delivery. */
   carriers: readonly string[]
   /** The courier's own delivery codes are used: a field for each. */
@@ -57,22 +59,22 @@ function without(errors: Record<string, Record<string, string>>, number: string,
  * button for all of them. Rows left without an AWB stay packed. Enter in an AWB goes to the next one,
  * so a scanner can read one label after another. A problem is shown beside its own row; the rows that
  * went through leave the table. An order put on hold or cancelled meanwhile leaves it too, though its
- * parcel may be with the courier: it is named above the table, with the AWB that was typed for it. One
- * that leaves later, dispatched on its own page, is not.
+ * parcel may be with the courier: it is named above the table, with the AWB that was typed for it, one on
+ * hold until it has been released. One that leaves later, dispatched on its own page, is not.
  */
-export function DispatchTable({ orders, carriers, askCode, today, told, none }: DispatchTableProps) {
+export function DispatchTable({ orders, onHold, carriers, askCode, today, told, none }: DispatchTableProps) {
   const [usual, setUsual] = useState(carriers[0]!)
   const [typed, setTyped] = useState<Record<string, Typed>>({})
   const [errors, setErrors] = useState<Record<string, Record<string, string>>>({})
-  const [noLongerPacked, setNoLongerPacked] = useState<readonly string[]>([])
+  const [refusedGone, setRefusedGone] = useState<readonly OrderGone[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
   const form = useRef<HTMLFormElement>(null)
   const goneRef = useRef<HTMLDivElement>(null)
   const listed = new Set(orders.map((o) => o.number))
-  /** Refused because they left the list before it was sent. */
-  const gone = Object.entries(errors).filter(([number]) => noLongerPacked.includes(number) && !listed.has(number))
+  /** Refused because they had left the list before it was sent, and named until what was wrong with them is over. */
+  const gone = refusedGone.filter((o) => !listed.has(o.number) && (!o.onHold || onHold.includes(o.number)))
   const marked = Object.keys(errors).filter((number) => listed.has(number)).length
 
   // Once the fields can be used again: to the orders named above the table, else to the first field marked.
@@ -120,13 +122,14 @@ export function DispatchTable({ orders, carriers, askCode, today, told, none }: 
     startSending(async () => {
       const result = await send(null, new FormData())
       startTransition(() => {
-        const found: Record<string, Record<string, string>> = result.errors ?? {}
+        const [found, left] = [result.errors ?? {}, result.gone ?? []]
+        const notDone = Object.keys(found).length + left.length
         setErrors(found)
-        setNoLongerPacked(result.noLongerPacked ?? [])
-        refused.current = Object.keys(found).length > 0
+        setRefusedGone(left)
+        refused.current = notDone > 0
         if (result.ok) toast({ message: result.message ?? 'Marked as dispatched.' })
         else if (!refused.current) setProblem(result.message)
-        if (!result.ok) late.tell({ ok: false, message: refused.current ? `${countLabel(Object.keys(found).length, 'order')} not dispatched. Please check the details marked.` : result.message }, from)
+        if (!result.ok) late.tell({ ok: false, message: refused.current ? `${countLabel(notDone, 'order')} not dispatched. Please check the details marked.` : result.message }, from)
       })
     })
   }
@@ -135,9 +138,9 @@ export function DispatchTable({ orders, carriers, askCode, today, told, none }: 
     <div ref={goneRef} tabIndex={-1} className={styles.gone}>
       <Notice tone="error" title={gone.length === 1 ? 'This order was not marked as dispatched.' : 'These orders were not marked as dispatched.'}>
         <ul className={styles.goneOrders}>
-          {gone.map(([number, wrong]) => (
+          {gone.map(({ number, why }) => (
             <li key={number}>
-              {Object.values(wrong).join(' ')}
+              {why}
               {typed[number]?.awb?.trim() ? (
                 <>
                   {' '}

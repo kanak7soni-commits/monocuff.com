@@ -14,16 +14,16 @@ import { GET as downloadReturns } from '@/app/(admin)/admin/(office)/returns/exp
 import { gstForMonth } from '@/server/admin/gst'
 import { exportOrders } from '@/server/admin/order-export'
 import { orderInvoices, orderPapers, pickingList } from '@/server/admin/order-papers'
-import { holdOrder } from '@/server/admin/order-changes'
+import { holdOrder, releaseHold } from '@/server/admin/order-changes'
 import { markReturnedToUs, recordAttempt } from '@/server/admin/order-parcels'
-import { dispatchMany, markManyPacked, ordersToDispatch } from '@/server/admin/orders-together'
+import { dispatchMany, markManyPacked, ordersOnHold, ordersToDispatch } from '@/server/admin/orders-together'
 import { navigationCounts, overviewWork } from '@/server/admin/overview'
 import { cancelOrder, couriersUsed, listOrders, markPacked, orderFilterFrom, orderQueueCounts, shipOrder } from '@/server/admin/orders'
 import type { StaffRole } from '@/server/admin/permissions'
 import { issueRefund, type Actor } from '@/server/admin/refunds'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { creditNotes, orders, payments, productColours, products, rateLimitHits, returns, staff, staffActions, variants } from '@/server/db/schema'
+import { creditNotes, orders, outbox, payments, productColours, products, rateLimitHits, returns, staff, staffActions, variants } from '@/server/db/schema'
 import { creditNotesOf } from '@/server/invoices'
 import { applyPaymentOutcome, placeOrder } from '@/server/orders'
 import { moveStock } from '@/server/stock-movements'
@@ -116,6 +116,47 @@ describe('several orders at once', () => {
     expect(await dispatchMany(neha, [row(b.number, '  ')])).toMatchObject({ ok: false })
     expect(await dispatchMany(neha, [row(b.number, '', { carrier: 'Own delivery' })])).toMatchObject({ ok: true, errors: {} })
     expect((await orderOf(b.number)).status).toBe('shipped')
+  })
+
+  it('names apart the orders that are not on the table any more, with the reason and whatever else was dispatched', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    const [fine, held, gone, typo] = [await place(m.id), await place(m.id), await place(m.id), await place(m.id)]
+    const [neha, arjun] = [await actor(), await actor('manager')]
+    expect(await markManyPacked(neha, [fine.number, held.number, gone.number, typo.number])).toMatchObject({ ok: true })
+    // The table is open; meanwhile a manager holds one order and cancels another.
+    expect(await holdOrder(arjun, { number: held.number, reason: 'The customer is confirming the address.' })).toMatchObject({ ok: true })
+    expect(await cancelOrder(arjun, { number: gone.number, reason: 'customer' })).toMatchObject({ ok: true })
+    const rows = [row(fine.number, nextAwb()), row(held.number, nextAwb()), row(gone.number, nextAwb()), row(typo.number, 'x')]
+    const sent = await dispatchMany(neha, rows)
+    expect(sent).toMatchObject({ ok: true, message: expect.stringMatching(/^1 order marked as dispatched\. /) })
+    expect(sent.errors).toEqual({ [typo.number]: { awb: expect.any(String) } })
+    const onHold = { number: held.number, why: `Order ${held.number} is on hold (The customer is confirming the address). Release it first.`, onHold: true }
+    expect(sent.gone).toEqual([onHold, { number: gone.number, why: `Order ${gone.number} has been cancelled, so it cannot be marked as dispatched.`, onHold: false }])
+    expect(await ordersOnHold()).toContain(held.number)
+    // Alone, too; and once released, it is on the table again.
+    expect(await dispatchMany(neha, [rows[1]!])).toMatchObject({ ok: false, message: 'No orders were marked as dispatched. Please check the details marked.', errors: {}, gone: [onHold] })
+    expect(await releaseHold(arjun, { number: held.number })).toMatchObject({ ok: true })
+    expect((await ordersToDispatch([held.number, typo.number])).map((o) => o.number)).toEqual([held.number, typo.number])
+    expect(await ordersOnHold()).not.toContain(held.number)
+    expect(await dispatchMany(neha, [rows[1]!])).toMatchObject({ ok: true, errors: {}, gone: [] })
+    for (const { number } of [fine, held]) expect((await orderOf(number)).status).toBe('shipped')
+  })
+
+  it('answers a table sent again after its answer was lost as it did the first time, and dispatches nothing twice', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    const [a, b] = [await place(m.id), await place(m.id)]
+    const neha = await actor()
+    expect(await markManyPacked(neha, [a.number, b.number])).toMatchObject({ ok: true })
+    const rows = [row(a.number, nextAwb()), row(b.number, '', { carrier: 'Own delivery' })]
+    const first = await dispatchMany(neha, rows)
+    expect(first).toMatchObject({ ok: true, message: expect.stringMatching(/^2 orders marked as dispatched\. /), errors: {}, gone: [] })
+    const written = async () => [await db.select().from(outbox).where(eq(outbox.template, 'order-dispatched')), await db.select().from(staffActions).where(eq(staffActions.action, 'order.shipped'))].map((found) => found.length)
+    const before = await written()
+    expect(Math.min(...before)).toBeGreaterThanOrEqual(2)
+    expect(await dispatchMany(neha, rows)).toEqual(first)
+    expect(await written()).toEqual(before)
+    // With another AWB it is not the same parcel.
+    expect(await dispatchMany(neha, [{ ...rows[0]!, awb: nextAwb() }])).toMatchObject({ ok: false, errors: {}, gone: [{ number: a.number, why: expect.stringContaining('dispatched'), onHold: false }] })
   })
 })
 

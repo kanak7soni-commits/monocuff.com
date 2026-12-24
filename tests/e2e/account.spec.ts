@@ -303,8 +303,8 @@ test.describe('Orders & returns', () => {
     // Each date is a close-set choice of about 70 px, and from 1080 px the summary takes the board's 480 px.
     expect((await dates.first().locator('xpath=..').boundingBox())!.height).toBeLessThanOrEqual(72)
     if (test.info().project.name === 'desktop') {
-      const summaryWidth = (await page.getByRole('complementary', { name: 'Your return' }).boundingBox())!.width
-      expect(summaryWidth).toBeGreaterThan(470)
+      const summaryWidth = (await page.getByRole('complementary', { name: 'Your return' }).getByRole('region', { name: 'Return summary' }).boundingBox())!.width
+      expect(summaryWidth).toBeGreaterThan(478)
       expect(summaryWidth).toBeLessThanOrEqual(480)
     }
     await dates.nth(1).check()

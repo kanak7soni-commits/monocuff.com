@@ -9,6 +9,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { formatINR, type Paise } from '@/lib/money'
 import { OFFICE_PROVIDER } from '@/lib/office-orders'
 import { paymentMethodDetail } from '@/lib/order-summary'
+import { listed } from '@/lib/pay-methods'
 import { accountFields, checkAccount, payeeOf } from '@/lib/refund-account'
 import {
   feesInWords,
@@ -150,11 +151,16 @@ function paymentToRefund(state: RefundState, { paymentId, reason }: Pick<NewRefu
   return [...(meant.length ? meant : candidates)].sort((a, b) => left(b) - left(a))[0] ?? null
 }
 
-/** "₹68,500 was paid and ₹12,800 has already been refunded", for refusals. */
-function paidAndRefunded(summary: RefundSummary): string {
-  return summary.refunded > 0
-    ? `${formatINR(summary.paid)} was paid and ${formatINR(summary.refunded)} has already been refunded`
-    : `${formatINR(summary.paid)} was paid`
+/** "₹68,500 was paid, ₹12,800 has already been refunded and a refund of ₹4,900 is already due", for refusals. */
+function paidAndRefunded({ paid, processed, pending }: RefundSummary): string {
+  return listed(
+    [
+      `${formatINR(paid)} was paid`,
+      ...(processed ? [`${formatINR(processed)} has already been refunded`] : []),
+      ...(pending ? [`a refund of ${formatINR(pending)} is already due`] : []),
+    ],
+    'and',
+  )
 }
 
 /* ───────────────────────── Input ───────────────────────── */

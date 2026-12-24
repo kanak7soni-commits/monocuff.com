@@ -205,4 +205,15 @@ describe('the fee of one return', () => {
     expect(feeDeducted(99_00, 799_00, 500_00)).toBe(99_00)
     expect(feeDeducted(0, 799_00, 500_00)).toBe(0)
   })
+  it('is all of it, or none, when staff rounded the amount to rupees', () => {
+    // An item worth ₹1,438.02: ₹1,339.02 is due after the fee of ₹99.
+    expect(feeDeducted(99_00, 1_438_02, 1_339_02)).toBe(99_00)
+    expect(feeDeducted(99_00, 1_438_02, 1_339_00)).toBe(99_00)
+    expect(feeDeducted(99_00, 1_438_02, 1_339_50)).toBe(99_00)
+    expect(feeDeducted(99_00, 1_438_02, 1_438_00)).toBe(0)
+    expect(feeDeducted(99_00, 1_438_98, 1_438_00)).toBe(0)
+    // A rupee or more was meant.
+    expect(feeDeducted(99_00, 1_438_00, 1_437_00)).toBe(1_00)
+    expect(feeDeducted(99_00, 1_438_00, 1_340_00)).toBe(98_00)
+  })
 })
