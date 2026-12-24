@@ -4,6 +4,8 @@ import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { wordsOf } from './page-words'
+import { ItemsSection } from '@/app/(admin)/admin/(office)/orders/[number]/parts'
+import { ItemSteps, reachOf } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
 import { ChangeItem } from '@/app/(admin)/admin/(office)/returns/[number]/parts'
 import { createOrderAction, findCustomerAction, recordCourierPaymentAction, searchItemsAction } from '@/app/actions/admin/orders'
 import { auditDetail, istDateTimeValue, istDateValue } from '@/lib/admin-orders'
@@ -597,6 +599,57 @@ describe('changing the items of an order before it is dispatched', () => {
     // Another product's size is not a change of size.
     const foreign = await size('the-oxford-shirt', 'White', 'M').catch(() => null)
     if (foreign) expect(await changeItemSize(await actor(), { ...change, variant: String(foreign.id), quantity: '1' })).toMatchObject({ ok: false })
+  })
+
+  it('is no longer offered once a credit note stands against its invoice, and the page says why', async () => {
+    const [m, l, linen] = [await size('the-poplin-shirt', 'White', 'M'), await size('the-poplin-shirt', 'White', 'L'), await size('the-linen-shirt', 'White', 'M')]
+    await setStock(l.id, 3)
+    const arjun = await actor()
+    /** The items on the order's page: the words of the steps in each row, and what is said below them. */
+    const items = async (number: string, role: StaffRole = 'manager') => {
+      const detail = (await getOrderDetail(number))!
+      const [reach, sizes] = [await reachOf(detail.order), await otherSizes(m)]
+      return {
+        steps: detail.lines.filter((line) => line.variantId === m.id).map((line) => wordsOf(ItemSteps({ detail, line, sizes, role, reach }))),
+        why: /A credit note.*/.exec(wordsOf(await ItemsSection({ detail, role })))?.[0] ?? null,
+      }
+    }
+    const goodwill = (number: string) => issueRefund(arjun, { number, amount: '100', reason: 'goodwill', method: 'original' })
+    const OFFERED = { steps: [expect.stringMatching(/^Change size\n[^]*What was paid for the item, after its share of the discount, is then due as a refund\./)], why: null }
+    const SETTLED = { steps: [''], why: 'A credit note has been issued for this order, so its items can no longer be changed. To change them, cancel the order and place a new one.' }
+
+    const order = await place([{ id: m.id }, { id: linen.id }], 'card')
+    expect(await items(order.number)).toEqual(OFFERED)
+    // Refunded before it has an invoice there is nothing to credit; packed, it has both.
+    expect(await goodwill(order.number)).toMatchObject({ ok: true })
+    expect(await items(order.number)).toEqual(OFFERED)
+    expect(await markPacked(arjun, { number: order.number })).toMatchObject({ ok: true })
+    expect(await items(order.number)).toEqual(SETTLED)
+    // An assistant is offered no such step, so is told of none.
+    expect(await items(order.number, 'assistant')).toEqual({ steps: [''], why: null })
+
+    // Refunded once it is packed; the invoice stays with it in To pack.
+    const later = await place([{ id: m.id }, { id: linen.id }], 'card')
+    expect(await markPacked(arjun, { number: later.number })).toMatchObject({ ok: true })
+    expect(await items(later.number)).toEqual(OFFERED)
+    expect(await goodwill(later.number)).toMatchObject({ ok: true })
+    expect(await items(later.number)).toEqual(SETTLED)
+    expect(await undoPacked(arjun, { number: later.number, reason: 'Packed too early' })).toMatchObject({ ok: true })
+    expect(await items(later.number)).toEqual(SETTLED)
+
+    // From a page opened before the refund, both steps are refused with the same reason, and nothing has moved.
+    const [stock, lines, total] = [[await stockOf(m.id), await stockOf(l.id)], await linesOf(later.id), (await orderOf(later.number)).total]
+    const step = { number: later.number, line: lines.find((x) => x.variantId === m.id)!.id, quantity: '1', restock: 'on' }
+    const refused = { ok: false, message: `A credit note has been issued for order ${later.number}, so its items can no longer be changed. Cancel the order and place a new one.` }
+    expect(await cancelItem(arjun, { ...step, reason: 'customer' })).toEqual(refused)
+    expect(await changeItemSize(arjun, { ...step, variant: String(l.id) })).toEqual(refused)
+    expect([[await stockOf(m.id), await stockOf(l.id)], await linesOf(later.id), (await orderOf(later.number)).total]).toEqual([stock, lines, total])
+    // Cancelled, as it says, it refunds the rest.
+    expect(await cancelOrder(arjun, { number: later.number, reason: 'customer' })).toMatchObject({ ok: true, refund: total - 100_00 })
+
+    // Dispatched, no item of an order can be changed: nothing is said of the credit note.
+    await dispatch(order.number)
+    expect(await items(order.number)).toEqual({ steps: [''], why: null })
   })
 })
 
