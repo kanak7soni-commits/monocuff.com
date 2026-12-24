@@ -1,0 +1,199 @@
+import { expect, test, type Locator, type Page } from './base'
+import { deliveredOrder, newCustomer } from './customers'
+import { expectNoOverflow, interactive } from './helpers'
+import { addToBag, db, main, openOffice } from './office'
+
+/*
+ * The shop and the office under a finger, and on small and low screens: the middle of every control answers to a tap,
+ * as nothing lies over it or cuts it off, and in a dialog the control that has the focus is in sight, however low the
+ * window. (That a control is large enough is checked in a11y.spec.)
+ */
+
+test.beforeEach(() => test.skip(test.info().project.name !== 'phone', 'A touch screen: once is enough'))
+test.afterAll(async () => {
+  await db.end()
+})
+
+const CONTROLS = 'a[href], button, input:not([type=hidden]), select, textarea, summary'
+
+/** The controls whose middle something else takes, or that cannot be brought into the window at all. */
+async function outOfReach(page: Page, where: string): Promise<string[]> {
+  await page.waitForLoadState('networkidle')
+  return page.evaluate(
+    async ([controls, where]) => {
+      const covered: string[] = []
+      for (const control of document.querySelectorAll<HTMLElement>(controls!)) {
+        if (control.matches(':disabled, .skip-link') || control.closest('dialog:not([open]), [inert]') || !control.checkVisibility({ visibilityProperty: true })) continue
+        // An open dialog has the window to itself.
+        const dialog = document.querySelector('dialog[open]')
+        if (dialog && !dialog.contains(control)) continue
+        control.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+        const label = control.closest('label') ?? (control as HTMLInputElement).labels?.[0]
+        /** What lies over it, if anything. */
+        const over = () => {
+          // A link in a sentence may run on over the end of a line: its longest piece is pressed.
+          const box = [...control.getClientRects()].sort((a, b) => b.width * b.height - a.width * a.height)[0]
+          if (!box || box.width * box.height === 0) return null
+          const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+          if (at && (control.contains(at) || label?.contains(at))) return null
+          return at ? `${at.tagName.toLowerCase()} "${(at.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}" ${at.className}` : 'the edge of the window'
+        }
+        // A bar that steps aside as the page is scrolled takes a moment to.
+        if (over()) await new Promise((done) => setTimeout(done, 600))
+        const thing = over()
+        const name = (control.getAttribute('aria-label') ?? label?.innerText ?? control.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+        if (thing) covered.push(`${where}: ${control.tagName.toLowerCase()} "${name}" lies under ${thing}`)
+      }
+      return covered
+    },
+    [CONTROLS, where],
+  )
+}
+
+/**
+ * Tab goes through every control of the dialog, and each is in sight as it has the focus: whole, or from its top where it
+ * is higher than one line (the box for a message, whose first line is typed in; a choice with its explanation).
+ */
+async function expectFocusInSight(dialog: Locator, where: string) {
+  const page = dialog.page()
+  const count = await dialog.evaluate((element, controls) => [...element.querySelectorAll<HTMLElement>(controls)].filter((control) => control.checkVisibility() && !control.matches(':disabled')).length, CONTROLS)
+  expect(count, where).toBeGreaterThan(1)
+  for (let i = 0; i < Math.min(count, 40); i++) {
+    await page.keyboard.press('Tab')
+    const hidden = await page.evaluate(() => {
+      const control = document.activeElement as HTMLElement
+      const shown = control.closest<HTMLElement>('label') ?? control
+      const box = shown.getBoundingClientRect()
+      const line = Math.min(box.height, 44)
+      const inside = box.top >= -1 && box.top + line <= innerHeight + 1 && box.left >= -1 && box.right <= innerWidth + 1
+      // A link may run on over the end of a line.
+      const seen = [...shown.getClientRects()].some((piece) => {
+        const at = document.elementFromPoint(piece.left + piece.width / 2, piece.top + Math.min(piece.height, line) / 2)
+        return at && (shown.contains(at) || (control as HTMLInputElement).labels?.[0]?.contains(at))
+      })
+      if (inside && seen) return null
+      return `${control.tagName.toLowerCase()} "${(control.getAttribute('aria-label') ?? shown.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 50)}" at ${Math.round(box.top)} to ${Math.round(box.bottom)} of ${innerHeight}`
+    })
+    expect.soft(hidden, `${where}, Tab ${i + 1}`).toBeNull()
+  }
+}
+
+/** The controls out of reach on each of these pages. */
+async function outOfReachOn(page: Page, paths: string[]): Promise<string[]> {
+  const found: string[] = []
+  for (const path of paths) {
+    await page.goto(path)
+    found.push(...(await outOfReach(page, path)))
+  }
+  return found
+}
+
+test('nothing of the shop lies over a control', async ({ page }) => {
+  test.slow()
+  await addToBag(page, 'the-oxford-shirt', 'M')
+  expect(await outOfReach(page, 'the bag beside the page')).toEqual([])
+  const shop = ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/fabrics', '/journal', '/journal/how-a-shirt-should-fit', '/help/faqs', '/help/size-guide', '/help/contact']
+  const own = ['/search?q=linen', '/bag', '/wishlist', '/checkout', '/sign-in', '/track', '/about', '/legal/terms', '/no-such-page']
+  expect(await outOfReachOn(page, [...shop, ...own])).toEqual([])
+})
+
+/** The first row's key, for the address of a screen that shows one of many. */
+const one = async (rows: Promise<{ key: string | number }[]>) => (await rows)[0]!.key
+
+const SCREENS: Record<string, () => Promise<string[]>> = {
+  'orders, returns and customers': async () => [
+    ...['', '/orders', '/orders/dispatch', '/orders/cash', '/orders/gst', '/orders/new', '/returns', '/complaints', '/customers', '/reviews', '/newsletter', '/sales'],
+    ...['SF-0419', 'SF-0396'].map((number) => `/orders/${number}`),
+    `/orders/${await one(db`select number as key from orders where status = 'delivered' order by number desc limit 1`)}/return`,
+    ...(await db<{ key: string }[]>`select number as key from returns order by number desc limit 2`).map(({ key }) => `/returns/${key}`),
+    `/customers/${await one(db`select id as key from users order by created_at limit 1`)}`,
+    `/reviews/${await one(db`select id as key from reviews order by id limit 1`)}`,
+  ],
+  'products, stock and prices': async () => [
+    ...['/products', '/products/new', '/products/price', '/products/sale', '/products/spreadsheet', '/products/the-oxford-shirt', '/products/the-oxford-shirt/details', '/products/the-oxford-shirt/stock'],
+    ...['/categories', '/categories/new', '/categories/new-collection', '/fabrics', '/fabrics/new', '/discounts', '/discounts/new', '/size-guide', '/stock', '/stock/movements'],
+    `/categories/${await one(db`select id as key from categories order by id limit 1`)}`,
+    `/fabrics/${await one(db`select id as key from fabrics order by id limit 1`)}`,
+    `/discounts/${await one(db`select id as key from discounts order by id limit 1`)}`,
+    `/stock/${await one(db`select id as key from variants order by id limit 1`)}`,
+  ],
+  'the site': async () => [
+    ...['', '/home', '/home/men', '/home/bands', '/menus', '/announcement', '/collections', '/collections/men/oxford-shirts', '/collections/shared', '/fabrics', '/journal', '/journal/new', '/journal/intro', '/pages', '/pages/new', '/photographs', '/wording', '/addresses'].map((path) => `/site${path}`),
+    `/site/journal/${await one(db`select id as key from journal_stories order by id limit 1`)}`,
+    `/site/pages/${await one(db`select id as key from content_pages order by id limit 1`)}`,
+  ],
+  'settings, messages and staff': async () => [
+    ...['', '/store', '/appearance', '/contact', '/delivery', '/policies', '/notices', '/status'].map((path) => `/settings${path}`),
+    ...['/messages', '/messages/wording', '/messages/wording/sender', '/messages/wording/order-confirmed', '/messages/providers', '/staff', '/history'],
+    `/staff/${await one(db`select id as key from staff where email = 'neha@stitchford.com'`)}`,
+  ],
+}
+
+for (const [name, screens] of Object.entries(SCREENS))
+  test(`nothing of the office lies over a control: ${name}`, async ({ page }) => {
+    test.slow()
+    await openOffice(page, '/admin')
+    expect(await outOfReachOn(page, (await screens()).map((path) => `/admin${path}`))).toEqual([])
+  })
+
+/* A small phone, and a tablet on its side with the keyboard up, or a page enlarged: little is seen at a time. */
+for (const [width, height] of [
+  [320, 568],
+  [768, 400],
+] as const)
+  test.describe(`a window of ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } })
+
+    /** Opens each dialog with `open`, goes through it with Tab, and closes it. */
+    async function through(page: Page, dialogs: Record<string, () => Promise<void>>) {
+      for (const [name, open] of Object.entries(dialogs)) {
+        await open()
+        const dialog = page.getByRole('dialog').last()
+        await expect(dialog, name).toBeVisible()
+        // As soon as it stands still.
+        await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)))
+        await expectNoOverflow(page, name)
+        const wider = await dialog.evaluate((element) => [...element.querySelectorAll<HTMLElement>('*')].filter((part) => part.scrollWidth > part.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(part).overflowX) && !part.matches('[role=region][tabindex]')).map((part) => part.className))
+        // A table on its own may, and says so.
+        expect.soft(wider, `${name} scrolls sideways`).toEqual([])
+        await expectFocusInSight(dialog, name)
+        expect.soft(await outOfReach(page, name), name).toEqual([])
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog'), name).toHaveCount(0)
+      }
+    }
+
+    test('the dialogs of the shop show each control as the keyboard reaches it', async ({ page }) => {
+      test.slow()
+      await page.goto('/products/the-oxford-shirt')
+      const header = page.getByRole('banner')
+      await interactive(header.getByRole('button', { name: 'Menu' }))
+      await through(page, {
+        Menu: () => header.getByRole('button', { name: 'Menu' }).click(),
+        Search: () => header.getByRole('button', { name: 'Search' }).click(),
+        'Size guide': () => main(page).getByRole('button', { name: /size guide/i }).first().click(),
+        Bag: async () => void (await addToBag(page, 'the-oxford-shirt', 'M')),
+      })
+      // From 768 px the filters stand above the items, each with a panel of its own.
+      if (width >= 768) return
+      await page.goto('/men/oxford-shirts')
+      const filter = main(page).getByRole('button', { name: 'Filter and sort' })
+      await interactive(filter)
+      await through(page, { Filter: () => filter.click() })
+    })
+
+    test('the dialogs of the office show each control as the keyboard reaches it', async ({ page }) => {
+      test.slow()
+      // One of two items can be cancelled on its own.
+      const { id, number } = await deliveredOrder(await newCustomer({ guest: true }), [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }, { slug: 'the-oxford-shirt', colour: 'White', size: 'M' }])
+      await openOffice(page, `/admin/orders/${number}`)
+      const step = (name: string | RegExp) => () => main(page).getByRole('button', { name }).first().click()
+      await through(page, { 'Find a setting': () => page.getByRole('button', { name: 'Find a setting' }).click(), 'Issue refund': step('Issue refund'), 'Write to the customer': step('Write to the customer') })
+      await db`update orders set status = 'packed' where id = ${id}`
+      await db`delete from shipments where order_id = ${id}`
+      await page.reload()
+      await through(page, { 'Mark as dispatched': step('Mark as dispatched'), 'Cancel item': step(/^Cancel item/), 'Cancel order': step('Cancel order'), 'Edit details': step('Edit details'), 'Change size': step(/^Change size/) })
+      await page.goto('/admin/staff')
+      await through(page, { 'Add staff member': step('Add staff member') })
+    })
+  })

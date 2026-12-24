@@ -546,3 +546,37 @@ test('prices and stock from a spreadsheet: downloaded, changed, checked and put 
   await expect(main(shop).getByText(rupees(price), { exact: true }).filter({ visible: true }).first()).toBeVisible()
   await shop.close()
 })
+
+test('changes of a spreadsheet whose answer was lost are told of once, stay to be made again, and are made once', async ({ page }) => {
+  const [size] = await db<{ id: number; sku: string; stock: number }[]>`select v.id, v.sku, v.stock from variants v join products p on p.id = v.product_id where p.slug = 'the-denim-shirt' order by v.id limit 1`
+  const { id, sku, stock } = size!
+  const now = async () => (await db<{ stock: number }[]>`select stock from variants where id = ${id}`)[0]!.stock
+  await openOffice(page, '/admin/products/spreadsheet')
+  const field = page.getByLabel('Spreadsheet (CSV)')
+  await interactive(field)
+  // A file made by hand holds only the columns it changes.
+  await field.setInputFiles({ name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from(`SKU,Stock\r\n${sku},${stock + 3}`) })
+  const changes = page.getByRole('region', { name: 'Changes in the file' })
+  const make = changes.getByRole('button', { name: 'Make 1 change' })
+  await expect(make).toBeVisible()
+
+  // The changes arrive and are made; the connection drops before the answer comes back.
+  await page.route('**/admin/products/spreadsheet', async (route) => {
+    await route.fetch()
+    await route.abort('connectionreset')
+  })
+  await make.click()
+  await expect(main(page).getByRole('alert')).toHaveText(['The connection was lost before your changes were confirmed. Please check your connection and try again.'])
+  await expect(main(page).getByText(/could not be read/)).toHaveCount(0)
+  await expect(field).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(changes.getByRole('heading', { name: 'Stock of 1 size will change' })).toBeVisible()
+  await expect.poll(now).toBe(stock + 3)
+
+  await page.unroute('**/admin/products/spreadsheet')
+  await make.click()
+  await expect(toast(page, '1 change saved.')).toBeVisible()
+  await expect(changes).toHaveCount(0)
+  await expect(main(page).getByRole('alert')).toHaveCount(0)
+  expect(await now()).toBe(stock + 3)
+  await db`update variants set stock = ${stock} where id = ${id}`
+})
