@@ -147,11 +147,11 @@ export function ProductGallery({
     const column = thumbsRef.current
     const thumb = column?.children[index]
     if (!column || !(thumb instanceof HTMLElement) || column.scrollHeight <= column.clientHeight) return
-    const top = thumb.offsetTop - column.offsetTop
+    // With the room its focus frame takes.
+    const top = thumb.offsetTop - 4
+    const foot = thumb.offsetTop + thumb.offsetHeight + 4
     if (top < column.scrollTop) column.scrollTo({ top })
-    else if (top + thumb.offsetHeight > column.scrollTop + column.clientHeight) {
-      column.scrollTo({ top: top + thumb.offsetHeight - column.clientHeight })
-    }
+    else if (foot > column.scrollTop + column.clientHeight) column.scrollTo({ top: foot - column.clientHeight })
   }
 
   function goTo(index: number) {

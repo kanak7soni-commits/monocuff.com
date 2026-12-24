@@ -67,7 +67,8 @@ test.afterAll(async ({ browser }) => {
     const page = await context.newPage()
     await signIn(page, 'manager', '/admin/categories')
     if (category) {
-      await moveProduct(page, 'the-band-collar-linen', 'Linen shirts')
+      const moved = await db`select id from products where slug = 'the-band-collar-linen' and category_id = ${category.id}`
+      if (moved.length) await moveProduct(page, 'the-band-collar-linen', 'Linen shirts')
       await removeFrom(page, `/admin/categories/${category.id}`, 'Remove category')
     }
     if (fabric) await removeFrom(page, `/admin/fabrics/${fabric.id}`, 'Remove fabric')
@@ -183,6 +184,8 @@ async function shopNav(shop: Page, isPhone: boolean) {
 }
 
 test('a category: added with its menu link, given a product, open on the shop, hidden (404) and removed', async ({ page, browser }, testInfo) => {
+  // Twenty pages, one after the other.
+  test.slow()
   const isPhone = testInfo.project.name === 'phone'
   const slug = `mandarin-collar-${testInfo.project.name}`
   const name = isPhone ? 'Band collar shirts' : 'Mandarin collar shirts'

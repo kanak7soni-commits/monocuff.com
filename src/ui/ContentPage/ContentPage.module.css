@@ -212,12 +212,16 @@
     grid-template-columns: minmax(0, 760px);
   }
 
+  /* What scrolls cuts off at its edge: 4 px more on every side leave the focus frame of its links whole. */
   .rail {
     display: block;
     position: sticky;
-    top: 24px;
+    top: 20px;
     align-self: start;
-    max-height: calc(100dvh - 48px);
+    max-height: calc(100dvh - 40px);
+    margin: -4px;
+    padding: 4px;
+    scroll-padding: 4px;
     overflow-y: auto;
   }
 

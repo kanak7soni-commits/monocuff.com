@@ -20,7 +20,7 @@ import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
 import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
-import { useFreshVisit } from '@/ui/useWhenHidden'
+import { useFreshVisit, useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './review.module.css'
 
 type Errors = Partial<Record<keyof ReviewInput, string>>
@@ -42,10 +42,15 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
   const [errors, setErrors] = useState<Errors>({})
   const [message, setMessage] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  /** "Remove review" asks first: the words cannot be brought back. */
+  const [asking, setAsking] = useState(false)
   const [sent, setSent] = useState<{ title: string; text: string } | null>(null)
   const element = useRef<HTMLFormElement>(null)
   const thanks = useRef<HTMLHeadingElement>(null)
+  const removeRef = useRef<HTMLButtonElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
   const focus = useFocusOnceDrawn()
+  useWhenHidden(() => setAsking(false))
 
   useEffect(() => {
     if (sent) thanks.current?.focus()
@@ -55,6 +60,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
     event.preventDefault()
     if (pending) return
     setPending(true)
+    setAsking(false)
     setMessage(null)
     setErrors({})
     try {
@@ -191,16 +197,54 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
             {message}
           </p>
         ) : null}
-        <div className={styles.actions}>
-          <Button type="submit" loading={pending} loadingLabel="Submitting">
-            Submit review
-          </Button>
-          {existing ? (
-            <Button variant="text" aria-disabled={pending || undefined} onClick={remove}>
-              Remove review
+        {asking ? (
+          <div role="group" aria-labelledby="review-remove" className={styles.confirm}>
+            <p>
+              <span id="review-remove" className={styles.question}>
+                Remove this review?
+              </span>{' '}
+              Your rating and your words will be deleted.
+            </p>
+            <div className={styles.actions}>
+              <Button ref={confirmRef} variant="secondary" loading={pending} loadingLabel="Removing" onClick={remove}>
+                Remove
+              </Button>
+              <Button
+                variant="text"
+                aria-disabled={pending || undefined}
+                onClick={() => {
+                  if (pending) return
+                  setAsking(false)
+                  setMessage(null)
+                  focus(() => removeRef.current)
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.actions}>
+            <Button type="submit" loading={pending} loadingLabel="Submitting">
+              Submit review
             </Button>
-          ) : null}
-        </div>
+            {existing ? (
+              <Button
+                ref={removeRef}
+                variant="text"
+                aria-disabled={pending || undefined}
+                onClick={() => {
+                  if (pending) return
+                  setAsking(true)
+                  setMessage(null)
+                  focus(() => confirmRef.current)
+                }}
+              >
+                Remove review
+              </Button>
+            ) : null}
+          </div>
+        )}
       </form>
     </>
   )

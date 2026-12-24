@@ -142,6 +142,15 @@
   gap: var(--s-3) var(--s-5);
 }
 
+.confirm {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.question {
+  font-weight: 500;
+}
+
 .sent {
   display: grid;
   gap: var(--s-4);

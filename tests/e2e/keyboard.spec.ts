@@ -136,6 +136,24 @@ test.describe('The shop', () => {
     expect(await page.evaluate(() => Boolean(document.activeElement?.closest('main')) && document.activeElement?.tagName !== 'MAIN')).toBe(true)
   })
 
+  test('the frame that shows where one is is whole, in parts that scroll too', async ({ page }) => {
+    // The menu beside a help page on a computer, the small photographs beside the large one on a phone.
+    await page.goto(isPhone(page) ? '/products/the-oxford-shirt' : '/legal/terms')
+    const part = isPhone(page) ? main(page).getByRole('group', { name: 'Images' }) : main(page).getByRole('navigation', { name: 'On this page' }).locator('xpath=..')
+    const controls = part.locator('a, button')
+    await expect(controls.nth(4)).toBeAttached()
+    const cut = await part.evaluate((scrolls) => {
+      return [...scrolls.querySelectorAll<HTMLElement>('a, button')].flatMap((control) => {
+        control.focus({ focusVisible: true } as FocusOptions)
+        const { outlineOffset, outlineWidth, outlineStyle } = getComputedStyle(control)
+        const [frame, box, edge] = [parseFloat(outlineOffset) + parseFloat(outlineWidth), control.getBoundingClientRect(), scrolls.getBoundingClientRect()]
+        const whole = outlineStyle !== 'none' && box.left - frame >= edge.left - 0.5 && box.right + frame <= edge.right + 0.5 && box.top - frame >= edge.top - 0.5 && box.bottom + frame <= edge.bottom + 0.5
+        return whole ? [] : [control.textContent || control.getAttribute('aria-label')]
+      })
+    })
+    expect(cut).toEqual([])
+  })
+
   test('Back returns to the link that was followed, also where something was done on the page before', async ({ page }) => {
     for (const slug of ['the-linen-shirt', 'the-oxford-shirt', 'the-denim-shirt']) {
       await page.goto(`/products/${slug}`)

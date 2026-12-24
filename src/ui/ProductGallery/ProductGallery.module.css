@@ -150,14 +150,18 @@
 /*
  * Beside the photograph and no taller (MProduct board). 100cqw is the stage's content width, so
  * the photograph is 100cqw less the 44 px column and the 8 px gap, at 4:5. Five or six
- * thumbnails share its height evenly; more scroll.
+ * thumbnails share its height evenly; more scroll. What scrolls cuts off at its edge: the 4 px
+ * more on every side leave the focus frame whole.
  */
 .thumbs {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: calc((100cqw - 52px) * 5 / 4);
+  max-height: calc((100cqw - 52px) * 5 / 4 + 8px);
+  margin: -4px;
+  padding: 4px;
+  scroll-padding: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -165,7 +169,7 @@
 
 .thumbs[data-fill] {
   justify-content: space-between;
-  height: calc((100cqw - 52px) * 5 / 4);
+  height: calc((100cqw - 52px) * 5 / 4 + 8px);
 }
 
 .thumbs::-webkit-scrollbar {
