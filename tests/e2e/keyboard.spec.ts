@@ -21,10 +21,24 @@ const hasPlace = (page: Page) => expect.poll(() => page.evaluate(() => document.
 /** What is spoken for a screen reader, beside the page. */
 const spoken = (page: Page) => page.locator('body > p[aria-live="polite"]')
 
-/** A press that waits until the page answers to it. */
+/**
+ * A press that waits until the page answers to it. The control is reached with Tab, as somebody reaches it: Enter alone,
+ * pressed on after another button, is not meant for this one (src/ui/steady-press.ts).
+ */
 async function press(control: Locator, key = 'Enter') {
   await interactive(control)
+  await control.press('Shift+Tab')
+  await control.page().keyboard.press('Tab')
+  await expect(control).toBeFocused()
   await control.press(key)
+}
+
+/** Enter pressed on, as somebody does who sees no answer yet, or has not seen that it is there. */
+async function pressOn(page: Page, times: number, every = 300) {
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(every)
+  }
 }
 
 test.describe('The shop', () => {
@@ -77,6 +91,21 @@ test.describe('The shop', () => {
     expect(order[0]!.text).toMatch(/^See all/)
     // On a phone everything is one under the other, in the order Tab goes through it.
     if (isPhone(page)) expect(order.map(({ top }) => top)).toEqual(order.map(({ top }) => top).sort((a, b) => a - b))
+  })
+
+  test('Enter held down on Add to bag puts one shirt in the bag', async ({ page }) => {
+    await page.goto('/products/the-oxford-shirt')
+    await press(page.getByRole('group', { name: /^Size/ }).getByRole('button', { name: /^M( |$)/ }))
+    await expect(page.getByRole('group', { name: 'Size: M' })).toBeVisible()
+    await press(main(page).getByRole('button', { name: 'Add to bag', exact: true }).first(), 'Shift')
+    // A key held down is pressed again and again by the keyboard itself, about thirty times a second.
+    for (let i = 0; i < 40; i++) await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    const drawer = page.getByRole('dialog', { name: 'Added to your bag' })
+    await expect(drawer).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await page.goto('/bag')
+    await expect(main(page).getByText(/^Quantity of the Oxford Shirt in \w+: \d+$/)).toHaveText(/: 1$/)
   })
 
   test('signing in from the checkout leaves the customer where they were, and says that they are signed in', async ({ page }) => {
@@ -162,9 +191,9 @@ test.describe('The office', () => {
     await cancel.press('Enter')
     await expect(note).toHaveValue('The customer called.')
     // Left by its button, nothing is kept.
-    await open.getByRole('button', { name: /^Keep/ }).press('Enter')
+    await press(open.getByRole('button', { name: /^Keep/ }))
     await expect(open).toBeHidden()
-    await cancel.press('Enter')
+    await press(cancel)
     await expect(note).toHaveValue('')
     await page.keyboard.press('Escape')
   })
@@ -182,10 +211,40 @@ test.describe('The office', () => {
       if (route.request().method() === 'POST') await new Promise((done) => setTimeout(done, 1200))
       await route.continue()
     })
-    await hold.locator('button[type=submit]').press('Enter')
+    await press(hold.locator('button[type=submit]'))
     await page.keyboard.press('Escape')
     await expect(hold).toBeHidden()
     await expect(toast(page, /hold/).last()).toBeVisible()
+  })
+
+  test('an AWB typed before the address is corrected does not stand in the way of the dispatch', async ({ page }) => {
+    const { id, number } = await deliveredOrder(await newCustomer(), [{ slug: 'the-oxford-shirt', colour: 'White', size: 'M' }])
+    await db`update orders set status = 'packed' where id = ${id}`
+    await db`delete from shipments where order_id = ${id}`
+    await openOffice(page, `/admin/orders/${number}`)
+    const dispatch = position(page, 'Mark as dispatched')
+    const parcel = page.getByRole('dialog', { name: 'Mark as dispatched' })
+    const awb = parcel.getByLabel('AWB')
+    await press(dispatch)
+    await expect(awb).toBeVisible()
+    await awb.fill('7731000001')
+    await page.keyboard.press('Escape')
+    await expect(parcel).toBeHidden()
+
+    await press(position(page, 'Edit details'))
+    const details = page.getByRole('dialog', { name: `Edit details of order ${number}` })
+    await details.getByLabel('Flat, house no., building').fill('24 Lavelle Road')
+    await page.keyboard.press('Enter')
+    await expect(details).toBeHidden()
+    await expect(main(page).getByText('24 Lavelle Road').first()).toBeVisible()
+
+    // The label is written for the address as it is now, so the form begins again with it.
+    await press(dispatch)
+    await expect(awb).toHaveValue('')
+    await awb.fill('7731000002')
+    await page.keyboard.press('Enter')
+    await expect(parcel).toBeHidden()
+    expect(await db<{ status: string; awb: string }[]>`select o.status, s.awb from orders o join shipments s on s.order_id = o.id where o.id = ${id}`).toEqual([{ status: 'shipped', awb: '7731000002' }])
   })
 
   test('a row that is moved keeps the button pressed, and a row removed is brought back by the next Tab', async ({ page }) => {
@@ -195,7 +254,7 @@ test.describe('The office', () => {
     await expect(toast(page, /^Oxford shirts moved to position 2 of \d+\.$/)).toBeVisible()
     await expect(down).toBeFocused()
     await expect(down).not.toHaveAttribute('aria-disabled')
-    await position(page, 'Move Oxford shirts up').press('Enter')
+    await press(position(page, 'Move Oxford shirts up'))
     await expect(toast(page, /^Oxford shirts moved to position 1 of \d+\.$/)).toBeVisible()
     // At the top there is no way further up: the row itself has the focus, and the next Tab goes on from it.
     await expect(position(page, 'Move Oxford shirts up')).toBeDisabled()
@@ -220,7 +279,7 @@ test.describe('The office', () => {
       await press(opener)
       await expect(opener).toBeHidden()
       expect(await page.evaluate(() => document.activeElement?.matches('input, select')), String(name)).toBe(true)
-      await main(page).getByRole('button', { name: 'Cancel', exact: true }).press('Enter')
+      await press(main(page).getByRole('button', { name: 'Cancel', exact: true }))
       await expect(opener).toBeFocused()
     }
   })
@@ -251,5 +310,30 @@ test.describe('The office', () => {
     await press(position(page, 'Add a holiday'))
     await page.keyboard.type('New Year')
     expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value)).toBe('New Year')
+  })
+})
+
+/*
+ * A step confirmed with Enter gives the focus back to the button that opened its dialog. Whoever presses on opened the
+ * dialog again, and refunded all that was left (src/ui/steady-press.ts).
+ */
+test.describe('A press too many', () => {
+  const position = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name })
+
+  test('Enter pressed on and on cancels one item of three', async ({ page }) => {
+    const { id, number } = await deliveredOrder(await newCustomer({ guest: true }), [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }])
+    await db`update order_lines set quantity = 3, taxable = taxable * 3, tax = tax * 3 where order_id = ${id}`
+    await db`update orders set status = 'confirmed', subtotal = subtotal * 3, tax_total = tax_total * 3, igst = igst * 3, total = total * 3 where id = ${id}`
+    await db`update payments set amount = amount * 3 where order_id = ${id}`
+    await db`delete from shipments where order_id = ${id}`
+    await openOffice(page, `/admin/orders/${number}`)
+    const dialog = page.getByRole('dialog', { name: /^Cancel the Poplin Shirt/ })
+    await press(position(page, /^Cancel item/))
+    await expect(dialog.getByLabel('Quantity to cancel')).toBeFocused()
+    // Longer than the moment in which a press belongs to the button that opened the dialog.
+    await page.waitForTimeout(600)
+    await pressOn(page, 4)
+    await expect(dialog).toBeHidden()
+    expect(await db`select quantity from order_lines where order_id = ${id}`).toEqual([{ quantity: 2 }])
   })
 })
