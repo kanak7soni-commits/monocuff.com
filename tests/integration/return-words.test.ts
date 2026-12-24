@@ -402,6 +402,19 @@ describe('a return of which some items are missing or not accepted', () => {
         },
       },
     ],
+    [
+      'two exchanges handed over at the pickup, of which nothing was in the parcel',
+      ['pickup', missing('exchange'), missing('exchange')],
+      {
+        status: 'exchanged',
+        checked: {
+          says: 'We have received your parcel: The courier collected your parcel on [today] and delivered your new sizes. The parcel did not contain the Linen Shirt. The parcel did not contain the Oxford Shirt.',
+          steps: 'Picked up [today], New sizes delivered At the time of pickup',
+        },
+        line: 'Return RT-0: exchange completed for the Linen Shirt and the Oxford Shirt. The parcel did not contain the Linen Shirt. The parcel did not contain the Oxford Shirt.',
+        nothingLeft: ALL_RETURNED,
+      },
+    ],
   ])('%s', async (_, items, expected) => {
     expect(await story(...items)).toMatchObject(expected)
   })

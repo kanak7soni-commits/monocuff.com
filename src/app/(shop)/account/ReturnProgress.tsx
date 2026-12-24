@@ -263,7 +263,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const refunded = ret.lines.filter((l) => l.inRefund)
   // The return fee is taken once, from the first refund.
   const refundNow = <Typeset text={refundInWords({ amount: ret.refundAmount - ret.refundedBefore, returnFee: ret.refundedBefore ? 0 : ret.returnFee })} />
-  const what = items((ret.status === 'received' || ret.status === 'refunded') && refunded.length ? refunded : accepted)
+  // The parcel itself, when nothing of the return was in it.
+  const what = items((ret.status === 'received' || ret.status === 'refunded') && refunded.length ? refunded : accepted) || 'your parcel'
   const checkTime = `${p.returnCheckDays} working ${p.returnCheckDays === 1 ? 'day' : 'days'}`
   // The courier hands it over when it collects the return.
   const handedOver = ret.exchangeAt === 'pickup' ? newSize(ret) : null
