@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { sendCodeAction, verifyCodeAction } from '@/app/actions/auth'
 import { displayMobile, formatCountdown, formatMobileInput, mobileDigits, safeReturnPath } from '@/lib/sign-in'
 import { useBrand } from '@/ui/Brand'
@@ -182,7 +183,6 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
 
   function sendCode(kind: 'send' | 'resend', by: Way, address: string) {
     const key = addressKey(by, address)
-    if (kind === 'send') setAddressError(null)
     setCodeMessage(null)
 
     run(
@@ -229,7 +229,12 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
   function onAddressAction(formData: FormData) {
     if (working) return
     const address = String(formData.get(way) ?? typed[way])
-    setTyped((current) => ({ ...current, [way]: address }))
+    // What a form action sets, React draws only once the action has ended, here with the answer: the wait is drawn now.
+    flushSync(() => {
+      setTyped((current) => ({ ...current, [way]: address }))
+      setAddressError(null)
+      setBusy('send')
+    })
     sendCode('send', way, address)
   }
 

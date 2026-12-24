@@ -401,8 +401,8 @@ async function smallTargets(page: Page): Promise<string[]> {
       if (style.display === 'none' || style.visibility === 'hidden') continue
       const box = el.getBoundingClientRect()
       if (box.width === 0 && box.height === 0) continue
-      // A link inside a sentence is exempt (WCAG 2.5.8): its paragraph sets the line.
-      const block = el.closest('p, li, dd, td, figcaption, label, span:not(:only-child)')
+      // A link inside a sentence is exempt (WCAG 2.5.8): its paragraph sets the line. A name that is a heading stands alone.
+      const block = el.closest('h1, h2, h3, h4, p, li, dd, td, figcaption, label, span:not(:only-child)')
       if (style.display === 'inline' && block && block !== el && (block.textContent ?? '').trim().length > (el.textContent ?? '').trim().length + 3) continue
       el.scrollIntoView({ block: 'center', inline: 'center' })
       const r = el.getBoundingClientRect()
@@ -447,6 +447,15 @@ test.describe('phones', () => {
       expect(await smallTargets(page)).toEqual([])
     })
   }
+
+  test('every control in Shop the look is a 44 px target', async ({ page }) => {
+    await page.goto('/men/denim-shirts')
+    const look = main(page).getByRole('button', { name: /^Shop both, ₹/ }).first()
+    await interactive(look)
+    await look.click()
+    await expect(page.getByRole('dialog', { name: 'Shop the look' }).getByRole('group', { name: /^Size/ })).toHaveCount(2)
+    expect(await smallTargets(page)).toEqual([])
+  })
 
   test('every control in the bag and the checkout is a 44 px target', async ({ page }) => {
     await guestWithBag(page)

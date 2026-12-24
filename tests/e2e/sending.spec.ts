@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from './base'
+import { tellShop } from './db'
 import { expectNoOverflow, expectProfessionalCopy } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, SHOPPER, toast } from './office'
 import { serveShop, stopShop } from './second-shop'
@@ -45,7 +46,7 @@ test.beforeAll(async () => {
   })
   await new Promise<void>((done) => provider.listen(0, '127.0.0.1', done))
   // The disk may hold pages with prices and fees that other tests had set, before this one's data was loaded.
-  await db`insert into expired_tags (tag, at) values ('site:sides', now()) on conflict (tag) do update set at = excluded.at`
+  await tellShop('site:sides')
   shop = await serveShop(PORT, {
     MESSAGE_PROVIDER: 'resend',
     RESEND_API_KEY: 're_test',

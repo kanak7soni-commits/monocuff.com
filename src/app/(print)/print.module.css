@@ -45,6 +45,7 @@
 
 .wordmark {
   --wordmark-height: 22px;
+  --wordmark-room: calc(100vw - 4 * var(--s-4));
   display: inline-flex;
   align-items: center;
   align-self: flex-start;

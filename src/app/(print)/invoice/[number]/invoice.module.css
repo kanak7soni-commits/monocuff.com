@@ -55,6 +55,8 @@
 
 .wordmark {
   --wordmark-height: 22px;
+  --wordmark-room: 100cqw;
+  container-type: inline-size;
   margin: 0 0 var(--s-3);
 }
 
@@ -266,6 +268,8 @@
 
 .footer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   align-content: start;
   gap: var(--s-1);
   padding-top: var(--s-4);

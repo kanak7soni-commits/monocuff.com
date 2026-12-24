@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from './base'
 import { deliveredOrder, newCustomer } from './customers'
 import { expectNoOverflow, interactive, refusedCopy } from './helpers'
+import { tellShop } from './db'
 import { addToBag, db, main, openOffice, toast } from './office'
 
 /*
@@ -93,7 +94,8 @@ test('a sheet stays in its place as its words are read out one after the other',
   await interactive(filters)
   await filters.click()
   const sheet = page.getByRole('dialog', { name: 'Filter and sort' })
-  await expect(sheet).toHaveAttribute('data-state', 'open')
+  // It slides in, and is read once it has come to rest.
+  await expect.poll(() => sheet.evaluate((dialog) => dialog.scrollHeight - dialog.clientHeight)).toBe(0)
   // A screen reader brings into view what it reads, the words only it has among them.
   const moved = await sheet.evaluate((dialog) => {
     const words = [...dialog.querySelectorAll<HTMLElement>('.visually-hidden')]
@@ -137,13 +139,18 @@ test('sizes with long names fit their buttons in the wishlist, and a colour of o
   const LONG = { S: 'M Tall', M: '42 Regular', L: '44 Long Slim' }
   const [shirt] = await db`select id from products where slug = 'the-chambray-shirt'`
   const colours = await db`select id, name from product_colours where product_id = ${shirt!.id as string}`
+  const sizes = main(page).getByRole('group', { name: /^Size/ }).first()
   try {
     for (const [size, name] of Object.entries(LONG)) await db`update variants set size = ${name} where product_id = ${shirt!.id as string} and size = ${size}`
     await db`update product_colours set name = 'Srivilliputturhandloomindigoblue' where product_id = ${shirt!.id as string}`
+    await tellShop('catalog')
+    await expect(async () => {
+      await page.goto('/wishlist')
+      await expect(sizes.getByRole('button', { name: LONG.L })).toBeVisible({ timeout: 2000 })
+    }).toPass()
     for (const width of [320, 390, 768, 1080]) {
       await page.setViewportSize({ width, height: 844 })
       await page.goto('/wishlist')
-      const sizes = main(page).getByRole('group', { name: /^Size/ }).first()
       await expect(sizes.getByRole('button', { name: LONG.L })).toBeVisible()
       const out = await sizes.evaluate((group) => {
         const card = group.closest('article')!.getBoundingClientRect()
@@ -160,6 +167,7 @@ test('sizes with long names fit their buttons in the wishlist, and a colour of o
   } finally {
     for (const [size, name] of Object.entries(LONG)) await db`update variants set size = ${size} where product_id = ${shirt!.id as string} and size = ${name}`
     for (const colour of colours) await db`update product_colours set name = ${colour.name as string} where id = ${colour.id as number}`
+    await tellShop('catalog')
   }
 })
 

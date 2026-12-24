@@ -180,6 +180,39 @@ test.describe('the sign-in page', () => {
     await expect(page.getByLabel('Mobile number')).toHaveAttribute('aria-invalid', 'true')
   })
 
+  test('while a code is being sent the button says so, the former message goes, and a second press sends nothing more', async ({ page }) => {
+    await page.goto('/sign-in')
+    const number = page.getByLabel('Mobile number')
+    const send = page.getByRole('button', { name: 'Send code' })
+    const refused = page.getByRole('main').getByRole('alert')
+    await number.fill('12345')
+    await send.click()
+    await expect(refused).toBeVisible()
+    await expect(number).toBeFocused()
+
+    // An SMS takes a few seconds: the next answer waits until the page has been read.
+    let sent = 0
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/*', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      sent += 1
+      await answered
+      await route.continue()
+    })
+    await send.click()
+    const sending = page.getByRole('button', { name: 'Sending your code' })
+    await expect(sending).toBeVisible()
+    await expect(sending).toHaveAttribute('aria-disabled', 'true')
+    await expect(refused).toBeHidden()
+    await expect(number).toHaveValue('12345')
+    await number.press('Enter')
+    answer()
+    await expect(refused).toBeVisible()
+    await expect(send).toBeVisible()
+    expect(sent).toBe(1)
+  })
+
   test('the resend button counts down, then sends a new code', async ({ page }) => {
     const mobile = freshMobile()
     await page.clock.install()

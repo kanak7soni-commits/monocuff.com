@@ -273,6 +273,7 @@
 }
 
 .pHeader {
+  container-type: inline-size;
   display: flex;
   justify-content: center;
   padding: var(--s-3);
@@ -281,6 +282,7 @@
 
 .pWordmark {
   --wordmark-height: 22px;
+  --wordmark-room: 100cqw;
 }
 
 .pBody {

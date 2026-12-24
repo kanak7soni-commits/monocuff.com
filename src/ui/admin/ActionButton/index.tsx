@@ -43,6 +43,8 @@ export function ActionButton({ label, pendingLabel, action, hidden, variant = 'p
   const send = useSendOnce(action, { about: () => subjectOf(label, hidden), opened: pageRead })
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
+  // The former refusal goes while the step is sent again, so that the next one is announced even in the same words.
+  const refused = pending ? null : refusal
 
   /** Nothing is returned: React would hold every link until a promise has settled (src/ui/leaving.ts). */
   function submit(form: FormData) {
@@ -67,13 +69,13 @@ export function ActionButton({ label, pendingLabel, action, hidden, variant = 'p
         {label}
         {hiddenText ? <span className="visually-hidden">{hiddenText}</span> : null}
       </Button>
-      {refusal ? (
+      {refused ? (
         <p role="alert" className={styles.alert}>
           <Icon name="alert" size={16} />
-          <span>{refusal.message}</span>
+          <span>{refused.message}</span>
         </p>
       ) : null}
-      {refusal?.conflict ? (
+      {refused?.conflict ? (
         <Button type="button" variant="text" onClick={() => window.location.reload()}>
           Open latest version
         </Button>

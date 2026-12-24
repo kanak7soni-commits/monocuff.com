@@ -340,7 +340,7 @@ test('the announcement: without a link and at checkout, and one for certain days
   await shop.close()
 })
 
-test('a wordmark of 24 letters: fits every header, down to 320 px', async ({ page, browser }) => {
+test('a wordmark of 24 letters: fits every header, down to 320 px, and every paper', async ({ page, browser }) => {
   await openAsOwner(page, '/admin/settings/store')
   await page.getByLabel('Wordmark', { exact: true }).fill('The Bombay Shirt Company')
   await save(page, 'Store details')
@@ -365,6 +365,25 @@ test('a wordmark of 24 letters: fits every header, down to 320 px', async ({ pag
     })
     expect(overlaps, `${width} px`).toEqual([])
   }
+
+  // On an invoice and a packing slip it keeps to its half of the sheet, on the screen and on A4 (the width between the margins).
+  for (const paper of ['/admin/orders/SF-0396/invoice', '/admin/orders/packing-slips?orders=SF-0396']) {
+    await page.goto(paper)
+    for (const [width, media] of [[390, 'screen'], [768, 'screen'], [703, 'print']] as const) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia({ media })
+      await noSidewaysScroll(page)
+      const room = await page.locator('[data-wordmark]').first().evaluate((mark) => {
+        const words = document.createRange()
+        words.selectNodeContents(mark)
+        return mark.parentElement!.parentElement!.getBoundingClientRect().right - words.getBoundingClientRect().right
+      })
+      expect(room, `${paper}, ${width} px, ${media}: the name reaches past its half`).toBeGreaterThanOrEqual(-6)
+    }
+  }
+  await page.emulateMedia({ media: 'screen' })
+  await page.setViewportSize(test.info().project.use.viewport!)
+
   await restoreStarting(page)
   await shop.close()
 })

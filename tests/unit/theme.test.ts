@@ -119,6 +119,16 @@ describe('parts that scroll', () => {
   })
 })
 
+describe('a stand-in for a value not given', () => {
+  it('is reckoned by itself: a sum has a calc() of its own, or what follows takes only its last part', () => {
+    // var(--room, 100vw - 48px) / 20 is 100vw - 2.4px: a long store name was never made to fit.
+    const found = code
+      .filter(({ path }) => path.endsWith('.css'))
+      .flatMap(({ path, text }) => [...withoutComments(text).matchAll(/var\(--[\w-]+,[^()]*\s[-+]\s[^()]*\)/g)].map(([part]) => `${path} ${part}`))
+    expect(found).toEqual([])
+  })
+})
+
 describe('type', () => {
   it('sets the house face’s weight beside every house size, as the scale says (STITCHFORD.md §2.4)', () => {
     // SemiBold for display to h2, Medium for h3 and names; a rule that sets one of these sizes sets its weight too.

@@ -85,6 +85,8 @@
 
 .wordmark {
   --wordmark-height: 22px;
+  --wordmark-room: 100cqw;
+  container-type: inline-size;
   margin-bottom: var(--s-5);
 }
 
