@@ -84,7 +84,7 @@ export type InvoiceOrder = Pick<
   | 'invoiceDetails'
 > & {
   lines: readonly Pick<OrderView['lines'][number], 'name' | 'fabricLine' | 'colourName' | 'sizeLabel' | 'hsn' | 'quantity' | 'unitPrice' | 'discount' | 'taxable' | 'tax' | 'gstRate'>[]
-  payments: readonly Pick<OrderView['payments'][number], 'status' | 'providerRef' | 'collectedAs'>[]
+  payments: readonly Pick<OrderView['payments'][number], 'status' | 'amount' | 'providerRef' | 'collectedAs'>[]
 }
 
 /**
