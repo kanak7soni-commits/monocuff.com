@@ -1,14 +1,18 @@
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { asc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asBrowser, newBrowser } from './setup'
 import { messageState } from '@/lib/admin-messages'
 import { addDays, endOfDay } from '@/lib/dates'
+import { FORM_KEY } from '@/lib/form-key'
+import { signInStaff } from '@/server/admin/auth'
 import { sendMessageAgain, sendTestEmail, sendingStatus } from '@/server/admin/messages'
 import { changeProductAddress } from '@/server/admin/products'
 import { db } from '@/server/db/client'
-import { oldAddresses, outbox, products, staff, staffActions } from '@/server/db/schema'
+import { oldAddresses, outbox, products, sentForms, staff, staffActions } from '@/server/db/schema'
 import { sendBackInStockRequestConfirmed, sendOutForDelivery, sendSignInCode } from '@/server/messages'
 import { sendDueMessages, sendMessageNow } from '@/server/send-messages'
 import type { MessageSender, OutgoingMessage, SendOutcome, Senders } from '@/server/senders'
@@ -436,6 +440,21 @@ describe('with emails sent through Resend', () => {
       ['message.sent_again', { template: 'order-confirmed', channel: 'email', sent: true }],
       ['message.sent_again', { template: 'order-confirmed', channel: 'email', sent: true }],
     ])
+  })
+
+  it('sends one copy for a form sent again after a lost connection, and the answer kept does not name the customer', async () => {
+    const { sendMessageAction } = await import('@/app/actions/admin/messages')
+    const neha = newBrowser()
+    expect(await asBrowser(neha, () => signInStaff('neha@stitchford.com', 'stitchford-office-2026'))).toMatchObject({ ok: true })
+    const earlier = await written({ nextAttemptAt: null, sentAt: new Date(Date.now() - 3_600_000), createdAt: new Date(Date.now() - 3_600_000) })
+    const form = new FormData()
+    form.set('id', earlier.id)
+    form.set(FORM_KEY, randomUUID())
+    expect(await asBrowser(neha, () => sendMessageAction(null, form))).toEqual({ ok: true, message: `Message sent to ${EMAIL}.` })
+    expect(await asBrowser(neha, () => sendMessageAction(null, form))).toEqual({ ok: true, message: 'Already done. The message has been sent.' })
+    expect(taken).toHaveLength(1)
+    // The answer is kept for a week, and their data may be erased before that.
+    expect(await db.select({ answer: sentForms.answer }).from(sentForms)).toEqual([{ answer: { ok: true, message: 'The message has been sent.' } }])
   })
 
   it('sends one copy when two people press Send again at once, while the service is slow', async () => {
