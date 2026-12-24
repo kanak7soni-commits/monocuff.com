@@ -118,3 +118,25 @@ test('a link of the shop opens while a shirt is being put in the bag, and the ba
   answer()
   await expect(page.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
 })
+
+test('a shirt that could not be put in the bag after all is told of on the page reached, with the way back', async ({ page }) => {
+  await page.goto('/products/the-poplin-shirt')
+  const size = page.getByRole('group', { name: /^Size/ }).getByRole('button', { name: /^XL( |$)/ })
+  await interactive(size)
+  await size.click()
+  // Somebody else buys the last ones since the page was opened.
+  const sold = await db<{ id: number; stock: number }[]>`select v.id, v.stock from variants v join products p on p.id = v.product_id where p.slug = 'the-poplin-shirt' and v.size = 'XL'`
+  await db`update variants set stock = 0 where id in ${db(sold.map(({ id }) => id))}`
+  try {
+    const answer = await holdNextAnswer(page)
+    await main(page).getByRole('button', { name: 'Add to bag', exact: true }).first().click()
+    await main(page).getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link').last().click()
+    await expect(heading(page, 'Formal shirts')).toBeVisible()
+    answer()
+    await expect(toast(page, /^The Poplin Shirt in \w+ could not be added to your bag\. .*sold out/)).toBeVisible()
+    await page.getByRole('region', { name: 'Notifications' }).getByRole('link', { name: 'View item' }).click()
+    await expect(heading(page, 'The Poplin Shirt')).toBeVisible()
+  } finally {
+    for (const { id, stock } of sold) await db`update variants set stock = ${stock} where id = ${id}`
+  }
+})

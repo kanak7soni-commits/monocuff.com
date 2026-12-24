@@ -8,6 +8,7 @@ import { nameInColour, soldOutAnswer } from '@/lib/product-display'
 import { cutRelaxed, type GarmentMeasurement } from '@/lib/size-chart'
 import { startingSize, type SizeSystem } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
+import { useNotAdded } from '@/ui/BagDrawer/useNotAdded'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Icon } from '@/ui/Icon'
@@ -108,6 +109,7 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
   const actionsRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const notAdded = useNotAdded(setRefusal)
   const [adding, setAdding] = useState(false)
   // The colour and size chosen are kept for the next visit; what was wrong with a press is not.
   useWhenHidden(() => {
@@ -169,12 +171,13 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
     }
     setError(null)
     setAdding(true)
+    const item = { title: nameInColour(product.name, colour?.name, product.colours.length), href: window.location.pathname + window.location.search }
     try {
       const result = await addToBagAction(chosen.variantId)
       if (result.ok) openBag(result.cart, { added: true })
-      else setRefusal(result.message)
+      else notAdded(item, result.message)
     } catch {
-      setRefusal('We could not add this item to your bag. Please try again.')
+      notAdded(item)
     } finally {
       setAdding(false)
     }

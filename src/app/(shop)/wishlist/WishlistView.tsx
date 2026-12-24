@@ -12,6 +12,7 @@ import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
 import { ONE_SIZE, startingSize } from '@/lib/sizes'
 import { wishlistKey } from '@/lib/wishlist'
 import { useBag } from '@/ui/BagDrawer'
+import { useNotAdded } from '@/ui/BagDrawer/useNotAdded'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { unlessLeft } from '@/ui/leaving'
@@ -241,6 +242,7 @@ function WishlistCard({
   }
   const size = picked ?? startingSize(piece.sizes)
   const [error, setError] = useState<string | null>(null)
+  const notAdded = useNotAdded(setError)
   const [notify, setNotify] = useState(false)
   const [adding, setAdding] = useState(false)
   const buttons = useRef(new Map<string, HTMLButtonElement>())
@@ -274,9 +276,9 @@ function WishlistCard({
     try {
       const result = await addToBagAction(chosen.variantId)
       if (result.ok) openBag(result.cart, { added: true })
-      else setError(result.message)
+      else notAdded(piece, result.message)
     } catch {
-      setError('We could not add this item to your bag. Please try again.')
+      notAdded(piece)
     } finally {
       setAdding(false)
     }
