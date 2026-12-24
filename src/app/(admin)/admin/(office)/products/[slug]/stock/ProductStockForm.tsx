@@ -7,6 +7,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Chip } from '@/ui/admin/StatusChip'
+import { useCountedAt } from '@/ui/admin/StockAdjust/useCountedAt'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -29,6 +30,8 @@ export interface ProductStockFormProps {
 }
 
 const number = (n: number) => n.toLocaleString('en-IN')
+/** The size a field of quantities is about: "quantity.31" → 31. */
+const sizeOf = (field: string) => Number(/^quantity\.(\d+)$/.exec(field)?.[1]) || null
 
 /**
  * The stock of a whole product: a row of sizes for each colour, one reason, one note, one save.
@@ -39,7 +42,8 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
   const [reason, setReason] = useState<AdjustReason>('received')
   const [typed, setTyped] = useState<Record<number, string>>({})
   const [note, setNote] = useState('')
-  const form = useAdminForm(adjustProductStockAction, {
+  const counted = useCountedAt()
+  const form = useAdminForm(counted.judged(adjustProductStockAction, sizeOf), {
     onSuccess: (result) => {
       setTyped({})
       setNote('')
@@ -86,8 +90,8 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
           <div className={styles.sizes}>
             {colour.sizes.map((size) => (
               <div key={size.variantId}>
-                <input type="hidden" name={`expected.${size.variantId}`} value={size.stock} />
-                <input type="hidden" name={`toPack.${size.variantId}`} value={size.toPack} />
+                <input type="hidden" name={`expected.${size.variantId}`} value={counted.at(size.variantId, size).stock} />
+                <input type="hidden" name={`toPack.${size.variantId}`} value={counted.at(size.variantId, size).toPack} />
                 <Field
                   id={`${id}-${size.variantId}`}
                   label={size.hidden ? `${size.size} (hidden)` : size.size}
@@ -106,6 +110,7 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
                       onChange={(event) => {
                         const { value } = event.currentTarget
                         setTyped((all) => ({ ...all, [size.variantId]: value }))
+                        counted.type(size.variantId, size)
                       }}
                       disabled={form.pending}
                       className="num"

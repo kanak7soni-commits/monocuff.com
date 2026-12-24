@@ -13,10 +13,11 @@ import { toast } from '@/ui/Toast'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import styles from './StockAdjust.module.css'
+import { useCountedAt } from './useCountedAt'
 
 export interface StockAdjustProps {
   variantId: number
-  /** The stock now (a count is refused if it has changed by the time it is saved). */
+  /** The stock now (a count is refused if it has changed since it was typed: ./useCountedAt.ts). */
   stock: number
   /** Pieces sold and still on the shelf: a count of the shelf finds them, and they are not for sale. */
   toPack: ToPack
@@ -68,7 +69,8 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
 
-  const form = useAdminForm(adjustStockAction, {
+  const counted = useCountedAt()
+  const form = useAdminForm(counted.judged(adjustStockAction, (field) => (field === 'quantity' ? variantId : null)), {
     resetOnSuccess: true,
     onSuccess: (result, there) => {
       setQuantity('')
@@ -109,11 +111,13 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
       ? [`Count every item on the shelf. ${toPackLine(toPack)} will be deducted.`, change, short].filter(Boolean).join(' ')
       : change
 
+  const now = { stock, toPack: toPack.quantity }
+  const shelf = counted.at(variantId, now)
   const body = (
     <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${inSentence(title)}`}>
       <input type="hidden" name="variantId" value={variantId} />
-      <input type="hidden" name="expected" value={stock} />
-      <input type="hidden" name="toPack" value={toPack.quantity} />
+      <input type="hidden" name="expected" value={shelf.stock} />
+      <input type="hidden" name="toPack" value={shelf.toPack} />
       <Field id={`${id}-reason`} label="Reason" error={form.errors.reason}>
         {(field) => (
           <Select {...field} name="reason" value={reason} onChange={(e) => setReason(e.currentTarget.value as AdjustReason)} disabled={form.pending}>
@@ -135,7 +139,10 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
             pattern="[0-9]*"
             maxLength={String(MAX_STOCK).length}
             value={quantity}
-            onChange={(e) => setQuantity(e.currentTarget.value)}
+            onChange={(e) => {
+              setQuantity(e.currentTarget.value)
+              counted.type(variantId, now)
+            }}
             disabled={form.pending}
             className={styles.quantity}
           />

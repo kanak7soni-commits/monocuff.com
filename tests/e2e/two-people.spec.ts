@@ -123,6 +123,44 @@ test('a count an order has overtaken is refused with the stock now, and is taken
   }
 })
 
+test('a count typed before a colleague received pieces is refused, although the list has been read again since', async ({ page }) => {
+  const sizes = await db<{ id: number; size: string; stock: number }[]>`
+    select v.id, v.size, v.stock from variants v join products p on p.id = v.product_id where p.slug = ${SLUG} and v.size in ('S', 'M') order by v.colour_id, v.size desc limit 2`
+  const [small, medium] = sizes
+  try {
+    for (const { id } of sizes) await db`update variants set stock = 7 where id = ${id}`
+    await openOffice(page, `/admin/stock?q=denim+shirt`)
+    const form = (id: number) => main(page).locator('details').filter({ has: page.locator(`input[name="variantId"][value="${id}"]`) })
+    const open = async (id: number) => {
+      if (!(await form(id).evaluate((details: HTMLDetailsElement) => details.open))) await form(id).locator('summary').click()
+    }
+    await open(small!.id)
+    await form(small!.id).getByLabel('Reason').selectOption({ label: 'Stock count' })
+    await form(small!.id).getByLabel('Quantity on the shelf').fill('8')
+    // A colleague receives six, and the next size of the list is saved, which reads the list again.
+    await db`update variants set stock = 13 where id = ${small!.id}`
+    await page.keyboard.press('Escape')
+    await open(medium!.id)
+    await form(medium!.id).getByLabel('Quantity received').fill('2')
+    await form(medium!.id).getByRole('button', { name: /^Save adjustment/ }).click()
+    await expect(toast(page, /now has 9 in stock\./)).toBeVisible()
+
+    await open(small!.id)
+    await expect(form(small!.id).getByLabel('Quantity on the shelf')).toHaveValue('8')
+    await form(small!.id).getByRole('button', { name: /^Save adjustment/ }).click()
+    await expect(form(small!.id).getByText('The stock is now 13. Enter the new quantity counted.')).toBeVisible()
+    // Told of it, a count made again is taken.
+    await form(small!.id).getByLabel('Quantity on the shelf').fill('14')
+    await form(small!.id).getByRole('button', { name: /^Save adjustment/ }).click()
+    await expect(toast(page, /now has 14 in stock\./)).toBeVisible()
+  } finally {
+    for (const { id, stock } of sizes) {
+      await db`update variants set stock = ${stock} where id = ${id}`
+      await db`delete from stock_movements where variant_id = ${id} and reason in ('correction', 'received') and created_at > now() - interval '10 minutes'`
+    }
+  }
+})
+
 test('an order is not packed from a page opened before its item was changed', async ({ page, browser }) => {
   const { id, number } = await deliveredOrder(await newCustomer({ guest: true }), [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }], { inCash: true })
   // As it stood the day after it was placed.
