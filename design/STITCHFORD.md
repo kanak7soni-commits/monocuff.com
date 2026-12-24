@@ -942,7 +942,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   number and the pickup date of a return. Otherwise it says that a message is queued.
 - **What the customer reads of the payment.** The order's page states what was really paid, whatever the
   order comes to since, and each refund: that it will be made, or the day it was, and why for a cancelled
-  item or a return.
+  item or a return. An order that was cancelled before it was paid for says why (a new order in its place, or a
+  payment session that expired), leads to the new one, and says that nothing was charged.
 - **Running late** counts from the day after the delivery date given to the customer (Indian time).
 - **Cash with the courier** lists cash and courier UPI collected by outside couriers and not yet paid
   to the shop. Money paid to the shop's own UPI and own deliveries are not in it.
@@ -950,6 +951,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   an AWB for each parcel.
 - **Paper.** The GST invoice prints in the office from Packed, and customers open theirs from dispatch,
   and keep it while a parcel that came back or was lost waits to be sent again.
+  An invoice's totals are never divided between two sheets, and take the last items over with them where the browser can.
   Packing slips carry no amounts, and may carry a note of the shop's. Address labels print four A6 to an A4
   sheet, or one to a label of 100 by 150 mm. GST invoices print together for up to 100 orders, one to a
   sheet. The picking list leaves out orders on hold, which the Overview lists with the reason for each.

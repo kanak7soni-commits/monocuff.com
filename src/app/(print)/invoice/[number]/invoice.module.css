@@ -206,11 +206,14 @@
 }
 
 .foot {
+  padding-top: var(--s-5);
+  padding-bottom: var(--s-5);
+}
+
+.sums {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
-  padding-top: var(--s-5);
-  padding-bottom: var(--s-5);
 }
 
 .words p:first-of-type {
@@ -339,7 +342,7 @@
   }
 
   .parties,
-  .foot {
+  .sums {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--s-6);
   }
@@ -389,9 +392,16 @@
   }
 
   .parties,
-  .foot {
+  .sums {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10mm;
+  }
+
+  /* On a line of their own, which no browser divides: the totals are never torn over two pages. */
+  .sums {
+    display: inline-grid;
+    width: 100%;
+    vertical-align: top;
   }
 
   .tableWrap {
@@ -414,16 +424,11 @@
     break-inside: avoid;
   }
 
-  /* On an invoice of two pages the last items, under their headings, go over with the totals. */
+  /* The last items, under their headings, go over with the totals. */
   .table tbody tr:last-child,
   .foot,
   .foot + * {
     break-before: avoid;
-  }
-
-  /* From the second page on browsers cannot take them over: the totals go alone, and are never torn. */
-  .tableWrap:has(tbody tr:nth-child(20)) + .foot {
-    break-before: auto;
   }
 
   .signed {

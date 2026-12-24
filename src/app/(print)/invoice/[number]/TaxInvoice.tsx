@@ -317,51 +317,53 @@ export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; cre
       </div>
 
       <div className={styles.foot}>
-        <div className={styles.words}>
-          <h2 className={styles.label}>Amount in words</h2>
-          <p>{amountInWords(totals.total)}</p>
-          <p className={styles.small}>
-            {payment} {credit ? 'Amounts' : 'Prices'} include GST.
-          </p>
-          {discount ? (
+        <div className={styles.sums}>
+          <div className={styles.words}>
+            <h2 className={styles.label}>Amount in words</h2>
+            <p>{amountInWords(totals.total)}</p>
             <p className={styles.small}>
-              Discount: <Typeset text={discount} />. The discount column is before GST.
+              {payment} {credit ? 'Amounts' : 'Prices'} include GST.
             </p>
-          ) : null}
+            {discount ? (
+              <p className={styles.small}>
+                Discount: <Typeset text={discount} />. The discount column is before GST.
+              </p>
+            ) : null}
+          </div>
+          <dl className={styles.totals}>
+            <div>
+              <dt>Taxable value</dt>
+              <dd>{money(totals.taxable)}</dd>
+            </div>
+            {interState ? (
+              <div>
+                <dt>IGST</dt>
+                <dd>{money(totals.igst)}</dd>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <dt>CGST</dt>
+                  <dd>{money(totals.cgst)}</dd>
+                </div>
+                <div>
+                  <dt>SGST</dt>
+                  <dd>{money(totals.sgst)}</dd>
+                </div>
+              </>
+            )}
+            {order.deliveryFee || credit ? null : (
+              <div>
+                <dt>Delivery</dt>
+                <dd>Free</dd>
+              </div>
+            )}
+            <div className={styles.grand}>
+              <dt>Total</dt>
+              <dd>{money(totals.total)}</dd>
+            </div>
+          </dl>
         </div>
-        <dl className={styles.totals}>
-          <div>
-            <dt>Taxable value</dt>
-            <dd>{money(totals.taxable)}</dd>
-          </div>
-          {interState ? (
-            <div>
-              <dt>IGST</dt>
-              <dd>{money(totals.igst)}</dd>
-            </div>
-          ) : (
-            <>
-              <div>
-                <dt>CGST</dt>
-                <dd>{money(totals.cgst)}</dd>
-              </div>
-              <div>
-                <dt>SGST</dt>
-                <dd>{money(totals.sgst)}</dd>
-              </div>
-            </>
-          )}
-          {order.deliveryFee || credit ? null : (
-            <div>
-              <dt>Delivery</dt>
-              <dd>Free</dd>
-            </div>
-          )}
-          <div className={styles.grand}>
-            <dt>Total</dt>
-            <dd>{money(totals.total)}</dd>
-          </div>
-        </dl>
       </div>
 
       <div className={details.signatory ? styles.signed : undefined}>

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, tick, type Page } from './base'
 import { deliveredOrder, newCustomer, signInCustomer } from './customers'
 import { db } from './db'
-import { cutFrames, dayIn2026, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
+import { cutFrames, dayIn2026, expectProfessionalCopy, forgetSignInCodeLimits, latestCode, sheetsOf } from './helpers'
 
 /*
  * The account (Account board), an order, a return (ReturnRequest board), details and addresses,
@@ -200,6 +200,27 @@ test.describe('Orders & returns', () => {
     await page.emulateMedia({ media: 'screen' })
     await page.getByRole('link', { name: 'Back to order SF-0396' }).click()
     await expect(page).toHaveURL(/\/account\/orders\/SF-0396$/)
+  })
+
+  test('the totals of a long invoice stay together on paper, however many rows it has', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'The paper is the same')
+    await signIn(page, ANANYA, '/invoice/SF-0396')
+    const invoice = page.getByRole('article', { name: 'Tax invoice' })
+    const body = invoice.locator('tbody')
+    const row = await body.locator('tr').first().evaluate((element) => element.outerHTML)
+    const sums = invoice.locator('dl').filter({ hasText: 'Taxable value' }).last()
+    const torn: string[] = []
+    for (const name of ['The Oxford Shirt', 'The Handloomed Double-Cuff Long Staple Cotton Sateen Dress Shirt for Evenings Out']) {
+      for (let rows = 9; rows <= 27; rows += 1) {
+        await body.evaluate((element, { row, rows, name }) => {
+          element.innerHTML = row.repeat(rows)
+          for (const cell of element.querySelectorAll('th > span:first-child')) cell.textContent = name
+        }, { row, rows, name })
+        const [first, last] = await sheetsOf(page, [sums.locator('dt').first(), sums.locator('dt').last()])
+        if (first !== last || !first) torn.push(`${rows} rows of ${name}: sheets ${first} and ${last}`)
+      }
+    }
+    expect(torn).toEqual([])
   })
 
   test('the invoice gives the delivery fee a row of its own, with its taxable value, rate and GST', async ({ page }) => {
@@ -649,6 +670,7 @@ test.describe('Track an order', () => {
     await db`delete from orders where number = ${number}`
     await db`insert into orders select (jsonb_populate_record(o, jsonb_build_object('id', ${id}::text, 'number', ${number}::text, 'source', 'stall', 'user_id', null, 'invoice_number', null, 'estimated_delivery', (now() at time zone 'Asia/Kolkata')::date - 1,
       'shipping_address', o.shipping_address || '{"line1": "", "line2": "", "city": "", "pin": ""}'))).* from orders o where number = 'SF-0371'`
+    await db`insert into order_lines select (jsonb_populate_record(l, jsonb_build_object('id', nextval('order_lines_id_seq'), 'order_id', ${id}::text))).* from order_lines l join orders o on o.id = l.order_id where o.number = 'SF-0371'`
 
     await page.goto('/track')
     const form = main(page)

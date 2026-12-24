@@ -306,3 +306,22 @@ export async function restorePolicies(browser: Browser) {
   await expect(page.getByRole('region', { name: 'Notifications' }).getByText(/version 1 restored/)).toBeVisible()
   await page.context().close()
 }
+
+/** The sheet of the printed page that each part begins on, from 1. A PDF names the links of every sheet, so each part becomes one. */
+export async function sheetsOf(page: Page, parts: Locator[]): Promise<number[]> {
+  for (const [i, part] of parts.entries()) {
+    await part.evaluate((element, i) => {
+      const link = document.createElement('a')
+      link.href = `https://example.com/part-${i}`
+      link.append(...element.childNodes)
+      element.append(link)
+    }, i)
+  }
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+  const objects = new Map([...pdf.matchAll(/(\d+) 0 obj\b([\s\S]*?)endobj/g)].map(([, number, body]) => [number!, body!]))
+  const sheets = [...[...objects.values()].find((body) => /\/Type\s*\/Pages\b/.test(body))!.match(/\/Kids\s*\[([^\]]*)\]/)![1]!.matchAll(/(\d+) 0 R/g)].map((m) => objects.get(m[1]!)!)
+  return parts.map((_, i) => {
+    const link = [...objects].find(([, body]) => body.includes(`/part-${i})`))?.[0]
+    return sheets.findIndex((sheet) => new RegExp(`/Annots\\s*\\[[^\\]]*\\b${link} 0 R`).test(sheet)) + 1
+  })
+}
