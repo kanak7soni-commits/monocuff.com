@@ -10,6 +10,7 @@ import { rejectionReason } from '@/lib/reviews'
 import { can } from '@/server/admin/permissions'
 import { getReviewDetail, type ReviewDetail } from '@/server/admin/reviews'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { Stamp } from '@/ui/admin/Stamp'
@@ -23,7 +24,10 @@ import own from '../reviews.module.css'
 import { ReviewStateChip } from '../ReviewState'
 import { RejectReview } from './RejectReview'
 
-export const metadata: Metadata = { title: 'Review' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return titleOf('review', (await params).id, 'Review', (name) => `Review of ${name}`)
+}
 
 /**
  * /admin/reviews/<id>: one review as its customer wrote it, what they bought, and the decision:

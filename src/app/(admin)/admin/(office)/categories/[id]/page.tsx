@@ -11,6 +11,7 @@ import { sizeSystemOptions } from '@/lib/admin-products'
 import { rowIdIn } from '@/lib/ids'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { categoryLinks, getOfficeCategory } from '@/server/admin/site/categories'
 import { getSizeCharts } from '@/server/site'
 import { readDocument } from '@/server/admin/site/documents'
@@ -32,7 +33,10 @@ import { CategoryDetailsForm } from '../CategoryForm'
 import { CategoryRemoved } from './CategoryRemoved'
 import { ReadyForShop } from './ReadyForShop'
 
-export const metadata: Metadata = { title: 'Category' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return titleOf('category', (await params).id, 'Category', (name) => `${name}, category`)
+}
 
 /**
  * /admin/categories/<id>: one category: its name and description, what its items are called and what

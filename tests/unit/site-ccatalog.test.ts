@@ -419,7 +419,7 @@ describe('the contrast check of a palette (DESIGN.md §4.3)', () => {
   })
 
   it('says edges are too faint to see, plural labels with "are", and rounds the ratio down', () => {
-    const edge = CONTRAST_PAIRS.find((pair) => pair.edge)!
+    const edge = CONTRAST_PAIRS.find((pair) => pair.text === '--line')!
     expect(contrastMessage({ pair: edge, ratio: 2.87 })).toBe('Borders of fields and size buttons on the page background are too faint to see. Contrast: 2.8 to 1 (minimum 3 to 1).')
     const sale = CONTRAST_PAIRS.find((pair) => pair.label === 'Sale prices on the page background')!
     expect(contrastMessage({ pair: sale, ratio: 4.49 })).toBe('Sale prices on the page background are too faint to read. Contrast: 4.4 to 1 (minimum 4.5 to 1).')
@@ -456,8 +456,20 @@ describe('what the shop sets on <html>', () => {
     expect(appearanceStyle(appearance({ button: '#1A6047' }), book)).toEqual({ '--c-button': '#1a6047', '--button-text': 'var(--c-poplin)', '--button-hover': 'color-mix(in srgb, var(--c-button) 85%, var(--c-ink))' })
     expect(appearanceStyle(appearance({ button: '#f2c14e' }), book)).toMatchObject({ '--button-text': 'var(--c-ink)', '--button-hover': 'color-mix(in srgb, var(--c-button) 85%, var(--c-poplin))' })
     expect(appearanceProblems(appearance({ button: '#f2c14e' }), book)).toEqual({})
+    // The ink's buttons take the footer's colour under the pointer: not a light one, on which their words cannot be read.
+    const lightFooter = { 'madras-green-deep': '#e1e5e2', 'inv-text': '#121816', 'inv-body': '#121816', 'inv-muted': '#48514d', 'inv-small': '#48514d', 'inv-line': '#737c77', sprig: '#1a6047' }
+    expect(appearanceProblems(appearance(lightFooter), book)).toEqual({})
+    expect(appearanceStyle(appearance(lightFooter), book)['--button-hover']).toBe('color-mix(in srgb, var(--c-button) 85%, var(--c-poplin))')
     // Ink and panels both too close to one mid tone: refused beside the buttons.
     expect(appearanceProblems(appearance({ button: '#7a8f86', ink: '#3a4a44' }), book)['colours.button']).toMatch(/^Text on filled buttons is too faint to read/)
+  })
+
+  it('refuses a palette with a Sale label nobody can read, or a drawing nobody can see', () => {
+    expect(appearanceProblems(appearance({ sky: '#b3c7dd', 'bengal-red': '#c8102e' }), book)).toEqual({
+      'colours.sky': 'Sale labels are too faint to read. Contrast: 3.3 to 1 (minimum 4.5 to 1).',
+      'colours.bengal-red': 'Sale labels are too faint to read. Contrast: 3.3 to 1 (minimum 4.5 to 1).',
+    })
+    expect(appearanceProblems(appearance({ 'marker-paper': '#1c2a24' }), book)['colours.marker-paper']).toMatch(/^Measurement drawings are too faint to see/)
   })
 
   it('refuses a filled button that disappears into the page or a panel, and keeps every colour that stands out', () => {

@@ -369,6 +369,7 @@ describe('a return and the order’s fees', () => {
       orderLineId: 1,
       name: 'The Cuban Collar Shirt',
       shortName: 'Cuban Collar Shirt',
+      called: 'Cuban Collar Shirt',
       fabricLine: 'Cotton poplin',
       colourName: 'Ecru',
       size: 'L',

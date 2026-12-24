@@ -6,6 +6,8 @@
  * (src/server/email-look.ts).
  */
 
+import { byLanguage } from './typeset'
+
 export interface EmailLook {
   storeName: string
   /** Where the wordmark leads. */
@@ -127,7 +129,12 @@ export function withLinks(text: string, style: string): string {
   return out + sentence(text.slice(from))
 }
 
-/** Words for HTML, with order and return numbers ("SF-0419") kept on one line. */
+/** Words for HTML, with order and return numbers ("SF-0419") kept on one line, and each language marked as in the shop. */
 function sentence(text: string): string {
-  return escaped(text).replace(/\b[A-Z]{1,5}-\d{3,}\b/g, '<span style="white-space:nowrap;">$&</span>')
+  return byLanguage(text)
+    .map(({ text: words, lang }) => {
+      const written = escaped(words).replace(/\b[A-Z]{1,5}-\d{3,}\b/g, '<span style="white-space:nowrap;">$&</span>')
+      return lang ? `<span lang="${lang}">${written}</span>` : written
+    })
+    .join('')
 }

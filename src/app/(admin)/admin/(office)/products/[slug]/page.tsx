@@ -14,6 +14,7 @@ import { can } from '@/server/admin/permissions'
 import { getOfficeProduct, productFormOptions, productHistory, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
 import { whereProductShown, type Place } from '@/server/admin/site/usage'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { getSettings } from '@/server/site'
 import type { RecordedPrice } from '@/server/price-history'
 import { Count } from '@/ui/Count'
@@ -47,7 +48,10 @@ import { getShopScope } from '@/server/site/sides'
 
 type Params = Promise<{ slug: string }>
 
-export const metadata: Metadata = { title: 'Product' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  return titleOf('product', (await params).slug, 'Product')
+}
 
 /**
  * /admin/products/<slug> (ADMIN.md, screen 5): one product. Its status (publish, unpublish,

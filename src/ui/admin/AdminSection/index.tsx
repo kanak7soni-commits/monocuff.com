@@ -14,16 +14,18 @@ export interface AdminSectionProps {
   children?: ReactNode
   /** The heading's id (also the section's name); one is made when left out. */
   id?: string
+  /** The first part of a list with pages (Pagination). */
+  startsList?: boolean
   className?: string
 }
 
 /** A titled part of an office page, set apart by a hairline and space, never a box. */
-export function AdminSection({ title, headingLevel = 2, description, actions, children, id, className }: AdminSectionProps) {
+export function AdminSection({ title, headingLevel = 2, description, actions, children, id, startsList, className }: AdminSectionProps) {
   const madeId = useId()
   const headingId = id ?? madeId
   const Heading = `h${headingLevel}` as const
   return (
-    <section aria-labelledby={headingId} className={className ? `${styles.section} ${className}` : styles.section}>
+    <section aria-labelledby={headingId} data-list={startsList ? '' : undefined} className={className ? `${styles.section} ${className}` : styles.section}>
       <div className={styles.head}>
         <Heading id={headingId} className={headingLevel === 2 ? styles.title : styles.subtitle}>
           {title}

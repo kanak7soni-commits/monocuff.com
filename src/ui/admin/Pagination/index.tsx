@@ -37,8 +37,10 @@ export function Pagination({ page, pageSize, total, path, params, noun, classNam
       </div>
     )
   }
+  const position = `Page ${current} of ${last}`
   return (
-    <nav aria-label="Pages" className={classes}>
+    // data-pages: once it changes, src/ui/keep-focus.ts leads the keyboard to the beginning of the list (data-list).
+    <nav aria-label="Pages" data-pages={position} className={classes}>
       <p className={styles.count}>
         Showing {first.toLocaleString('en-IN')} to {end.toLocaleString('en-IN')} of {counted}
       </p>
@@ -54,9 +56,7 @@ export function Pagination({ page, pageSize, total, path, params, noun, classNam
             Previous
           </span>
         )}
-        <span className={styles.position}>
-          Page {current} of {last}
-        </span>
+        <span className={styles.position}>{position}</span>
         {current < last ? (
           <Link href={hrefWith(path, params, { page: current + 1 })} rel="next" className={styles.link}>
             Next

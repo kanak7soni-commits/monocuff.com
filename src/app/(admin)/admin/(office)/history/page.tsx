@@ -65,8 +65,8 @@ async function History({ searchParams }: { searchParams: Promise<SearchParamsRec
           No entries match these filters. <Link href={PATH}>Show all history</Link>
         </p>
       )}
-      {[...days].map(([day, list]) => (
-        <AdminSection key={day} title={formatDay(list[0]!.createdAt, now)}>
+      {[...days].map(([day, list], index) => (
+        <AdminSection key={day} title={formatDay(list[0]!.createdAt, now)} startsList={index === 0}>
           <Timeline now={now} entries={list.map((e) => ({ id: e.id, at: e.createdAt, by: e.staff.name, title: <Title entry={e} />, detail: e.line }))} />
         </AdminSection>
       ))}

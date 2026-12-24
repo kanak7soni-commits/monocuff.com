@@ -90,6 +90,7 @@
 
 .reviews {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: var(--s-3) 0 0;
   padding: 0;
   list-style: none;
@@ -99,6 +100,7 @@
 .review {
   display: flex;
   flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-1) var(--s-4);

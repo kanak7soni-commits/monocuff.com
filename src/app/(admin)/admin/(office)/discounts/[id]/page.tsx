@@ -10,6 +10,7 @@ import { formatINR } from '@/lib/money'
 import { discountOptions, getDiscountDetail, type DiscountDetail } from '@/server/admin/discounts'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { pickedProductsById } from '@/server/admin/site/products'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -25,7 +26,10 @@ import { DiscountEditor } from '../DiscountEditor'
 import { DiscountStateChip } from '../DiscountState'
 import { RemoveDiscount } from './RemoveDiscount'
 
-export const metadata: Metadata = { title: 'Discount' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return titleOf('discount', (await params).id, 'Discount', (name) => `${name}, discount`)
+}
 
 /**
  * /admin/discounts/<id>: one discount's terms, whether customers can use it now (with Pause or

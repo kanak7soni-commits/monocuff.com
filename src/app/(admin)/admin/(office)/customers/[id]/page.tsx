@@ -13,9 +13,10 @@ import { orderSourceLabel } from '@/lib/office-orders'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { customerTold, isReached } from '@/lib/updates'
 import { formatMobile } from '@/server/auth'
-import { getCustomer, newsletterSource, sharesEmail, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
+import { customerCalled, getCustomer, newsletterSource, sharesEmail, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { accountReach, toldOfNewDetails } from '@/server/customer-reach'
 import { sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
@@ -38,7 +39,10 @@ import detail from './customer.module.css'
 import { AddOrder } from './AddOrder'
 import { EditCustomer } from './EditCustomer'
 
-export const metadata: Metadata = { title: 'Customer' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  return titleOf('customer', (await params).id, 'Customer', (name) => `${name}, customer`)
+}
 
 type Params = Promise<{ id: string }>
 
@@ -66,10 +70,6 @@ export default function CustomerPage({ params }: { params: Params }) {
   )
 }
 
-function displayName(customer: CustomerDetail): string {
-  return customer.name || customer.email || (customer.mobile ? formatMobile(customer.mobile) : 'Customer')
-}
-
 async function CustomerOffice({ params }: { params: Params }) {
   const { id } = await params
   const staff = await requireStaff('customers.view', `/admin/customers/${encodeURIComponent(id)}`)
@@ -78,7 +78,7 @@ async function CustomerOffice({ params }: { params: Params }) {
   // A guest's address leads to the account once there is one with that number.
   if (customer.id !== id) redirect(`/admin/customers/${customer.id}`)
   const now = new Date()
-  const name = displayName(customer)
+  const name = customerCalled(customer)
   const guest = customer.kind === 'guest'
   const theirs = guest ? customer.guestOrders : customer.orders
   const lastOrder = theirs.find((o) => o.source !== 'replacement')

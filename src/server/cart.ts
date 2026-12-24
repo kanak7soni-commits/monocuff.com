@@ -27,7 +27,7 @@ import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 import { heldByUnpaidOrders, releaseOverdueQuietly } from './unpaid-orders'
 import { addToWishlist, isSaved, removeFromWishlist } from './wishlist'
-import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
+import { inSize, NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
 
 export { NO_LONGER_AVAILABLE }
 
@@ -43,7 +43,10 @@ export interface CartLineView {
   productSlug: string
   href: string
   name: string
-  /** "The Oxford Shirt in Pink": its name with its colour, when it comes in more than one, to tell two of its colours apart. */
+  /**
+   * "The Oxford Shirt in Pink": its name with its colour, when it comes in more than one, to tell two of its
+   * colours apart; with its size as well ("in Pink in size M (40)") while the bag holds another size of it.
+   */
   title: string
   fabricLine: string
   colourName: string
@@ -175,7 +178,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   // What the customer's own order still waiting for its payment holds is theirs: checking out again
   // releases it first, so the bag never tells them that items they have reserved are sold out.
   const held = rows.some((r) => r.variant.stock < r.line.quantity) ? await heldByUnpaidOrders(viewer) : new Map<number, number>()
-  const views = rows.map(({ line, variant, product, colour, colours, sizeCount, offered, categoryHidden }): CartLineView => {
+  const each = rows.map(({ line, variant, product, colour, colours, sizeCount, offered, categoryHidden }): CartLineView => {
     const stock = variant.stock + (held.get(variant.id) ?? 0)
     // The colour in the bag, photographed in that colour when it has its own photographs.
     const img = leadPhotographs(
@@ -209,6 +212,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       ...itemReturns({ details: product.details, onSale: product.priorPrice !== null }, rules),
     }
   })
+  const views = each.map((view) => (each.some((other) => other !== view && other.title === view.title) ? { ...view, title: inSize(view) } : view))
   // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of active products, of the sides
   // open, the categories shown, and the colours and sizes offered are counted and priced.
   const sellable = rows.map((r) => r.offered && isProductShown({ ...r.product, categoryHidden: r.categoryHidden }, live))

@@ -261,8 +261,15 @@
   border-top: 1px solid var(--hairline);
 }
 
-:global(html):has(.payBar) {
-  scroll-padding-bottom: 150px;
+/* A low window (a phone held sideways, a computer at 400 %): the bar would cover the field being filled in. */
+.payBar[data-tall] {
+  position: static;
+}
+
+@media (max-height: 480px) {
+  .payBar {
+    position: static;
+  }
 }
 
 .buttonPrice {

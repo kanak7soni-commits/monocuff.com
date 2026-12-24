@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { hrefWith, type SearchParamsRecord, type SortDirection, type SortState } from '@/lib/admin-query'
 import styles from './DataTable.module.css'
 
@@ -60,7 +60,8 @@ function SortMark({ dir }: { dir: SortDirection | null }) {
  * The office's tables: hairline rows, a heading row that stays in view while the page scrolls
  * (from 1200 px), sortable headings that are plain links (the address holds the sort, so it works
  * without JavaScript and can be bookmarked), an empty state, and on phones each row stacked as a
- * short card-free block: its name and status on the first line, then each cell with its label.
+ * short card-free block: its name and status on the first line, then each cell with its label. The
+ * headings that sort stand in a line above the list there.
  *
  * Server Component: `cell` renders on the server, so pass rows from a Server Component.
  *
@@ -83,7 +84,7 @@ export function DataTable<Row>({ caption, showCaption = false, columns, rows, ro
   return (
     <div className={className ? `${styles.wrap} ${className}` : styles.wrap}>
       {/* Explicit roles keep the table a table for screen readers when phones lay it out as blocks. */}
-      <table className={styles.table} role="table">
+      <table className={styles.table} role="table" data-list="">
         <caption className={showCaption ? styles.caption : 'visually-hidden'}>{caption}</caption>
         <thead className={styles.head} role="rowgroup">
           <tr role="row">
@@ -95,9 +96,10 @@ export function DataTable<Row>({ caption, showCaption = false, columns, rows, ro
                   key={column.key}
                   scope="col"
                   role="columnheader"
+                  data-phone={column.phone}
                   data-narrow={column.narrow}
                   className={column.align === 'end' ? styles.end : undefined}
-                  style={column.width ? { width: column.width } : undefined}
+                  style={column.width ? ({ '--column-width': column.width } as CSSProperties) : undefined}
                   aria-sort={column.sort ? (active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none') : undefined}
                 >
                   {column.sort && sort ? (

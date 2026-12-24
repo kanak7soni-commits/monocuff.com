@@ -19,7 +19,7 @@ import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { ALT_HINT, CAPTION_HINT, UploadPhotographs, uploadAddress } from './UploadPhotographs'
-import { MoveButtons, Refused } from './ProductParts'
+import { MoveButtons, Refused, useFormInPlace } from './ProductParts'
 import styles from './product.module.css'
 
 export interface PhotographItem {
@@ -119,7 +119,7 @@ function PhotographCard({
   editable: boolean
   lockedMain: boolean
 }) {
-  const [editing, setEditing] = useState(false)
+  const { editing, openerRef, edit, done } = useFormInPlace()
   const name = `photograph ${position}`
   return (
     <li className={editing ? `${styles.photo} ${styles.editing}` : styles.photo}>
@@ -134,14 +134,14 @@ function PhotographCard({
         <span className={styles.muted}>{colourName(colours, image.colourId)}</span>
       </p>
       {editing ? (
-        <ImageForm slug={slug} image={image} place={position} count={count} colours={colours} onDone={() => setEditing(false)} />
+        <ImageForm slug={slug} image={image} place={position} count={count} colours={colours} onDone={done} />
       ) : (
         <>
           <p className={styles.photoAlt}>{image.alt}</p>
           {image.caption ? <p className={styles.photoCaption}>{image.caption}</p> : null}
           {editable ? (
             <div className={styles.photoActions}>
-              <Button variant="text" onClick={() => setEditing(true)}>
+              <Button ref={openerRef} variant="text" onClick={edit}>
                 Edit<span className="visually-hidden"> {name}</span>
               </Button>
               <ReplaceFile slug={slug} imageId={image.id} name={name} />
@@ -195,7 +195,7 @@ function ReplaceFile({ slug, imageId, name }: { slug: string; imageId: number; n
   return (
     <>
       <input ref={input} type="file" accept={PHOTO_ACCEPT} hidden aria-label={`New file for ${name}`} onChange={(event) => replace(event.currentTarget.files?.[0])} />
-      <Button variant="text" onClick={() => input.current?.click()} disabled={pending} aria-busy={pending || undefined}>
+      <Button variant="text" onClick={() => (pending ? undefined : input.current?.click())} aria-disabled={pending || undefined} aria-busy={pending || undefined}>
         {pending ? 'Replacing' : 'Replace'}
         <span className="visually-hidden"> {name}</span>
       </Button>
@@ -208,12 +208,12 @@ function ReplaceFile({ slug, imageId, name }: { slug: string; imageId: number; n
   )
 }
 
-function RoleAndColour({ id, role, colourId, colours, errors, disabled }: { id: string; role: ImageRole; colourId: number | null; colours: { id: number; name: string }[]; errors: Record<string, string>; disabled: boolean }) {
+function RoleAndColour({ id, role, colourId, colours, errors, disabled, focused = false }: { id: string; role: ImageRole; colourId: number | null; colours: { id: number; name: string }[]; errors: Record<string, string>; disabled: boolean; /** The keyboard is taken to it as the form opens. */ focused?: boolean }) {
   return (
     <>
       <Field id={`${id}-role`} label="Used as" error={errors.role}>
         {(field) => (
-          <Select {...field} name="role" defaultValue={role} disabled={disabled}>
+          <Select {...field} name="role" defaultValue={role} disabled={disabled} autoFocus={focused}>
             {IMAGE_ROLES.map((r) => (
               <option key={r} value={r}>
                 {IMAGE_ROLE_LABELS[r]}
@@ -261,7 +261,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="imageId" value={image.id} />
       <input type="hidden" name="seen" value={opened} />
-      <RoleAndColour id={id} role={image.role} colourId={image.colourId} colours={colours} errors={form.errors} disabled={form.pending} />
+      <RoleAndColour id={id} role={image.role} colourId={image.colourId} colours={colours} errors={form.errors} disabled={form.pending} focused />
       <Field id={`${id}-alt`} label="Description" hint={ALT_HINT} error={form.errors.alt}>
         {(field) => <Textarea {...field} name="alt" defaultValue={image.alt} maxLength={300} rows={3} disabled={form.pending} />}
       </Field>

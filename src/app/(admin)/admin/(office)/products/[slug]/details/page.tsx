@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { getOfficeProduct, productFormOptions } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { pickedProducts } from '@/server/admin/site/products'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { StatusChip } from '@/ui/admin/StatusChip'
@@ -12,7 +13,10 @@ import { ProductDetailsForm } from '../../ProductDetailsForm'
 
 type Params = Promise<{ slug: string }>
 
-export const metadata: Metadata = { title: 'Product details' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  return titleOf('product', (await params).slug, 'Product details', (name) => `Details of ${name}`)
+}
 
 /**
  * /admin/products/<slug>/details (owners and managers): the product's words and settings, the

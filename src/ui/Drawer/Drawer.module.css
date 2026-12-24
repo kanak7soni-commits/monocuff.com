@@ -201,6 +201,23 @@
   }
 }
 
+/* A low window (a phone held sideways, a computer at 400 %): the title and the buttons would leave no room between them, so the whole drawer scrolls. */
+@media (max-height: 480px) {
+  .panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialog[data-side='bottom'] .panel {
+    max-height: 100dvh;
+  }
+
+  .body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
 @media (min-width: 768px) {
   .panel {
     width: min(var(--drawer-width, 480px), 100%);

@@ -11,6 +11,7 @@ import { formatFullDate } from '@/lib/dates'
 import { ADMIN_PASSWORD } from '@/lib/admin-paths'
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { getStaffMember, type ActivityEntry } from '@/server/admin/staff'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -23,7 +24,10 @@ import { ROLE_OPTIONS } from '../roles'
 import { EditStaffButton, StaffMemberActions } from '../StaffControls'
 import styles from '../staff.module.css'
 
-export const metadata: Metadata = { title: 'Staff member' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  return titleOf('staff', (await params).id, 'Staff member', (name) => `${name}, staff member`)
+}
 
 type Params = Promise<{ id: string }>
 

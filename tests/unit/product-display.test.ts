@@ -3,6 +3,7 @@
  * summaries, stock lines, delivery promises, size conversions, the size guide table and tracking.
  */
 import { describe, expect, it } from 'vitest'
+import { inSize } from '@/lib/no-longer-available'
 import { startingSettings } from '@/lib/site/starting-settings'
 import {
   bagStockNote,
@@ -104,6 +105,16 @@ describe('stock in words', () => {
     expect(stockRefusal([{ ...oxford, ...oneSize, ...oneColour }])).toBe('The Oxford Shirt is now sold out. Please remove it from your bag.')
     expect(stockRefusal([linen])).toBeNull()
     expect(stockRefusal([])).toBeNull()
+  })
+
+  it('names an item by its size too while the bag holds another size of it, once', () => {
+    const oxford = { title: 'The Oxford Shirt in Sky', sizeLabel: 'Size S (38)' }
+    const title = inSize(oxford)
+    expect(title).toBe('The Oxford Shirt in Sky in size S (38)')
+    expect(inSize({ ...oxford, title })).toBe(title)
+    expect(stockRefusal([{ name: 'The Oxford Shirt', title, size: 'S', sizeLabel: 'Size S (38)', stock: 0, quantity: 1 }])).toBe(
+      'The Oxford Shirt in Sky in size S (38) is now sold out. Please remove it from your bag.',
+    )
   })
 
   it('advises only what is left to choose when the size chosen is sold out', () => {

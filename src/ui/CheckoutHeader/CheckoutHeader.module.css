@@ -20,6 +20,7 @@
 }
 
 .back {
+  --back-height: 24px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -104,6 +105,12 @@
   }
 }
 
+@media (pointer: coarse) {
+  .back {
+    --back-height: var(--target-min);
+  }
+}
+
 @media (min-width: 768px) {
   .bar {
     height: auto;
@@ -114,7 +121,7 @@
 
   .back {
     height: auto;
-    min-height: 24px;
+    min-height: var(--back-height);
     padding: 0;
     min-width: 0;
     text-decoration: underline;

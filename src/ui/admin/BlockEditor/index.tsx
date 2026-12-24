@@ -254,7 +254,6 @@ export function BlockEditor({
     setKeys(keysAfter)
     const neighbour = keysAfter[Math.min(index, keysAfter.length - 1)]
     focusNext.current = neighbour === undefined ? 'add' : { key: neighbour, act: 'toggle' }
-    setSaid(`${removedName} removed.`)
     onChange(removeItem(blocks, index), order)
     toast({
       message: `${removedName} removed. Publish to update the shop.`,

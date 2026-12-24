@@ -96,7 +96,9 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
           <p tabIndex={-1} data-focus="code" className={styles.code}>
             <Icon name={code.applied ? 'check-circle' : 'info'} size={16} strokeWidth={1.4} className={code.applied ? styles.applied : undefined} />
             <span>
-              <span className={styles.name}>{code.code}</span>
+              <span className={styles.name} translate="no">
+                {code.code}
+              </span>
               {code.applied ? ' applied' : null}
               {code.message ? (
                 <span className={styles.message}>
@@ -155,7 +157,9 @@ export function DiscountCode({ id, code, codes = [], onCart }: { id: string; cod
             <li key={shown.code} className={styles.entered}>
               <p className={styles.code}>
                 <span>
-                  <span className={styles.name}>{shown.code}</span>
+                  <span className={styles.name} translate="no">
+                    {shown.code}
+                  </span>
                   <span className={styles.message}>
                     <Typeset text={shown.label} />
                   </span>

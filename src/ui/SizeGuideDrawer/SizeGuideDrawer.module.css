@@ -376,7 +376,7 @@
 }
 
 .segment[aria-pressed='true'] .segmentNote {
-  color: var(--inverse-body);
+  color: var(--surface);
 }
 
 .advice {

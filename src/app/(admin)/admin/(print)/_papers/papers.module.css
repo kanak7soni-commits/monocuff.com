@@ -115,6 +115,7 @@
 .facts dd {
   margin: 0;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .label {
@@ -166,11 +167,13 @@
 .item {
   display: block;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .detail {
   display: block;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .box {
@@ -305,7 +308,7 @@
   }
 
   .head {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10mm;
     padding-top: 6mm;
   }

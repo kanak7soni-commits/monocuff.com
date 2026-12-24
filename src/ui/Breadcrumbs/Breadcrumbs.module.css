@@ -1,4 +1,5 @@
 .nav {
+  isolation: isolate;
   font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--ink-muted);
@@ -34,12 +35,13 @@
   color: var(--thread-text);
 }
 
-/* 44 px targets on touch without changing the line. */
+/* 44 px targets on touch without changing the line, behind the words: a link's own words are never taken by the one on the next line. */
 @media (pointer: coarse) {
   .link::after {
     content: '';
     position: absolute;
     inset: -13px -4px;
+    z-index: -1;
   }
 }
 

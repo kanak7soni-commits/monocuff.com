@@ -1,11 +1,11 @@
-/* Write a review: one column, as the return page's. */
+/* Write a review: one column, as the return page's. The account layout gives the page width and margins. */
 
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
   max-width: 680px;
-  padding: var(--s-5) var(--gutter) var(--s-9);
-  margin: 0 auto;
+  overflow-wrap: anywhere;
 }
 
 .title {
@@ -34,6 +34,7 @@
 .itemText {
   display: grid;
   gap: 2px;
+  min-width: 0;
 }
 
 .itemName {
@@ -54,6 +55,7 @@
 
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
 }
 

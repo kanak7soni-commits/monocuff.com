@@ -18,7 +18,7 @@ export function AddressDialog({ address }: { address?: { email: string } & Recor
       title={address ? 'Edit address' : 'Add an address'}
       confirmLabel={address ? 'Save' : 'Add address'}
       pendingLabel="Saving"
-      trigger={address ? { label: 'Edit', variant: 'text' } : { label: 'Add an address' }}
+      trigger={address ? { label: 'Edit', hiddenText: ` ${address.email}`, variant: 'text' } : { label: 'Add an address' }}
       hidden={address ? { was: address.email } : undefined}
       action={saveOfficeAddressAction}
       fieldNames={['email', 'notices']}

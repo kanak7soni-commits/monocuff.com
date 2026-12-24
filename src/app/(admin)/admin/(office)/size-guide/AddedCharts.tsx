@@ -12,6 +12,8 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
+import { RowTools, rowTool } from './RowTools'
 import styles from './size-guide.module.css'
 
 const UNITS: readonly { value: AddedChartColumn['unit']; label: string; suffix: string; words: string }[] = [
@@ -53,18 +55,42 @@ const changed = <T,>(list: readonly T[], index: number, change: (item: T) => T) 
  */
 export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor, leave, onChange, announce }: AddedChartsProps) {
   const update = (at: number, change: (chart: AddedChartCells) => AddedChartCells) => onChange((all) => changed(all, at, change))
-  const focus = (element: string) => requestAnimationFrame(() => document.getElementById(element)?.focus())
+  const focus = useFocusOnceDrawn()
 
   function add() {
     onChange((all) => [...all, blankChart(crypto.randomUUID().slice(0, 8), startSizes)])
     announce('Size chart added. Enter its name.')
-    focus(`${id}-added-${charts.length}-name`)
+    focus(() => document.getElementById(`${id}-added-${charts.length}-name`))
   }
 
   function remove(at: number) {
     const chart = charts[at]!
     onChange((all) => without(all, at))
     toast({ message: `${chart.name.trim() || 'The new size chart'} removed. Save to update the size guide.`, action: { label: 'Undo', onClick: () => onChange((all) => [...all.slice(0, at), chart, ...all.slice(at)]) } })
+  }
+
+  const rowId = (at: number, index: number) => `${id}-added-${at}-row-${index}`
+
+  function moveSize(at: number, index: number, by: -1 | 1) {
+    const { sizes } = charts[at]!
+    update(at, (c) => ({ ...c, sizes: moved(c.sizes, index, by) }))
+    announce(`Size ${sizes[index]!.size.trim() || index + 1} moved to row ${index + by + 1} of ${sizes.length}.`)
+    focus(rowTool(rowId(at, index + by), by < 0 ? 'up' : 'down'))
+  }
+
+  function removeSize(at: number, index: number) {
+    const chart = charts[at]!
+    const row = chart.sizes[index]!
+    update(at, (c) => ({ ...c, sizes: without(c.sizes, index) }))
+    focus(rowTool(rowId(at, Math.min(index, chart.sizes.length - 2)), 'remove'))
+    toast({
+      message: `Size ${row.size.trim() || index + 1} removed from ${chart.name.trim() || 'the new size chart'}.`,
+      action: {
+        label: 'Undo',
+        // A measurement added or removed meanwhile has changed the length of every row.
+        onClick: () => onChange((all) => all.map((c) => (c.key === chart.key ? { ...c, sizes: [...c.sizes.slice(0, index), { ...row, values: c.columns.map((_, place) => row.values[place] ?? '') }, ...c.sizes.slice(index)] } : c))),
+      },
+    })
   }
 
   return (
@@ -154,7 +180,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                   onClick={() => {
                     update(at, (c) => ({ ...c, columns: [...c.columns, { label: '', unit: 'cm' }], sizes: c.sizes.map((row) => ({ ...row, values: [...row.values, ''] })) }))
                     announce(`Measurement added to ${name}. Enter its name, then a value for each size.`)
-                    focus(`${chartId}-column-${chart.columns.length}`)
+                    focus(() => document.getElementById(`${chartId}-column-${chart.columns.length}`))
                   }}
                 >
                   <Icon name="plus" size={16} />
@@ -188,7 +214,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                     const size = row.size.trim() || `row ${index + 1}`
                     const sizePath = `${base}.sizes.${index}.size`
                     return (
-                      <tr key={index}>
+                      <tr key={index} id={rowId(at, index)}>
                         <Cell id={`${chartId}-size-${index}`} name={sizePath} heading="Size" label={`Size, row ${index + 1}`} value={row.size} maxLength={12} text problem={problemFor(sizePath)} onBlur={leave(sizePath)} onChange={(value) => update(at, (c) => ({ ...c, sizes: changed(c.sizes, index, (old) => ({ ...old, size: value })) }))} />
                         {chart.columns.map((column, place) => {
                           const path = `${base}.sizes.${index}.values.${place}`
@@ -208,19 +234,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                             />
                           )
                         })}
-                        {readOnly ? null : (
-                          <td className={styles.rowTools}>
-                            <button type="button" className={styles.control} disabled={index === 0} onClick={() => update(at, (c) => ({ ...c, sizes: moved(c.sizes, index, -1) }))} aria-label={`Move size ${size} up`}>
-                              <Icon name="chevron-down" size={16} className={styles.up} />
-                            </button>
-                            <button type="button" className={styles.control} disabled={index === chart.sizes.length - 1} onClick={() => update(at, (c) => ({ ...c, sizes: moved(c.sizes, index, 1) }))} aria-label={`Move size ${size} down`}>
-                              <Icon name="chevron-down" size={16} />
-                            </button>
-                            <button type="button" className={styles.control} disabled={chart.sizes.length <= 1} onClick={() => update(at, (c) => ({ ...c, sizes: without(c.sizes, index) }))} aria-label={`Remove size ${size}`}>
-                              <Icon name="close" size={16} />
-                            </button>
-                          </td>
-                        )}
+                        {readOnly ? null : <RowTools name={size} index={index} count={chart.sizes.length} onMove={(by) => moveSize(at, index, by)} onRemove={() => removeSize(at, index)} />}
                       </tr>
                     )
                   })}
@@ -240,7 +254,7 @@ export function AddedCharts({ id, charts, startSizes, uses, readOnly, problemFor
                 onClick={() => {
                   update(at, (c) => ({ ...c, sizes: [...c.sizes, { size: '', values: c.columns.map(() => '') }] }))
                   announce(`New size added to the end of ${name}.`)
-                  focus(`${chartId}-size-${chart.sizes.length}`)
+                  focus(() => document.getElementById(`${chartId}-size-${chart.sizes.length}`))
                 }}
               >
                 <Icon name="plus" size={16} />

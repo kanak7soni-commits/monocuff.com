@@ -53,7 +53,7 @@ export function RemoveOldAddress({ path, moved }: { path: string; moved: boolean
       title={`Remove ${path}?`}
       confirmLabel="Remove address"
       pendingLabel="Removing address"
-      trigger={{ label: 'Remove', variant: 'text' }}
+      trigger={{ label: 'Remove', hiddenText: ` ${path}`, variant: 'text' }}
       hidden={{ path }}
       action={removeOldAddressAction}
     >

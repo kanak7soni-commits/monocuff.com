@@ -24,10 +24,10 @@ export function Stars({ tenths, size = 16, className }: StarsProps) {
   )
 }
 
-/** One star, filled from its left edge by a share from 0 to 1. */
+/** One star, filled from its left edge by a share from 0 to 1. Drawn only, as above. */
 export function Star({ filled, size = 16 }: { filled: number; size?: number }) {
   return (
-    <span className={styles.star} style={{ width: size, height: size }}>
+    <span aria-hidden="true" className={styles.star} style={{ width: size, height: size }}>
       <svg viewBox="0 0 16 16" width={size} height={size} focusable="false" className={styles.outline}>
         <path d={STAR} />
       </svg>

@@ -54,6 +54,12 @@ describe('an email laid out', () => {
     expect(withLinks('Total ₹1,48,000. AWB 1234567890123.', 'x')).toBe('Total ₹1,48,000. AWB 1234567890123.')
   })
 
+  it('marks words in Hindi as Hindi, for the voice that reads them', () => {
+    expect(withLinks('नमस्ते Ananya, SF-0418 भेज दिया गया है।', 'x')).toBe(
+      '<span lang="hi">नमस्ते</span> Ananya, <span style="white-space:nowrap;">SF-0418</span> <span lang="hi">भेज दिया गया है।</span>',
+    )
+  })
+
   it('keeps an order number on one line, and sets the invoice’s lines apart', () => {
     expect(html).toContain('<span style="white-space:nowrap;">SF-0418</span>')
     expect(html.match(/GST tax invoice SF\/2026-27\/0418/)).toHaveLength(1)

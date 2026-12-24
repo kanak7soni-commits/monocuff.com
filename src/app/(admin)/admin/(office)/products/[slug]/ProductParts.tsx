@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, useTransition } from 'react'
+import { useId, useRef, useState, useTransition } from 'react'
 import {
   addColourAction,
   addSizeAction,
@@ -29,6 +29,7 @@ import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { OpeningStock } from '../OpeningStock'
 import { priceOutcome, type PriceState } from '../price-words'
 import styles from './product.module.css'
@@ -159,10 +160,30 @@ export function Refused({ form }: { form: AdminForm<AdminResult & { conflict?: t
 
 type RowAction = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
 
-/** Runs an action that needs no form or question, from a button beside a row, and says the outcome in a toast. */
+/**
+ * A form that opens in place of its row: the button that opened it has the keyboard again once the form has
+ * gone, whether it was saved or left.
+ */
+export function useFormInPlace() {
+  const [editing, setEditing] = useState(false)
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const focus = useFocusOnceDrawn()
+  const edit = () => setEditing(true)
+  const done = () => {
+    setEditing(false)
+    focus(() => openerRef.current)
+  }
+  return { editing, openerRef, edit, done }
+}
+
+/**
+ * Runs an action that needs no form or question, from a button beside a row, and says the outcome in a toast.
+ * The button keeps the keyboard meanwhile, and another press does nothing.
+ */
 function useRowAction(action: RowAction) {
   const [pending, startTransition] = useTransition()
   function run(fields: Record<string, string>) {
+    if (pending) return
     const data = new FormData()
     for (const [name, value] of Object.entries(fields)) data.set(name, value)
     startTransition(async () => {
@@ -185,7 +206,7 @@ function useRowAction(action: RowAction) {
 export function ShowOrHide({ slug, part, name, hidden }: { slug: string; part: Record<string, string>; name: string; hidden: boolean }) {
   const { pending, run } = useRowAction(setOfferedAction)
   return (
-    <Button variant="text" disabled={pending} onClick={() => run({ product: slug, ...part, offered: hidden ? '1' : '0' })}>
+    <Button variant="text" aria-disabled={pending || undefined} onClick={() => run({ product: slug, ...part, offered: hidden ? '1' : '0' })}>
       {hidden ? 'Show' : 'Hide'}
       <span className="visually-hidden"> {name}</span>
     </Button>
@@ -233,10 +254,10 @@ export function MoveButtons({
   const move = (direction: 'up' | 'down') => run({ ...fields, direction })
   return (
     <span className={styles.move}>
-      <button type="button" className={styles.iconButton} onClick={() => move('up')} disabled={first || pending} aria-label={`Move ${label} earlier`}>
+      <button type="button" className={styles.iconButton} onClick={() => move('up')} disabled={first} aria-disabled={pending || undefined} aria-label={`Move ${label} earlier`}>
         <Icon name={horizontal ? 'chevron-left' : 'chevron-down'} size={18} className={horizontal ? undefined : styles.up} />
       </button>
-      <button type="button" className={styles.iconButton} onClick={() => move('down')} disabled={last || pending} aria-label={`Move ${label} later`}>
+      <button type="button" className={styles.iconButton} onClick={() => move('down')} disabled={last} aria-disabled={pending || undefined} aria-label={`Move ${label} later`}>
         <Icon name={horizontal ? 'chevron-right' : 'chevron-down'} size={18} />
       </button>
     </span>
@@ -269,11 +290,11 @@ export function ColourList({ slug, colours, editable }: { slug: string; colours:
 }
 
 function ColourRow({ slug, colour, editable, first, last }: { slug: string; colour: ColourItem; editable: boolean; first: boolean; last: boolean }) {
-  const [editing, setEditing] = useState(false)
+  const { editing, openerRef, edit, done } = useFormInPlace()
   return (
     <li className={styles.row}>
       {editing ? (
-        <ColourForm slug={slug} colour={colour} onDone={() => setEditing(false)} />
+        <ColourForm slug={slug} colour={colour} onDone={done} />
       ) : (
         <>
           <span className={styles.swatch} style={{ backgroundColor: colour.hex }} aria-hidden="true" />
@@ -286,7 +307,7 @@ function ColourRow({ slug, colour, editable, first, last }: { slug: string; colo
           </span>
           {editable ? (
             <span className={styles.rowActions}>
-              <Button variant="text" onClick={() => setEditing(true)}>
+              <Button ref={openerRef} variant="text" onClick={edit}>
                 Edit<span className="visually-hidden"> {colour.name}</span>
               </Button>
               <ShowOrHide slug={slug} part={{ colourId: String(colour.id) }} name={colour.name} hidden={colour.hidden} />
@@ -432,11 +453,11 @@ export function SizeList({ slug, sizes, editable }: { slug: string; sizes: SizeI
 
 function SizeRow({ slug, item, editable, first, last }: { slug: string; item: SizeItem; editable: boolean; first: boolean; last: boolean }) {
   const { size, hidden, deletable } = item
-  const [editing, setEditing] = useState(false)
+  const { editing, openerRef, edit, done } = useFormInPlace()
   return (
     <li className={styles.row}>
       {editing ? (
-        <SizeForm slug={slug} from={size} onDone={() => setEditing(false)} />
+        <SizeForm slug={slug} from={size} onDone={done} />
       ) : (
         <>
           <span className={styles.rowName}>
@@ -445,7 +466,7 @@ function SizeRow({ slug, item, editable, first, last }: { slug: string; item: Si
           </span>
           {editable ? (
             <span className={styles.rowActions}>
-              <Button variant="text" onClick={() => setEditing(true)}>
+              <Button ref={openerRef} variant="text" onClick={edit}>
                 Rename<span className="visually-hidden"> size {size}</span>
               </Button>
               <ShowOrHide slug={slug} part={{ size }} name={`size ${size}`} hidden={hidden} />
@@ -510,18 +531,18 @@ export function SizeForm({ slug, from, colours = [], onDone }: { slug: string; f
 /** One size's SKU in the sizes table, with Change to edit it in place (SKUs rarely change). */
 export function SkuForm({ slug, variantId, sku, title }: { slug: string; variantId: number; sku: string; title: string }) {
   const id = useId()
-  const [editing, setEditing] = useState(false)
+  const { editing, openerRef, edit, done } = useFormInPlace()
   const form = useAdminForm(updateSkuAction, {
     onSuccess: (result) => {
       if (result.message) toast({ message: result.message })
-      setEditing(false)
+      done()
     },
   })
   if (!editing) {
     return (
       <span className={styles.skuText}>
         <span>{sku}</span>
-        <Button variant="text" onClick={() => setEditing(true)} className={styles.skuChange}>
+        <Button ref={openerRef} variant="text" onClick={edit} className={styles.skuChange}>
           Change<span className="visually-hidden"> the SKU of {title}</span>
         </Button>
       </span>
@@ -551,7 +572,7 @@ export function SkuForm({ slug, variantId, sku, title }: { slug: string; variant
         <Button type="submit" variant="text" loading={form.pending} loadingLabel="Saving" className={styles.skuSave}>
           Save<span className="visually-hidden"> the SKU of {title}</span>
         </Button>
-        <Button variant="text" onClick={() => setEditing(false)} className={styles.skuSave}>
+        <Button variant="text" onClick={done} className={styles.skuSave}>
           Cancel
         </Button>
       </span>

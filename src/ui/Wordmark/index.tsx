@@ -70,7 +70,7 @@ export function Wordmark({ brand, ground = 'light', named = false, className }: 
   const { lines, one, two } = wordmarkFit(brand.wordmark)
   const measures = { '--one-width': one.width, '--one-letters': one.letters, '--two-width': two.width, '--two-letters': two.letters } as React.CSSProperties
   return (
-    <span className={className ? `${styles.text} ${className}` : styles.text} style={measures} data-wordmark="text" {...label}>
+    <span className={className ? `${styles.text} ${className}` : styles.text} style={measures} data-wordmark="text" translate="no" {...label}>
       {lines.length === 1
         ? lines[0]
         : lines.map((line, i) => (

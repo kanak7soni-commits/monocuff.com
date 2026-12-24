@@ -13,4 +13,13 @@
   min-height: var(--target-min);
   font-size: var(--fs-ui);
   color: var(--ink);
+  /* High enough by itself: reaching further, it would lie over Copy where it stands under it (DataTable). */
+  --reach: 0px;
+}
+
+/* Room for the finger's width round Copy (Button), above the link it may stand over. */
+@media (pointer: coarse) {
+  .tools {
+    row-gap: 10px;
+  }
 }

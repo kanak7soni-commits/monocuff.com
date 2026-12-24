@@ -14,6 +14,10 @@
   background: var(--ground);
 }
 
+.bar[data-tall] {
+  position: static;
+}
+
 .state {
   display: flex;
   gap: var(--s-1);

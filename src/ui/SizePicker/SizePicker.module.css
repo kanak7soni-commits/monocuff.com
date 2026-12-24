@@ -145,12 +145,9 @@
   font-weight: 600;
 }
 
-.pressed .note {
-  color: var(--inverse-body);
-}
-
+.pressed .note,
 .pressed.low .note {
-  color: var(--inverse-thread);
+  color: var(--surface);
 }
 
 .lines {

@@ -32,6 +32,8 @@ export interface ReturnLineOption {
   name: string
   /** "Oxford Shirt", for "The courier will collect the Oxford Shirt…" */
   shortName: string
+  /** Its name where the form speaks of what is sent back: with its colour and size while the order has another of the same name ("Oxford Shirt in White in size M (40)"). */
+  called: string
   fabricLine: string
   colourName: string
   size: string
@@ -420,7 +422,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const anySize = newSizesNoun(newSizes)
   // "size M"; "the Oxford Shirt in size M and a replacement for the Denim Shirt"; "the new size" until every size is chosen.
   const exchangeItems = !sizesChosen ? `the ${anySize}` : newSizes.length === 1 ? newSizeInWords(newSizes[0]!) : inList(newSizes.map((n) => newSizeOf(`the ${n.of}`, n)))
-  const exchanged = names(exchanges.map((r) => r.line.shortName))
+  const exchanged = names(exchanges.map((r) => r.line.called))
   const exchangeSentence = after
     ? `We will dispatch ${exchangeItems} once ${sent ? 'we have received' : 'the courier has collected'} ${exchanged}, free of charge.`
     : `The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : exchanged}, free of charge.`
@@ -429,7 +431,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const asksAccount = props.account !== null && due.amount > 0
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
   const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}${nothingDue ? '' : `, and then issue your refund${done?.account ? ` to ${done.account}` : ''}`}.`
-  const pieces = names(rows.map((r) => r.line.shortName))
+  const pieces = names(rows.map((r) => r.line.called))
   const firstCheckbox = `${uid}-line-${open[0]?.orderLineId ?? 0}`
 
   // Nothing left to return (everything is on its way back or refunded): no form, just where each
@@ -532,7 +534,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
     let first: string | null = null
     for (const { line, choice } of rows) {
       if (!choice.reason) {
-        errors[`${line.orderLineId}-reason`] = `Choose a reason for returning the ${line.shortName}.`
+        errors[`${line.orderLineId}-reason`] = `Choose a reason for returning the ${line.called}.`
         first ??= `${uid}-reason-${line.orderLineId}`
       }
       if (choice.comment.trim().length > MAX_RETURN_COMMENT) {
@@ -691,7 +693,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           <div ref={doneRef} tabIndex={-1} role="status" className={styles.booked}>
             <h2 className={styles.bookedTitle}>{done.pickup ? 'Your pickup is booked' : allExchange ? 'Your exchange is booked' : 'Your return is booked'}</h2>
             <p>
-              Your return number is <span className="unbroken">{done.returnNumber}</span>.{' '}
+              Your return number is <span className="unbroken" translate="no">{done.returnNumber}</span>.{' '}
               {done.pickup ? `A ${props.carrier} courier will collect ${pieces} on ${done.pickup}, ${props.pickupHours}.` : `Please send ${pieces} to us by tracked courier, with this number inside the parcel.`}
             </p>
             {props.contact.byMobile ? (
@@ -741,6 +743,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             {lines.map((line) => {
               const choice = chosen[line.orderLineId]
               const nameId = `${uid}-name-${line.orderLineId}`
+              const detailId = `${uid}-detail-${line.orderLineId}`
               const noteId = `${uid}-note-${line.orderLineId}`
               const disabled = line.available === 0
               return (
@@ -754,7 +757,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                         checked={Boolean(choice)}
                         disabled={disabled}
                         onChange={(e) => toggle(line, e.currentTarget.checked)}
-                        aria-labelledby={nameId}
+                        aria-labelledby={`${nameId} ${detailId}`}
                         aria-describedby={disabled ? noteId : noneChosen ? `${uid}-none` : undefined}
                         aria-invalid={noneChosen && !disabled ? true : undefined}
                       />
@@ -778,7 +781,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                         {line.name}
                       </label>
                       <span className={styles.itemFabric}>{line.fabricLine}</span>
-                      <span className={styles.itemMeta}>{lineDetail(line)}</span>
+                      <span id={detailId} className={styles.itemMeta}>
+                        {lineDetail(line)}
+                      </span>
                       {disabled ? null : (
                         <span className={styles.itemMeta}>
                           Qty <span className="num">{line.available}</span>
@@ -796,7 +801,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                   </div>
 
                   {choice ? (
-                    <div className={styles.details}>
+                    <div className={styles.details} role="group" aria-labelledby={`${nameId} ${detailId}`}>
                       {line.available > 1 ? (
                         <div className={styles.quantity}>
                           <span className={styles.label} id={`${uid}-qty-${line.orderLineId}`}>
@@ -807,7 +812,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                             min={1}
                             max={line.available}
                             onChange={(quantity) => update(line.orderLineId, { quantity })}
-                            label={`Quantity of the ${line.shortName} to return`}
+                            label={`Quantity of the ${line.called} to return`}
                           />
                         </div>
                       ) : null}

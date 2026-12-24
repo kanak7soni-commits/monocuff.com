@@ -187,9 +187,10 @@
    * A soft shade at an edge while more of the table lies beyond it, so a column out of view is
    * not missed. The ground-coloured covers travel with the table and hide the shade at either end.
    */
+  --behind: var(--story-ground, var(--ground));
   background:
-    linear-gradient(to right, var(--ground) 40%, transparent) left / 32px 100% no-repeat local,
-    linear-gradient(to left, var(--ground) 40%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--behind) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--behind) 40%, transparent) right / 32px 100% no-repeat local,
     linear-gradient(to right, color-mix(in srgb, var(--ink) 14%, transparent), transparent) left / 14px 100% no-repeat scroll,
     linear-gradient(to left, color-mix(in srgb, var(--ink) 14%, transparent), transparent) right / 14px 100% no-repeat scroll;
 }
@@ -369,6 +370,7 @@
 }
 
 .story .note,
+.story .tableScroll,
 .story .buttonRow {
   margin: 0 0 1.2em;
 }

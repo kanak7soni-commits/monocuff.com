@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
 import styles from './Toast.module.css'
+import { leaveOffer, useTabToOffer } from './useTabToOffer'
 
 export interface ToastAction {
   /** "View bag", "Undo". */
@@ -24,7 +25,7 @@ export interface ToastOptions {
   action?: ToastAction
   /** `success` shows a check, `info` an information mark. Default `success`. */
   tone?: 'success' | 'info'
-  /** How long it stays, in ms (default 6 s). It waits while the pointer or focus is on it. */
+  /** How long it stays, in ms (6 s, or 10 s with an action). It waits while the pointer or focus is on it. */
   duration?: number
 }
 
@@ -33,6 +34,7 @@ interface ToastRecord extends ToastOptions {
 }
 
 const DEFAULT_DURATION = 6000
+const OFFER_DURATION = 10_000
 const MAX_VISIBLE = 3
 const EMPTY: ToastRecord[] = []
 
@@ -57,11 +59,12 @@ function subscribe(listener: () => void) {
   }
 }
 
-/** Show a toast. Returns its id, for `dismissToast`. */
+/** Show a toast. Returns its id, for `dismissToast`. It is read out with what it offers: a line that says the same for a screen reader is not needed beside it. */
 export function toast(options: ToastOptions): number {
   const id = nextId++
   records = [...records, { ...options, id }].slice(-MAX_VISIBLE)
-  announcement = { id, text: options.detail ? `${options.message}. ${options.detail}` : options.message }
+  const said = [options.message, options.detail, options.action?.label].filter((words) => words !== undefined)
+  announcement = { id, text: said.map((words) => words.replace(/[^.?]$/, '$&.')).join(' ') }
   emit()
   return id
 }
@@ -70,6 +73,8 @@ export function dismissToast(id: number) {
   const next = records.filter((record) => record.id !== id)
   if (next.length === records.length) return
   records = next
+  // Gone from the page, its words are not left at the end of it for a screen reader to find.
+  if (announcement?.id === id) announcement = null
   emit()
 }
 
@@ -79,8 +84,8 @@ export function useToast() {
 }
 
 /**
- * Renders the toasts, bottom centre, and announces each one politely. Put it once in the root
- * layout. A second region on the same page stays empty, so a page may include one safely.
+ * Renders the toasts, bottom centre, and announces each one politely; the next Tab goes to what the
+ * newest one offers. Put it once in the root layout. A second region on the same page stays empty, so a page may include one safely.
  */
 export function ToastRegion() {
   const [token] = useState(() => Symbol('toast-region'))
@@ -89,6 +94,7 @@ export function ToastRegion() {
   const list = useSyncExternalStore(subscribe, () => records, () => EMPTY)
   const said = useSyncExternalStore(subscribe, () => announcement, () => null)
   const regionRef = useRef<HTMLElement>(null)
+  useTabToOffer(isOwner ? list.findLast((record) => record.action)?.id : undefined)
 
   useEffect(() => {
     if (regionOwner === null) {
@@ -148,7 +154,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function ToastView({ record }: { record: ToastRecord }) {
   const [paused, setPaused] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const duration = record.duration ?? DEFAULT_DURATION
+  const duration = record.duration ?? (record.action ? OFFER_DURATION : DEFAULT_DURATION)
 
   useEffect(() => {
     if (paused || leaving) return
@@ -168,6 +174,7 @@ function ToastView({ record }: { record: ToastRecord }) {
 
   return (
     <li
+      data-toast={record.id}
       className={record.image ? `${styles.toast} ${styles.withImage}` : styles.toast}
       data-leaving={leaving || undefined}
       onPointerEnter={() => setPaused(true)}
@@ -175,7 +182,13 @@ function ToastView({ record }: { record: ToastRecord }) {
       onFocus={() => setPaused(true)}
       onBlur={handleBlur}
     >
-      <ToastContent {...record} onDone={() => dismissToast(record.id)} />
+      <ToastContent
+        {...record}
+        onDone={() => {
+          leaveOffer()
+          dismissToast(record.id)
+        }}
+      />
     </li>
   )
 }

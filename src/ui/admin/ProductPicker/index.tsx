@@ -137,6 +137,8 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
     if (!products.length || products.length > places) return
     onChange([...value, ...products], [...value.map((_, i) => i), ...products.map(() => -1)])
     setSaid(`${products.length === 1 ? products[0]!.name : countLabel(products.length, 'product')} added.`)
+    // Counted among those of the list from now on.
+    setTicked([])
     setOpen(false)
   }
 

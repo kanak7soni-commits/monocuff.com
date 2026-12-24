@@ -7,6 +7,7 @@ import { rowIdIn } from '@/lib/ids'
 import { variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { getStockVariant, officeLowStock, type StockMovementEntry } from '@/server/admin/stock'
 import { getShopStatus } from '@/server/shop-status'
 import { Count } from '@/ui/Count'
@@ -22,7 +23,10 @@ import styles from '../stock.module.css'
 
 type Params = Promise<{ variantId: string }>
 
-export const metadata: Metadata = { title: 'Stock history' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  return titleOf('size', (await params).variantId, 'Stock history', (name) => `Stock of ${name}`)
+}
 
 /**
  * /admin/stock/<variant id>: one size of one product, its stock and the Notify me requests waiting

@@ -104,8 +104,7 @@
 }
 
 @media (min-width: 1080px) {
-  .summaryBar,
-  .barPlaceholder {
+  .summaryBar {
     display: none;
   }
 
@@ -123,9 +122,14 @@
     gap: 64px;
   }
 
+  /* Taller than the window with many items: it then scrolls by itself. The 4 px round it are for the focus rings. */
   .aside {
     position: sticky;
-    top: 24px;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -142,6 +146,12 @@
   padding: 0 var(--gutter);
   background: var(--surface);
   border-bottom: 1px solid var(--hairline);
+}
+
+@media (min-width: 1080px) {
+  .barPlaceholder {
+    display: none;
+  }
 }
 
 .placeholderForm {

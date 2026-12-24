@@ -258,7 +258,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           <Typeset text={thanksByName(words.heading, firstName)} />
         </h1>
         <p className={styles.lead}>
-          Your order number is <span className="unbroken">{order.number}</span>.{' '}
+          Your order number is <span className="unbroken" translate="no">{order.number}</span>.{' '}
           {email ? (
             <>
               We have emailed your order confirmation to {email} and will send delivery updates {toMobile ? <>{toMobile} to {phoneNumber}</> : 'to the same address'}.
@@ -527,13 +527,13 @@ async function NotCompleted({ order, reason, newer }: { order: OrderView; reason
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(order, money)}{' '}
+              Order <span className="unbroken" translate="no">{number}</span> has been cancelled. {cancelledRefund(order, money)}{' '}
               If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {hours}.
             </>
           ) : money.late ? (
             <>
               We received your payment of <Price amount={money.late} className={styles.inherit} /> after{' '}
-              {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{number}</span> has been cancelled.{' '}
+              {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken" translate="no">{number}</span> has been cancelled.{' '}
               {money.refundedInFull ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method ${money.refundTime}.`}
               {reason === 'replaced' ? '' : ' You can place your order again from your bag.'}
             </>

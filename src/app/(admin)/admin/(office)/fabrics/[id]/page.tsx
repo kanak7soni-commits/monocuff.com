@@ -6,6 +6,7 @@ import { countLabel } from '@/lib/admin-format'
 import { rowIdIn } from '@/lib/ids'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { fabricFormValue, fabricWaits, getOfficeFabric, hiddenCategoriesOf } from '@/server/admin/site/fabrics'
 import { fabricsSectionShown } from '@/server/fabric-places'
 import { placesSentence, whereLinked } from '@/server/admin/site/usage'
@@ -19,7 +20,10 @@ import { WordHistory } from '../../_catalogue/WordHistory'
 import { FabricEditor } from '../FabricEditor'
 import { FabricRemoved } from './FabricRemoved'
 
-export const metadata: Metadata = { title: 'Fabric' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return titleOf('fabric', (await params).id, 'Fabric', (name) => `${name}, fabric`)
+}
 
 /**
  * /admin/fabrics/<id>: one fabric's editor, the products made in it, Remove (only when none is)

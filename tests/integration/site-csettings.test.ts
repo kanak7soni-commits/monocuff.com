@@ -436,6 +436,15 @@ describe('two people, versions and the history', () => {
     expect(await saveSettings('owner', 'delivery', couriers('https://www.example.in/track/{number}'))).toMatchObject({ ok: true })
   })
 
+  it('refuses a holiday whose year was not typed in full, beside the day it is in', async () => {
+    const holidays = (days: { from: string; to: string }) => ({ holidays: JSON.stringify([{ name: 'Republic Day', ...days }]) })
+    const full = 'Enter the year in full, for example 2027.'
+    expect(await saveSettings('owner', 'delivery', holidays({ from: '0027-01-26', to: '' }))).toMatchObject({ ok: false, fieldErrors: { 'holidays.0.from': full } })
+    const both = await saveSettings('owner', 'delivery', holidays({ from: '0027-01-26', to: '0027-01-27' }))
+    expect(both).toMatchObject({ ok: false, fieldErrors: { 'holidays.0.from': full, 'holidays.0.to': full } })
+    expect(await saveSettings('owner', 'delivery', holidays({ from: '2027-01-26', to: '' }))).toMatchObject({ ok: true })
+  })
+
   it('restores an earlier version as a new one, on the shop at once', async () => {
     expect((await saveSettings('owner', 'contact', { 'clientServices.phone': '+91 22 4000 1234' })).ok).toBe(true)
     expect((await getSettings()).contact.clientServices.phone).toBe('+91 22 4000 1234')

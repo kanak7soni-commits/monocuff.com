@@ -23,6 +23,8 @@ export function StaffSignInForm() {
   const router = useRouter()
   const [state, formAction, pending] = useActionState<StaffSignInState | null, FormData>(staffSignInAction, null)
   const [showPassword, setShowPassword] = useState(false)
+  // A refusal goes once something is typed, so that the next one is new on the page and is read out again.
+  const [answered, setAnswered] = useState<StaffSignInState | null>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
 
@@ -44,7 +46,7 @@ export function StaffSignInForm() {
     }
   }, [router])
 
-  const failed = state && !state.ok ? state : null
+  const failed = state && !state.ok && state !== answered ? state : null
   const emailError = failed?.fieldErrors?.email
   const passwordError = failed?.fieldErrors?.password
   const generalError = failed && !emailError && !passwordError ? failed.message : null
@@ -56,7 +58,7 @@ export function StaffSignInForm() {
   }, [failed, emailError])
 
   return (
-    <form id={STAFF_SIGN_IN_FORM} action={formAction} className={styles.form} noValidate>
+    <form id={STAFF_SIGN_IN_FORM} action={formAction} onInput={() => setAnswered(state)} className={styles.form} noValidate>
       <Field id={`${id}-email`} label="Email address" error={emailError}>
         {(field) => (
           <TextInput
@@ -69,7 +71,7 @@ export function StaffSignInForm() {
             autoCapitalize="none"
             spellCheck={false}
             required
-            defaultValue={failed?.email ?? ''}
+            defaultValue={state && !state.ok ? state.email : ''}
           />
         )}
       </Field>

@@ -29,7 +29,9 @@ import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { AddedCharts } from './AddedCharts'
+import { RowTools, rowTool } from './RowTools'
 import styles from './size-guide.module.css'
 
 const KEY = 'size-charts'
@@ -68,6 +70,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
   const { value: editor, setValue } = doc
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const [announce, setAnnounce] = useState('')
+  const focus = useFocusOnceDrawn()
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -90,6 +93,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
     touch(path)
   }
 
+  const rowId = (chart: ChartDefinition, index: number) => `${formId}-${chart.key}-row-${index}`
   const setRows = (chart: ChartDefinition, rows: ChartRows) => setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: rows } }))
   const setCell = (chart: ChartDefinition, index: number, key: string, text: string) =>
     setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: v.rows[chart.key].map((row, i) => (i === index ? { ...row, [key]: text } : row)) } }))
@@ -98,6 +102,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
     const [row] = rows.splice(index, 1)
     rows.splice(index + by, 0, row!)
     setRows(chart, rows)
+    focus(rowTool(rowId(chart, index + by), by < 0 ? 'up' : 'down'))
     setAnnounce(`Size ${row!.size || index + 1} moved to row ${index + by + 1} of ${rows.length}.`)
   }
   const remove = (chart: ChartDefinition, index: number) => {
@@ -106,6 +111,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
       chart,
       editor.rows[chart.key].filter((_, i) => i !== index),
     )
+    focus(rowTool(rowId(chart, Math.min(index, editor.rows[chart.key].length - 2)), 'remove'))
     toast({
       message: `Size ${row.size || index + 1} removed from ${nameInSentence(chart.title)}.`,
       action: { label: 'Undo', onClick: () => setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: [...v.rows[chart.key].slice(0, index), row, ...v.rows[chart.key].slice(index)] } })) },
@@ -114,7 +120,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
   const add = (chart: ChartDefinition) => {
     setRows(chart, [...editor.rows[chart.key], blankRow(chart, editor.extra[chart.key])])
     setAnnounce(`New size added to the end of ${nameInSentence(chart.title)}.`)
-    requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-${editor.rows[chart.key].length}-size`)?.focus())
+    focus(() => document.getElementById(`${formId}-${chart.key}-${editor.rows[chart.key].length}-size`))
   }
   const setMeasurement = (chart: ChartDefinition, index: number, change: Partial<ExtraColumn>) =>
     setValue((v) => ({ ...v, extra: { ...v.extra, [chart.key]: v.extra[chart.key].map((column, i) => (i === index ? { ...column, ...change } : column)) } }))
@@ -122,7 +128,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
     const at = editor.extra[chart.key].length
     setValue((v) => addMeasurement(v, chart.key))
     setAnnounce(`Measurement added to ${nameInSentence(chart.title)}. Enter its name, then a value for each size.`)
-    requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-measure-${at}`)?.focus())
+    focus(() => document.getElementById(`${formId}-${chart.key}-measure-${at}`))
   }
   const removeColumn = (chart: ChartDefinition, index: number) => {
     const column = editor.extra[chart.key][index]!
@@ -177,7 +183,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
                       {rows.map((row, index) => {
                         const name = row.size?.trim() || `row ${index + 1}`
                         return (
-                          <tr key={index}>
+                          <tr key={index} id={rowId(chart, index)}>
                             {columns.map((column) => {
                               const path = `${chart.key}.${index}.${column.key}`
                               const problem = problemFor(path)
@@ -207,19 +213,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
                                 </td>
                               )
                             })}
-                            {readOnly ? null : (
-                              <td className={styles.rowTools}>
-                                <button type="button" className={styles.control} disabled={index === 0} onClick={() => move(chart, index, -1)} aria-label={`Move size ${name} up`}>
-                                  <Icon name="chevron-down" size={16} className={styles.up} />
-                                </button>
-                                <button type="button" className={styles.control} disabled={index === rows.length - 1} onClick={() => move(chart, index, 1)} aria-label={`Move size ${name} down`}>
-                                  <Icon name="chevron-down" size={16} />
-                                </button>
-                                <button type="button" className={styles.control} disabled={rows.length <= 1} onClick={() => remove(chart, index)} aria-label={`Remove size ${name}`}>
-                                  <Icon name="close" size={16} />
-                                </button>
-                              </td>
-                            )}
+                            {readOnly ? null : <RowTools name={name} index={index} count={rows.length} onMove={(by) => move(chart, index, by)} onRemove={() => remove(chart, index)} />}
                           </tr>
                         )
                       })}

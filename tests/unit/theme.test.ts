@@ -89,9 +89,20 @@ describe('colours', () => {
       for (const ground of ['--ground', '--surface']) expect(pairs).toContain(`${text} on ${ground}`)
     }
     // The shaded panels, the dark ground, and what must be seen rather than read: borders and filled buttons.
-    for (const pair of ['--ink on --surface-sunk', '--ink-muted on --surface-sunk', '--inverse-body on --inverse', '--inverse-thread on --inverse', '--line on --surface', '--inverse-line on --inverse', '--button on --ground', '--button on --surface']) {
+    for (const pair of ['--ink on --surface-sunk', '--ink-muted on --surface-sunk', '--sale on --tag', '--ink on --pattern-paper', '--surface on --ink', '--inverse-body on --inverse', '--inverse-thread on --inverse', '--line on --surface', '--inverse-line on --inverse', '--button on --ground', '--button on --surface']) {
       expect(pairs).toContain(pair)
     }
+  })
+
+  it('put only the panels’ light colour on the ink: another palette can turn the colours for dark grounds dark', () => {
+    const found = code
+      .filter(({ path }) => path.endsWith('.css') && !path.includes('(internal)'))
+      .flatMap(({ path, text }) =>
+        [...withoutComments(text).matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+          .filter(([, , rules]) => /background(?:-color)?:\s*var\(--ink\)/.test(rules!) && /(?:^|[\s;])color:\s*var\(--(?!surface\))/.test(rules!))
+          .map(([, selector]) => `${path} ${selector!.trim()}`),
+      )
+    expect(found).toEqual([])
   })
 })
 

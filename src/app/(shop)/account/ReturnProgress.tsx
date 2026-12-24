@@ -153,7 +153,10 @@ function Parcel({ parcel }: { parcel: ParcelCourier }) {
       with {courierInSentence(parcel.carrier)}
       {parcel.awb ? (
         <>
-          , AWB <span className="num">{parcel.awb}</span>
+          , AWB{' '}
+          <span className="num" translate="no">
+            {parcel.awb}
+          </span>
         </>
       ) : null}
       {parcel.trackingUrl ? (
@@ -371,7 +374,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
                 </>
               ) : (
                 <>
-                  Please send {what} by tracked courier to {p.returnTo}, with return number <span className="unbroken">{ret.number}</span> inside the parcel.
+                  Please send {what} by tracked courier to {p.returnTo}, with return number <span className="unbroken" translate="no">{ret.number}</span> inside the parcel.
                 </>
               )}{' '}
               <Typeset text={courierChargeSentence(ret.courierCharge, p.careEmail)} />
@@ -398,7 +401,7 @@ export function FinishedReturn({ ret, free }: { ret: AccountReturn; free: boolea
   const exchange = ret.status === 'exchanged' ? 'exchange completed for' : ' Exchange completed for'
   return (
     <>
-      Return <span className="unbroken">{ret.number}</span>:{' '}
+      Return <span className="unbroken" translate="no">{ret.number}</span>:{' '}
       {ret.status === 'closed' ? (
         free ? 'closed.' : 'closed, with no refund due.'
       ) : ret.status === 'refunded' ? (
@@ -432,7 +435,7 @@ export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountRe
     <section aria-labelledby={id} className={styles.refund}>
       <div className={styles.refundText}>
         <p className={styles.kicker}>
-          Return <span className="unbroken">{ret.number}</span> from order <span className="unbroken">{ret.orderNumber}</span>
+          Return <span className="unbroken" translate="no">{ret.number}</span> from order <span className="unbroken" translate="no">{ret.orderNumber}</span>
         </p>
         <Heading id={id} className={styles.h2}>
           {heading(ret)}

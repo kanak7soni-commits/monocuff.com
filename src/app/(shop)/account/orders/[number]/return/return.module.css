@@ -212,13 +212,23 @@
   height: 22px;
   border: 1px solid var(--ink);
   background: var(--surface);
-  color: transparent;
+  color: var(--surface);
   pointer-events: none;
+}
+
+/* Left out rather than transparent: a contrast theme gives every colour of ours one of its own. */
+.checkInput:not(:checked) + .checkBox > * {
+  visibility: hidden;
 }
 
 .checkInput:checked + .checkBox {
   background: var(--ink);
-  color: var(--surface);
+}
+
+@media (forced-colors: active) {
+  .checkBox {
+    color: CanvasText;
+  }
 }
 
 .checkInput:focus-visible + .checkBox {
@@ -400,6 +410,13 @@
   color: var(--surface);
 }
 
+@media (forced-colors: active) {
+  .date:has(.dateInput:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
 .date:has(.dateInput:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -419,7 +436,7 @@
 }
 
 .date:has(.dateInput:checked) .dateHours {
-  color: var(--inverse-body);
+  color: var(--surface);
 }
 
 .sending {
@@ -613,6 +630,7 @@
   background: var(--surface);
   font-size: var(--fs-body);
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .booked:focus-visible {
@@ -721,8 +739,13 @@
     flex: 4 1 360px;
   }
 
+  /* Taller than the window with many items: it then scrolls by itself, as at checkout. */
   .aside {
     position: sticky;
-    top: var(--s-5);
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
   }
 }

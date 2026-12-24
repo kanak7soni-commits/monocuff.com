@@ -87,7 +87,7 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
             No photographs found. <Link href={PATH}>Clear search</Link>
           </p>
         ) : (
-          <ul className={styles.grid}>
+          <ul className={styles.grid} data-list="">
             {photos.map((photo, index) => {
               const used = photo.usedIn.length ? `Used in ${placesSentence(photo.usedIn)}.` : 'Not in use.'
               return (

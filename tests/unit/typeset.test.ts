@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { keepUnits } from '@/lib/typeset'
+import { afterDropCap, byLanguage, keepUnits } from '@/lib/typeset'
 import { Typeset } from '@/ui/Typeset'
 import { Count } from '@/ui/Count'
 import { Measure } from '@/ui/Typeset/Measure'
@@ -53,6 +53,31 @@ describe('a line break', () => {
     expect(markup('14, Marine Drive\nMumbai 400020')).toBe('14, Marine Drive<br/>Mumbai 400020')
     expect(markup('Line one\r\nLine two\r\n\r\nNew paragraph')).toBe('Line one<br/>Line two<br/><br/>New paragraph')
     expect(markup('T-shirts from ₹599.\nOpen 10 am to 7 pm')).toBe('<span class="unbroken">T-shirts</span> from <span class="price">₹599</span>.<br/>Open 10\u00a0am to 7\u00a0pm')
+  })
+})
+
+describe('words in another language of India', () => {
+  it('are marked as such, with the digits, signs and spaces between them, so that a screen reader reads them in it', () => {
+    expect(markup('₹999 से अधिक के ऑर्डर पर मुफ़्त डिलीवरी')).toBe('<span class="price">₹999</span> <span lang="hi">से अधिक के ऑर्डर पर मुफ़्त डिलीवरी</span>')
+    expect(markup('कमीज़ें ₹699 से शुरू। Free delivery')).toBe('<span lang="hi">कमीज़ें <span class="price">₹699</span> से शुरू।</span> Free delivery')
+    expect(byLanguage('Kurtas कुर्ते, 100% cotton')).toEqual([{ text: 'Kurtas ' }, { text: 'कुर्ते', lang: 'hi' }, { text: ', 100% cotton' }])
+    expect(byLanguage('வணக்கம் and নমস্কার').map((run) => run.lang)).toEqual(['ta', undefined, 'bn'])
+  })
+
+  it('change nothing in the words, and nothing at all in English ones', () => {
+    for (const text of ['₹999 से अधिक के ऑर्डर पर मुफ़्त डिलीवरी', 'Kurtas कुर्ते, 100% cotton', 'నమస్కారం', '।'])
+      expect(byLanguage(text).map((run) => run.text).join(''), text).toBe(text)
+    expect(byLanguage('Free delivery on orders of ₹999 or more')).toEqual([{ text: 'Free delivery on orders of ₹999 or more' }])
+    expect(markup('Men’s shirts')).toBe('Men’s shirts')
+  })
+})
+
+describe('the first word of a story, set with a drop cap', () => {
+  it('keeps the space after a word of one letter, which would fall away at the start of the line', () => {
+    expect(afterDropCap('A shirt that fits well looks neat.')).toBe('A\u00a0shirt that fits well looks neat.')
+    expect(afterDropCap('“I wear it daily,” she says.')).toBe('“I\u00a0wear it daily,” she says.')
+    expect(afterDropCap('**A** shirt')).toBe('**A**\u00a0shirt')
+    for (const text of ['The Oxford weave', '3 shirts', 'At home']) expect(afterDropCap(text), text).toBe(text)
   })
 })
 

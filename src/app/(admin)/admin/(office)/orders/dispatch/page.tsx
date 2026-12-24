@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 import { carriers, istDateValue } from '@/lib/admin-orders'
 import type { SearchParamsRecord } from '@/lib/admin-query'
@@ -36,14 +35,7 @@ async function Dispatch({ searchParams }: { searchParams: Promise<SearchParamsRe
   await requireStaff('orders.fulfil', PATH)
   const numbers = numbersFrom((await searchParams).orders)
   const [orders, { delivery }] = await Promise.all([ordersToDispatch(numbers), getSettings()])
-  if (!orders.length) {
-    return (
-      <p>
-        {numbers ? 'These orders are no longer awaiting dispatch.' : 'No packed orders are awaiting dispatch.'} <Link href="/admin/orders">View all orders</Link>
-      </p>
-    )
-  }
   const unreached = orders.filter((o) => !o.reached).map((o) => o.number)
-  const told = customersTold(orders.length, unreached, ['the tracking number', ...(delivery.deliveryCode === 'none' ? [] : ['the delivery code'])])
-  return <DispatchTable orders={orders} carriers={carriers(delivery.couriers)} askCode={delivery.deliveryCode === 'courier'} today={istDateValue(new Date())} told={told} />
+  const told = orders.length ? customersTold(orders.length, unreached, ['the tracking number', ...(delivery.deliveryCode === 'none' ? [] : ['the delivery code'])]) : ''
+  return <DispatchTable orders={orders} carriers={carriers(delivery.couriers)} askCode={delivery.deliveryCode === 'courier'} today={istDateValue(new Date())} told={told} none={numbers ? 'These orders are no longer awaiting dispatch.' : 'No packed orders are awaiting dispatch.'} />
 }

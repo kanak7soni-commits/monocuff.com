@@ -29,6 +29,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { Typeset } from '@/ui/Typeset'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { ItemSearch } from './ItemSearch'
 import styles from './new-order.module.css'
 
@@ -52,6 +53,8 @@ interface Line {
   item: OfficeItem
   quantity: number
 }
+
+const inWords = (item: OfficeItem) => `${item.name.replace(/^The /, 'the ')}, ${item.colourName}, ${item.sizeLabel}`
 
 const addressOf = (from: Partial<Record<keyof AddressValue, string | null>>): AddressValue =>
   Object.fromEntries(Object.keys(EMPTY_ADDRESS).map((field) => [field, from[field as keyof AddressValue] ?? ''])) as unknown as AddressValue
@@ -82,6 +85,10 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
   const [payment, setPayment] = useState<NewOrderChoices['payment']>(rules.payMethods.includes('cod') ? 'cod' : 'upi')
   const looking = useRef(0)
   const linesField = useRef<HTMLInputElement>(null)
+  const rows = useRef<HTMLUListElement>(null)
+  const addItem = useRef<HTMLButtonElement>(null)
+  const [removed, setRemoved] = useState('')
+  const focus = useFocusOnceDrawn()
 
   const free = source === 'replacement'
   const handedOver = source === 'stall' && atStall
@@ -121,7 +128,15 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
     fieldsFilled(linesField.current?.form, ['lines'])
   }
 
+  function remove({ item }: Line, index: number) {
+    change((current) => current.filter((l) => l.item.variantId !== item.variantId))
+    setRemoved(`Removed ${inWords(item)}.`)
+    // To the next item's Remove, or the one before it.
+    focus(() => rows.current?.children[Math.min(index, lines.length - 2)]?.querySelector<HTMLElement>('[data-remove]') ?? addItem.current)
+  }
+
   function add(item: OfficeItem) {
+    setRemoved('')
     change((current) =>
       current.some((l) => l.item.variantId === item.variantId)
         ? current.map((l) => (l.item.variantId === item.variantId ? { item, quantity: Math.min(item.stock, l.quantity + 1) } : l))
@@ -204,16 +219,19 @@ export function NewOrderForm({ rules, offers, now, toMobile, whatsapp, first, re
           </AdminSection>
         )}
 
-        <AdminSection title="Items" description={first ? 'Remove the items that are not being replaced.' : undefined} actions={<ItemSearch inOrder={inOrder} onAdd={add} />}>
+        <AdminSection title="Items" description={first ? 'Remove the items that are not being replaced.' : undefined} actions={<ItemSearch ref={addItem} inOrder={inOrder} onAdd={add} />}>
+          <p role="status" className="visually-hidden">
+            {removed}
+          </p>
           {lines.length ? (
-            <ul className={styles.lines}>
-              {lines.map((line) => (
+            <ul ref={rows} className={styles.lines}>
+              {lines.map((line, index) => (
                 <ItemRow
                   key={line.item.variantId}
                   line={line}
                   free={free}
                   onQuantity={(quantity) => change((current) => current.map((l) => (l.item.variantId === line.item.variantId ? { ...l, quantity } : l)))}
-                  onRemove={() => change((current) => current.filter((l) => l.item.variantId !== line.item.variantId))}
+                  onRemove={() => remove(line, index)}
                 />
               ))}
             </ul>
@@ -407,7 +425,7 @@ function ReplacementFor({ source, onSource, refused }: { source: OfficeSource; o
 }
 
 function ItemRow({ line: { item, quantity }, free, onQuantity, onRemove }: { line: Line; free: boolean; onQuantity: (quantity: number) => void; onRemove: () => void }) {
-  const named = `${item.name.replace(/^The /, 'the ')}, ${item.colourName}, ${item.sizeLabel}`
+  const named = inWords(item)
   return (
     <li className={styles.line}>
       <Image src={item.image.src} alt="" width={96} height={120} sizes="56px" quality={60} className={styles.thumb} />
@@ -423,7 +441,7 @@ function ItemRow({ line: { item, quantity }, free, onQuantity, onRemove }: { lin
         )}
         <div className={styles.lineEnd}>
           <QuantityStepper value={quantity} max={Math.max(1, item.stock)} onChange={onQuantity} label={`Quantity of ${named}`} />
-          <Button type="button" variant="text" onClick={onRemove}>
+          <Button type="button" variant="text" data-remove onClick={onRemove}>
             Remove<span className="visually-hidden"> {named}</span>
           </Button>
         </div>

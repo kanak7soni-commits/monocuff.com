@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
   useTransition,
+  type CSSProperties,
   type FormEvent,
   type MouseEvent,
   type ReactNode,
@@ -74,6 +75,8 @@ interface ListingContextValue {
   /** The view shown, or the one being loaded while a change is under way. */
   query: ListingQuery
   pending: boolean
+  /** Read out after each change: "Showing 12 of 18 items". */
+  announcement: string
   go: (next: ListingQuery, options?: { replace?: boolean }) => void
 }
 
@@ -90,7 +93,6 @@ export interface ListingFrameProps {
   path: string
   collection: OrderedCollection
   query: ListingQuery
-  /** Read out after each change: "Showing 12 of 18 items". */
   announcement: string
   children: ReactNode
 }
@@ -114,7 +116,7 @@ export function ListingFrame({ path, collection, query, announcement, children }
   )
 
   return (
-    <ListingContext value={{ path, collection, query: optimistic, pending, go }}>
+    <ListingContext value={{ path, collection, query: optimistic, pending, announcement, go }}>
       <div className={styles.frame} data-pending={pending || undefined} aria-busy={pending || undefined}>
         {children}
       </div>
@@ -170,7 +172,7 @@ export interface FilterControlsProps {
  * that opens the filter sheet.
  */
 export function FilterControls({ facets, offered, total }: FilterControlsProps) {
-  const { query, go } = useListing()
+  const { query, announcement, go } = useListing()
   const hydrated = useHydrated()
   const [sheetOpen, setSheetOpen] = useState(false)
   // True once a change has added a history entry in the panel or sheet that is open now.
@@ -288,6 +290,12 @@ export function FilterControls({ facets, offered, total }: FilterControlsProps) 
           footer={<SheetFooter total={total} count={count} onDone={() => setSheetOpen(false)} hydrated />}
         >
           <SheetForm facets={facets} offered={offered} total={total} change={change} hydrated />
+          {/* The page's own words are out of reach while the sheet covers it. */}
+          {sheetOpen ? (
+            <p role="status" className="visually-hidden">
+              {announcement}
+            </p>
+          ) : null}
         </Drawer>
       ) : null}
     </>
@@ -323,7 +331,7 @@ function FilterBar({
   const { path, collection, query } = useListing()
   const formRef = useRef<HTMLFormElement>(null)
 
-  // Esc and a press outside close the open panel.
+  // Esc, a press outside and the focus going on to something else close the open panel, which would cover it.
   useEffect(() => {
     const form = formRef.current
     if (!form) return
@@ -340,11 +348,17 @@ function FilterBar({
       open.open = false
       open.querySelector('summary')?.focus()
     }
+    function onFocusOut({ relatedTarget }: FocusEvent) {
+      const open = form!.querySelector<HTMLDetailsElement>('details[open]')
+      if (open && relatedTarget instanceof Node && !open.contains(relatedTarget)) open.open = false
+    }
     document.addEventListener('pointerdown', onPointerDown)
     form.addEventListener('keydown', onKeyDown)
+    form.addEventListener('focusout', onFocusOut)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
       form.removeEventListener('keydown', onKeyDown)
+      form.removeEventListener('focusout', onFocusOut)
     }
   }, [])
 
@@ -588,7 +602,7 @@ function SheetForm({ facets, offered, total, change, hydrated }: { facets: Facet
           <Link href={SIZE_GUIDE_HREF} className={styles.sheetGuide}>
             Size guide
           </Link>
-          <div className={styles.sizeTiles}>
+          <div className={styles.sizeTiles} style={{ '--letters': Math.max(...facets.sizes.map((option) => option.value.length)) } as CSSProperties}>
             {facets.sizes.map((option) => {
               const checked = query.sizes.includes(option.value)
               const disabled = !checked && option.count === 0

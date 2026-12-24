@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { createContext, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
+import { createContext, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react'
 import { COLOUR_PARAM, colourAsked, colourWord } from '@/lib/product-address'
 
 /**
@@ -18,7 +18,8 @@ export interface ProductChoice {
   setGuideOpen: (open: boolean) => void
 }
 
-const ProductChoiceContext = createContext<ProductChoice | null>(null)
+/** The choice as it is, and as the server drew the page: in the first colour, without a size. */
+const ProductChoiceContext = createContext<{ now: ProductChoice; asSent: ProductChoice } | null>(null)
 
 interface Colour {
   id: number
@@ -42,7 +43,8 @@ export interface ProductChoiceProviderProps {
  * choice outlives the buy box itself, so it is kept when live stock replaces the first render.
  */
 export function ProductChoiceProvider({ colours, inAddress = false, children }: ProductChoiceProviderProps) {
-  const [colourId, setColour] = useState(colours[0]?.id ?? 0)
+  const firstColour = colours[0]?.id ?? 0
+  const [colourId, setColour] = useState(firstColour)
   const [size, setSize] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   // The colours as they are now, for a choice made or an address read later: a refresh brings them afresh.
@@ -70,7 +72,10 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
     const asked = colourAsked(latest.current, new URLSearchParams(window.location.search).get(COLOUR_PARAM))
     setColour((asked ?? latest.current[0])?.id ?? 0)
   }, [])
-  const value = useMemo(() => ({ colourId, setColourId, size, setSize, guideOpen, setGuideOpen }), [colourId, setColourId, size, guideOpen])
+  const value = useMemo(() => {
+    const now = { colourId, setColourId, size, setSize, guideOpen, setGuideOpen }
+    return { now, asSent: { ...now, colourId: firstColour, size: null, guideOpen: false } }
+  }, [colourId, firstColour, setColourId, size, guideOpen])
   return (
     <ProductChoiceContext.Provider value={value}>
       {inAddress ? (
@@ -124,7 +129,18 @@ function nameInAddress(colours: readonly Colour[], id: number) {
   window.history.replaceState({ [NAMED_HERE]: true }, '', url)
 }
 
-/** The shared choice, or null outside a ProductChoiceProvider. */
+const never = () => () => {}
+
+/**
+ * The shared choice, or null outside a ProductChoiceProvider. A part of the page that arrives late (the live stock) can
+ * find a choice made already: it takes over the page as the server drew it, and follows the choice in the same moment.
+ */
 export function useProductChoice(): ProductChoice | null {
-  return useContext(ProductChoiceContext)
+  const choice = useContext(ProductChoiceContext)
+  const takingOver = useSyncExternalStore(
+    never,
+    () => false,
+    () => true,
+  )
+  return choice && (takingOver ? choice.asSent : choice.now)
 }

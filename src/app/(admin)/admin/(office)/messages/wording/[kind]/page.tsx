@@ -9,7 +9,11 @@ import { loadWording, WORDING_PATH } from '../load'
 import { NotInUse } from '../NotInUse'
 import { MessageEditor } from './MessageEditor'
 
-export const metadata: Metadata = { title: 'Message wording' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ kind: string }> }): Promise<Metadata> {
+  const { kind } = await params
+  return { title: isMessageKind(kind) ? `${messageKind(kind).label}, wording` : 'Message wording' }
+}
 
 /**
  * /admin/messages/wording/order-confirmed: the words of one message with a preview of it, and whether it

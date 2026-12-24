@@ -106,6 +106,12 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
       hidden={hidden}
       action={action}
       fieldNames={FIELD_NAMES}
+      onOpen={() => {
+        setMethod(saved ? 'saved' : cash ? 'upi' : 'original')
+        setTyped(rupeesInput(amount))
+        setFees(Boolean(forReturn?.fees?.due))
+        setCourier(false)
+      }}
       intro={
         <p>
           {madeBy(method, byHand)} {intro}

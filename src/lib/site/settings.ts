@@ -754,12 +754,12 @@ export type DeliverySettings = z.output<typeof deliverySettingsSchema>
 
 /**
  * What the delivery settings say against each other, by field: a PIN code with express delivery inside a
- * remote area, or the other way round, and a tracking address without its {number}, which would show every
- * customer the same parcel. The office refuses them when they are saved (`documentRefusal`,
+ * remote area, or the other way round, a tracking address without its {number}, which would show every
+ * customer the same parcel, and a holiday whose year was not typed in full ("0027"). The office refuses them when they are saved (`documentRefusal`,
  * src/server/admin/site/documents.ts), apart from the schema, which the shop reads with, so a shop that has
  * already stored one keeps its settings.
  */
-export function deliveryProblems({ expressPrefixes, remotePrefixes, couriers }: DeliverySettings): Record<string, string> {
+export function deliveryProblems({ expressPrefixes, remotePrefixes, couriers, holidays }: DeliverySettings): Record<string, string> {
   const problems: Record<string, string> = {}
   const both = expressPrefixes.flatMap((express) =>
     remotePrefixes.filter((remote) => express.startsWith(remote) || remote.startsWith(express)).map((remote) => (express.length > remote.length ? express : remote)),
@@ -767,6 +767,11 @@ export function deliveryProblems({ expressPrefixes, remotePrefixes, couriers }: 
   if (both.length) problems.remotePrefixes = `${[...new Set(both)].join(', ')} cannot be both express and remote.`
   couriers.forEach(({ trackingUrl }, i) => {
     if (trackingUrl && !trackingUrl.includes(TRACKING_PLACE)) problems[`couriers.${i}.trackingUrl`] = `Replace the tracking number in this address with ${TRACKING_PLACE}, so that each customer sees their own parcel.`
+  })
+  holidays.forEach(({ from, to }, i) => {
+    if (from < '2000') problems[`holidays.${i}.from`] = 'Enter the year in full, for example 2027.'
+    // The same day as the first when it was left blank.
+    if (to < '2000' && to !== from) problems[`holidays.${i}.to`] = 'Enter the year in full, for example 2027.'
   })
   return problems
 }

@@ -13,7 +13,10 @@ export function CourierLine({ parcel, status, className }: { parcel: ParcelCouri
       {verb} {courierInSentence(parcel.carrier)}
       {parcel.awb ? (
         <>
-          , AWB <span className="num">{parcel.awb}</span>
+          , AWB{' '}
+          <span className="num" translate="no">
+            {parcel.awb}
+          </span>
         </>
       ) : null}
       {parcel.trackingUrl && status !== 'delivered' ? (
@@ -45,7 +48,7 @@ export function deliveryCodeWords({ kind, code, reach, mobile, ending, again }: 
   if (code) {
     return (
       <>
-        Your delivery code is <strong className="num">{code}</strong>. Please share it with the courier only when your parcel arrives.
+        Your delivery code is <strong className="num" translate="no">{code}</strong>. Please share it with the courier only when your parcel arrives.
         {again && isReached(reach) ? <> We will also send it{reach.mobile ? to : ' by email'} on the day of delivery.</> : null}
       </>
     )

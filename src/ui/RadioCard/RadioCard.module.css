@@ -204,9 +204,11 @@
   inset: 0;
 }
 
+/* 44 px of its own on touch screens, as a tick box has (Checkbox). */
 @media (pointer: coarse) {
-  .plainLabel::after {
-    inset: -11px 0;
+  .plain {
+    min-height: var(--target-min);
+    align-content: center;
   }
 }
 

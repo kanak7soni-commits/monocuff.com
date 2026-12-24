@@ -8,6 +8,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import styles from './NoteForm.module.css'
 
 /**
@@ -23,6 +24,7 @@ export function NoteForm({ number, action }: { number: string; action: ConfirmAc
   const [generation, setGeneration] = useState(0)
   const [pending, startTransition] = useTransition()
   const send = useSendOnce(action)
+  const focus = useFocusOnceDrawn()
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -37,7 +39,7 @@ export function NoteForm({ number, action }: { number: string; action: ConfirmAc
           toast({ message: result.message ?? 'Note added.' })
         } else {
           setError(result.fieldErrors?.body ?? result.message)
-          fieldRef.current?.focus()
+          focus(() => fieldRef.current)
         }
       })
     })

@@ -195,9 +195,10 @@
   }
 }
 
-/* Two equal halves while both fit; the longer words take what they need first. */
+/* Two equal halves while both fit; the longer words take what they need first. With the text made larger, one under the other. */
 .quick {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -206,7 +207,7 @@
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  min-width: max-content;
+  min-width: fit-content;
   min-height: var(--control-h);
   padding: 0 12px;
   border: 1px solid var(--inverse-line);

@@ -29,6 +29,7 @@ export function SpreadsheetForm() {
   const results = useRef<HTMLDivElement>(null)
   const focus = useFocusOnceDrawn()
   const [pending, start] = useTransition()
+  const [saving, setSaving] = useState(false)
   const [text, setText] = useState('')
   const [plan, setPlan] = useState<SheetPlan | null>(null)
   const [again, setAgain] = useState<string | null>(null)
@@ -39,6 +40,7 @@ export function SpreadsheetForm() {
     if (!answer.ok) {
       setProblem(answer.message)
       setPlan(null)
+      focus(() => input.current)
     } else if (answer.step === 'plan') {
       setPlan(answer.plan)
       setAgain(answer.message ?? null)
@@ -46,6 +48,8 @@ export function SpreadsheetForm() {
     } else {
       clear()
       setRefused(answer.refused)
+      // Those not changed take the focus themselves.
+      if (!answer.refused.length) focus(() => input.current)
       toast({ message: answer.message })
     }
   }
@@ -59,13 +63,12 @@ export function SpreadsheetForm() {
     if (input.current) input.current.value = ''
   }
 
-  function run(action: () => Promise<SheetAnswer>) {
+  function run(action: () => Promise<SheetAnswer>, saves = false) {
+    setSaving(saves)
     start(async () => {
-      try {
-        show(await action())
-      } catch {
-        setProblem(FAILED)
-      }
+      const answer = await action().catch(() => null)
+      // Drawn together with the end of the waiting: until then the field takes no focus.
+      start(() => (answer ? show(answer) : setProblem(FAILED)))
     })
   }
 
@@ -94,7 +97,7 @@ export function SpreadsheetForm() {
         </Field>
       </WhenReady>
       <p role="status" className={catalogue.note}>
-        {pending ? (plan ? 'Saving the changes.' : 'Reading the file.') : null}
+        {pending ? (saving ? 'Saving the changes.' : 'Reading the file.') : null}
       </p>
       {plan ? (
         <div ref={results} tabIndex={-1} role="region" aria-label="Changes in the file" className={styles.sheet}>
@@ -115,11 +118,19 @@ export function SpreadsheetForm() {
           {plan.stock.length ? <StockChanges rows={plan.stock} /> : null}
           <div className={catalogue.buttons}>
             {changes ? (
-              <Button type="button" loading={pending} loadingLabel="Saving changes" onClick={() => run(() => applySheetAction(text, plan.key))}>
+              <Button type="button" loading={pending} loadingLabel="Saving changes" onClick={() => run(() => applySheetAction(text, plan.key), true)}>
                 Make {countLabel(changes, 'change')}
               </Button>
             ) : null}
-            <Button type="button" variant="text" disabled={pending} onClick={clear}>
+            <Button
+              type="button"
+              variant="text"
+              disabled={pending}
+              onClick={() => {
+                clear()
+                focus(() => input.current)
+              }}
+            >
               Choose another file
             </Button>
           </div>

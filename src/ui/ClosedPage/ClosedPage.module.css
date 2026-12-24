@@ -22,6 +22,12 @@
   margin-bottom: var(--s-6);
 }
 
+.title,
+.message {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .title {
   font-size: var(--fs-h1);
   font-weight: var(--fw-heading);
@@ -32,7 +38,7 @@
 
 .message,
 .again {
-  max-width: 48ch;
+  max-width: min(48ch, 100%);
   font-size: var(--fs-body-long);
   line-height: var(--lh-body);
   text-wrap: pretty;

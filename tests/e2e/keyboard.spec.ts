@@ -1,0 +1,252 @@
+import { expect, test, type Locator, type Page } from './base'
+import { deliveredOrder, newCustomer } from './customers'
+import { closeDb, forgetSignInCodeLimits, interactive, latestCode } from './helpers'
+import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, toast } from './office'
+
+/*
+ * The shop and the office used with the keyboard alone. After every step the focus is where the customer or the
+ * colleague was (src/ui/keep-focus.ts), never at the top of the page, and what a screen reader has to tell is told:
+ * the page that was opened, the results of a search, a refusal that comes after its dialog was closed.
+ */
+
+test.afterAll(async () => {
+  await db.end()
+  await closeDb()
+})
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
+const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name })
+/** The focus is on something of the page's own part, so the next Tab goes on from there. */
+const hasPlace = (page: Page) => expect.poll(() => page.evaluate(() => document.activeElement?.closest('main') !== null)).toBe(true)
+/** What is spoken for a screen reader, beside the page. */
+const spoken = (page: Page) => page.locator('body > p[aria-live="polite"]')
+
+/** A press that waits until the page answers to it. */
+async function press(control: Locator, key = 'Enter') {
+  await interactive(control)
+  await control.press(key)
+}
+
+test.describe('The shop', () => {
+  test('a page opened from a card or from the footer begins at its heading, and Back returns to the card', async ({ page }) => {
+    await page.goto('/men/oxford-shirts')
+    const card = main(page).getByRole('link', { name: /^The Oxford Shirt/ }).first()
+    await press(card)
+    await expect(heading(page, /^The Oxford Shirt/)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await hasPlace(page)
+
+    await page.goBack()
+    await expect(card).toBeFocused()
+
+    // A link at the foot of the page: the new page is shown from its beginning, and the focus is there too.
+    await press(main(page).getByRole('link', { name: /^The Everyday Oxford/ }).last())
+    await expect(heading(page, /^The Everyday Oxford/)).toBeFocused()
+    const footer = page.getByRole('contentinfo')
+    if (isPhone(page)) await footer.getByText('Help', { exact: true }).click()
+    await press(footer.getByRole('link', { name: 'Contact us' }).filter({ visible: true }).first())
+    await expect(heading(page, 'Contact us')).toBeFocused()
+    await expect(heading(page, 'Contact us')).toBeInViewport()
+  })
+
+  test('a link of the header names the page it has opened, and a search what it has found', async ({ page }) => {
+    if (!isPhone(page)) {
+      await page.goto('/')
+      const link = page.getByRole('banner').getByRole('link', { name: 'Sale', exact: true })
+      await press(link)
+      await expect(spoken(page)).toHaveText('Sale')
+      await expect(link).toBeFocused()
+    }
+    await page.goto('/search?q=linen')
+    await expect(heading(page, 'Results for “linen”')).toBeVisible()
+    await press(page.getByRole('banner').getByRole('button', { name: /^Search/ }).first())
+    const search = page.getByRole('dialog')
+    await search.getByRole('searchbox').fill('denim')
+    await page.keyboard.press('Enter')
+    await expect(spoken(page)).toHaveText('Results for “denim”')
+    await expect(search).toBeHidden()
+  })
+
+  test('the search shows products first, and Tab reaches them first', async ({ page }) => {
+    await page.goto('/')
+    await press(page.getByRole('banner').getByRole('button', { name: /^Search/ }).first())
+    const search = page.getByRole('dialog')
+    await search.getByRole('searchbox').fill('linen')
+    await expect(search.getByRole('link', { name: /^See all \d+ results?$/ })).toBeVisible()
+    const order = await search.getByRole('link').evaluateAll((links) => links.filter((link) => link.getClientRects().length).map((link) => ({ text: link.textContent, top: link.getBoundingClientRect().top })))
+    expect(order[0]!.text).toMatch(/^See all/)
+    // On a phone everything is one under the other, in the order Tab goes through it.
+    if (isPhone(page)) expect(order.map(({ top }) => top)).toEqual(order.map(({ top }) => top).sort((a, b) => a - b))
+  })
+
+  test('signing in from the checkout leaves the customer where they were, and says that they are signed in', async ({ page }) => {
+    const customer = await newCustomer()
+    await addToBag(page, 'the-oxford-shirt', 'M')
+    await openCheckout(page)
+    await forgetSignInCodeLimits()
+    await press(main(page).getByRole('button', { name: /^Sign in/ }))
+    const drawer = page.getByRole('dialog', { name: /Sign in/ })
+    await drawer.getByLabel('Mobile number').fill(customer.typed)
+    await page.keyboard.press('Enter')
+    const code = drawer.getByLabel('6-digit code')
+    await expect(code).toBeVisible()
+    await code.fill(await latestCode(customer.mobile))
+    await drawer.getByRole('button', { name: 'Verify and sign in' }).press('Enter')
+    await expect(toast(page, 'You are signed in')).toBeAttached()
+    await expect(drawer).toBeHidden()
+    await hasPlace(page)
+  })
+
+  test('an order placed with the keyboard opens at its thanks', async ({ page }) => {
+    await addToBag(page, 'the-oxford-shirt', 'M')
+    await openCheckout(page)
+    await fillCheckout(page, '560001', /Bengaluru/)
+    await placeInCash(page)
+    await expect(heading(page, 'Thank you, Meera')).toBeFocused()
+  })
+
+  test('two sizes of a shirt have names of their own in the bag', async ({ page }) => {
+    await addToBag(page, 'the-oxford-shirt', 'M')
+    await addToBag(page, 'the-oxford-shirt', 'L')
+    await page.goto('/bag')
+    const remove = (size: string) => main(page).getByRole('button', { name: new RegExp(`^Remove the Oxford Shirt in \\w+ in size ${size} \\(\\d+\\)$`) })
+    await expect(remove('M')).toHaveCount(1)
+    await press(remove('L'))
+    // The focus is on what was done, with Undo the next thing.
+    await expect(main(page).getByText(/^The Oxford Shirt in \w+ in size L \(\d+\) (has been|was) removed from your bag/)).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(main(page).getByRole('button', { name: /^Undo/ })).toBeFocused()
+  })
+
+  test('a filter says how many items are left, and its panel closes behind the customer', async ({ page }) => {
+    await page.goto('/men/oxford-shirts')
+    if (isPhone(page)) {
+      await press(main(page).getByRole('button', { name: /^Filter/ }).first())
+      const sheet = page.getByRole('dialog')
+      await sheet.getByRole('button', { name: /^M\b/ }).first().press('Enter')
+      await expect(sheet.getByRole('status')).toHaveText(/\d+ items?/)
+      return
+    }
+    const size = main(page).locator('summary').filter({ hasText: 'Size' })
+    const panel = main(page).locator('details').filter({ has: size })
+    await expect(async () => {
+      await size.press('Enter')
+      await expect(panel).toHaveAttribute('open', '', { timeout: 500 })
+    }).toPass()
+    for (let i = 0; i < 20 && (await panel.evaluate((element) => element.contains(document.activeElement))); i++) await page.keyboard.press('Tab')
+    await expect(panel).not.toHaveAttribute('open')
+  })
+})
+
+test.describe('The office', () => {
+  const position = (page: Page, name: string) => main(page).getByRole('button', { name })
+
+  test('a step finished leaves the colleague in the order, and a dialog left by Esc keeps what was typed', async ({ page }) => {
+    await addToBag(page, 'the-oxford-shirt', 'M')
+    await openCheckout(page)
+    await fillCheckout(page, '560001', /Bengaluru/)
+    const number = await placeInCash(page)
+    await openOffice(page, `/admin/orders/${number}`)
+    await press(position(page, 'Mark as packed'))
+    await expect(toast(page, new RegExp(`${number} marked as packed`))).toBeVisible()
+    await hasPlace(page)
+
+    const cancel = position(page, 'Cancel order')
+    const open = page.getByRole('dialog', { name: `Cancel order ${number}?` })
+    const note = open.getByLabel(/^Note/)
+    await press(cancel)
+    await note.fill('The customer called.')
+    await page.keyboard.press('Escape')
+    await expect(open).toBeHidden()
+    await expect(cancel).toBeFocused()
+    await cancel.press('Enter')
+    await expect(note).toHaveValue('The customer called.')
+    // Left by its button, nothing is kept.
+    await open.getByRole('button', { name: /^Keep/ }).press('Enter')
+    await expect(open).toBeHidden()
+    await cancel.press('Enter')
+    await expect(note).toHaveValue('')
+    await page.keyboard.press('Escape')
+  })
+
+  test('a refusal that comes after its dialog was closed is told all the same', async ({ page }) => {
+    const order = await deliveredOrder(await newCustomer(), [{ slug: 'the-oxford-shirt', colour: 'White', size: 'M' }])
+    await db`update orders set status = 'confirmed', payment_status = 'paid' where id = ${order.id}`
+    await db`delete from shipments where order_id = ${order.id}`
+    await openOffice(page, `/admin/orders/${order.number}`)
+    await press(position(page, 'Put on hold'))
+    const hold = page.getByRole('dialog', { name: /hold/ })
+    await hold.getByRole('textbox').first().fill('The customer called.')
+    await db`update orders set held_at = now(), hold_reason = 'Address to be confirmed' where id = ${order.id}`
+    await page.route('**/admin/orders/**', async (route) => {
+      if (route.request().method() === 'POST') await new Promise((done) => setTimeout(done, 1200))
+      await route.continue()
+    })
+    await hold.locator('button[type=submit]').press('Enter')
+    await page.keyboard.press('Escape')
+    await expect(hold).toBeHidden()
+    await expect(toast(page, /hold/).last()).toBeVisible()
+  })
+
+  test('a row that is moved keeps the button pressed, and a row removed is brought back by the next Tab', async ({ page }) => {
+    await openOffice(page, '/admin/categories')
+    const down = position(page, 'Move Linen shirts down')
+    await press(down)
+    await expect(toast(page, /^Linen shirts moved to position 2 of \d+\.$/)).toBeVisible()
+    await expect(down).toBeFocused()
+    await position(page, 'Move Linen shirts up').press('Enter')
+    await expect(toast(page, /^Linen shirts moved to position 1 of \d+\.$/)).toBeVisible()
+
+    await openOffice(page, '/admin/site/menus')
+    const remove = position(page, 'Remove New in').first()
+    await press(remove)
+    await expect(toast(page, /New in removed/)).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: /^Undo/ })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(remove).toBeVisible()
+    await hasPlace(page)
+  })
+
+  test('a form that opens in its row has the keyboard, and gives it back to its button', async ({ page }) => {
+    await openOffice(page, '/admin/products/the-oxford-shirt')
+    await expect(page).toHaveTitle(/^The Oxford Shirt \|/)
+    for (const name of [/^Edit White$/, /^Rename size S$/, /^Change the SKU of The Oxford Shirt in White, size S$/, /^Edit photograph 1$/]) {
+      const opener = main(page).getByRole('button', { name }).first()
+      await press(opener)
+      await expect(opener).toBeHidden()
+      expect(await page.evaluate(() => document.activeElement?.matches('input, select')), String(name)).toBe(true)
+      await main(page).getByRole('button', { name: 'Cancel', exact: true }).press('Enter')
+      await expect(opener).toBeFocused()
+    }
+  })
+
+  test('the next page of a list begins at the list', async ({ page }) => {
+    await openOffice(page, '/admin/stock')
+    const pages = main(page).getByRole('navigation', { name: 'Pages' })
+    await press(pages.getByRole('link', { name: 'Next' }))
+    await expect(spoken(page)).toHaveText(/^Page 2 of \d+$/)
+    await expect(main(page).locator('[data-list]')).toBeFocused()
+  })
+
+  test('a date typed without its time is asked for, and never saved as if it had been left blank', async ({ page }) => {
+    await openOffice(page, '/admin/settings/status')
+    await main(page).getByRole('radio', { name: /^Closed/ }).evaluate((radio: HTMLInputElement) => radio.click())
+    const from = main(page).getByLabel(/^From/)
+    await from.focus()
+    await page.keyboard.type('28122026')
+    await main(page).getByRole('button', { name: 'Save changes', exact: true }).press('Enter')
+    await expect(main(page).getByRole('alert').filter({ hasText: 'Enter a valid date and time in full, or leave the field blank.' })).toBeVisible()
+    await expect(from).toBeFocused()
+    const [status] = await db<{ mode: string }[]>`select published ->> 'mode' as mode from site_documents where key = 'settings.status'`
+    expect(status!.mode).toBe('open')
+  })
+
+  test('a row that is added is ready to be typed in', async ({ page }) => {
+    await openOffice(page, '/admin/settings/delivery')
+    await press(position(page, 'Add a holiday'))
+    await page.keyboard.type('New Year')
+    expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value)).toBe('New Year')
+    // Nothing is saved.
+  })
+})

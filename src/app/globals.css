@@ -9,9 +9,28 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* Keep focused fields clear of the sticky header and phone bars. */
+  /* Keep focused fields clear of the sticky header and of a bar at the foot of the window, which says its height (src/ui/PinnedBar). */
   scroll-padding-top: 120px;
-  scroll-padding-bottom: 96px;
+  scroll-padding-bottom: calc(var(--pinned-bar, 80px) + 16px);
+}
+
+/*
+ * A low window: a phone held sideways, or a computer at 400 %. Nothing is pinned over the page there, which would leave
+ * no room for the field being filled in: each pinned bar lets go in its own styles, at this same height.
+ */
+@media (max-height: 480px) {
+  html {
+    scroll-padding-top: 16px;
+    scroll-padding-bottom: calc(var(--pinned-bar, 0px) + 16px);
+  }
+}
+
+/*
+ * The framework's own announcer of a new page reads the heading of the page that was left, which is still in the
+ * document. src/ui/keep-focus.ts names the new page in its place.
+ */
+next-route-announcer {
+  display: none;
 }
 
 body {
@@ -82,9 +101,24 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* A contrast theme leaves out the backgrounds, shadows and faint edges that mark what is chosen: it gets a frame of its own. */
+@media (forced-colors: active) {
+  [aria-pressed='true'],
+  [aria-selected='true'],
+  [aria-current]:not([aria-current='false']) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* What only leads the keyboard and the screen reader to the beginning of a page or a list (src/ui/keep-focus.ts): nothing to press. */
+:is(h1, h2, h3, h4, main, [data-list])[tabindex='-1']:focus {
+  outline: none;
 }
 
 .inverse :focus-visible {
@@ -177,7 +211,7 @@ legend {
   z-index: 100;
   padding: var(--s-3) var(--s-4);
   background: var(--ink);
-  color: var(--inverse-text);
+  color: var(--surface);
 }
 
 .skip-link:focus {

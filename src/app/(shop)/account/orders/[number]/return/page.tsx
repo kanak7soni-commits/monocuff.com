@@ -11,6 +11,7 @@ import { formatDate, formatDayMonth, formatShortDate, formatWeekdayDate } from '
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
+import { inSize } from '@/lib/no-longer-available'
 import { packingFor, returnsSentence, returnTerms, sendingSentences } from '@/lib/return-terms'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
@@ -97,10 +98,10 @@ async function ReturnContent({ params }: { params: Params }) {
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
             {order.status === 'cancelled'
-              ? <>Order <span className="unbroken">{order.number}</span> was cancelled, so no return is required.</>
+              ? <>Order <span className="unbroken" translate="no">{order.number}</span> was cancelled, so no return is required.</>
               : (
                   <>
-                    Order <span className="unbroken">{order.number}</span> has not been delivered yet.{' '}
+                    Order <span className="unbroken" translate="no">{order.number}</span> has not been delivered yet.{' '}
                     {returnsThroughCare(order) ? (
                       `To return ${exchange}an item after delivery, please contact customer care.`
                     ) : (
@@ -131,10 +132,10 @@ async function ReturnContent({ params }: { params: Params }) {
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
             {returnsThroughCare(order) ? (
-              <>To return {exchange}an item from order <span className="unbroken">{order.number}</span>, please contact customer care.</>
+              <>To return {exchange}an item from order <span className="unbroken" translate="no">{order.number}</span>, please contact customer care.</>
             ) : (
               <>
-                Order <span className="unbroken">{order.number}</span> was delivered on {formatShortDate(delivered)}. The {info.terms.days}-day return window closed on{' '}
+                Order <span className="unbroken" translate="no">{order.number}</span> was delivered on {formatShortDate(delivered)}. The {info.terms.days}-day return window closed on{' '}
                 {formatDate(info.closesOn)}, so these items can no longer be returned.
               </>
             )}
@@ -166,7 +167,7 @@ async function ReturnContent({ params }: { params: Params }) {
       <div className={styles.intro}>
         <h1 className={styles.title}>Return items</h1>
         <p className={styles.lead}>
-          Order <span className="unbroken">{order.number}</span>, delivered on {formatShortDate(delivered)}. Returns are accepted until {formatDayMonth(info.closesOn)}.
+          Order <span className="unbroken" translate="no">{order.number}</span>, delivered on {formatShortDate(delivered)}. Returns are accepted until {formatDayMonth(info.closesOn)}.
         </p>
       </div>
       <ReturnRequest
@@ -215,6 +216,7 @@ type OrderLine = NonNullable<Awaited<ReturnType<typeof getReturnable>>>['order']
 /** Each line with the sizes it could be exchanged for: the same colour, in stock now. The size bought is among them, for an item we got wrong. */
 async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Promise<Omit<ReturnLineOption, 'note'>[]> {
   const charts = await getSizeCharts()
+  const alone = (name: string) => lines.filter((line) => line.name === name).length === 1
   return Promise.all(
     lines.map(async (line) => {
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
@@ -241,6 +243,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
         orderLineId: line.orderLineId,
         name: line.name,
         shortName: shortName(line.name),
+        called: alone(line.name) ? shortName(line.name) : shortName(inSize({ title: `${line.name} in ${line.colourName}`, sizeLabel: line.sizeLabel })),
         fabricLine: line.fabricLine,
         colourName: line.colourName,
         size: line.size,

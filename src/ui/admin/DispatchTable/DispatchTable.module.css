@@ -6,6 +6,17 @@
   --columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 0.9fr);
 }
 
+.gone {
+  margin-bottom: var(--s-5);
+}
+
+.goneOrders {
+  display: grid;
+  gap: var(--s-1);
+  margin-top: var(--s-1);
+  list-style: none;
+}
+
 .usual {
   max-width: 22rem;
   margin-bottom: var(--s-5);

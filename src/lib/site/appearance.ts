@@ -176,6 +176,9 @@ export function appearanceStyle(appearance: AppearanceSettings, book: DyeBook): 
     style['--c-button'] = palette.button
     style['--button-text'] = `var(--c-${words})`
     style['--button-hover'] = `color-mix(in srgb, var(--c-button) 85%, var(--c-${words === 'ink' ? 'poplin' : 'ink'}))`
+  } else if (contrastRatio(palette.poplin, palette[book.roles['--inverse'] ?? 'madras-green-deep']) < 4.5) {
+    // They take the colour of the footer on hover, on which their words cannot be read here: a lighter ink instead.
+    style['--button-hover'] = 'color-mix(in srgb, var(--c-button) 85%, var(--c-poplin))'
   }
   if (appearance.houseFace !== STARTING_HOUSE_FACE) style['--font-house-face'] = `var(${houseFaceVariable(appearance.houseFace)})`
   if (appearance.wordmarkTracking !== null && Math.abs(appearance.wordmarkTracking - book.wordmarkTracking) > 1e-9) style['--tracking-wordmark'] = String(appearance.wordmarkTracking)

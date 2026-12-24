@@ -8,6 +8,7 @@ import { param, type SearchParamsRecord } from '@/lib/admin-query'
 import { rowIdIn } from '@/lib/ids'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { getBuiltInPhotograph, getUploadedPhotograph, replaceable } from '@/server/admin/site/media'
 import { placesSentence } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -17,7 +18,10 @@ import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { PhotographDetailsForm, RemovePhotograph, ReplacePhotograph } from '../PhotographForms'
 import styles from '../photographs.module.css'
 
-export const metadata: Metadata = { title: 'Photograph' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return titleOf('photograph', (await params).id, 'Photograph', (name) => `${name}, photograph`)
+}
 
 /**
  * /admin/site/photographs/<id>: an uploaded photograph, where it is used, putting another in its

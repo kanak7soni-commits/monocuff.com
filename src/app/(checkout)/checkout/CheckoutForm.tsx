@@ -25,6 +25,7 @@ import { Notice } from '@/ui/Notice'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { rememberedPin, rememberPin } from '@/ui/PinCheck/remembered'
+import { pinnedBar } from '@/ui/PinnedBar'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { Textarea } from '@/ui/Textarea'
@@ -739,7 +740,7 @@ export function CheckoutForm({
             </section>
 
             {/* Below 1080 px the button stays at the foot of the screen while the form is in view (MCheckout board). */}
-            <div className={styles.payBar}>
+            <div ref={pinnedBar} className={styles.payBar}>
               {!method || (formError?.unavailable && formError.unavailable.total === null) ? (
                 // Nothing left to order (§13.3), or no way to pay for it: the way back to the bag instead of Pay.
                 <Button href="/bag" variant="secondary" size="lg" fullWidth>

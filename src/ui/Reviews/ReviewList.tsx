@@ -82,7 +82,7 @@ function Review({ review }: { review: ReviewView }) {
           <Stars tenths={review.rating * 10} />
         </p>
         <p className={styles.name}>{review.name}</p>
-        {review.city ? <p className={styles.small}>{review.city}</p> : null}
+        {review.city ? <p className={`${styles.small} ${styles.city}`}>{review.city}</p> : null}
         <p className={styles.verified}>
           <Icon name="check" size={14} />
           Verified buyer

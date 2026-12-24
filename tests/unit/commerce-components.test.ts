@@ -83,7 +83,7 @@ describe('ProductCard', () => {
     const link = rated.slice(rated.indexOf('<a '), rated.indexOf('</a>'))
     expect(link.replace(/<[^>]+>/g, '')).toMatch(/3 colours\s*Rated 4\.6 out of 5 from 1,204 reviews\s*4\.6 \(1,204\)\s*Only 2 left in M$/)
     // The figures beside the star are drawn for the eye: the sentence says them.
-    expect(link).toMatch(/<span aria-hidden="true">4\.6 <span class="[^"]*">\(<span class="num">1,204<\/span>\)/)
+    expect(link).toMatch(/<span aria-hidden="true">4\.6 <span class="[^"]*">\(<span class="num">1<\/span>,<span class="num">204<\/span>\)/)
     // A rating holds a point, which tabular figures would set a figure's width apart ("4 . 6").
     expect(link).not.toContain('<span class="num">4.6')
   })

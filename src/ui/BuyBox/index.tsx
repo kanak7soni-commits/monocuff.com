@@ -11,6 +11,7 @@ import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Icon } from '@/ui/Icon'
+import { pinnedBar } from '@/ui/PinnedBar'
 import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePicker'
@@ -291,17 +292,8 @@ function StickyAddBar({
     }
   }, [watch])
 
-  // While the bar is up, a focused control is scrolled clear of it.
-  useEffect(() => {
-    const bar = barRef.current
-    if (!shown || !bar || !window.matchMedia('(max-width: 1079.98px)').matches) return
-    const html = document.documentElement
-    const before = html.style.scrollPaddingBottom
-    html.style.scrollPaddingBottom = `${Math.ceil(bar.getBoundingClientRect().height)}px`
-    return () => {
-      html.style.scrollPaddingBottom = before
-    }
-  }, [shown])
+  // While the bar is up, a focused control and a message ("Added to your wishlist") stand clear of it.
+  useEffect(() => (shown ? pinnedBar(barRef.current) : undefined), [shown])
 
   // Hidden, the bar is inert at once: it slides away for a moment while still drawn, and its buttons
   // must not be reached by Tab (or read as focusable inside aria-hidden) meanwhile.

@@ -8,6 +8,7 @@ import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { WhenReady } from '@/ui/admin/OfficeForm'
+import { pinnedBar } from '@/ui/PinnedBar'
 import { Icon } from '@/ui/Icon'
 import { LeaveGuard } from './LeaveGuard'
 import { closePreviewTab, openPreviewTab, showInPreviewTab } from './preview-tab'
@@ -117,7 +118,7 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
   const line = dirty ? (drafts ? (schedule?.at ? 'Unsaved changes. The scheduled draft does not include them until you save.' : `Unsaved changes. Save them as a draft, or ${PUBLISHED[updates].publish}.`) : 'Unsaved changes. They appear in the shop as soon as you save.') : state
 
   return (
-    <div className={styles.bar}>
+    <div ref={pinnedBar} className={styles.bar}>
       <p className={styles.state} aria-live="polite">
         {dirty ? <Icon name="info" size={16} className={styles.icon} /> : null}
         <span>

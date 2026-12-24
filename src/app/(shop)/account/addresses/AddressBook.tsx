@@ -47,6 +47,9 @@ function typed(e164: string): string {
   return /^\d{10}$/.test(d) ? `${d.slice(0, 5)} ${d.slice(5)}` : d
 }
 
+/** What the ids of a form's fields begin with; null for a new address. */
+const fieldsOf = (id: string | null) => (id ? `addr-${id.slice(0, 8)}` : 'addr-new')
+
 const FIELD_ORDER: (keyof FormValue)[] = ['fullName', 'mobile', 'pin', 'line1', 'line2', 'landmark', 'city', 'stateCode']
 
 /**
@@ -219,6 +222,7 @@ export function AddressBook({
                         onClick={() => {
                           setEditing(a.id)
                           setStatus('')
+                          focusLater(`#${fieldsOf(a.id)}-name`)
                         }}
                         aria-label={`Edit the address for ${a.fullName}, ${a.line1}`}
                       >
@@ -300,7 +304,7 @@ export function AddressBook({
             onClick={() => {
               setEditing('new')
               setStatus('')
-              focusLater('#addr-new-name')
+              focusLater(`#${fieldsOf(null)}-name`)
             }}
             data-add-address
             className={styles.addButton}
@@ -333,7 +337,7 @@ function AddressForm({
   onSaved: (addresses: SavedAddressView[], savedId: string) => void
 }) {
   const uid = useId()
-  const prefix = id ? `addr-${id.slice(0, 8)}` : 'addr-new'
+  const prefix = fieldsOf(id)
   const [value, setValue] = useState(initial)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)

@@ -41,6 +41,10 @@
   background: var(--ground);
 }
 
+.bulkBar[data-tall] {
+  position: static;
+}
+
 .bulkCount {
   font-weight: 600;
 }

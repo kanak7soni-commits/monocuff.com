@@ -111,7 +111,6 @@ export function SectionsList({ sections, onChange, excerpt, hasProblem, answer, 
     const left = removeItem(rowKeys, index)
     setKeys(left)
     focusNext.current = { key: left[Math.min(index, left.length - 1)]!, act: 'toggle' }
-    setSaid(`${name} removed.`)
     onChange(removeItem(sections, index), removeItem(positions, index))
     toast({
       message: `${name} removed. Publish to update the shop.`,

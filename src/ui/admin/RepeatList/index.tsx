@@ -93,7 +93,8 @@ export function RepeatList<T>({ id: listId, legend, hint, items, onChange, rende
     if (!row) return
     const wanted = row.querySelector<HTMLElement>(`[data-act="${target.act}"]:not(:disabled)`)
     const other = row.querySelector<HTMLElement>('[data-act]:not(:disabled)')
-    const first = row.querySelector<HTMLElement>('input, textarea, select, button')
+    // To what is filled in: on "Remove", the first space typed would press it.
+    const first = row.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select') ?? row.querySelector<HTMLElement>('button:not(:disabled)')
     ;(target.act === 'first' ? first : (wanted ?? other ?? first))?.focus()
   })
 
@@ -118,7 +119,6 @@ export function RepeatList<T>({ id: listId, legend, hint, items, onChange, rende
     setKeys(keysAfter)
     const neighbour = keysAfter[Math.min(index, keysAfter.length - 1)]
     focusNext.current = neighbour === undefined ? 'add' : { key: neighbour, act: 'remove' }
-    setSaid(`${name} removed.`)
     onChange(removeItem(items, index), order)
     toast({
       message: `${name} removed. Save to update the shop.`,

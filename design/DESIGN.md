@@ -187,6 +187,8 @@ ground and the surface, and the office checks the same pairs before it saves a p
 |---|---|---|
 | Pencil on oxford | 3.50 : 1 | Passes the 3 : 1 non-text minimum |
 | Pencil on poplin | 3.90 : 1 | Passes |
+| Ink on marker paper (measurement drawings) | 16.39 : 1 | Passes |
+| Madras green on marker paper (their lines and letters) | 6.82 : 1 | Passes |
 | Field edges on dark, on madras green deep | 4.19 : 1 | Passes |
 | Rule on oxford | 1.28 : 1 | Never the only edge of a control |
 | Marker paper on oxford | 1.04 : 1 | Drawings only, never behind text |

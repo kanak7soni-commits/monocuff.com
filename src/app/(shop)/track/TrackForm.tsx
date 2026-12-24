@@ -106,7 +106,7 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
         <div className={styles.resultBody}>
           <div className={styles.resultHead}>
             <p className={styles.kicker}>
-              Order <span className="unbroken">{order.number}</span>, placed {order.placedOn}
+              Order <span className="unbroken" translate="no">{order.number}</span>, placed {order.placedOn}
             </p>
             <h2 id="track-result" ref={resultRef} tabIndex={-1} className={styles.headline}>
               {order.headline}

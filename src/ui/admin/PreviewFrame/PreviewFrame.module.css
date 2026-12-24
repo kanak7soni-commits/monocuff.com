@@ -71,7 +71,7 @@
 .switch[aria-pressed='true'] {
   border-color: var(--ink);
   background: var(--ink);
-  color: var(--ground);
+  color: var(--surface);
 }
 
 .switch:focus-visible {

@@ -488,6 +488,10 @@
     width: 20%;
   }
 
+  .cellItems {
+    overflow-wrap: anywhere;
+  }
+
   .actionList a {
     white-space: nowrap;
   }
@@ -510,16 +514,18 @@
     padding-top: 0;
   }
 
-  .actionList a {
-    min-height: 24px;
-  }
-
   .invoiceLink {
     margin-top: var(--s-2);
   }
 
   .empty {
     padding: var(--s-6);
+  }
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  .actionList a {
+    min-height: 24px;
   }
 }
 

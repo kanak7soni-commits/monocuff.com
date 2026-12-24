@@ -302,11 +302,6 @@
   opacity: 0.6;
 }
 
-/* Phones: products first, then the matching categories and fabrics. */
-.found > .aside {
-  order: 2;
-}
-
 @media (min-width: 1080px) {
   .body {
     padding-top: 32px;
@@ -323,8 +318,14 @@
     gap: 72px;
   }
 
+  /* The products come first in the page, as on phones; here they stand to the right of the rest. */
+  .found > * {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
   .found > .aside {
-    order: 0;
+    grid-column: 1;
   }
 }
 
@@ -593,6 +594,7 @@
 }
 
 .cardLink {
+  position: relative;
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
   font-weight: var(--fw-name);
@@ -604,6 +606,14 @@
 .cardLink:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
+}
+
+@media (pointer: coarse) {
+  .cardLink::after {
+    content: '';
+    position: absolute;
+    inset: -11px 0;
+  }
 }
 
 .cardFabric {

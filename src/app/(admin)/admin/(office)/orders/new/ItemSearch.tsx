@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useState, useTransition, type Ref } from 'react'
 import { searchItemsAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
 import type { ItemsFound, OfficeItem } from '@/server/admin/order-items'
@@ -14,7 +14,7 @@ import { TextInput } from '@/ui/TextInput'
 import styles from './new-order.module.css'
 
 /** The items on sale as staff type a name, colour or SKU, each with its sizes and what is in stock: a size pressed goes into the order. */
-export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the order already has. */ inOrder: ReadonlyMap<number, number>; onAdd: (item: OfficeItem) => void }) {
+export function ItemSearch({ ref, inOrder, onAdd }: { /** The button that opens it. */ ref?: Ref<HTMLButtonElement>; /** How many of each size the order already has. */ inOrder: ReadonlyMap<number, number>; onAdd: (item: OfficeItem) => void }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [answered, setAnswered] = useState<ItemsFound | null>(null)
@@ -45,7 +45,7 @@ export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the o
 
   return (
     <>
-      <Button type="button" variant="secondary" onClick={() => setOpen(true)} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog">
+      <Button ref={ref} type="button" variant="secondary" onClick={() => setOpen(true)} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog">
         Add item
       </Button>
       <Drawer
@@ -102,9 +102,11 @@ export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the o
                   <ul className={styles.sizes} aria-label={`Sizes of ${item.name.replace(/^The /, 'the ')}, ${item.colourName}`}>
                     {sizes.map((size) => {
                       const taken = inOrder.get(size.variantId) ?? 0
+                      const none = size.stock <= taken
                       return (
                         <li key={size.variantId}>
-                          <button type="button" className={styles.size} disabled={size.stock <= taken} onClick={() => onAdd(size)}>
+                          {/* Not `disabled`: the last one added would take the focus with it. */}
+                          <button type="button" className={styles.size} aria-disabled={none || undefined} onClick={() => (none ? undefined : onAdd(size))}>
                             <span>{size.sizeLabel.replace(/^Size /, '')}</span>
                             <span className={styles.meta}>{size.stock === 0 ? 'Out of stock' : `${size.stock} in stock`}</span>
                             {taken ? <span className={styles.taken}>{taken} added</span> : null}

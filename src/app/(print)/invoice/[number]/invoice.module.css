@@ -79,6 +79,7 @@
 .address {
   font-size: var(--fs-ui);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .address strong {
@@ -378,14 +379,14 @@
   }
 
   .head {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10mm;
     padding-top: 6mm;
   }
 
   .parties,
   .foot {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10mm;
   }
 
@@ -407,6 +408,13 @@
   .signed,
   .footer {
     break-inside: avoid;
+  }
+
+  /* On an invoice of two pages the last items, under their headings, go over with the totals. */
+  .table tbody tr:last-child,
+  .foot,
+  .foot + * {
+    break-before: avoid;
   }
 
   .signed {

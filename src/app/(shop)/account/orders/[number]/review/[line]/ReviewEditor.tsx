@@ -193,7 +193,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
             Submit review
           </Button>
           {existing ? (
-            <Button variant="text" disabled={pending} onClick={remove}>
+            <Button variant="text" aria-disabled={pending || undefined} onClick={remove}>
               Remove review
             </Button>
           ) : null}

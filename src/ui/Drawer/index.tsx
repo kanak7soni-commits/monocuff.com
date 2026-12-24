@@ -77,6 +77,21 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+/** The control each drawer was opened with, kept after it has closed: a drawer opened from inside it needs it still. */
+const openers = new WeakMap<Element, HTMLElement>()
+
+/** Where the focus goes when a drawer closes. One opened from inside another that has closed since (the bag, after "Shop the look") goes back to where that one was opened. */
+function openerOf(dialog: Element): HTMLElement | null {
+  const passed = new Set<Element>()
+  for (let from: Element | null = dialog; from && !passed.has(from); ) {
+    passed.add(from)
+    const opener = openers.get(from)
+    if (!opener || opener.getClientRects().length > 0) return opener ?? null
+    from = opener.closest('dialog')
+  }
+  return null
+}
+
 /* Page scroll lock, shared by every open drawer. */
 let scrollLocks = 0
 let savedScroll: { overflow: string; paddingRight: string } | null = null
@@ -128,7 +143,6 @@ export function Drawer({
 }: DrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const openerRef = useRef<HTMLElement | null>(null)
   const shownRef = useRef(false)
   const pressStartedOnScrim = useRef(false)
   const titleId = useId()
@@ -139,9 +153,7 @@ export function Drawer({
     dialog.removeAttribute('data-state')
     if (dialog.open) dialog.close()
     unlockScroll()
-    const opener = openerRef.current
-    openerRef.current = null
-    const target = opener?.isConnected ? opener : returnFocusRef?.current
+    const target = openerOf(dialog) ?? returnFocusRef?.current
     if (target?.isConnected) target.focus({ preventScroll: true })
   }
 
@@ -151,7 +163,8 @@ export function Drawer({
 
     if (open) {
       if (!shownRef.current) {
-        openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) openers.set(dialog, document.activeElement)
+        else openers.delete(dialog)
         shownRef.current = true
         if (!dialog.open) dialog.showModal()
         lockScroll()

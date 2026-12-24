@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { getOfficeProduct } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
+import { titleOf } from '@/server/admin/titles'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { StatusChip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
@@ -10,7 +11,10 @@ import { ProductStockForm } from './ProductStockForm'
 
 type Params = Promise<{ slug: string }>
 
-export const metadata: Metadata = { title: 'Update stock' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  return titleOf('product', (await params).slug, 'Update stock', (name) => `Stock of ${name}`)
+}
 
 /** /admin/products/<slug>/stock: the stock of every colour and size of one product, changed together with one reason and one note. */
 export default function ProductStockPage({ params }: { params: Params }) {

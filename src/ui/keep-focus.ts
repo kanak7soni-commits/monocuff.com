@@ -1,0 +1,247 @@
+/*
+ * Keeps the place of a customer, or of a colleague in the office, who uses the keyboard or a screen reader.
+ *
+ * A new page: the framework keeps the page before in the document, hidden, and leaves the focus in it. The next
+ * Tab went on from there, to the newsletter field in the footer, and a screen reader was given the name of the
+ * page just left. The focus goes to the heading of the new page (or the part of it the link names), which is read
+ * out; where it stays on a link of the header, the name of the page is spoken instead. Back returns to the link
+ * that was followed. Another search on the search page is a new page too, by its heading.
+ *
+ * A step finished: its button has gone ("Mark as packed"), or its row has moved, and the focus with it. A button
+ * that comes back, or is drawn anew, gets it back; otherwise it goes to the row now in that place, or to the heading
+ * of the part.
+ *
+ * "Next" under a list: the view goes back to the top, and the focus with it, to the beginning of the list.
+ *
+ * It acts only when the focus is on nothing and was not taken away on purpose, so whatever a page does for
+ * itself comes first.
+ */
+
+/** To be seen: not in a dialog that is closed, though it may still be sliding away. */
+const isShown = (element: Element) => element.isConnected && element.getClientRects().length > 0 && !element.closest('dialog:not([open])')
+const isUsable = (element: Element) => isShown(element) && !element.matches(':disabled') && !element.closest('[inert]')
+
+const HEADINGS = 'h1, h2, h3, h4'
+const shownIn = (part: ParentNode, selector: string) => [...part.querySelectorAll<HTMLElement>(selector)].find(isShown)
+const nameOf = (control: Element) => control.getAttribute('aria-label') ?? control.textContent
+const wordsOf = (heading: Element | undefined) => heading?.textContent.replace(/\s+/g, ' ').trim() ?? ''
+
+/** The focus is on nothing, or on something no longer to be seen. */
+const isNowhere = () => {
+  const { activeElement } = document
+  return !activeElement || activeElement === document.body || !isShown(activeElement)
+}
+
+/** The focus is where the view is not: on the link of the footer that opened a page, now shown from its beginning. */
+const isOutOfView = () => {
+  const { top, bottom } = document.activeElement!.getBoundingClientRect()
+  return bottom <= 0 || top >= innerHeight
+}
+
+/** The part of the page that its address names after the "#" ("#returns" on the page of frequent questions). */
+function namedByAddress() {
+  let name = location.hash.slice(1)
+  try {
+    name = decodeURIComponent(name)
+  } catch {
+    // Cut off or mistyped ("#100%"): it names nothing.
+  }
+  const part = name && document.getElementById(name)
+  if (!part || !isShown(part)) return
+  return part.matches(HEADINGS) ? part : (shownIn(part, HEADINGS) ?? part)
+}
+
+function focusOn(element: HTMLElement) {
+  if (element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
+    element.tabIndex = -1
+    element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true })
+  }
+  element.focus({ preventScroll: true })
+}
+
+interface Place {
+  control: HTMLElement
+  /** The elements round it from the inside out, each with the place of the one inside it. */
+  round: [Element, number][]
+}
+
+export function keepFocus(): void {
+  /** What had the focus last. */
+  let last: Place | null = null
+  /** What had it as each dialog was opened. */
+  const behind = new WeakMap<Element, Place>()
+  /** The focus went because the page changed under it. */
+  let lost = false
+  /** How often a place has been tried that did not take it. */
+  let tried = 0
+  let timer = 0
+
+  let path = location.pathname
+  /** A page has been opened and not named yet: until when to wait for its heading, and whether by Back. */
+  let arrival: { until: number; back: boolean } | null = null
+  let poppedTo: string | null = null
+  /** What had the focus on each page when it was left. */
+  const left = new Map<string, WeakRef<HTMLElement>>()
+  let spoken: HTMLElement | null = null
+
+  /** Where a list with pages stands ("Page 1 of 5", Pagination) as "Next" is reached, and whether it has been pressed. */
+  let pages: string | undefined
+  let query = location.search
+  let turning = false
+  /** The heading of the page as it was used last, and until when to wait for another after a search. */
+  let called = ''
+  let searched = 0
+
+  /** The same control drawn anew, the row now in its place, the item it was in, or the heading of the part it was in. */
+  function placeNear({ control, round }: Place, passed = new Set<Element>()): HTMLElement | undefined {
+    let nearest = true
+    for (const [element, at] of round) {
+      if (!isShown(element)) {
+        // A dialog that has closed: where it was opened from. Two may have been opened from each other (the bag and a look).
+        const opener = passed.has(element) ? undefined : behind.get(element)
+        passed.add(element)
+        if (opener) return isUsable(opener.control) ? opener.control : placeNear(opener, passed)
+        continue
+      }
+      if (element.matches('ul, ol, tbody')) {
+        const row = element.children[Math.min(at, element.children.length - 1)]
+        if (row instanceof HTMLElement && isShown(row)) return row
+      }
+      if (nearest) {
+        nearest = false
+        const same = [...element.querySelectorAll<HTMLElement>(control.tagName)].filter((other) => nameOf(other) === nameOf(control) && isUsable(other))
+        if (same.length === 1) return same[0]
+      }
+      if (element.matches('li, tr, article')) return element as HTMLElement
+      if (element.matches('section, fieldset, form, aside, dialog, main')) {
+        const heading = shownIn(element, HEADINGS)
+        if (heading) return heading
+      }
+    }
+    return shownIn(document, 'h1')
+  }
+
+  function say(words: string) {
+    if (!spoken) {
+      spoken = document.createElement('p')
+      spoken.className = 'visually-hidden'
+      spoken.setAttribute('aria-live', 'polite')
+      document.body.append(spoken)
+    }
+    // A screen reader speaks a change in a region it knows already, and the words are not left for it to find again.
+    const region = spoken
+    setTimeout(() => (region.textContent = words), 150)
+    setTimeout(() => (region.textContent = ''), 3000)
+  }
+
+  function arrive({ until, back }: { until: number; back: boolean }) {
+    const heading = shownIn(document, 'h1')
+    const was = back ? left.get(path)?.deref() : undefined
+    if (was && isNowhere() && isUsable(was)) focusOn(was)
+    const main = shownIn(document, 'main')
+    if (isNowhere() || document.activeElement === main || (heading && !back && isOutOfView())) {
+      if (heading) focusOn(namedByAddress() ?? heading)
+      else if (main) focusOn(main)
+      // Behind a drawer that is still sliding away nothing takes the focus yet.
+      if (heading && isNowhere() && performance.now() < until) return lookSoon()
+    } else if (heading) say(wordsOf(heading))
+    if (heading || performance.now() > until) arrival = null
+  }
+
+  /** The same page for other words ("Results for linen"), once they are there. */
+  function hearResults() {
+    const now = wordsOf(shownIn(document, 'h1'))
+    if (now && now !== called) say((called = now))
+    else if (performance.now() < searched) return
+    searched = 0
+  }
+
+  /** The next page of a list, once it is there. */
+  function turn() {
+    const below = shownIn(document, '[data-pages]')
+    const now = below?.dataset.pages
+    if (!now || now === pages) return
+    turning = false
+    const list = shownIn(document, '[data-list]')
+    if (list) focusOn(list)
+    say(now)
+  }
+
+  function look() {
+    timer = 0
+    if (arrival) return arrive(arrival)
+    if (turning) return turn()
+    if (searched) hearResults()
+    if (!lost || !last || !isNowhere()) return
+    // Still to be seen, and waiting for the shop's answer: it is given back when the answer is there.
+    if (isShown(last.control) && !isUsable(last.control)) return
+    const place = isUsable(last.control) ? last.control : placeNear(last)
+    if (!place) return
+    focusOn(place)
+    // Behind a dialog that is still sliding away nothing takes the focus yet.
+    if (isNowhere() && tried++ < 10) lookSoon()
+  }
+
+  function lookSoon() {
+    timer ||= window.setTimeout(look, 80)
+  }
+
+  document.addEventListener('focusin', ({ target }) => {
+    if (!(target instanceof HTMLElement) || target === document.body) return
+    const dialog = target.closest('dialog')
+    // Not from a step inside it that has gone since (the mobile number, once the code is asked for).
+    if (dialog && last && !last.round.some(([element]) => element === dialog)) behind.set(dialog, last)
+    last = { control: target, round: [] }
+    lost = false
+    tried = 0
+    turning = false
+    pages = target.closest<HTMLElement>('[data-pages]')?.dataset.pages
+    called = wordsOf(shownIn(document, 'h1'))
+    for (let inner: Element = target; inner.parentElement; inner = inner.parentElement) last.round.push([inner.parentElement, [...inner.parentElement.children].indexOf(inner)])
+  })
+
+  // A press beside every control gives the focus up on purpose.
+  document.addEventListener('pointerdown', () => {
+    last = null
+    lost = false
+  }, true)
+
+  document.addEventListener('focusout', ({ target, relatedTarget }) => {
+    if (relatedTarget || !last || target !== last.control) return
+    if (!isUsable(last.control)) {
+      lost = true
+      lookSoon()
+    }
+    // Given up by the page itself (`blur()`), unless it is being taken out or moved at this moment.
+    else setTimeout(() => {
+      if (last?.control === target && !lost && isNowhere()) last = null
+    })
+  })
+
+  addEventListener('popstate', () => (poppedTo = location.pathname))
+
+  new MutationObserver((records) => {
+    if (location.pathname !== path) {
+      if (last) left.set(path, new WeakRef(last.control))
+      path = location.pathname
+      query = location.search
+      turning = false
+      searched = 0
+      arrival = { until: performance.now() + 15_000, back: poppedTo === path }
+      poppedTo = null
+      look()
+      return
+    }
+    if (location.search !== query) {
+      query = location.search
+      turning = pages !== undefined
+      searched = performance.now() + 15_000
+    }
+    // Asked at every change of the page, so without measuring it.
+    if (last && !lost && (document.activeElement ?? document.body) === document.body) {
+      const from = last.control
+      lost = !isUsable(from) || records.some(({ removedNodes }) => [...removedNodes].some((node) => node.contains(from)))
+    }
+    if (lost || arrival || turning || searched) lookSoon()
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'inert', 'open', 'style'] })
+}

@@ -291,7 +291,7 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     )
   } else if (!orderPayable && refundDue) {
     const replaced = failureReason === REPLACED_BY_NEW_ORDER
-    const number = <span className="unbroken">{view.order.number}</span>
+    const number = <span className="unbroken" translate="no">{view.order.number}</span>
     panel = (
       <Panel headingRef={headingRef} title={view.refunded ? 'Your payment has been refunded' : 'Your payment will be refunded'}>
         <p className={styles.p}>
@@ -310,10 +310,10 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
       <Panel headingRef={headingRef} title="This order has been replaced">
         <p className={styles.p}>
           You have placed a new order, so this payment request has been cancelled. You have not been charged for order{' '}
-          <span className="unbroken">{view.order.number}</span>.{' '}
+          <span className="unbroken" translate="no">{view.order.number}</span>.{' '}
           {replacedBy ? (
             <>
-              Your new order is <span className="unbroken">{replacedBy}</span>.
+              Your new order is <span className="unbroken" translate="no">{replacedBy}</span>.
             </>
           ) : (
             'Please continue with your new order.'

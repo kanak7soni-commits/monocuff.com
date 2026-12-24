@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useTransition, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { markManyPackedAction } from '@/app/actions/admin/orders'
 import { countLabel } from '@/lib/admin-format'
 import { NO_ANSWER } from '@/lib/admin-result'
@@ -8,6 +8,7 @@ import { hrefForOrders } from '@/lib/office-orders'
 import type { OrderStatus } from '@/lib/order-status'
 import { Button } from '@/ui/Button'
 import { WhenReady } from '@/ui/admin/OfficeForm'
+import { pinnedBar } from '@/ui/PinnedBar'
 import { Checkbox } from '@/ui/Checkbox'
 import { Notice } from '@/ui/Notice'
 import { toast } from '@/ui/Toast'
@@ -34,7 +35,10 @@ export interface OrderTicksProps {
 export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTicksProps) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [notDone, setNotDone] = useState<string[]>([])
+  const notDoneRef = useRef<HTMLDivElement>(null)
   const [pending, start] = useTransition()
+  // The answer stands above the list, which can be far from the bar that was pressed.
+  useEffect(() => notDoneRef.current?.focus(), [notDone])
   // Only what the page shows now: an order that has left the list since is no longer ticked.
   const ticked = orders.filter((o) => chosen.has(o.number))
   const numbers = ticked.map((o) => o.number)
@@ -73,9 +77,11 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
   return (
     <Ticked value={{ ticked: new Set(numbers), toggle }}>
       {notDone.length ? (
-        <Notice tone="error" title={notDone.length === 1 ? undefined : 'These orders were not marked as packed.'} className={styles.notDone}>
-          {notDone.join(' ')}
-        </Notice>
+        <div ref={notDoneRef} tabIndex={-1} className={styles.notDone}>
+          <Notice tone="error" title={notDone.length === 1 ? undefined : 'These orders were not marked as packed.'}>
+            {notDone.join(' ')}
+          </Notice>
+        </div>
       ) : null}
       {orders.length ? (
         <div className={styles.top}>
@@ -85,7 +91,7 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
         </div>
       ) : null}
       {children}
-      <div className={styles.dock} data-open={ticked.length > 0 || undefined}>
+      <div ref={pinnedBar} className={styles.dock} data-open={ticked.length > 0 || undefined}>
         <p className={styles.count} aria-live="polite">
           {ticked.length ? `${countLabel(ticked.length, 'order')} ticked` : ''}
         </p>

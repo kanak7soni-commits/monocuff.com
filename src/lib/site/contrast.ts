@@ -65,7 +65,12 @@ export interface ContrastPair {
 /** The least a filled button must differ from what is behind it. */
 const STANDS_OUT = 0.12
 
-/** Text roles on the light grounds, the inverse text on the dark ground, the borders of fields, and filled buttons against what is behind them. */
+/**
+ * Text roles on the light grounds, the inverse text on the dark ground, the drawings, the borders of fields, and filled
+ * buttons against what is behind them. Words on the ink itself are always --surface: the inverse roles are for the dark
+ * ground, which need not be dark in another palette. The words on a filled button under the pointer are not among them:
+ * src/lib/site/appearance.ts gives the button a shade they can be read on.
+ */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...(
     [
@@ -83,6 +88,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ]),
   { text: '--ink', ground: '--tag', min: 4.5, label: 'Text on labels and badges' },
   { text: '--ink-muted', ground: '--tag', min: 4.5, label: 'Secondary text on labels and badges' },
+  { text: '--sale', ground: '--tag', min: 4.5, label: 'Sale labels', plural: true },
   { text: '--ink', ground: '--surface-sunk', min: 4.5, label: 'Text on shaded panels' },
   { text: '--ink-muted', ground: '--surface-sunk', min: 4.5, label: 'Secondary text on shaded panels' },
   { text: '--surface', ground: '--ink', min: 4.5, label: 'Text on chosen sizes and filters' },
@@ -92,6 +98,8 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { text: '--inverse-muted', ground: '--inverse', min: 4.5, label: 'Secondary text in the footer' },
   { text: '--inverse-small', ground: '--inverse', min: 4.5, label: 'Small print in the footer' },
   { text: '--inverse-thread', ground: '--inverse', min: 4.5, label: 'Alerts and links on dark backgrounds', plural: true },
+  { text: '--ink', ground: '--pattern-paper', min: 3, label: 'Measurement drawings', plural: true, edge: true },
+  { text: '--thread-text', ground: '--pattern-paper', min: 3, label: 'The lines and letters on measurement drawings', plural: true, edge: true },
   { text: '--line', ground: '--ground', min: 3, label: 'Borders of fields and size buttons on the page background', plural: true, edge: true },
   { text: '--line', ground: '--surface', min: 3, label: 'Borders of fields and size buttons on panels and side drawers', plural: true, edge: true },
   { text: '--inverse-line', ground: '--inverse', min: 3, label: 'Borders of fields in the footer', plural: true, edge: true },

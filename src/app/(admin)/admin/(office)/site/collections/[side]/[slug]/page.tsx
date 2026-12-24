@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { showsSoldOutLast } from '@/content/collections'
 import { draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
-import { requireStaff } from '@/server/admin/session'
+import { authorizeStaff, requireStaff } from '@/server/admin/session'
 import { listSales } from '@/server/admin/sales'
 import { collectionOrder, listStandingCollections } from '@/server/admin/site/collections'
 import { linksSentence, menuLinksTo } from '@/server/admin/site/menu-links'
@@ -28,7 +28,12 @@ import { PickedProducts } from '../../PickedProducts'
 import { SalePrices } from '../../SalePrices'
 import { collectionLabel } from '../../labels'
 
-export const metadata: Metadata = { title: 'Collection' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { side, slug } = await params
+  const collection = (await authorizeStaff('content.view')).ok ? (await officeCollections()).find((c) => c.side === side && c.slug === slug) : null
+  return { title: collection ? `${collectionLabel(collection)}, collection` : 'Collection' }
+}
 
 type Params = Promise<{ side: string; slug: string }>
 

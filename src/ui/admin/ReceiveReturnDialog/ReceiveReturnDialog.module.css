@@ -14,7 +14,7 @@
   border-top: 1px solid var(--hairline);
 }
 
-.line:first-child {
+li:first-child > .line {
   padding-top: 0;
   border-top: 0;
 }

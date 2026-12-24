@@ -113,7 +113,8 @@ export interface PayRefundDialogProps {
 /** Pay a refund recorded as due: back the way the customer paid, or to a UPI ID or bank account instead. */
 export function PayRefundDialog({ refundId, amount, variant, original, cashOnDelivery, byHand, intro }: PayRefundDialogProps) {
   const id = useId()
-  const [way, setWay] = useState<RefundWay>(cashOnDelivery ? 'upi' : 'original')
+  const first = cashOnDelivery ? 'upi' : 'original'
+  const [way, setWay] = useState<RefundWay>(first)
   return (
     <FormDialog
       title="Pay this refund?"
@@ -123,6 +124,7 @@ export function PayRefundDialog({ refundId, amount, variant, original, cashOnDel
       hidden={{ refundId }}
       action={payRefundAction}
       fieldNames={REFUND_ROUTE_FIELDS}
+      onOpen={() => setWay(first)}
       intro={<p>{intro}</p>}
     >
       {({ errors, pending }) => <RefundRoute id={id} way={way} onWay={setWay} original={original} cashOnDelivery={cashOnDelivery} byHand={byHand} dashboardReference errors={errors} pending={pending} />}

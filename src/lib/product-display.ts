@@ -124,11 +124,13 @@ export function stockRefusal(lines: readonly { name: string; title: string; size
   if (!line) return null
   // "Size M (40)" reads in lower case inside the sentence; an item in one size needs none.
   const size = line.size === ONE_SIZE ? null : line.sizeLabel.replace(/^Size /, 'size ')
-  // "The Oxford Shirt in size M (40) is", and with a colour "The Oxford Shirt in Sky, size M (40), is".
-  const inColour = line.title !== line.name
-  const item = !size ? line.title : inColour ? `${line.title}, ${size}` : `${line.name} in ${size}`
+  // "The Oxford Shirt in size M (40) is", and with a colour "The Oxford Shirt in Sky, size M (40), is". While
+  // another size of it is in the bag its title has the size already.
+  const named = !size || line.title.endsWith(` in ${size}`)
+  const inColour = !named && line.title !== line.name
+  const item = named ? line.title : inColour ? `${line.title}, ${size}` : `${line.name} in ${size}`
   return line.stock <= 0
-    ? `${item}${size && inColour ? ',' : ''} is now sold out. Please remove it from your bag.`
+    ? `${item}${inColour ? ',' : ''} is now sold out. Please remove it from your bag.`
     : `Only ${line.stock} left of ${inSentence(item)}. Please reduce the quantity in your bag.`
 }
 

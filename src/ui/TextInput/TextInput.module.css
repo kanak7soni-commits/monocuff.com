@@ -76,6 +76,21 @@
   cursor: not-allowed;
 }
 
+/* As a field's own error (Field.module.css). */
+.unread {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.unread svg {
+  margin-top: 1px;
+}
+
 @media (min-width: 768px) {
   .input,
   .group {

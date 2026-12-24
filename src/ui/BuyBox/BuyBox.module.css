@@ -87,7 +87,8 @@
   }
 }
 
-@media (min-width: 1080px) {
+/* Neither from 1080 px, where the buy box stays beside the page, nor in a low window (a phone held sideways), where it would hide too much of it. */
+@media (min-width: 1080px), (max-height: 480px) {
   .bar {
     display: none;
   }

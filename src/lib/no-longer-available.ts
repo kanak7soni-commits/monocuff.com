@@ -31,7 +31,13 @@ export function wishlistGroupSentence(count: number): string {
  * taken off the shop and its colour is still sold ("The Linen Shirt in White in size M (40)").
  */
 export function goneItem(line: { title: string; sizeLabel: string; sizeGone?: boolean }): string {
-  return line.sizeGone ? `${line.title} in ${sizeAfterColour(line.sizeLabel)}` : line.title
+  return line.sizeGone ? inSize(line) : line.title
+}
+
+/** "The Oxford Shirt in White in size M (40)": an item of the bag with its size as well. One named so already stays as it is. */
+export function inSize({ title, sizeLabel }: { title: string; sizeLabel: string }): string {
+  const size = ` in ${sizeAfterColour(sizeLabel)}`
+  return title.endsWith(size) ? title : title + size
 }
 
 /** Checkout's note under the order summary: "Not included: the Linen Shirt, which is no longer available. It stays in your bag until you remove it." */

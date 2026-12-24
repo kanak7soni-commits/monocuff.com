@@ -436,7 +436,7 @@ describe('written pages and the proxy’s lists', () => {
     const again = document.blocks.map((block) => (block.type === 'h2' ? { ...block, id: 'the-same' } : block))
     const headings = again.flatMap((block, at) => (block.type === 'h2' ? [at] : []))
     expect(headings.length).toBeGreaterThan(1)
-    expect(await createPage(manager, { section: 'help', slug: 'one-link-twice', document: { ...document, blocks: again } })).toMatchObject({
+    expect(await createPage(manager, { section: 'help', slug: 'one-link-twice', document: { ...document, blocks: again }, publication: { publish: true } })).toMatchObject({
       ok: false,
       fieldErrors: { [`blocks.${headings[1]}.id`]: 'Another heading on this page has this heading link. Enter a different one.' },
     })

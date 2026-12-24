@@ -24,7 +24,7 @@ export interface MoveButtonsProps {
  * Up and Down for a row of a saved list (Categories, Fabrics), with First and Move to for a
  * collection's products: each press saves the new order at once, says where the row went ("Linen
  * shirts moved to position 2 of 5.") and keeps the keyboard on the button pressed, which moves with
- * its row when the page refreshes.
+ * its row when the page refreshes. A press while the one before is being saved does nothing.
  */
 export function MoveButtons({ name, first, last, place, action, hidden }: MoveButtonsProps) {
   const [pending, start] = useTransition()
@@ -43,7 +43,8 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
     placeRef.current?.focus()
   }, [pending])
 
-  const move = (direction: 'first' | 'up' | 'down' | 'to', position?: number) =>
+  const move = (direction: 'first' | 'up' | 'down' | 'to', position?: number) => {
+    if (pending) return
     start(async () => {
       setError(null)
       const form = new FormData()
@@ -62,25 +63,27 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
       placed.current = true
       setPlacing(false)
     })
+  }
+  const busy = pending || undefined
 
   return (
     <>
       <span className={styles.order}>
         {place ? (
-          <button type="button" className={styles.control} disabled={first || pending} onClick={() => move('first')} aria-label={`Move ${name} first`}>
+          <button type="button" className={styles.control} disabled={first} aria-disabled={busy} onClick={() => move('first')} aria-label={`Move ${name} first`}>
             First
           </button>
         ) : null}
-        <button type="button" className={styles.control} disabled={first || pending} onClick={() => move('up')} aria-label={`Move ${name} up`}>
+        <button type="button" className={styles.control} disabled={first} aria-disabled={busy} onClick={() => move('up')} aria-label={`Move ${name} up`}>
           <Icon name="chevron-down" size={16} className={styles.up} />
           <span aria-hidden="true">Up</span>
         </button>
-        <button type="button" className={styles.control} disabled={last || pending} onClick={() => move('down')} aria-label={`Move ${name} down`}>
+        <button type="button" className={styles.control} disabled={last} aria-disabled={busy} onClick={() => move('down')} aria-label={`Move ${name} down`}>
           <Icon name="chevron-down" size={16} />
           <span aria-hidden="true">Down</span>
         </button>
         {place && offersPosition(place.count) ? (
-          <button ref={placeRef} type="button" className={styles.control} disabled={pending} aria-expanded={placing} onClick={() => setPlacing(!placing)} aria-label={`Move ${name} to a position`}>
+          <button ref={placeRef} type="button" className={styles.control} aria-disabled={busy} aria-expanded={placing} onClick={() => (pending ? undefined : setPlacing(!placing))} aria-label={`Move ${name} to a position`}>
             Move to
           </button>
         ) : null}

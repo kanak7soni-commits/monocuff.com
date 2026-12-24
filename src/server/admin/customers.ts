@@ -323,6 +323,23 @@ export async function customerNotesFor(userId: string | null, mobile: string | n
     .orderBy(desc(customerNotes.createdAt), desc(customerNotes.id))
 }
 
+/** What a customer is called in the office: their name, else their email address or number. */
+export const customerCalled = (customer: { name: string | null; email: string | null; mobile: string | null }) =>
+  customer.name || customer.email || (customer.mobile ? formatMobile(customer.mobile) : 'Customer')
+
+/** The same, by their address in the office; null when it leads to nobody. */
+export async function customerName(id: string): Promise<string | null> {
+  const ref = customerRef(id)
+  if (!ref) return null
+  const who = ref.kind === 'account' ? { userId: ref.id } : await whoseNumber(db, ref.mobile)
+  if ('userId' in who) {
+    const [user] = await db.select({ name: users.name, email: users.email, mobile: users.mobile }).from(users).where(eq(users.id, who.userId))
+    return user ? customerCalled(user) : null
+  }
+  const [latest] = await db.select({ address: orders.shippingAddress }).from(orders).where(and(guestOrdersOf(who), sql`${orders.placedAt} is not null`)).orderBy(desc(orders.placedAt)).limit(1)
+  return latest?.address.fullName ?? null
+}
+
 /**
  * One customer by their address in the office (an account's id, or a guest's mobile number), with
  * everything the office may read about them; null for an unknown or malformed one.

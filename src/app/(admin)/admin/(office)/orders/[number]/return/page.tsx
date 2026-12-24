@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { nameAndCity } from '@/lib/address'
 import { formatDate, formatWeekdayDate } from '@/lib/dates'
+import { isOrderNumber } from '@/lib/ids'
 import { returnAddress } from '@/lib/site/parcels'
 import { customerTold } from '@/lib/updates'
 import { can } from '@/server/admin/permissions'
@@ -18,7 +19,11 @@ import { BookReturnForm } from './BookReturnForm'
 
 type Params = Promise<{ number: string }>
 
-export const metadata: Metadata = { title: 'Book a return' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { number } = await params
+  return { title: isOrderNumber(number) ? `Book a return for order ${number}` : 'Book a return' }
+}
 
 /** /admin/orders/SF-0421/return: a return booked for a customer who called or wrote, with the choices they have in their account. */
 export default function BookReturnPage({ params }: { params: Params }) {

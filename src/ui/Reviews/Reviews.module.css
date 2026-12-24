@@ -78,6 +78,7 @@
 
 .review {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
   padding: var(--s-5) 0;
 }
@@ -98,6 +99,12 @@
   flex-basis: 100%;
 }
 
+.name,
+.city {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .name {
   font-size: var(--fs-ui);
   font-weight: 600;
@@ -113,11 +120,14 @@
 
 .words {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--s-2);
   min-width: 0;
 }
 
 .reviewTitle {
+  overflow-wrap: anywhere;
   font-size: 18px;
   line-height: 1.3;
 }
@@ -154,7 +164,7 @@
   color: var(--ink-muted);
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 767.98px), (pointer: coarse) {
   /* A touch target without moving the lines around it. */
   .link {
     margin: -10px 0;
@@ -170,6 +180,7 @@
 
   .about {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     justify-items: start;
     gap: 4px;

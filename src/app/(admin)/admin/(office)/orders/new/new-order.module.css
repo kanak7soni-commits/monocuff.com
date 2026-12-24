@@ -153,11 +153,11 @@
   cursor: pointer;
 }
 
-.size:hover:not(:disabled) {
+.size:hover:not([aria-disabled]) {
   border-color: var(--ink);
 }
 
-.size:disabled {
+.size[aria-disabled] {
   color: var(--ink-muted);
   cursor: default;
 }

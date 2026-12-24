@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { acknowledgeComplaintAction, addComplaintNoteAction } from '@/app/actions/admin/complaints'
 import { formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateTimeValue } from '@/lib/admin-orders'
-import { acknowledgeBy, answerBy, answerDue, channelLabel, complaintDue, complaintSeen, complaintState } from '@/lib/complaints'
+import { acknowledgeBy, answerBy, answerDue, channelLabel, complaintDue, complaintSeen, complaintState, isComplaintNumber } from '@/lib/complaints'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { isReached } from '@/lib/updates'
 import { formatMobile } from '@/server/auth'
@@ -32,7 +32,11 @@ import { AnswerComplaint, ComplaintForm } from '../ComplaintDialogs'
 import { ComplaintChip } from '../ComplaintChip'
 import styles from '../complaints.module.css'
 
-export const metadata: Metadata = { title: 'Complaint' }
+/** Named in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { number } = await params
+  return { title: isComplaintNumber(number) ? `Complaint ${number}` : 'Complaint' }
+}
 
 type Params = Promise<{ number: string }>
 const CRUMB = { label: 'Complaints', href: '/admin/complaints' }

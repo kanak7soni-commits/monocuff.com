@@ -6,6 +6,7 @@ import { PRODUCTS_MAX, type Block, type Figure, type SizeChartKey } from '@/cont
 import { coverSizes, cropStyle, editorialImage, photoCredit } from '@/lib/images'
 import { isSpecialCollection, type SpecialCollection } from '@/lib/listing'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
+import { afterDropCap } from '@/lib/typeset'
 import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
 import type { ListFilter, ProductCardData } from '@/server/catalog'
 import { Accordion } from '@/ui/Accordion'
@@ -161,7 +162,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, roo
     case 'p':
       return (
         <p className={lede ? `${styles.p} ${styles.lede}` : styles.p}>
-          <InlineText text={block.text} />
+          <InlineText text={lede ? afterDropCap(block.text) : block.text} />
         </p>
       )
     case 'h2':

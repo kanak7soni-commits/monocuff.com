@@ -17,6 +17,7 @@
 }
 
 .head th {
+  width: var(--column-width, auto);
   padding: 10px var(--s-3);
   /* The page's ground and grain, so the heading row is not a flat band when it stays in view. */
   background-color: var(--ground);
@@ -101,7 +102,7 @@ th[aria-sort='descending'] .sortLink {
   .cell a::after {
     content: '';
     position: absolute;
-    inset: -12px -6px;
+    inset: calc(-1 * var(--reach, 12px)) -6px;
   }
 }
 
@@ -156,18 +157,53 @@ tbody tr:hover > .cell {
     display: block;
   }
 
-  .head {
+  /*
+   * Each line has its label, so the heading row keeps only what the list can be sorted by, in a line above it. The
+   * other headings are there for a screen reader, which names each cell by them.
+   */
+  .head,
+  .head tr {
+    display: block;
+  }
+
+  .head tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s-4);
+  }
+
+  .head:has(.sortLink) tr {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .head th {
+    width: auto;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .head th:not(:has(.sortLink)) {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+    clip-path: inset(50%);
   }
 
+  .head th[data-phone='hide'] {
+    display: none;
+  }
+
+  .sortLink {
+    min-height: var(--target-min);
+  }
+
+  /* The name first, then the state: no wider than its chip or half of the row, so the name can be read. */
   .table tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(45%);
     align-items: center;
     gap: 6px var(--s-3);
     padding: var(--s-3) 0;
@@ -195,7 +231,7 @@ tbody tr:hover > .cell {
   }
 
   .table tbody tr:has(> .cell[data-phone='start']) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
   }
 
   .cell[data-phone='line'] {

@@ -253,7 +253,7 @@ export function BagNotice({ editor, placed = null }: { editor: BagEditor; placed
       ) : placed ? (
         <div className={styles.notice}>
           <span>
-            Your order <span className="unbroken">{placed}</span> has been placed.
+            Your order <span className="unbroken" translate="no">{placed}</span> has been placed.
           </span>
           <Link href={`/order/${placed}`} className={styles.noticeAction}>
             View order

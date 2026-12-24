@@ -8,6 +8,7 @@ import { LABEL_LENGTH, PRODUCT_RETURNS } from '@/lib/admin-products'
 import type { ProductOutcome } from '@/lib/admin-result'
 import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
 import { WhenReady } from '@/ui/admin/OfficeForm'
+import { pinnedBar } from '@/ui/PinnedBar'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -133,7 +134,7 @@ export function BulkActions({ products, choices, children, ...options }: BulkAct
       {failed.length ? <NotChanged outcomes={failed} onClose={() => setFailed([])} /> : null}
       {children}
       {picks.length && choices.length ? (
-        <section className={styles.bulkBar} aria-label="Change the chosen products">
+        <section ref={pinnedBar} className={styles.bulkBar} aria-label="Change the chosen products">
           <p className={styles.bulkCount} role="status">
             {countLabel(picks.length, 'product')} chosen
           </p>

@@ -245,8 +245,14 @@ function termsOf(row: Row): DiscountTerms {
 }
 
 /** What a discount is called in the office: its code, or what customers read of the offer. */
-async function rowName(row: Row, tx: Tx): Promise<string> {
+async function rowName(row: Row, tx?: Tx): Promise<string> {
   return row.code ?? labelOf(termsOf(row), await readCoverageNames(tx))
+}
+
+/** The same, by its id; null when there is none. */
+export async function discountName(id: number): Promise<string | null> {
+  const [row] = await db.select().from(discounts).where(eq(discounts.id, id))
+  return row ? rowName(row) : null
 }
 
 /** Dates as text, so two sets of terms compare field by field. */

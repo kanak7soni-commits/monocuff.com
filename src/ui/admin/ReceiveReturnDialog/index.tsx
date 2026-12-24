@@ -66,70 +66,72 @@ function ReceivedItem({ line, first, errors, pending }: { line: ReceiveLine; fir
   const id = useId()
   const [refused, setRefused] = useState(false)
   return (
-    <li className={styles.line}>
-      <p className={styles.title}>
-        {line.title}
-        {line.quantity > 1 ? (
-          <>
-            , quantity <span className="num">{line.quantity}</span>
-          </>
-        ) : null}
-      </p>
-      <p className={styles.meta}>
-        {line.reason}
-        {line.exchange ? `. ${line.exchange}` : ''}
-      </p>
-      <div className={styles.counts}>
-        <Field id={`${id}-received`} label="Quantity received" error={errors[`received-${line.id}`]}>
-          {(p) => (
-            <TextInput
-              {...p}
-              {...(first ? { 'data-autofocus': true } : {})}
-              name={`received-${line.id}`}
-              type="number"
-              min={0}
-              max={line.quantity}
-              inputMode="numeric"
-              defaultValue={String(line.quantity)}
-              disabled={pending}
-            />
-          )}
-        </Field>
-        {refused ? null : (
-          <Field id={`${id}-restock`} label="Return to stock" error={errors[`restock-${line.id}`]}>
+    <li>
+      <div role="group" aria-labelledby={`${id}-item`} className={styles.line}>
+        <p id={`${id}-item`} className={styles.title}>
+          {line.title}
+          {line.quantity > 1 ? (
+            <>
+              , quantity <span className="num">{line.quantity}</span>
+            </>
+          ) : null}
+        </p>
+        <p className={styles.meta}>
+          {line.reason}
+          {line.exchange ? `. ${line.exchange}` : ''}
+        </p>
+        <div className={styles.counts}>
+          <Field id={`${id}-received`} label="Quantity received" error={errors[`received-${line.id}`]}>
             {(p) => (
               <TextInput
                 {...p}
-                name={`restock-${line.id}`}
+                {...(first ? { 'data-autofocus': true } : {})}
+                name={`received-${line.id}`}
                 type="number"
                 min={0}
                 max={line.quantity}
                 inputMode="numeric"
-                defaultValue={mayBeDamaged(line.reason) ? '0' : String(line.quantity)}
+                defaultValue={String(line.quantity)}
                 disabled={pending}
               />
             )}
           </Field>
+          {refused ? null : (
+            <Field id={`${id}-restock`} label="Return to stock" error={errors[`restock-${line.id}`]}>
+              {(p) => (
+                <TextInput
+                  {...p}
+                  name={`restock-${line.id}`}
+                  type="number"
+                  min={0}
+                  max={line.quantity}
+                  inputMode="numeric"
+                  defaultValue={mayBeDamaged(line.reason) ? '0' : String(line.quantity)}
+                  disabled={pending}
+                />
+              )}
+            </Field>
+          )}
+        </div>
+        {line.exchanged ? null : (
+          <Checkbox
+            name={`refused-${line.id}`}
+            label="Do not accept this item"
+            hint="It is not refunded or exchanged, and is sent back to the customer."
+            checked={refused}
+            onChange={(e) => setRefused(e.currentTarget.checked)}
+            disabled={pending}
+          />
         )}
-      </div>
-      {line.exchanged ? null : (
-        <Checkbox
-          name={`refused-${line.id}`}
-          label="Do not accept this item"
-          hint="It is not refunded or exchanged, and is sent back to the customer."
-          checked={refused}
-          onChange={(e) => setRefused(e.currentTarget.checked)}
-          disabled={pending}
-        />
-      )}
-      {refused ? (
-        <Field id={`${id}-refusal`} label="Reason for the customer" hint="Included in the message to the customer. For example, “The item has been worn and washed”." error={errors[`refusal-${line.id}`]}>
-          {(p) => <Textarea {...p} name={`refusal-${line.id}`} rows={2} maxLength={200} disabled={pending} />}
+        {refused ? (
+          <Field id={`${id}-refusal`} label="Reason for the customer" hint="Included in the message to the customer. For example, “The item has been worn and washed”." error={errors[`refusal-${line.id}`]}>
+            {(p) => <Textarea {...p} name={`refusal-${line.id}`} rows={2} maxLength={200} disabled={pending} />}
+          </Field>
+        ) : null}
+        <Field id={`${id}-note`} label="Condition" optional hint="Visible to staff only. For example, “As new, tags attached”." error={errors[`note-${line.id}`]}>
+          {(p) => <TextInput {...p} name={`note-${line.id}`} maxLength={200} autoComplete="off" disabled={pending} />}
         </Field>
-      ) : null}
-      <Field id={`${id}-note`} label="Condition" optional hint="Visible to staff only. For example, “As new, tags attached”." error={errors[`note-${line.id}`]}>
-        {(p) => <TextInput {...p} name={`note-${line.id}`} maxLength={200} autoComplete="off" disabled={pending} />}
-      </Field>
+      </div>
     </li>
   )
 }

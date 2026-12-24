@@ -73,6 +73,7 @@ export function WriteToCustomer({ about, reference, email, mobile, subject }: Wr
       hidden={{ about, ref: reference }}
       action={writeToCustomerAction}
       fieldNames={['subject', 'body']}
+      onOpen={() => setBody('')}
       intro={<p>The email goes to {email}, signed by customer care.</p>}
     >
       {({ errors, pending }) => (

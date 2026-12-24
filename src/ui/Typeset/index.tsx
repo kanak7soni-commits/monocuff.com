@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { keepUnits } from '@/lib/typeset'
+import { byLanguage, keepUnits } from '@/lib/typeset'
 
 /** "T-shirt", "T-shirts", "T-Shirt" (a browser may otherwise end a line after the hyphen), and amounts: "₹999", "₹1,48,000". */
 const SET_APART = /\bT-shirts?\b|₹ ?\d+(?:,\d+)*(?:\.\d+)?/gi
@@ -9,8 +9,9 @@ const SET_APART = /\bT-shirts?\b|₹ ?\d+(?:,\d+)*(?:\.\d+)?/gi
  * never inside it, a number stays with its unit ("30 °C", "10 am"), and an amount is always in the
  * shop face, on one line, whatever face the words around it are in (DESIGN.md §5.2), so a title or
  * a heading can say "Shirts from ₹699". A line break in a text of several lines (an address, opening
- * hours) is one here too. The words themselves do not change, so search, copying and screen readers
- * get them as written.
+ * hours) is one here too, and words in Hindi or another language of India are marked as such, so that
+ * a screen reader reads them in that language. The words themselves do not change, so search, copying
+ * and screen readers get them as written.
  */
 export function Typeset({ text }: { text: string }) {
   const lines = keepUnits(text).split(/\r\n?|\n/)
@@ -23,7 +24,21 @@ export function Typeset({ text }: { text: string }) {
   ))
 }
 
-function setLine(words: string): ReactNode {
+function setLine(line: string): ReactNode {
+  const runs = byLanguage(line)
+  if (runs.length === 1 && !runs[0]!.lang) return setRun(line)
+  return runs.map(({ text, lang }, index) =>
+    lang ? (
+      <span key={index} lang={lang}>
+        {setRun(text)}
+      </span>
+    ) : (
+      <Fragment key={index}>{setRun(text)}</Fragment>
+    ),
+  )
+}
+
+function setRun(words: string): ReactNode {
   const parts: ReactNode[] = []
   let from = 0
   for (const match of words.matchAll(SET_APART)) {

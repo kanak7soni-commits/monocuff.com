@@ -14,7 +14,12 @@
   flex: none;
 }
 
+/* A finger's width round the box, over the row's own empty space: the box itself stays in line with the order's number. */
 @media (pointer: coarse) {
+  .tick {
+    min-height: 0;
+  }
+
   .tick label::after {
     inset: -12px;
   }
@@ -36,6 +41,10 @@
   padding-block: var(--s-3);
   border-top: 1px solid var(--ink);
   background: var(--ground);
+}
+
+.dock[data-tall] {
+  position: static;
 }
 
 .count {

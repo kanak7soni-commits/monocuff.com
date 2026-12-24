@@ -423,6 +423,31 @@ function Found({
 
   return (
     <div className={`${styles.found} ${dimmed ? styles.dimmed : ''}`}>
+      <section aria-labelledby="search-products" className={styles.section}>
+        <div className={styles.productsHead}>
+          <h2 id="search-products" className={styles.sectionTitle}>
+            Products
+          </h2>
+          <Link href={seeAll} className={styles.seeAll}>
+            See all {resultCount(results.total)}
+          </Link>
+        </div>
+        <ul className={styles.cards}>
+          {results.products.slice(0, 3).map((product) => (
+            <li key={product.id}>
+              <ResultCard product={product} words={words} />
+            </li>
+          ))}
+        </ul>
+        <ul className={styles.compactList}>
+          {results.products.map((product) => (
+            <li key={product.id}>
+              <ResultRow product={product} words={words} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <div className={styles.aside}>
         {matchingCategories.length > 0 ? (
           <section aria-labelledby="search-match-categories" className={styles.section}>
@@ -454,31 +479,6 @@ function Found({
         ) : null}
         {matchingCategories.length === 0 && matchingFabrics.length === 0 ? <PopularSearches onPick={onPick} /> : null}
       </div>
-
-      <section aria-labelledby="search-products" className={styles.section}>
-        <div className={styles.productsHead}>
-          <h2 id="search-products" className={styles.sectionTitle}>
-            Products
-          </h2>
-          <Link href={seeAll} className={styles.seeAll}>
-            See all {resultCount(results.total)}
-          </Link>
-        </div>
-        <ul className={styles.cards}>
-          {results.products.slice(0, 3).map((product) => (
-            <li key={product.id}>
-              <ResultCard product={product} words={words} />
-            </li>
-          ))}
-        </ul>
-        <ul className={styles.compactList}>
-          {results.products.map((product) => (
-            <li key={product.id}>
-              <ResultRow product={product} words={words} />
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   )
 }
@@ -529,9 +529,6 @@ function NoResults({ query, newIn, newInName, onPick }: { query: string; newIn: 
 function ResultsSkeleton() {
   return (
     <div className={styles.found}>
-      <div className={styles.aside}>
-        <Skeleton lines={4} height={14} />
-      </div>
       <div className={styles.skeletonCards}>
         {[0, 1, 2].map((n) => (
           <div key={n} className={styles.skeletonCard}>
@@ -539,6 +536,9 @@ function ResultsSkeleton() {
             <Skeleton lines={2} height={14} />
           </div>
         ))}
+      </div>
+      <div className={styles.aside}>
+        <Skeleton lines={4} height={14} />
       </div>
     </div>
   )

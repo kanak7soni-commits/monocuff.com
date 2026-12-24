@@ -11,6 +11,7 @@ import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SignInForm, type SignInStep, type SignInSuccess } from '@/ui/SignInForm'
 import { useShopChoices } from '@/ui/ShopChoices'
+import { toast } from '@/ui/Toast'
 import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/notes'
 import styles from './SignInDrawer.module.css'
 
@@ -67,6 +68,8 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
     (result: SignInSuccess) => {
       if (returnPath) {
         onClose()
+        // On the page it was opened from, only a line or two change.
+        if (window.location.pathname === returnPath.split(/[?#]/)[0]) toast({ message: 'You are signed in' })
         return
       }
       setDone(result)

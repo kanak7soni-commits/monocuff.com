@@ -61,16 +61,21 @@
   cursor: pointer;
 }
 
-/* The label's hit area covers the whole row, and reaches 44 px on touch screens. */
+/* The label's hit area covers the whole row. */
 .label::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
+/*
+ * 44 px on touch screens, and the row's own: a hit area that reached beyond it lay over the row above, and a tap
+ * there ticked the wrong one of a list.
+ */
 @media (pointer: coarse) {
-  .label::after {
-    inset: -11px 0;
+  .row {
+    min-height: var(--target-min);
+    align-content: center;
   }
 }
 
@@ -97,8 +102,9 @@
   cursor: not-allowed;
 }
 
+/* A contrast theme draws the box in its own ground, ticked or not: the tick is in the colour of its words. */
 @media (forced-colors: active) {
   .input:checked + .tick {
-    color: Canvas;
+    color: CanvasText;
   }
 }

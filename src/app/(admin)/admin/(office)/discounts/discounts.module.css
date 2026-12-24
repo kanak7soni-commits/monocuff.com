@@ -90,11 +90,11 @@
   font-size: var(--fs-small);
 }
 
-/* On touch screens each choice keeps a target of 44 px to itself. */
+/* On touch screens each choice is 44 px high by itself. */
 @media (pointer: coarse) {
   .choices,
   .categories {
-    row-gap: 22px;
+    row-gap: 0;
   }
 }
 
