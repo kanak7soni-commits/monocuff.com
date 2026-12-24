@@ -179,6 +179,19 @@ export function namesApart(lines: readonly Described[], ordered: readonly Descri
   return lines.map((l) => (twice(l) ? `${l.name} (${l.colourName}, ${l.size === ONE_SIZE ? 'one size' : `size ${l.size}`})` : l.name))
 }
 
+/** How many of an item ordered more than once are meant: "quantity 1 of 2", "quantity 2" for both. Null for one ordered alone. */
+export function howMany(count: number, ordered: number): string | null {
+  if (ordered < 2 || !count) return null
+  return count < ordered ? `quantity ${count} of ${ordered}` : `quantity ${count}`
+}
+
+/** The name of a return's item (`namesApart`) with how many are in the return: "The Oxford Shirt (quantity 1 of 2)", "The Oxford Shirt (White, size L, quantity 2)". */
+export function withQuantity(name: string, count: number, ordered: number): string {
+  const many = howMany(count, ordered)
+  if (!many) return name
+  return name.endsWith(')') ? `${name.slice(0, -1)}, ${many})` : `${name} (${many})`
+}
+
 /**
  * What did not come of an item in a return, named as in a sentence: "The parcel did not contain the Oxford
  * Shirt.", "For the Oxford Shirt, we received 1 item instead of 2.". Null when all that was booked came.
@@ -187,6 +200,9 @@ export function notInParcel(item: string, received: number, booked: number): str
   if (received >= booked) return null
   return received ? `For ${item}, we received ${received} ${received === 1 ? 'item' : 'items'} instead of ${booked}.` : `The parcel did not contain ${item}.`
 }
+
+/** Said where nothing was taken and a customer's bank may still show that it was: "within 5 to 7 working days" (the refund times of Settings, Policies). */
+export const bankReversal = ({ refundWindow }: { refundWindow: string }) => `If your bank shows a deduction, it will be reversed within ${refundWindow}.`
 
 /** The reason stored on a payment attempt closed because the shopper checked out the same bag again. */
 export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'

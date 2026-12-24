@@ -10,7 +10,7 @@ import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
-import { feesPhrase, itemNames, notInParcel, piecesInSentence } from '@/lib/order-summary'
+import { feesPhrase, howMany, itemNames, notInParcel, piecesInSentence } from '@/lib/order-summary'
 import { givenName } from '@/lib/given-name'
 import { mobileEnding } from '@/lib/order-status'
 import { productHref } from '@/lib/product-address'
@@ -644,8 +644,9 @@ export interface ReturnedItem {
   name: string
   colourName: string
   size: string
-  /** How many of it, where several items are counted together. One when it is left out. */
+  /** How many of it, where several items are counted together, and how many the order holds. One when they are left out. */
   quantity?: number
+  ordered?: number
 }
 
 const itemInFull = (item: ReturnedItem) => piecesInSentence([lineTitle(item)])
@@ -657,8 +658,12 @@ const itemInFull = (item: ReturnedItem) => piecesInSentence([lineTitle(item)])
 const itemsInFull = (items: readonly ReturnedItem[], inFull = itemInFull) =>
   items.length > 2 ? `${items.reduce((sum, item) => sum + (item.quantity ?? 1), 0)} items` : `${items.map(inFull).join(', and ')},`
 
-/** The same for the items a return is booked for, each with how many when there are several: "the Oxford Shirt in Sky, size M, quantity 2,". */
-const itemsBooked = (items: readonly ReturnedItem[]) => itemsInFull(items, (item) => `${itemInFull(item)}${and((item.quantity ?? 1) > 1, `, quantity ${item.quantity}`)}`)
+/** The same for the items a return is booked for, each with how many when several were ordered: "the Oxford Shirt in Sky, size M, quantity 1 of 2,". */
+const itemsBooked = (items: readonly ReturnedItem[]) =>
+  itemsInFull(items, (item) => {
+    const { quantity = 1, ordered = quantity } = item
+    return [itemInFull(item), howMany(quantity, ordered)].filter(Boolean).join(', ')
+  })
 
 export interface Received {
   returnNumber: string

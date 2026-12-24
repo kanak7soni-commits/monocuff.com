@@ -237,8 +237,11 @@ describe('an order without an email address, while only emails are sent', () => 
     const other = await byPhone([{ variantId: m.id, quantity: 1 }], ananya!.email!, { mobile: '98200 41873' })
     expect((await own(other.number)).trackingNote).toBe('We will send your tracking number as soon as Delhivery collects your parcel.')
     expect(await invoice(other.number)).toContain('It will be ready here, and we will email it to you.')
-    await office.packAndShip(other.number, office.nextAwb())
+    const { deliveryCode } = await office.packAndShip(other.number, office.nextAwb())
     expect(await code(other.number)).toContain('We will also send it by email on the day of delivery.')
+    // On that day it has been sent, and no other message is to come.
+    expect(await shop.addTrackingEvent(await office.actor('assistant'), { number: other.number, kind: 'out_for_delivery' })).toMatchObject({ ok: true })
+    expect(await code(other.number)).toBe(`Your delivery code is ${deliveryCode}. Please share it with the courier only when your parcel arrives.`)
   })
 
   it('has its returns told by phone, from the booking to the refund', async () => {
@@ -314,8 +317,8 @@ describe('an order without an email address, while only emails are sent', () => 
 
     const [without, withOne] = [await exchange(), await exchange(office.contact().email)]
     for (const { rt, line } of [without, withOne]) expect(await markReceived(neha, { number: rt, lines: [{ id: line, restock: true }] })).toMatchObject({ ok: true })
-    expect(await without.says()).toBe('We have received your parcel: We have received the Poplin Shirt. We will dispatch size L. The tracking details will be shown here.')
-    expect(await withOne.says()).toBe('We have received your parcel: We have received the Poplin Shirt. We will dispatch size L and send you the tracking details.')
+    expect(await without.says()).toBe('We have received your parcel: We have received the Poplin Shirt (quantity 1 of 3). We will dispatch size L. The tracking details will be shown here.')
+    expect(await withOne.says()).toBe('We have received your parcel: We have received the Poplin Shirt (quantity 1 of 3). We will dispatch size L and send you the tracking details.')
     const awb = office.nextAwb()
     expect(await sendNewSize(neha, { number: without.rt, carrier: 'Delhivery', awb, sentOn: istDateValue(new Date()) })).toMatchObject({ ok: true })
     expect(await without.says()).toContain(`with Delhivery, AWB ${awb}.`)

@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SIDES_TAG } from '@/lib/site/documents'
 
 /*
@@ -35,7 +35,7 @@ function start(name = HANDLER) {
   const found = require(name) as Handler | { default: Handler }
   const Cache = 'default' in found ? found.default : found
   const { tagsManifest } = require(`${NEXT}/tags-manifest.external`) as { tagsManifest: Expired }
-  return { Cache, expired: tagsManifest, cache: new Cache({ fs: nodeFs, serverDistDir: disk, flushToDisk: true, maxMemoryCacheSize: 5_000_000, revalidatedTags: [] }) }
+  return { Cache, expired: tagsManifest, cache: new Cache({ fs: nodeFs, serverDistDir: join(disk, 'server'), flushToDisk: true, maxMemoryCacheSize: 5_000_000, revalidatedTags: [] }) }
 }
 
 const page = (html: string, tags = 'site:settings,site:sides,_N_T_/layout') => ({
@@ -192,5 +192,43 @@ describe('a page kept on the disk from before the server was started again', () 
     shop = start()
     shop.expired.set('catalog', { expired: published })
     expect(await shown(key)).toBeNull()
+  })
+})
+
+describe('a page drawn by the build, which reads what its pages share once and then draws for as long as they take', () => {
+  const now = () => performance.timeOrigin + performance.now()
+  /** The files of a build that began `began` ms ago: its first one, its id, and the list of the pages it has drawn. */
+  const written = (file: string, at: number) => {
+    writeFileSync(join(disk, file), '')
+    utimesSync(join(disk, file), new Date(at), new Date(at))
+  }
+  const built = (began: number) => {
+    written('package.json', now() - began)
+    written('BUILD_ID', now() - began / 2)
+    written('prerender-manifest.json', now() + 1)
+  }
+  afterEach(() => ['package.json', 'BUILD_ID', 'prerender-manifest.json'].forEach((file) => rmSync(join(disk, file), { force: true })))
+
+  it('is drawn again when a change was saved while the shop was being built, however long before the page was stored', async () => {
+    const [changed, unchanged] = [freshKey(), freshKey()]
+    await shop.cache.set(changed, page('The Oxford Shirt', 'catalog'), {})
+    await shop.cache.set(unchanged, page('Returns', 'site:pages'), {})
+    built(120_000)
+    shop = start()
+    // As the shop hears at its start: one change of the minute before the page was stored, one of before the build.
+    shop.expired.set('catalog', { expired: now() - 60_000 })
+    shop.expired.set('site:pages', { expired: now() - 130_000 })
+    expect(await shown(changed)).toBeNull()
+    expect(await shown(unchanged)).toBe('Returns')
+  })
+
+  it('is told apart from one drawn later, for a visit to a copy of the shop that ran before', async () => {
+    built(120_000)
+    const key = freshKey()
+    await tick()
+    await shop.cache.set(key, page('The Oxford Shirt', 'catalog'), {})
+    shop = start()
+    shop.expired.set('catalog', { expired: now() - 60_000 })
+    expect(await shown(key)).toBe('The Oxford Shirt')
   })
 })

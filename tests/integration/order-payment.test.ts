@@ -53,7 +53,7 @@ async function payment(order: Placed): Promise<string[]> {
 /** What the page of a cancelled order says first. */
 const cancelled = async (order: Placed) => {
   const view = await viewOf(order)
-  return cancelledRefund(view, orderMoney(view, windows))
+  return cancelledRefund(view, orderMoney(view, windows), windows)
 }
 
 describe('the payment on the customer’s order page', () => {

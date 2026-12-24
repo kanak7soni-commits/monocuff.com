@@ -421,6 +421,11 @@
     break-before: avoid;
   }
 
+  /* From the second page on browsers cannot take them over: the totals go alone, and are never torn. */
+  .tableWrap:has(tbody tr:nth-child(20)) + .foot {
+    break-before: auto;
+  }
+
   .signed {
     gap: 10mm;
     padding: 3mm 0 0;

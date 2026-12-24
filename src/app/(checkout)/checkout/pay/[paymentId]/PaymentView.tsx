@@ -7,7 +7,7 @@ import { retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction, testPaymentOutcomeAction, type PaymentStatusView } from '@/app/actions/payments'
 import { formatINR } from '@/lib/money'
 import { ORDER_ANSWER_LOST } from '@/lib/checkout-changes'
-import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
+import { bankReversal, REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { formatCountdown } from '@/lib/sign-in'
 import type { PaymentPageView } from '@/server/payment-page'
 import { Button } from '@/ui/Button'
@@ -364,7 +364,7 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
     panel = (
       <Panel headingRef={headingRef} title="Your payment was unsuccessful" tone="error">
         <p className={styles.p}>
-          You have not been charged. If your bank shows a deduction, it will be reversed within {view.refundWindow}.
+          You have not been charged. {bankReversal(view)}
         </p>
         <dl className={styles.kv}>
           <div>

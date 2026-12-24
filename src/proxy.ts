@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_RECOVER, ADMIN_SIGN_IN, adminPageOf, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
+import { goodTime } from '@/lib/good-time'
 import { hostKeepsPages } from '@/lib/hosting'
 import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
 import { signInHref } from '@/lib/sign-in'
@@ -62,6 +63,9 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   '_not-found',
 ])
 
+/** What is asked of the database below, before any page or picture: it goes on with what is known when there is no answer for four seconds. */
+const inTime = goodTime(4_000)
+
 /*
  * Collections (/men/oxford-shirts, /men/new-in) are prerendered for every category. With partial
  * prefetching, the first request for any other second segment (/men/kids) would be served the
@@ -91,7 +95,7 @@ async function collectionSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Record<'wom
     .finally(() => {
       loading = null
     })
-  return loading
+  return inTime(loading, () => collections?.slugs ?? null)
 }
 
 /*
@@ -123,7 +127,7 @@ async function productSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, Pr
     .finally(() => {
       loadingProducts = null
     })
-  return loadingProducts
+  return inTime(loadingProducts, () => products?.slugs ?? null)
 }
 
 /*
@@ -153,7 +157,7 @@ async function editorialPaths(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, 
     .finally(() => {
       loadingEditorial = null
     })
-  return loadingEditorial
+  return inTime(loadingEditorial, () => editorial?.paths ?? null)
 }
 
 /*
@@ -182,7 +186,7 @@ async function redirectFor(path: string, closed: Side | null): Promise<string | 
       .finally(() => {
         loadingRedirects = null
       })
-    return loadingRedirects
+    return inTime(loadingRedirects, () => redirects?.to ?? null)
   }
   return (await read(COLLECTIONS_TTL_MS))?.get(from) ?? (await read(RECHECK_MS))?.get(from) ?? null
 }
@@ -209,7 +213,7 @@ async function shopScope(): Promise<ShopScope | null> {
     .finally(() => {
       loadingSides = null
     })
-  return loadingSides
+  return inTime(loadingSides, () => sides?.scope ?? null)
 }
 
 /*
@@ -235,7 +239,7 @@ async function currentStatus(): Promise<StatusNow | null> {
     .finally(() => {
       loadingStatus = null
     })
-  return loadingStatus
+  return inTime(loadingStatus, () => shopStatus?.status ?? null)
 }
 
 /*
@@ -259,7 +263,7 @@ async function hearPublished(): Promise<void> {
     .finally(() => {
       hearing = null
     })
-  return hearing
+  return inTime(hearing, () => {})
 }
 
 /** Whether the request carries a staff session: signed-in staff still see the shop while it is closed. */

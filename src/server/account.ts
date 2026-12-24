@@ -380,6 +380,8 @@ export interface AccountReturnLine {
   name: string
   /** Its name in a sentence that lists the items, with its colour and size when the order holds the product in more than one. */
   named: string
+  /** How many of it the order holds. */
+  ordered: number
   /** How many came back once received, 0 when it was not in the parcel; until then, how many are booked. */
   quantity: number
   booked: number
@@ -490,7 +492,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   const orderIds = [...new Set(rows.map((r) => r.ret.orderId))]
   const [lineRows, ordered, paid, settings, refunded] = await Promise.all([
     db
-      .select({ line: returnLines, name: orderLines.name, colourName: orderLines.colourName, size: orderLines.size })
+      .select({ line: returnLines, name: orderLines.name, colourName: orderLines.colourName, size: orderLines.size, ordered: orderLines.quantity })
       .from(returnLines)
       .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
       .where(inArray(returnLines.returnId, ids))
@@ -547,10 +549,11 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       notWanted: ret.notWantedAt !== null,
       toSend: newSizesToSend(facts) || itemsToSendBack(facts),
       createdAt: ret.createdAt,
-      lines: lines.map(({ line, name }, index) => ({
+      lines: lines.map(({ line, name, ordered }, index) => ({
         orderLineId: line.orderLineId,
         name,
         named: named[index]!,
+        ordered,
         quantity: line.receivedQuantity ?? line.quantity,
         booked: line.quantity,
         reason: line.reason,

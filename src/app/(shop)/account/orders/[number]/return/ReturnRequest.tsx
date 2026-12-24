@@ -8,6 +8,7 @@ import { enoughLeft, heldExchangeSize, misfitOf, suggestedExchangeSize } from '@
 import { FORM_KEY, newFormKey } from '@/lib/form-key'
 import { formatINR } from '@/lib/money'
 import { MAX_RETURN_COMMENT, RETURN_COMMENT_LONG } from '@/lib/order-limits'
+import { withQuantity } from '@/lib/order-summary'
 import { onlyLeft } from '@/lib/product-display'
 import { feesBeside, refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
 import { eachNewSize, forNewSize, newSizeInWords, newSizeOf, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
@@ -33,7 +34,7 @@ export interface ReturnLineOption {
   name: string
   /** "Oxford Shirt", for "The courier will collect the Oxford Shirt…" */
   shortName: string
-  /** Its name where the form speaks of what is sent back: with its colour and size while the order has another of the same name ("Oxford Shirt in White in size M (40)"). */
+  /** Its name where the form speaks of what is sent back: with its colour and size when the order has another of the same name ("Oxford Shirt (White, size M)"). */
   called: string
   fabricLine: string
   colourName: string
@@ -423,7 +424,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const anySize = newSizesNoun(newSizes)
   // "size M"; "the Oxford Shirt in size M and a replacement for the Denim Shirt"; "the new size" until every size is chosen.
   const exchangeItems = !sizesChosen ? `the ${anySize}` : newSizes.length === 1 ? newSizeInWords(newSizes[0]!) : inList(newSizes.map((n) => newSizeOf(`the ${n.of}`, n)))
-  const exchanged = names(exchanges.map((r) => r.line.called))
+  // Of several of an item, how many are sent back.
+  const counted = (chosen: typeof rows) => names(chosen.map((r) => withQuantity(r.line.called, r.choice.quantity, r.line.ordered)))
+  const exchanged = counted(exchanges)
   const exchangeSentence = after
     ? `We will dispatch ${exchangeItems} once ${sent ? 'we have received' : 'the courier has collected'} ${exchanged}, free of charge.`
     : `The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : exchanged}, free of charge.`
@@ -432,7 +435,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const asksAccount = props.account !== null && due.amount > 0
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
   const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}${nothingDue ? '' : `, and then issue your refund${done?.account ? ` to ${done.account}` : ''}`}.`
-  const pieces = names(rows.map((r) => r.line.called))
+  const pieces = counted(rows)
   const firstCheckbox = `${uid}-line-${open[0]?.orderLineId ?? 0}`
 
   // Nothing left to return (everything is on its way back or refunded): no form, just where each

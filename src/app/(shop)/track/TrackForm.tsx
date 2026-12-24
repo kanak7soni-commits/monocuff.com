@@ -177,7 +177,9 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
                 <span>{codeWords}</span>
               </p>
             ) : null}
-            {order.status === 'delivered' ? (
+            {order.noMoreReturns ? (
+              <p className={styles.muted}>{order.noMoreReturns}</p>
+            ) : order.status === 'delivered' ? (
               <p className={styles.muted}>
                 <Typeset text={order.limitedReturns?.all ? limitedOrderSentence(order.limitedReturns) : `${sentenceCase(returnsPhrase(order.returnTerms, `within ${order.returnTerms.days} days of delivery`))}${pickupClause(order.returnTerms)}${exceptClause(order.limitedReturns)}. ${sendingSentences(order.returnTerms)}`.trim()} /> To arrange a return, {order.returnsByCare ? 'please' : 'sign in to your account or'}{' '}
                 {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}><Typeset text={`call ${phone}`} /></a>}.

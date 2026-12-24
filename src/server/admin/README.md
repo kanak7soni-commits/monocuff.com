@@ -717,7 +717,9 @@ one gap, and both are closed:
   answer has gone (`noteExpired`, src/server/expired-tags.ts; the table `expired_tags`), and every copy
   reads what is new before it answers (`hearExpired`, from src/proxy.ts): before its first page, and
   then at most every two seconds. At its start a tag counts as expired when it did, so that the pages
-  drawn since stay; later, everything the copy has counts as of before. The stock's tag is not written
+  drawn since stay; later, everything the copy has counts as of before. A page drawn by the build
+  counts as read when the build began: the build reads what its pages share once and draws them all
+  with it, so a change saved while a new version is being built is in none of them. The stock's tag is not written
   down: cards may be an hour behind, and the product page reads the stock itself.
   tests/integration/expired-tags.test.ts and tests/e2e/two-copies.spec.ts.
 - **On Vercel** the host keeps the pages, and hears of an expired tag from a handler of its own, which

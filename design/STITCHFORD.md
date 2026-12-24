@@ -978,7 +978,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
   exchange: when the last of its new size is sold, the Overview and the list of returns mark it, so that staff
   can agree another size or a refund before the courier calls.
 - **A return names its item** in the message that confirms it, in the account and under the order. When the order
-  holds the same product in another colour or size, both are given.
+  holds the same product in another colour or size, both are given, and of an item ordered more than once, how
+  many the return is for ("quantity 1 of 2").
+- **Once nothing more can be returned**, because the window has closed or every item is back or in a return, the
+  order's confirmation, its page in the account and Track an order say so in place of the promise.
 - **How items are returned:** doorstep pickup, or the customer sends the parcel by tracked courier. While
   customers send it, nothing in the shop mentions a pickup or calls a return free, and the courier charge
   is reimbursed up to the amount in Policies, and in full when the reason is the shop's fault. Staff may

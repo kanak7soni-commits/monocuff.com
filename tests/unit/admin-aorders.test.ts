@@ -444,9 +444,9 @@ describe('a return and the order’s fees', () => {
     expect(page({ lines: [{ ...two, exchangeSizes: [m, { ...xl, stock: 1 }] }] })).toContain('Only 1 left in each of M (40) and XL (44). Please reduce the quantity.')
     // One that comes in one size has a replacement, and no new size, also before its reason is chosen.
     const oneSize = { ...two, size: 'One size', sizeLabel: 'One size', sizeOrder: ['One size'], exchangeSizes: [{ size: 'One size', label: 'One size', stock: 5 }] }
-    expect(page({ lines: [oneSize] })).toContain('The replacements, delivered when the courier collects the Cuban Collar Shirt.')
-    expect(page({ lines: [{ ...oneSize, available: 1 }] })).toContain('The replacement, delivered when the courier collects the Cuban Collar Shirt.')
-    expect(page({ lines: [{ ...two, exchangeSizes: [xl] }] })).toContain('The new size, delivered when the courier collects the Cuban Collar Shirt.')
+    expect(page({ lines: [oneSize] })).toContain('The replacements, delivered when the courier collects the Cuban Collar Shirt (quantity 2).')
+    expect(page({ lines: [{ ...oneSize, available: 1 }] })).toContain('The replacement, delivered when the courier collects the Cuban Collar Shirt (quantity 1 of 2).')
+    expect(page({ lines: [{ ...two, exchangeSizes: [xl] }] })).toContain('The new size, delivered when the courier collects the Cuban Collar Shirt (quantity 2).')
   })
 })
 

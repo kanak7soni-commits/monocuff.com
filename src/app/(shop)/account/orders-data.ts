@@ -2,12 +2,12 @@ import 'server-only'
 
 import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { addDays } from '@/lib/dates'
-import { itemNames, namesApart } from '@/lib/order-summary'
+import { itemNames, namesApart, withQuantity } from '@/lib/order-summary'
 import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { orderReturnTerms } from '@/lib/invoice'
 import { outForDeliveryOn } from '@/lib/parcels'
 import { productHref } from '@/lib/product-address'
-import type { ReturnTerms } from '@/lib/return-terms'
+import { noMoreReturns, noneLeftToReturn, type ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import { trackingNumberNote, type Reach } from '@/lib/updates'
@@ -47,6 +47,8 @@ export interface AccountOrder {
   /** The return promise it was sold with: its days and fee, and whether exchanges are offered now. */
   returnTerms: ReturnTerms
   returnsOpen: boolean
+  /** Once no other return can be asked for, said in place of the promise: every item is back or in a return, or the window has closed. */
+  noMoreReturns: string | null
   /** Returns of this order are arranged with customer care (a replacement, a stall sale). */
   returnsByCare: boolean
   /** The customer has its GST invoice, to view and print (a replacement has none). */
@@ -63,7 +65,7 @@ export interface AccountOrder {
   codeKind: DeliveryCodeKind
   /** Which of its messages reach the customer: none for an order taken by phone without an email address, while only emails are sent. */
   reach: Reach
-  /** Whether the code is sent again on the day of delivery. */
+  /** Whether the code is still to be sent again, on the day of delivery. */
   codeAgain: boolean
   /** Before the courier has the parcel: "We will send your tracking number as soon as Delhivery collects your parcel." */
   trackingNote: string
@@ -120,6 +122,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     returnsCloseOn: closes,
     returnTerms: orderReturnTerms(order, policies),
     returnsOpen: Boolean(closes && closes > now) && !returnsThroughCare(order),
+    noMoreReturns: closes ? noMoreReturns({ left: returnable.length > 0, refused: goesBack(returns), closesOn: closes }, now) : null,
     returnsByCare: returnsThroughCare(order),
     invoice: customerHasInvoice({ ...order, parcel: order.shipment?.state }),
     headline: deliveryHeadline(state, now),
@@ -137,7 +140,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     deliveryCode: order.shipment?.deliveryCode ?? null,
     codeKind: parcelCodeKind(order.shipment, delivery.deliveryCode),
     reach,
-    codeAgain: await sendsMessage('out-for-delivery'),
+    codeAgain: order.status !== 'out_for_delivery' && (await sendsMessage('out-for-delivery')),
     trackingNote: trackingNumberNote(reach, usualCourier(delivery)),
   }
 }
@@ -156,32 +159,34 @@ export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
 
 /**
  * Under an order on the overview, what became of its items: "Oxford Shirt returned", "Linen Shirt not accepted for
- * return", "Return window closed". Of a product ordered in two sizes, the one it became of: "Oxford Shirt (White, size L) returned".
+ * return", "Return window closed". Of a product ordered in two sizes, the one it became of: "Oxford Shirt (White, size L)
+ * returned", and of several, how many: "Oxford Shirt (quantity 1 of 2) returned".
  */
 export function returnNotes(order: Pick<AccountOrder, 'status' | 'lines' | 'returns' | 'returnsOpen' | 'returnsByCare'>): string[] {
   const notes = order.returns.flatMap((ret) => {
-    const named = (words: string, which: (line: AccountReturnLine) => unknown) => {
+    const named = (words: string, which: (line: AccountReturnLine) => number | false | null) => {
       const these = ret.lines.filter(which)
-      const all = (name: string) => order.lines.every((l) => l.name !== name || these.some((line) => line.orderLineId === l.orderLineId))
-      const names = [...new Set(these.map((l) => shortName(all(l.name) ? l.name : l.named)))]
+      const all = (name: string) => order.lines.every((l) => l.name !== name || these.some((line) => line.orderLineId === l.orderLineId && which(line) === l.quantity))
+      const names = [...new Set(these.map((l) => shortName(all(l.name) ? l.name : withQuantity(l.named, which(l) || 0, l.ordered))))]
       return names.length ? [`${itemNames(names)} ${words}`] : []
     }
     // As the office moves it on: booked, then done once the courier has called, and corrected by what the parcel held.
-    if (ret.status === 'requested' || ret.status === 'pickup_scheduled') return named(`${ret.resolution === 'exchange' ? 'exchange' : 'return'} booked`, () => true)
+    if (ret.status === 'requested' || ret.status === 'pickup_scheduled') return named(`${ret.resolution === 'exchange' ? 'exchange' : 'return'} booked`, (l) => l.quantity)
     return [
-      ...named('returned', (l) => l.inReturn && !l.exchangeSize),
+      ...named('returned', (l) => l.inReturn && !l.exchangeSize && l.quantity),
       ...named('exchanged', (l) => l.newSizes),
-      ...named('not accepted for return', (l) => l.accepted === false),
-      ...named('not in the return parcel', (l) => l.quantity === 0),
+      ...named('not accepted for return', (l) => l.accepted === false && l.quantity),
+      ...named('not in the return parcel', (l) => l.quantity === 0 && l.booked),
     ]
   })
   if (order.status === 'delivered' && !order.returnsOpen && !order.returnsByCare) notes.push('Return window closed')
   return notes
 }
 
-/** Why nothing in a delivered order can be returned while its window is open. An item not accepted goes back to the customer, so it has not been returned. */
+/** An item of these returns was not accepted and goes back to the customer, so it has not been returned. */
+const goesBack = (returns: readonly AccountReturn[]) => returns.some((ret) => !ret.notWanted && ret.lines.some((l) => l.accepted === false))
+
+/** Why nothing in a delivered order can be returned while its window is open. */
 export function nothingToReturn(returns: readonly AccountReturn[]): string {
-  return returns.some((ret) => !ret.notWanted && ret.lines.some((l) => l.accepted === false))
-    ? 'A return has already been requested for every item in this order.'
-    : 'All items in this order have been returned or have a return in progress.'
+  return noneLeftToReturn(goesBack(returns))
 }

@@ -14,6 +14,7 @@ import { SignInForm, type SignInStep, type SignInSuccess } from '@/ui/SignInForm
 import { useShopChoices } from '@/ui/ShopChoices'
 import { toast } from '@/ui/Toast'
 import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/notes'
+import { useWhenMoved } from '@/ui/useWhenMoved'
 import styles from './SignInDrawer.module.css'
 
 export interface SignInDrawerProps {
@@ -57,13 +58,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
   }
 
   // Back, with the drawer open, leads to another page.
-  const pathname = usePathname()
-  const lastPath = useRef(pathname)
-  useEffect(() => {
-    if (lastPath.current === pathname) return
-    lastPath.current = pathname
-    onClose()
-  }, [pathname, onClose])
+  useWhenMoved(usePathname(), onClose)
 
   const returnPath = next ? safeReturnPath(next) : null
   // Without guest orders (Settings, Policies) the way on is closing the drawer, back to the shop.

@@ -24,6 +24,7 @@ import { followsLinkHere } from '@/ui/link-click'
 import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
+import { useWhenMoved } from '@/ui/useWhenMoved'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { Wordmark } from '@/ui/Wordmark'
 import { closeSearch, openSearch, takeOpener, useSearchOpen } from './store'
@@ -119,7 +120,6 @@ function Dialog({ open, categories, fabrics, newIn, newInName, words }: SearchDi
   const inputRef = useRef<HTMLInputElement>(null)
   const timer = useRef<number | undefined>(undefined)
   const request = useRef(0)
-  const lastPath = useRef(pathname)
   const pressOnScrim = useRef(false)
   const leftOpen = useRef(false)
   const side = useSide()
@@ -155,11 +155,7 @@ function Dialog({ open, categories, fabrics, newIn, newInName, words }: SearchDi
   }, [open])
 
   // Following a result closes the dialog, once its page is there (one to the page already open: `onClick`).
-  useEffect(() => {
-    if (lastPath.current === pathname) return
-    lastPath.current = pathname
-    closeSearch()
-  }, [pathname])
+  useWhenMoved(pathname, closeSearch)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 

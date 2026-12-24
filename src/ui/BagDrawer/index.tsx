@@ -6,7 +6,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -23,6 +22,7 @@ import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Skeleton } from '@/ui/Skeleton'
+import { useWhenMoved } from '@/ui/useWhenMoved'
 import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery, type BagPromises } from './parts'
 import styles from './BagDrawer.module.css'
 
@@ -136,7 +136,6 @@ export function useBag(): BagApi {
 export function BagDrawer() {
   const store = useContext(BagStoreContext)
   const pathname = usePathname()
-  const lastPath = useRef(pathname)
   // An item can be added while the drawer is still on its way from the server, which draws it
   // closed: it starts that way, so it matches the page it joins, and opens in the next moment.
   const ready = useSyncExternalStore(subscribeNothing, () => true, () => false)
@@ -145,11 +144,7 @@ export function BagDrawer() {
   const { closeBag } = useBag()
 
   // Following a link out of the drawer (a product name, "View your wishlist") closes it.
-  useEffect(() => {
-    if (lastPath.current === pathname) return
-    lastPath.current = pathname
-    closeBag()
-  }, [pathname, closeBag])
+  useWhenMoved(pathname, closeBag)
 
   if (!store) return null
 

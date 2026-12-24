@@ -14,6 +14,7 @@ import {
   limitedItemsSentence,
   limitedOrderSentence,
   limitedReturnsIn,
+  noMoreReturns,
   promisedReturns,
   promisedWay,
   refundsInTurn,
@@ -99,6 +100,24 @@ describe('the promise', () => {
     // An order without an amount was promised the pickup, whatever the shop does now; ₹0 is an amount.
     expect(promisedWay(null, { ...policies, returnsBy: 'customer' } as typeof policies)).toEqual({ by: 'pickup', courierCap: 500_00 })
     expect(promisedWay(0, policies)).toEqual({ by: 'customer', courierCap: 0 })
+  })
+})
+
+describe('an order of which nothing more can come back', () => {
+  const order = { left: true, refused: false, closesOn: new Date('2026-10-21T23:59:59.999+05:30') }
+  const on = (day: string) => new Date(`${day}+05:30`)
+
+  it('says so in place of the promise, from the end of the last day', () => {
+    expect(noMoreReturns(order, on('2026-10-21T23:59:00'))).toBeNull()
+    expect(noMoreReturns(order, on('2026-10-22T00:00:00'))).toBe('The return window closed on Wednesday 21 October. If an item has a manufacturing defect, please contact customer care.')
+    expect(noMoreReturns(order, on('2027-01-05T10:00:00'))).toContain('closed on Wednesday 21 October 2026.')
+  })
+
+  it('speaks first of the items, once every one is back or in a return', () => {
+    for (const day of ['2026-10-10T10:00:00', '2026-11-10T10:00:00']) {
+      expect(noMoreReturns({ ...order, left: false }, on(day))).toBe('All items in this order have been returned or have a return in progress.')
+      expect(noMoreReturns({ ...order, left: false, refused: true }, on(day))).toBe('A return has already been requested for every item in this order.')
+    }
   })
 })
 

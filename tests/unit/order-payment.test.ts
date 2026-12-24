@@ -45,7 +45,7 @@ describe('an order’s money, as its customer reads it', () => {
     const read = (refunds: Parameters<typeof orderMoney>[0]['refunds'], payments: Parameters<typeof orderMoney>[0]['payments'] = [cash]) => {
       const order = { paymentMethod: 'cash' as const, payments, refunds }
       const money = orderMoney(order, WINDOWS)
-      return [cancelledRefund(order, money), ...money.notes]
+      return [cancelledRefund(order, money, WINDOWS), ...money.notes]
     }
     expect(read([back])).toEqual(['Your payment will be refunded in cash within 5 to 7 working days.', 'We will refund ₹1,925 in cash within 5 to 7 working days.'])
     expect(read([{ ...back, ...paidOn }])).toEqual(['Your payment has been refunded in full.', '₹1,925 refunded in cash on 27 October.'])
@@ -72,7 +72,7 @@ describe('an order’s money, as its customer reads it', () => {
   it('a cancelled order says its payment will be refunded until all of it has been', () => {
     const rest = { ...refund, reason: 'cancelled', amount: 1_283_33 }
     const first = { ...refund, ...paidOn }
-    const says = (order: Parameters<typeof orderMoney>[0]) => cancelledRefund(order, orderMoney(order, WINDOWS))
+    const says = (order: Parameters<typeof orderMoney>[0] & { placedAt?: Date | null }) => cancelledRefund(order, orderMoney(order, WINDOWS), WINDOWS)
     expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, rest] })).toBe('Your payment will be refunded to your original payment method within 3 working days.')
     expect(says({ paymentMethod: 'upi', payments: [{ ...card, status: 'captured', events: [] }], refunds: [] })).toContain('within 5 to 7 working days.')
     // A card payment refunded to a UPI ID, and an order with nothing to say how it was paid.
@@ -83,8 +83,13 @@ describe('an order’s money, as its customer reads it', () => {
     // Nothing is taken for an order to pay on delivery, or for one of ₹0, unless a payment begun before that arrived.
     expect(says({ paymentMethod: 'cod', payments: [], refunds: [] })).toBe('You have not been charged.')
     expect(says({ paymentMethod: 'cod', payments: [card], refunds: [] })).toContain('Your payment will be refunded')
-    expect(cancelledRefund({ paymentMethod: null, total: 0 }, orderMoney({ paymentMethod: null, payments: [], refunds: [] }, WINDOWS))).toBe('You have not been charged.')
-    expect(cancelledRefund({ paymentMethod: null, total: 0 }, orderMoney({ paymentMethod: null, payments: [card], refunds: [] }, WINDOWS))).toContain('Your payment will be refunded')
+    const free = { paymentMethod: null, total: 0 }
+    expect(cancelledRefund(free, orderMoney({ ...free, payments: [], refunds: [] }, WINDOWS), WINDOWS)).toBe('You have not been charged.')
+    expect(cancelledRefund(free, orderMoney({ ...free, payments: [card], refunds: [] }, WINDOWS), WINDOWS)).toContain('Your payment will be refunded')
+    // Nor for one given up before it was paid for, though a bank can still show it.
+    const never = { paymentMethod: 'upi' as const, placedAt: null, refunds: [] }
+    expect(says({ ...never, payments: [] })).toBe('You have not been charged. If your bank shows a deduction, it will be reversed within 5 to 7 working days.')
+    expect(says({ ...never, payments: [card] })).toContain('Your payment will be refunded')
   })
 
   it('before they cancel it themselves, is what is left to refund', () => {

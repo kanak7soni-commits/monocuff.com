@@ -12,12 +12,12 @@ import { formatINR } from '@/lib/money'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import {
   arrivalLabel,
+  bankReversal,
   itemNames,
   orderDiscountLabel,
   orderSummaryRows,
   orderTotals,
   paidBy,
-  REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { doesNotFitSentence, limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, sentenceCase } from '@/lib/return-terms'
@@ -35,9 +35,9 @@ import { outForDeliveryOn } from '@/lib/parcels'
 import { railPlan } from '@/lib/rails'
 import { istDay } from '@/lib/working-days'
 import { getAllProductSlugs, getProduct, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
-import { formatMobile, getOrderForViewer, newerOrder, type OrderView } from '@/server/orders'
+import { cancelledBecause, formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
-import { deliveredOn } from '@/server/returns'
+import { deliveredOn, returnsOver } from '@/server/returns'
 import { reaches } from '@/server/senders'
 import { byMobile, sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
@@ -103,9 +103,7 @@ async function OrderContent({ params }: { params: Params }) {
   // An order staff took, or sent as a replacement, never came through checkout: its page is the account's.
   if (order.source !== 'shop') redirect(`/account/orders/${order.number}`)
   if (order.status === 'cancelled') {
-    const newer = await newerOrder(order)
-    const reason = order.placedAt ? 'cancelled' : newer || order.payments.some((p) => p.failureReason === REPLACED_BY_NEW_ORDER) ? 'replaced' : 'expired'
-    return <NotCompleted order={order} reason={reason} newer={newer} />
+    return <NotCompleted order={order} {...await cancelledBecause(order)} />
   }
   if (!PLACED.includes(order.status)) notFound()
 
@@ -235,14 +233,19 @@ async function Confirmation({ order }: { order: OrderView }) {
           },
     )
   }
-  steps.push({
-    title: limited?.all ? (limited.exchange ? 'Exchanges' : 'If an item is faulty') : sentenceCase(returnsAndExchangesPhrase(terms)),
-    body: `${
-      limited?.all
-        ? `${limitedOrderSentence(limited)} ${signedIn ? `Request a return${limited.exchange ? ' or exchange' : ''} from your account` : 'Please contact customer care'} within ${terms.days} days of delivery.`
-        : doesNotFitSentence(terms, signedIn)
-    }${limited && !limited.all ? ` ${limitedItemsSentence(limited)}` : ''}`,
-  })
+  const over = await returnsOver(order)
+  steps.push(
+    over
+      ? { title: 'Returns', body: over }
+      : {
+          title: limited?.all ? (limited.exchange ? 'Exchanges' : 'If an item is faulty') : sentenceCase(returnsAndExchangesPhrase(terms)),
+          body: `${
+            limited?.all
+              ? `${limitedOrderSentence(limited)} ${signedIn ? `Request a return${limited.exchange ? ' or exchange' : ''} from your account` : 'Please contact customer care'} within ${terms.days} days of delivery.`
+              : doesNotFitSentence(terms, signedIn)
+          }${limited && !limited.all ? ` ${limitedItemsSentence(limited)}` : ''}`,
+        },
+  )
 
   return (
     <div className={styles.page}>
@@ -521,8 +524,8 @@ async function NotCompleted({ order, reason, newer }: { order: OrderView; reason
   const settings = await getSettings()
   const cs = settings.contact.clientServices
   const { phoneHref, hours } = derivedSettings(settings)
-  const { refundWindow } = settings.policies.promises
-  const money = orderMoney(order, settings.policies.promises)
+  const { promises } = settings.policies
+  const money = orderMoney(order, promises)
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
@@ -530,7 +533,7 @@ async function NotCompleted({ order, reason, newer }: { order: OrderView; reason
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order <span className="unbroken" translate="no">{number}</span> has been cancelled. {cancelledRefund(order, money)}{' '}
+              Order <span className="unbroken" translate="no">{number}</span> has been cancelled. {cancelledRefund(order, money, promises)}{' '}
               If you have any questions, please call customer care on <a href={phoneHref}><Typeset text={cs.phone} /></a>, <Typeset text={hours} />.
             </>
           ) : money.late ? (
@@ -545,13 +548,14 @@ async function NotCompleted({ order, reason, newer }: { order: OrderView; reason
               {reason === 'replaced'
                 ? 'You have placed a new order, so this one has been cancelled. You have not been charged for it.'
                 : 'Your payment session has expired. You have not been charged, and the items are no longer reserved. You can place your order again from your bag.'}{' '}
-              If your bank shows a deduction, it will be reversed within {refundWindow}.
+              {bankReversal(promises)}
             </>
           )}
         </p>
         <div className={styles.buttons}>
-          {newer ? <Button href={`/order/${newer}`}>View your new order</Button> : <Button href="/bag">Go to your bag</Button>}
-          <Button href="/" variant="secondary">
+          {/* An order that was placed has taken its items out of the bag; one never paid for has left them there. */}
+          {newer ? <Button href={`/order/${newer}`}>View your new order</Button> : reason === 'cancelled' ? null : <Button href="/bag">Go to your bag</Button>}
+          <Button href="/" variant={reason === 'cancelled' ? 'primary' : 'secondary'}>
             Continue shopping
           </Button>
         </div>

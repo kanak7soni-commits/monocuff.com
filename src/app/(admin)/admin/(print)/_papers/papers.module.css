@@ -322,7 +322,8 @@
     padding-top: 6mm;
   }
 
-  .table tr {
+  .table tr,
+  .foot {
     break-inside: avoid;
   }
 

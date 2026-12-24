@@ -14,7 +14,7 @@ import { returnsThroughCare } from '@/lib/office-orders'
 import { onlyLeft } from '@/lib/product-display'
 import { needsRefundAccount, ownRefundAccountFields, payeeOf } from '@/lib/refund-account'
 import { feesLeft, maskedAccount, type RefundPayee } from '@/lib/refunds'
-import { EXCHANGE_ONLY_SENTENCE, isOurFault, itemChoices, itemReturnsSentence, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { EXCHANGE_ONLY_SENTENCE, isOurFault, itemChoices, itemReturnsSentence, noMoreReturns, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { ONE_SIZE } from '@/lib/sizes'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
@@ -110,7 +110,7 @@ const inReturns = (rows: readonly { orderLineId: number; quantity: number; paid:
 /** How many units of an item its return takes: those that came, or are booked until it is received, and never fewer than the customer has been given a new size for. */
 const unitsTaken = sql<number>`greatest(coalesce(${returnLines.receivedQuantity}, ${returnLines.quantity}), ${returnLines.newSizeQuantity})::int`
 
-/** The items of a return that count as sent back (`unitsTaken`). A cancelled return gives its items back. */
+/** The items of a return that count as sent back (`unitsTaken`), and whether one was not accepted and goes back to the customer. A cancelled return gives its items back. */
 async function takenBack(orderId: string, tx: Tx | typeof db) {
   return tx
     .select({
@@ -119,10 +119,20 @@ async function takenBack(orderId: string, tx: Tx | typeof db) {
       paid: returnLines.paid,
       number: returns.number,
       status: returns.status,
+      refused: sql<boolean>`(${returnLines.accepted} is false and ${returns.notWantedAt} is null)`,
     })
     .from(returnLines)
     .innerJoin(returns, eq(returns.id, returnLines.returnId))
     .where(and(eq(returns.orderId, orderId), ne(returns.status, 'cancelled')))
+}
+
+/** What the pages of an order say of returns in place of the promise once no other can be asked for (`noMoreReturns`, src/lib/return-terms.ts); null while one can, and before it is delivered. */
+export async function returnsOver(order: Parameters<typeof returnsCloseOn>[0] & { id: string; lines: readonly { id: number; quantity: number }[] }, now = new Date()): Promise<string | null> {
+  const closesOn = returnsCloseOn(order)
+  if (!closesOn) return null
+  const taken = await takenBack(order.id, db)
+  const left = order.lines.some((line) => line.quantity > inReturns(taken, line.id).quantity)
+  return noMoreReturns({ left, refused: taken.some((item) => item.refused), closesOn }, now)
 }
 
 /** What the units of one line of a return are worth, beside the order's other live returns: for counting them again when fewer came than were booked. */
@@ -358,10 +368,10 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
 }
 
 /** The items of a return as its messages name them, from the order they are in. */
-export const itemsNamed = (ordered: readonly { id: number; name: string; colourName: string; size: string }[], items: readonly Pick<ReturnItem, 'orderLineId' | 'quantity'>[]): ReturnedItem[] =>
+export const itemsNamed = (ordered: readonly { id: number; name: string; colourName: string; size: string; quantity: number }[], items: readonly Pick<ReturnItem, 'orderLineId' | 'quantity'>[]): ReturnedItem[] =>
   items.flatMap(({ orderLineId, quantity }) => {
     const line = ordered.find((l) => l.id === orderLineId)
-    return line ? [{ name: line.name, colourName: line.colourName, size: line.size, quantity }] : []
+    return line ? [{ name: line.name, colourName: line.colourName, size: line.size, quantity, ordered: line.quantity }] : []
   })
 
 /** Why an item sold on other terms is not taken back as asked. */

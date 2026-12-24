@@ -11,7 +11,7 @@ import { customersAddress } from '@/lib/given-name'
 import { orderNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { orderTotals } from '@/lib/order-summary'
+import { orderTotals, REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { stockRefusal } from '@/lib/product-display'
 import { priceBag } from '@/lib/bag-pricing'
 import type { AppliedDiscount } from '@/lib/discounts'
@@ -1091,6 +1091,16 @@ export async function orderJustPlaced(): Promise<string | null> {
     .orderBy(desc(orders.placedAt))
     .limit(1)
   return placed?.number ?? null
+}
+
+/**
+ * Why an order is cancelled: after it was placed ('cancelled'), or before it was paid for, because the customer
+ * placed another ('replaced', with that one's number while it is known) or let its payment session expire.
+ */
+export async function cancelledBecause(order: Pick<OrderView, 'status' | 'placedAt' | 'createdAt' | 'payments'>): Promise<{ reason: 'cancelled' | 'replaced' | 'expired'; newer: string | null }> {
+  if (order.placedAt) return { reason: 'cancelled', newer: null }
+  const newer = await newerOrder(order)
+  return { reason: newer || order.payments.some((p) => p.failureReason === REPLACED_BY_NEW_ORDER) ? 'replaced' : 'expired', newer }
 }
 
 export async function getPaymentForViewer(paymentId: string) {

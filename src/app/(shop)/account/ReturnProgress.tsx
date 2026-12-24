@@ -1,5 +1,5 @@
 import { formatDate, formatDayMonth, formatShortDate, formatWeekdayDate } from '@/lib/dates'
-import { notInParcel, piecesInSentence } from '@/lib/order-summary'
+import { notInParcel, piecesInSentence, withQuantity } from '@/lib/order-summary'
 import { returnRefundTiming } from '@/lib/refund-account'
 import { afterReturnFee, refundCall, refundDestination as accountDestination, refundInWords, refundWithin } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
@@ -47,9 +47,9 @@ function dayOf(date: string | null): Date | null {
   return date ? new Date(`${date}T12:00:00+05:30`) : null
 }
 
-/** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt", for the middle of a sentence. */
+/** "the Oxford Shirt", "the Oxford Shirt (quantity 1 of 2) and the Linen Shirt", for the middle of a sentence. */
 function items(lines: AccountReturn['lines']): string {
-  return piecesInSentence(lines.map((l) => l.named))
+  return piecesInSentence(lines.map((l) => withQuantity(l.named, l.quantity, l.ordered)))
 }
 
 /** Once the parcel has left the customer: collected, or received when they sent it themselves. */
@@ -216,7 +216,7 @@ function NotAccepted({ ret }: { ret: AccountReturn }) {
   return (
     <>
       {ret.lines.map((l) => {
-        const missing = notInParcel(items([l]), l.quantity, l.booked)
+        const missing = notInParcel(piecesInSentence([l.named]), l.quantity, l.booked)
         return missing ? <span key={l.orderLineId}> {missing}</span> : null
       })}
       {refused.map((l) => (

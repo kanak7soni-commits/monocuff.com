@@ -18,7 +18,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { creditNotesOf } from '@/server/invoices'
-import { getOrderForViewer } from '@/server/orders'
+import { cancelledBecause, getOrderForViewer } from '@/server/orders'
 import { reviewableLines, type ReviewableLine } from '@/server/reviews'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
@@ -34,7 +34,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { Typeset } from '@/ui/Typeset'
 import { AccountFrame } from '../../AccountFrame'
-import { accountOrder, isActiveReturn, nothingToReturn, type AccountOrder } from '../../orders-data'
+import { accountOrder, isActiveReturn, type AccountOrder } from '../../orders-data'
 import { CancelOwnOrder } from './CancelOwnOrder'
 import { PaymentFact } from './PaymentFact'
 import { FinishedReturn, ReturnProgress } from '../../ReturnProgress'
@@ -136,7 +136,7 @@ async function OrderContent({ params }: { params: Params }) {
         invoice={hasItsInvoice}
         cancel={cancel}
         cancelNote={cancelWithCare({ ...order, parcel: order.shipment?.state }, cancel)}
-        refund={cancelledRefund(order, money)}
+        ended={order.status === 'cancelled' ? { ...(await cancelledBecause(order)), refund: cancelledRefund(order, money, settings.policies.promises) } : null}
       />
 
       {view.status === 'cancelled' && !view.returns.length ? null : (
@@ -314,12 +314,18 @@ function ReviewsBlock({ orderNumber, lines }: { orderNumber: string; lines: Revi
 
 const REVIEW_STATES = { pending: 'Your review is being checked.', published: 'Your review is published.', rejected: 'Your review was not published.' } as const
 
+const CANCELLED = {
+  cancelled: 'This order has been cancelled.',
+  replaced: 'You placed a new order, so this one was cancelled.',
+  expired: 'The payment session for this order expired, so it was cancelled.',
+}
+
 /**
  * Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps.
  * `cancel`: what happens to the payment when it is cancelled here, else `cancelNote`: how to change or cancel
- * it with customer care. `refund`: what becomes of its payment once it is cancelled.
+ * it with customer care. `ended`: once it is cancelled, why, what becomes of its payment, and the order placed in its place.
  */
-async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, refund }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null; cancelNote: string | null; refund: string }) {
+async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, ended }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null; cancelNote: string | null; ended: { reason: keyof typeof CANCELLED; newer: string | null; refund: string } | null }) {
   const settings = await getSettings()
   const codeWords = orderCodeWords(view, mobile)
   return (
@@ -330,8 +336,10 @@ async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, refund }
           <h2 id="h-status" tabIndex={-1} className={styles.headline}>
             {view.headline}
           </h2>
-          {view.status === 'cancelled' ? (
-            <p>This order has been cancelled. {refund} If you have any questions, please contact customer care.</p>
+          {ended ? (
+            <p>
+              {CANCELLED[ended.reason]} {ended.refund} If you have any questions, please contact customer care.
+            </p>
           ) : view.parcel.carrier ? (
             <CourierLine parcel={view.parcel} status={view.status} />
           ) : view.status === 'delivered' || view.headline === NOT_DELIVERED ? null : (
@@ -364,6 +372,11 @@ async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, refund }
             </Button>
           ) : null}
           {cancel ? <CancelOwnOrder number={view.number} money={cancel} /> : null}
+          {ended?.newer ? (
+            <Button href={`/account/orders/${ended.newer}`} variant="secondary">
+              View your new order
+            </Button>
+          ) : null}
           <a href={helpHref(derivedSettings(settings), view.number)} className={shared.textLink}>
             Get help with this order
           </a>
@@ -373,9 +386,10 @@ async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, refund }
   )
 }
 
-/** Return or exchange while the window is open (with its closing date), and the day it closed once it has. */
+/** Return or exchange while the window is open (with its closing date); then the day it closed, or that every item is back or in a return. */
 function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.status === 'cancelled') return null
+  if (view.noMoreReturns) return <p className={styles.body}>{view.noMoreReturns}</p>
   const terms = view.returnTerms
   if (view.returnsByCare) return <p className={styles.body}>To return {terms.exchanges ? 'or exchange ' : ''}an item from this order, please contact customer care.</p>
   const limited = limitedReturnsIn(view.lines)
@@ -391,27 +405,21 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
       </p>
     )
   }
-  if (view.returnsOpen && view.returnable.length) {
-    const closes = formatWeekdayDate(view.returnsCloseOn!)
-    return (
-      <div className={styles.returnOpen}>
-        <p className={styles.body}>
-          <Typeset
-            text={
-              limited?.all
-                ? `${limitedOrderSentence(limited)}${sending} Please request ${limited.exchange ? request : 'a return'} by ${closes}.`
-                : `${sentenceCase(returnsAndExchangesPhrase(terms, `until ${closes}`))}${pickupClause(terms)}${exceptClause(limited)}.${sending}`
-            }
-          />
-        </p>
-        <Button href={`/account/orders/${view.number}/return`}>{terms.exchanges ? 'Return or exchange' : 'Return an item'}</Button>
-      </div>
-    )
-  }
-  if (view.returnsOpen) {
-    return <p className={styles.body}>{nothingToReturn(view.returns)}</p>
-  }
-  return <p className={styles.body}>The return window closed on {formatDate(view.returnsCloseOn!)}. If an item has a manufacturing defect, please contact customer care.</p>
+  const closes = formatWeekdayDate(view.returnsCloseOn!)
+  return (
+    <div className={styles.returnOpen}>
+      <p className={styles.body}>
+        <Typeset
+          text={
+            limited?.all
+              ? `${limitedOrderSentence(limited)}${sending} Please request ${limited.exchange ? request : 'a return'} by ${closes}.`
+              : `${sentenceCase(returnsAndExchangesPhrase(terms, `until ${closes}`))}${pickupClause(terms)}${exceptClause(limited)}.${sending}`
+          }
+        />
+      </p>
+      <Button href={`/account/orders/${view.number}/return`}>{terms.exchanges ? 'Return or exchange' : 'Return an item'}</Button>
+    </div>
+  )
 }
 
 function HeadingPlaceholder() {

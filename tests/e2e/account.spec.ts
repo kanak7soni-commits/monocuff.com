@@ -628,14 +628,26 @@ test.describe('Track an order', () => {
     await form.getByRole('button', { name: 'Track order' }).click()
     const delivered = form.getByRole('region', { name: /^Delivered/ })
     await expect(delivered).toContainText('Delivered to Mumbai, Maharashtra')
+    // Long ago: its time for returns has gone.
+    await expect(delivered).toContainText('The return window closed on Wednesday 21 October')
+    await expect(delivered).toContainText('If an item has a manufacturing defect, please contact customer care.')
+    await expect(delivered).not.toContainText('Free returns')
+
+    // One delivered yesterday can be sent back.
+    const customer = await newCustomer({ guest: true })
+    const { number: recent } = await deliveredOrder(customer, [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }])
+    await page.reload()
+    await number.fill(recent)
+    await form.getByRole('textbox', { name: 'Mobile number' }).fill(customer.typed)
+    await form.getByRole('button', { name: 'Track order' }).click()
     await expect(delivered).toContainText('Free returns within 15 days of delivery, with doorstep pickup. To arrange a return, sign in to your account or chat with us on WhatsApp.')
   })
 
   test('a sale handed over at a stall names no place and no pickup, and its returns are arranged with customer care', async ({ page }, testInfo) => {
-    // The order delivered to Mumbai, as if it had been bought at a stall.
+    // The order delivered to Mumbai, as if it had been bought at a stall yesterday.
     const [id, number] = testInfo.project.name === 'desktop' ? ['7d0c1f5e-3a86-4f0b-9b57-5f0a2c1e0980', 'SF-0980'] : ['7d0c1f5e-3a86-4f0b-9b57-5f0a2c1e0981', 'SF-0981']
     await db`delete from orders where number = ${number}`
-    await db`insert into orders select (jsonb_populate_record(o, jsonb_build_object('id', ${id}::text, 'number', ${number}::text, 'source', 'stall', 'user_id', null, 'invoice_number', null,
+    await db`insert into orders select (jsonb_populate_record(o, jsonb_build_object('id', ${id}::text, 'number', ${number}::text, 'source', 'stall', 'user_id', null, 'invoice_number', null, 'estimated_delivery', (now() at time zone 'Asia/Kolkata')::date - 1,
       'shipping_address', o.shipping_address || '{"line1": "", "line2": "", "city": "", "pin": ""}'))).* from orders o where number = 'SF-0371'`
 
     await page.goto('/track')

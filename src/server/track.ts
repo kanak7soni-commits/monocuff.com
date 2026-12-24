@@ -22,6 +22,7 @@ import { customerReach } from './customer-reach'
 import { db } from './db/client'
 import { orderLines, orders, payments, refunds, shipments } from './db/schema'
 import { clientAddress, takeRate } from './rate-limit'
+import { returnsOver } from './returns'
 import { requireViewer } from './session'
 import { getSettings } from './site'
 
@@ -101,6 +102,8 @@ export interface TrackedOrder {
   returnTerms: ReturnTerms
   returnsByCare: boolean
   limitedReturns?: LimitedReturns
+  /** Once no other return can be asked for, said in place of the promise: every item is back or in a return, or the window has closed. */
+  noMoreReturns: string | null
   /** It can be cancelled here: what happens to the payment. Null when it cannot. */
   cancel: string | null
   /** Until it is dispatched, when it cannot: how to change or cancel it with customer care. */
@@ -222,9 +225,10 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     returnTerms: orderReturnTerms(order, settings.policies),
     returnsByCare: returnsThroughCare(order),
     limitedReturns: limitedReturnsIn(lines),
+    noMoreReturns: await returnsOver({ ...order, shipment: shipment ?? null, lines }, now),
     cancel,
     cancelNote: cancelWithCare({ ...order, parcel: shipment?.state }, cancel),
-    refund: order.status === 'cancelled' && money ? cancelledRefund(order, money) : null,
+    refund: order.status === 'cancelled' && money ? cancelledRefund(order, money, settings.policies.promises) : null,
   }
 }
 

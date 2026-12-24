@@ -214,8 +214,8 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
                   <p className={styles.checkTitle}>All {report.length} colour pairs are easy to read.</p>
                   {leftOut.length ? (
                     <p>
-                      Journal stories with a {listed(leftOut, 'or')} background are shown on the page background, because text would not be readable on {leftOut.length === 1 ? 'it' : 'them'} in these
-                      colours.
+                      Journal stories with a {listed(leftOut, 'or')} background are shown on the page background, because text, borders or buttons would not be clear on{' '}
+                      {leftOut.length === 1 ? 'it' : 'them'} in these colours.
                     </p>
                   ) : null}
                 </>

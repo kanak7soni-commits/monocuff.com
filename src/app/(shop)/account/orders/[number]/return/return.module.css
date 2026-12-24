@@ -757,10 +757,10 @@
     scroll-padding-bottom: 80px;
   }
 
-  /* The button stays in view while the column is longer than the window. */
+  /* The button stays in view while the column is longer than the window, down to the column's own edge. */
   .send {
     position: sticky;
-    bottom: 0;
+    bottom: -5px;
     margin: -8px -5px;
     padding: 8px 5px;
     background: var(--ground);

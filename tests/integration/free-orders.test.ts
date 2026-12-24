@@ -1,9 +1,8 @@
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { createElement, type ReactNode } from 'react'
-import { prerender } from 'react-dom/static'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readPage } from './customer-pages'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
 import { wordsOf } from './page-words'
@@ -67,19 +66,7 @@ async function openAccount({ mobile, email, browser }: { mobile: string; email: 
 }
 
 /** One of an order's pages, as its customer reads it. */
-async function page({ number, browser }: Pick<Order, 'number' | 'browser'>, Page: (props: { params: Promise<{ number: string }> }) => ReactNode | Promise<ReactNode>) {
-  return asBrowser(browser, async () => {
-    let failed: unknown
-    const { prelude } = await prerender(createElement(Page, { params: Promise.resolve({ number }) }), { onError: (error) => void (failed ??= error) })
-    const html = await new Response(prelude).text()
-    if (failed) throw failed
-    return html
-      .replace(/<(script|style)[^>]*>.*?<\/\1>/gs, '')
-      .replace(/<!--.*?-->/gs, '')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-  })
-}
+const page = readPage
 
 /** The order's page in the office, as a manager reads its steps, with the words of their dialogs, and its payments. */
 async function office(number: string) {

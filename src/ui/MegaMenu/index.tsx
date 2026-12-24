@@ -11,6 +11,7 @@ import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
 import { Typeset } from '@/ui/Typeset'
+import { useWhenMoved } from '@/ui/useWhenMoved'
 import styles from './MegaMenu.module.css'
 
 export { isCurrentPath } from '@/ui/SideSwitch/side'
@@ -73,7 +74,6 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
   const openRef = useRef<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const navRef = useRef<HTMLElement>(null)
-  const lastPath = useRef(pathname)
   const { items, categories } = sides[side] ?? { items: [], categories: [] }
 
   function setOpen(id: string | null) {
@@ -97,13 +97,7 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
   }
 
   // A new page, or the other side, closes the panel.
-  useEffect(() => {
-    if (lastPath.current === pathname) return
-    lastPath.current = pathname
-    window.clearTimeout(timer.current)
-    openRef.current = null
-    setOpenId(null)
-  }, [pathname])
+  useWhenMoved(pathname, close)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 

@@ -110,6 +110,38 @@ test('a size guide put away with Back is closed as the shirt is opened next', as
   await expect(page.getByRole('dialog', { name: 'Size guide' })).toBeVisible()
 })
 
+test('Back from one search to another puts away the window that is open', async ({ page }) => {
+  await page.goto('/search?q=linen')
+  const search = inHeader(page, /^Search/)
+  const dialog = page.getByRole('dialog', { name: 'Search' })
+  await interactive(search)
+  await search.click()
+  await dialog.getByRole('searchbox').fill('oxford')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/q=oxford/)
+  await isFree(page)
+  await search.click()
+  await expect(dialog).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/q=linen/)
+  await isFree(page)
+  // Open again with a press, as always.
+  await search.click()
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await isFree(page)
+
+  // So with the menu of a phone, and with the bag.
+  await page.goForward()
+  await expect(page).toHaveURL(/q=oxford/)
+  if (isPhone(page)) await inHeader(page, /^Menu/).click()
+  else await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).filter({ visible: true }).first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/q=linen/)
+  await isFree(page)
+})
+
 test('the sign-in form of the header goes with the page', async ({ page }) => {
   test.skip(isPhone(page), 'a phone signs in on a page of its own')
   await page.goto('/men/oxford-shirts')

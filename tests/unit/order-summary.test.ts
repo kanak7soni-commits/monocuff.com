@@ -4,6 +4,7 @@ import {
   arrivalLabel,
   feesPhrase,
   deliveryRowLabel,
+  howMany,
   itemNames,
   namesApart,
   notInParcel,
@@ -13,6 +14,7 @@ import {
   paymentChoice,
   paymentMethodName,
   piecesInSentence,
+  withQuantity,
 } from '@/lib/order-summary'
 
 const line = {
@@ -108,6 +110,15 @@ describe('order summary helpers', () => {
     // Ordered in two sizes to keep one: the return of the other names it.
     expect(namesApart([linen], [linen, { ...linen, size: 'M' }, tie])).toEqual(['The Linen Shirt (White, size L)'])
     expect(namesApart([linen, tie], [{ ...linen }, { ...tie }])).toEqual(['The Linen Shirt', 'The Tie'])
+  })
+
+  it('says how many of an item are meant, where more than one was ordered', () => {
+    expect([howMany(1, 1), howMany(1, 2), howMany(2, 2), howMany(2, 5), howMany(0, 2)]).toEqual([null, 'quantity 1 of 2', 'quantity 2', 'quantity 2 of 5', null])
+    expect(withQuantity('The Oxford Shirt', 1, 1)).toBe('The Oxford Shirt')
+    expect(withQuantity('The Oxford Shirt', 1, 2)).toBe('The Oxford Shirt (quantity 1 of 2)')
+    // In the same brackets as its colour and size.
+    expect(withQuantity('The Oxford Shirt (White, size L)', 2, 5)).toBe('The Oxford Shirt (White, size L, quantity 2 of 5)')
+    expect(withQuantity('The Oxford Shirt (White, size L)', 2, 2)).toBe('The Oxford Shirt (White, size L, quantity 2)')
   })
 
   it('says how many of an item its return parcel held', () => {

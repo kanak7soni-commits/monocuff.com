@@ -254,7 +254,7 @@ test.describe('The shop', () => {
     const heard = await listenTo(page)
     await press(remove('L'))
     // The focus is on what was done, with Undo the next thing.
-    await expect(main(page).getByText(/^The Oxford Shirt in \w+ in size L \(\d+\) (has been|was) removed from your bag/)).toBeVisible()
+    await expect(main(page).locator(':focus')).toHaveText(/^The Oxford Shirt in \w+ in size L \(\d+\) (has been|was) removed from your bag/)
     await page.keyboard.press('Tab')
     await expect(main(page).getByRole('button', { name: /^Undo/ })).toBeFocused()
     // The other size is the only one now, and is called by its colour alone. Its quantity is the same, and is not read out.

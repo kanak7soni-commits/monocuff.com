@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import type { Brand, SocialLink } from '@/lib/site/settings'
 import type { Side } from '@/theme/store'
 import { Drawer } from '@/ui/Drawer'
@@ -11,6 +11,7 @@ import { SideSwitch } from '@/ui/SideSwitch'
 import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
 import { SocialLinks } from '@/ui/SocialLinks'
 import { Typeset } from '@/ui/Typeset'
+import { useWhenMoved } from '@/ui/useWhenMoved'
 import { Wordmark } from '@/ui/Wordmark'
 import styles from './MobileMenu.module.css'
 
@@ -56,15 +57,10 @@ export function MobileMenu({ sections, links, social, bag, account, brand, regio
   const only = useOnlySide()
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState<Side | null>(null)
-  const lastPath = useRef(pathname)
   const side = only ?? chosen ?? current
 
   // Following any link in the menu closes it.
-  useEffect(() => {
-    if (lastPath.current === pathname) return
-    lastPath.current = pathname
-    setOpen(false)
-  }, [pathname])
+  useWhenMoved(pathname, () => setOpen(false))
 
   /** Following any link in the menu closes it, also one to the page already shown or to a section of it. */
   function closeOnLink(event: MouseEvent<HTMLElement>) {

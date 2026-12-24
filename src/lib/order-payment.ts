@@ -6,7 +6,7 @@
 
 import { formatShortDate } from './dates'
 import { formatINR, sum, type Paise } from './money'
-import type { PaymentMethod } from './order-summary'
+import { bankReversal, type PaymentMethod } from './order-summary'
 import { receivedTooLate, refundedTo, refundRoute, refundRoutes, refundWithin, type RefundMethod, type RefundPayee, type RefundRoute, type RefundStatus, type RefundWindows } from './refunds'
 
 interface PaymentRow {
@@ -97,9 +97,18 @@ export function orderMoney(order: { paymentMethod: PaymentMethod | null; payment
   }
 }
 
-/** What a cancelled order's page says of its money, before anything else about it. It names no amount: Track an order says it too. */
-export function cancelledRefund(order: { paymentMethod: PaymentMethod | null; total?: Paise }, { paid, late, refundedInFull, refundWay, refundTime }: Pick<OrderMoney, 'paid' | 'late' | 'refundedInFull' | 'refundWay' | 'refundTime'>): string {
+/**
+ * What a cancelled order's page says of its money, before anything else about it. It names no amount: Track an order
+ * says it too. Of an order that was never placed (`placedAt` null), given up before its payment, nothing was taken.
+ */
+export function cancelledRefund(
+  order: { paymentMethod: PaymentMethod | null; total?: Paise; placedAt?: Date | null },
+  { paid, late, refundedInFull, refundWay, refundTime }: Pick<OrderMoney, 'paid' | 'late' | 'refundedInFull' | 'refundWay' | 'refundTime'>,
+  { refundWindow }: Pick<RefundWindows, 'refundWindow'>,
+): string {
   if (refundedInFull) return 'Your payment has been refunded in full.'
-  if ((order.paymentMethod === 'cod' || order.total === 0) && !paid && !late) return 'You have not been charged.'
-  return `${paid || late ? 'Your payment' : 'Any payment made'} will be refunded ${refundWay} ${refundTime}.`
+  if (paid || late) return `Your payment will be refunded ${refundWay} ${refundTime}.`
+  if (order.paymentMethod === 'cod' || order.total === 0) return 'You have not been charged.'
+  if (order.placedAt === null) return `You have not been charged. ${bankReversal({ refundWindow })}`
+  return `Any payment made will be refunded ${refundWay} ${refundTime}.`
 }

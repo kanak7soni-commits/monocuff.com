@@ -260,7 +260,7 @@ export function StoryEditor(props: StoryEditorProps) {
                   optional
                   hint={
                     value.theme && props.groundsLeftOut.includes(value.theme)
-                      ? 'With the colours chosen in Settings, Appearance, text would not be readable on this background. The story is shown on the page background.'
+                      ? 'With the colours chosen in Settings, Appearance, text, borders or buttons would not be clear on this background. The story is shown on the page background.'
                       : 'The background colour of the story page.'
                   }
                   error={errors.theme}

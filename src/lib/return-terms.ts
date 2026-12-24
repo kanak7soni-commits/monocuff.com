@@ -5,6 +5,7 @@
  * here, so a change is made once. Pure: no request, no database, safe anywhere. Money in paise.
  */
 
+import { formatDate } from './dates'
 import { formatINR, rupees, sum, type Paise } from './money'
 import { textWithoutPickup } from './site/pickup'
 import type { PoliciesSettings, ReturnWay } from './site/settings'
@@ -110,6 +111,23 @@ export function doesNotFitSentence(terms: ReturnTerms, signedIn: boolean): strin
   const ask = `If an item does not fit, ${signedIn ? `request ${outcome} from your account` : `contact customer care to arrange ${outcome}`}`
   if (terms.by === 'customer') return `${ask}. ${sendingSentences(terms)}`
   return `${ask}${signedIn ? ' and choose a date for doorstep pickup' : pickupClause(terms)}.`
+}
+
+/* ───────────────────────── Once no more can come back ───────────────────────── */
+
+/** Every item of a delivered order is back or in a return. `refused`: one of them was not accepted and goes back to the customer, so it has not been returned. */
+export function noneLeftToReturn(refused: boolean): string {
+  return refused ? 'A return has already been requested for every item in this order.' : 'All items in this order have been returned or have a return in progress.'
+}
+
+/**
+ * What the pages of a delivered order say in place of the promise once no other return can be asked for: every
+ * item is back or in a return, or the window has closed. Null while one can.
+ */
+export function noMoreReturns({ left, refused, closesOn }: { left: boolean; refused: boolean; closesOn: Date }, now: Date): string | null {
+  if (!left) return noneLeftToReturn(refused)
+  if (closesOn > now) return null
+  return `The return window closed on ${formatDate(closesOn, now)}. If an item has a manufacturing defect, please contact customer care.`
 }
 
 /* ───────────────────────── How to pack ───────────────────────── */

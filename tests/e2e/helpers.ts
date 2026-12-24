@@ -69,7 +69,8 @@ const MONTHS = 'January|February|March|April|May|June|July|August|September|Octo
 export async function cutFrames(part: Locator): Promise<string[]> {
   return part.evaluate((scrolls) => {
     if (getComputedStyle(scrolls).overflowY !== 'auto') return ['this part does not scroll by itself']
-    return [...scrolls.querySelectorAll<HTMLElement>('a, button, input, select, textarea')]
+    // A control that is switched off never has the focus.
+    return [...scrolls.querySelectorAll<HTMLElement>('a, button:enabled, input:enabled, select:enabled, textarea:enabled')]
       // A field that is hidden behind its label shows its frame there.
       .filter((control) => control.checkVisibility() && control.getBoundingClientRect().width > 4 && getComputedStyle(control).opacity !== '0')
       .flatMap((control) => {

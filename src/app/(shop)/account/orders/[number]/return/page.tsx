@@ -11,7 +11,7 @@ import { formatDate, formatDayMonth, formatShortDate, formatWeekdayDate } from '
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
-import { inSize } from '@/lib/no-longer-available'
+import { namesApart } from '@/lib/order-summary'
 import { packingFor, returnsSentence, returnTerms, sendingSentences } from '@/lib/return-terms'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
@@ -216,7 +216,6 @@ type OrderLine = NonNullable<Awaited<ReturnType<typeof getReturnable>>>['order']
 /** Each line with the sizes it could be exchanged for: the same colour, in stock now. The size bought is among them, for an item we got wrong. */
 async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Promise<Omit<ReturnLineOption, 'note'>[]> {
   const charts = await getSizeCharts()
-  const alone = (name: string) => lines.filter((line) => line.name === name).length === 1
   return Promise.all(
     lines.map(async (line) => {
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
@@ -243,7 +242,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
         orderLineId: line.orderLineId,
         name: line.name,
         shortName: shortName(line.name),
-        called: alone(line.name) ? shortName(line.name) : shortName(inSize({ title: `${line.name} in ${line.colourName}`, sizeLabel: line.sizeLabel })),
+        called: shortName(namesApart([line], lines)[0]!),
         fabricLine: line.fabricLine,
         colourName: line.colourName,
         size: line.size,
