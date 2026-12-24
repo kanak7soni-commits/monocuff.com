@@ -5,6 +5,7 @@ import { getAnnouncement, getSettings } from '@/server/site'
 import { AnnouncementBar } from '@/ui/AnnouncementBar'
 import { Icon } from '@/ui/Icon'
 import { Selvedge } from '@/ui/Selvedge'
+import { Typeset } from '@/ui/Typeset'
 import { Wordmark } from '@/ui/Wordmark'
 import { BackToBag } from './BackToBag'
 import styles from './CheckoutHeader.module.css'
@@ -37,7 +38,10 @@ export async function CheckoutHeader() {
             <span className={styles.secureLabel}>Secure checkout</span>
           </span>
           <span className={styles.help}>
-            Need help? <a href={phoneHref}>{settings.contact.clientServices.phone}</a>
+            Need help?{' '}
+            <a href={phoneHref}>
+              <Typeset text={settings.contact.clientServices.phone} />
+            </a>
           </span>
         </div>
       </div>

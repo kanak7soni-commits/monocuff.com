@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react'
+import { holdPage } from '@/ui/hold-page'
 import { Icon } from '@/ui/Icon'
 import type { GalleryImage } from './index'
 import { frameNames } from './layout'
@@ -49,11 +50,9 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
     if (!dialog.open) dialog.showModal()
     closeRef.current?.focus()
     // The page behind does not scroll while the photograph is enlarged.
-    const html = document.documentElement
-    const before = html.style.overflow
-    html.style.overflow = 'hidden'
+    const letGo = holdPage()
     return () => {
-      html.style.overflow = before
+      letGo()
       if (dialog.open) dialog.close()
     }
   }, [open])

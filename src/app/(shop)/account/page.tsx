@@ -130,7 +130,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
           {order.headline === DELIVERY_DELAYED ? (
             <p className={shared.muted}>
               We are sorry for the delay. Your order was expected on {arrivalLabel(order.estimatedDelivery)}. For an update, please{' '}
-              <a href={helpHref(care, order.number)}>{care.whatsappHref ? 'chat with us on WhatsApp' : `call ${settings.contact.clientServices.phone}`}</a>.
+              <a href={helpHref(care, order.number)}><Typeset text={care.whatsappHref ? 'chat with us on WhatsApp' : `call ${settings.contact.clientServices.phone}`} /></a>.
             </p>
           ) : null}
         </div>

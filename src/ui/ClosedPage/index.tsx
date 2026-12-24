@@ -38,8 +38,12 @@ export async function ClosedPage({ status }: { status: ShopStatus }) {
             </li>
           ) : null}
           <li>
-            <a href={phoneHref}>{clientServices.phone}</a>
-            <span className={styles.hours}>{hoursAlone}</span>
+            <a href={phoneHref}>
+              <Typeset text={clientServices.phone} />
+            </a>
+            <span className={styles.hours}>
+              <Typeset text={hoursAlone} />
+            </span>
           </li>
           <li>
             <a href={`mailto:${clientServices.email}`}>{clientServices.email}</a>

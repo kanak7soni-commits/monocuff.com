@@ -30,6 +30,9 @@ describe('T-shirt', () => {
   it('is never broken at its hyphen, and the words read as written', () => {
     expect(markup('The Heavyweight T-Shirt')).toBe('The Heavyweight <span class="unbroken">T-Shirt</span>')
     expect(markup('T-shirts and a T-shirt')).toBe('<span class="unbroken">T-shirts</span> and a <span class="unbroken">T-shirt</span>')
+    // A telephone number stays on one line, however it is grouped; a PIN code, sizes and years are words like others.
+    for (const phone of ['+91 22 6900 0418', '1800 123 4567', '98200 00000', '+91 98200 11223']) expect(markup(`Call ${phone}, please`)).toBe(`Call <span class="unbroken">${phone}</span>, please`)
+    for (const words of ['Sizes 38 40 42 44', 'Mumbai 400050', 'in 2025 and 2026', 'Order SF-0419, 2 items']) expect(markup(words)).toBe(words)
     for (const text of ['The Heavyweight T-Shirt', 'T-shirts and a T-shirt', 'The Oxford Shirt']) expect(plain(markup(text))).toBe(text)
   })
 
@@ -75,6 +78,14 @@ describe('words in another language of India', () => {
     )
     expect(shown.length).toBeGreaterThan(100)
     expect(asTheyAre).toEqual([])
+    // A name inside a sentence as well: the whole sentence is written by Typeset.
+    const inSentences = shown.flatMap((path) =>
+      [...readFileSync(path, 'utf8').matchAll(/(?<![$=])\{((?:inSentence|shortName|pieceList|piecesInSentence|itemNames|nameWithFabric|nameInColour|lineTitle|fabricFacts)\([^}]*)\}/g)].map(([, words]) => `${path}: ${words}`),
+    )
+    expect(inSentences).toEqual([])
+    // Telephone numbers and hours of the day, which stay on one line.
+    const numbers = shown.flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/(?<![$=])\{((?:\w+\.)*(?:phone|hours|hoursAlone|pickupHours|helpLabel))\}(?!<\/span>)/g)].map(([, words]) => `${path}: ${words}`))
+    expect(numbers).toEqual([])
   })
 
   it('change nothing in the words, and nothing at all in English ones', () => {

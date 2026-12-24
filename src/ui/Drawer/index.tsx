@@ -13,8 +13,10 @@ import {
   type SyntheticEvent,
 } from 'react'
 import { Icon } from '@/ui/Icon'
+import { holdPage } from '@/ui/hold-page'
 import { followsLinkHere } from '@/ui/link-click'
 import { Selvedge } from '@/ui/Selvedge'
+import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './Drawer.module.css'
 
@@ -96,28 +98,6 @@ function openerOf(dialog: Element): HTMLElement | null {
 /** Whether the window has a place for it: a part of the page for phones alone has none in a wide one. */
 const isDrawn = (element: Element) => element.getClientRects().length > 0
 
-/* Page scroll lock, shared by every open drawer. */
-let scrollLocks = 0
-let savedScroll: { overflow: string; paddingRight: string } | null = null
-
-function lockScroll() {
-  scrollLocks += 1
-  if (scrollLocks > 1) return
-  const html = document.documentElement
-  const scrollbar = window.innerWidth - html.clientWidth
-  savedScroll = { overflow: html.style.overflow, paddingRight: document.body.style.paddingRight }
-  html.style.overflow = 'hidden'
-  if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`
-}
-
-function unlockScroll() {
-  scrollLocks = Math.max(0, scrollLocks - 1)
-  if (scrollLocks > 0 || !savedScroll) return
-  document.documentElement.style.overflow = savedScroll.overflow
-  document.body.style.paddingRight = savedScroll.paddingRight
-  savedScroll = null
-}
-
 /**
  * A modal drawer on the native `<dialog>` (`showModal`): the page behind is inert, focus is kept
  * inside, Esc and a press on the scrim close it, page scroll is locked and focus returns to the
@@ -157,12 +137,15 @@ export function Drawer({
     leftOpen.current = open
   })
 
+  /** Lets go of the page behind. */
+  const letGo = useRef<(() => void) | null>(null)
+
   function finishClose(dialog: HTMLDialogElement) {
     if (!shownRef.current) return
     shownRef.current = false
     dialog.removeAttribute('data-state')
     if (dialog.open) dialog.close()
-    unlockScroll()
+    letGo.current?.()
     const target = openerOf(dialog) ?? returnFocusRef?.current
     if (target?.isConnected) target.focus({ preventScroll: true })
   }
@@ -180,7 +163,7 @@ export function Drawer({
         else openers.delete(dialog)
         shownRef.current = true
         if (!dialog.open) dialog.showModal()
-        lockScroll()
+        letGo.current = holdPage()
         // showModal focuses the first control; a field marked data-autofocus takes precedence.
         dialog.querySelector<HTMLElement>('[data-autofocus], [autofocus]')?.focus()
       }
@@ -311,7 +294,7 @@ export function Drawer({
         {header ? (
           <>
             <h2 id={titleId} className="visually-hidden">
-              {title}
+              <Typeset text={title} />
             </h2>
             {header}
           </>
@@ -321,16 +304,16 @@ export function Drawer({
               <div className={styles.heading}>
                 <h2 id={titleId} className={styles.title}>
                   {titleIcon}
-                  {title}
+                  <Typeset text={title} />
                 </h2>
                 <p id={`${titleId}-subtitle`} className={styles.subtitle}>
-                  {subtitle}
+                  <Typeset text={subtitle} />
                 </p>
               </div>
             ) : (
               <h2 id={titleId} className={styles.title}>
                 {titleIcon}
-                {title}
+                <Typeset text={title} />
               </h2>
             )}
             <button

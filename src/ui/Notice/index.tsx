@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Icon, type IconName } from '@/ui/Icon'
 import styles from './Notice.module.css'
 
@@ -9,6 +9,8 @@ export interface NoticeProps {
   title?: string
   children: ReactNode
   className?: string
+  /** For an answer that takes the place of its form and is given the focus, which reads it out: it has no role then, or it would be read out twice. */
+  focusRef?: Ref<HTMLDivElement>
 }
 
 const icons: Record<NoticeProps['tone'], IconName> = {
@@ -18,10 +20,10 @@ const icons: Record<NoticeProps['tone'], IconName> = {
 }
 
 /** An inline message beside what it refers to, on poplin, with an icon as well as a colour. */
-export function Notice({ tone, title, children, className }: NoticeProps) {
-  const role = tone === 'error' ? 'alert' : tone === 'success' ? 'status' : undefined
+export function Notice({ tone, title, children, className, focusRef }: NoticeProps) {
+  const role = focusRef ? undefined : tone === 'error' ? 'alert' : tone === 'success' ? 'status' : undefined
   return (
-    <div role={role} className={[styles.notice, styles[tone], className].filter(Boolean).join(' ')}>
+    <div ref={focusRef} tabIndex={focusRef ? -1 : undefined} role={role} className={[styles.notice, styles[tone], className].filter(Boolean).join(' ')}>
       <Icon name={icons[tone]} size={18} className={styles.icon} />
       <div className={styles.body}>
         {title ? <strong className={styles.title}>{title}</strong> : null}

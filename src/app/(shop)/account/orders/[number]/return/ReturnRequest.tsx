@@ -478,7 +478,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
         <div className={styles.closedActions}>
           <Button href={`/account/orders/${props.orderNumber}`}>Back to order {props.orderNumber}</Button>
           <a href={props.helpHref} className={styles.textLink}>
-            {props.helpLabel}
+            <Typeset text={props.helpLabel} />
           </a>
         </div>
       </div>
@@ -694,7 +694,10 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const policy = (
     <p className={styles.policy}>
       <Typeset text={`${returnsLine(terms, props.lines)}.`} /> <Link href="/help/returns">Read our returns policy</Link> or{' '}
-      <a href={props.helpHref}>{helpInSentence}</a>.
+      <a href={props.helpHref}>
+        <Typeset text={helpInSentence} />
+      </a>
+      .
     </p>
   )
 
@@ -707,7 +710,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             <h2 className={styles.bookedTitle}>{done.pickup ? 'Your pickup is booked' : allExchange ? 'Your exchange is booked' : 'Your return is booked'}</h2>
             <p>
               Your return number is <span className="unbroken" translate="no">{done.returnNumber}</span>.{' '}
-              {done.pickup ? `A ${props.carrier} courier will collect ${pieces} on ${done.pickup}, ${props.pickupHours}.` : `Please send ${pieces} to us by tracked courier, with this number inside the parcel.`}
+              <Typeset text={done.pickup ? `A ${props.carrier} courier will collect ${pieces} on ${done.pickup}, ${props.pickupHours}.` : `Please send ${pieces} to us by tracked courier, with this number inside the parcel.`} />
             </p>
             {props.contact.byMobile ? (
               <p>
@@ -907,7 +910,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                         className={styles.dateInput}
                       />
                       <span className={styles.dateDay}>{d.label}</span>
-                      <span className={styles.dateHours}>{props.pickupHours.replace(/^between /, '').replace(' and ', ' to ')}</span>
+                      <span className={styles.dateHours}>
+                        <Typeset text={props.pickupHours.replace(/^between /, '').replace(' and ', ' to ')} />
+                      </span>
                     </label>
                   ))}
                 </div>

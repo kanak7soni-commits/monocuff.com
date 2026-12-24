@@ -230,7 +230,7 @@ export function ServicesSection({ services, assistance: assistanceTitle, setting
             </span>
             {!whatsappHref ? (
               <a href={phoneHref} className={styles.textLink}>
-                Call {settings.contact.clientServices.phone}
+                <Typeset text={`Call ${settings.contact.clientServices.phone}`} />
               </a>
             ) : assistance.whatsappLink ? (
               <a href={whatsappHref} className={styles.textLink}>
@@ -500,7 +500,7 @@ function ProductFeature({ product, position }: { product: NonNullable<Awaited<Re
           {isIllustration(image.src) ? <> {ILLUSTRATION_NOTE}</> : null}
         </span>
         <Link href={`/products/${product.slug}`} className={styles.captionLink}>
-          Shop {inSentence(product.name)}
+          <Typeset text={`Shop ${inSentence(product.name)}`} />
         </Link>
       </figcaption>
     </figure>

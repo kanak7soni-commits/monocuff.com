@@ -276,7 +276,10 @@ async function OrderContent({ params }: { params: Params }) {
         ) : (
           'Call'
         )}{' '}
-        <a href={phoneHref}>{cs.phone}</a>, {hours}.
+        <a href={phoneHref}>
+          <Typeset text={cs.phone} />
+        </a>
+        , <Typeset text={hours} />.
       </p>
     </div>
   )

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { brandOf, derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
+import { Typeset } from '@/ui/Typeset'
 import { Wordmark } from '@/ui/Wordmark'
 import styles from './print.module.css'
 
@@ -40,7 +41,7 @@ export default async function PrintNotFound() {
             <Link href="/track">Track an order</Link>
           </li>
           <li>
-            {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : <a href={phoneHref}>Call {contact.clientServices.phone}</a>}
+            {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : <a href={phoneHref}><Typeset text={`Call ${contact.clientServices.phone}`} /></a>}
           </li>
         </ul>
       </div>

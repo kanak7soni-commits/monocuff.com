@@ -6,7 +6,6 @@ import { linkKind } from '@/lib/site/link-kind'
 import { linksOn } from '@/lib/site/menus'
 import { brandOf, derivedSettings, type MenusSettings } from '@/lib/site/settings'
 import { istParts } from '@/lib/dates'
-import { keepUnits } from '@/lib/typeset'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { SocialLinks } from '@/ui/SocialLinks'
@@ -124,9 +123,11 @@ export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
           <div className={styles.contactBlock}>
             <span className={styles.contactLabel}>Customer care</span>
             <a href={phoneHref} className={styles.contactLink}>
-              {clientServices.phone}
+              <Typeset text={clientServices.phone} />
             </a>
-            <span className={styles.contactNote}>{keepUnits(hoursAlone)}</span>
+            <span className={styles.contactNote}>
+              <Typeset text={hoursAlone} />
+            </span>
           </div>
           {whatsappHref ? (
             <div className={styles.contactBlock}>
@@ -150,7 +151,7 @@ export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
 
         <div className={styles.phoneInfo}>
           <p>
-            Customer care: {clientServices.phone}, {keepUnits(hours)}.
+            <Typeset text={`Customer care: ${clientServices.phone}, ${hours}.`} />
           </p>
           {footer.regionLine ? <p>{footer.regionLine}</p> : null}
           {footer.acceptedPaymentsSentence ? <p>{footer.acceptedPaymentsSentence}</p> : null}

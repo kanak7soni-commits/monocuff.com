@@ -176,10 +176,15 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
       <p ref={noticeRef} tabIndex={-1} className={notice ? styles.notice : styles.noticeEmpty}>
         {notice ? (
           <>
-            <span>{notice.text}</span>
+            <span>
+              <Typeset text={notice.text} />
+            </span>
             {notice.kind === 'removed' ? (
               <button type="button" className={styles.textButton} onClick={() => void undo(notice.piece, notice.size)}>
-                Undo<span className="visually-hidden">: add {shortName(notice.piece.title)} back to your wishlist</span>
+                Undo
+                <span className="visually-hidden">
+                  <Typeset text={`: add ${shortName(notice.piece.title)} back to your wishlist`} />
+                </span>
               </button>
             ) : null}
           </>
@@ -355,7 +360,7 @@ function WishlistCard({
       <div
         role="group"
         aria-label={groupLabel}
-        className={error && !chosen ? `${styles.sizes} ${styles.invalid}` : styles.sizes}
+        className={[styles.sizes, piece.sizes.some((option) => option.size.length > 3) ? styles.sizesNamed : null, error && !chosen ? styles.invalid : null].filter(Boolean).join(' ')}
         style={{ '--size-cols': `repeat(${Math.min(piece.sizes.length, 6)}, minmax(0, 1fr))` } as CSSProperties}
       >
         {piece.sizes.map((option) => {

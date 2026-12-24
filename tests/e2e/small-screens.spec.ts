@@ -128,6 +128,41 @@ test('a product with a very long name, no longer available, does not widen the b
   }
 })
 
+test('sizes with long names fit their buttons in the wishlist, and a colour of one long word does not widen it', async ({ page }) => {
+  await page.goto('/products/the-chambray-shirt')
+  const heart = main(page).getByRole('button', { name: /wishlist/i }).filter({ visible: true }).first()
+  await interactive(heart)
+  await heart.click()
+  await expect(toast(page, 'Added to your wishlist')).toBeVisible()
+  const LONG = { S: 'M Tall', M: '42 Regular', L: '44 Long Slim' }
+  const [shirt] = await db`select id from products where slug = 'the-chambray-shirt'`
+  const colours = await db`select id, name from product_colours where product_id = ${shirt!.id as string}`
+  try {
+    for (const [size, name] of Object.entries(LONG)) await db`update variants set size = ${name} where product_id = ${shirt!.id as string} and size = ${size}`
+    await db`update product_colours set name = 'Srivilliputturhandloomindigoblue' where product_id = ${shirt!.id as string}`
+    for (const width of [320, 390, 768, 1080]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/wishlist')
+      const sizes = main(page).getByRole('group', { name: /^Size/ }).first()
+      await expect(sizes.getByRole('button', { name: LONG.L })).toBeVisible()
+      const out = await sizes.evaluate((group) => {
+        const card = group.closest('article')!.getBoundingClientRect()
+        return [...group.querySelectorAll('button')].flatMap((button) => {
+          const words = document.createRange()
+          words.selectNodeContents(button)
+          const [box, name] = [button.getBoundingClientRect(), words.getBoundingClientRect()]
+          return name.left >= box.left && name.right <= box.right && name.top >= box.top && name.bottom <= box.bottom && box.right <= card.right + 1 ? [] : [button.textContent]
+        })
+      })
+      expect(out, `${width} px: names that leave their button`).toEqual([])
+      await expectNoOverflow(page, `the wishlist at ${width} px`)
+    }
+  } finally {
+    for (const [size, name] of Object.entries(LONG)) await db`update variants set size = ${size} where product_id = ${shirt!.id as string} and size = ${name}`
+    for (const colour of colours) await db`update product_colours set name = ${colour.name as string} where id = ${colour.id as number}`
+  }
+})
+
 test('nothing of the shop lies over a control', async ({ page }) => {
   test.slow()
   await addToBag(page, 'the-oxford-shirt', 'M')

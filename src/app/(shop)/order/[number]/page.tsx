@@ -420,7 +420,10 @@ async function Confirmation({ order }: { order: OrderView }) {
             ) : (
               'Call'
             )}{' '}
-            <a href={phoneHref}>{cs.phone}</a>, {hours}.
+            <a href={phoneHref}>
+              <Typeset text={cs.phone} />
+            </a>
+            , <Typeset text={hours} />.
           </p>
         </div>
 
@@ -528,7 +531,7 @@ async function NotCompleted({ order, reason, newer }: { order: OrderView; reason
           {reason === 'cancelled' ? (
             <>
               Order <span className="unbroken" translate="no">{number}</span> has been cancelled. {cancelledRefund(order, money)}{' '}
-              If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {hours}.
+              If you have any questions, please call customer care on <a href={phoneHref}><Typeset text={cs.phone} /></a>, <Typeset text={hours} />.
             </>
           ) : money.late ? (
             <>

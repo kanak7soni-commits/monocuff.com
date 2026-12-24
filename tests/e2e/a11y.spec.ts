@@ -686,16 +686,16 @@ test.describe('performance', () => {
     }
   })
 
-  test('photographs are fetched at about the width they are shown, and no narrower', async ({ browser }, testInfo) => {
-    test.setTimeout(240_000)
-    // next.config.ts: imageSizes and deviceSizes, the widths the image optimiser serves.
-    const WIDTHS = [48, 64, 96, 128, 256, 384, 390, 640, 828, 1080, 1280, 1440, 1920, 2560]
-    const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL, locale } = testInfo.project.use
-    // The project's own screen, and on the desktop run a tablet too (768–1079 px has layouts of its own).
-    const screens = [{ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent }]
-    if (!isMobile) screens.push({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, isMobile: false, hasTouch: false, userAgent })
-    const pages = [...SHOP_PAGES, '/products/the-cuban-collar-shirt', '/products/the-everyday-oxford-01', '/journal/caring-for-cotton-and-linen']
-    for (const screen of screens) {
+  // On the project's own screen, and on a tablet too (768–1079 px has layouts of its own).
+  for (const tablet of [false, true]) {
+    test(`photographs are fetched at about the width they are shown, and no narrower${tablet ? ', on a tablet' : ''}`, async ({ browser }, testInfo) => {
+      test.setTimeout(240_000)
+      test.skip(tablet && testInfo.project.name !== 'desktop', 'A size of its own: once is enough')
+      // next.config.ts: imageSizes and deviceSizes, the widths the image optimiser serves.
+      const WIDTHS = [48, 64, 96, 128, 256, 384, 390, 640, 828, 1080, 1280, 1440, 1920, 2560]
+      const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL, locale } = testInfo.project.use
+      const screen = tablet ? { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, isMobile: false, hasTouch: false, userAgent } : { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent }
+      const pages = [...SHOP_PAGES, '/products/the-cuban-collar-shirt', '/products/the-everyday-oxford-01', '/journal/caring-for-cotton-and-linen']
       for (const path of pages) {
         // A browser that has not seen the photographs: one already fetched wider for another page is
         // reused, rightly, and would hide what this page asks for.
@@ -739,8 +739,8 @@ test.describe('performance', () => {
           expect(image.fetched, label).toBeGreaterThanOrEqual(Math.min(image.needed, image.source) * 0.9)
         }
       }
-    }
-  })
+    })
+  }
 
   test('the sign-in drawer is fetched when it is wanted, not with every page', async ({ page }) => {
     test.skip(!isDesktop(page), 'The header shows Account from 1080 px.')

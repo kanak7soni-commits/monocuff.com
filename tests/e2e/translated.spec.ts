@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { main } from './office'
+import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash } from './office'
 import { readBack, translatePage, written, type Translating, type WordOrder } from './translator'
 
 /*
@@ -85,6 +85,58 @@ for (const [browser, name] of BROWSERS) {
       expect(errors).toEqual([])
     })
   }
+}
+
+/* Staff may read the office in their own language too: an order goes through its steps, and what is typed is saved as it was typed. */
+for (const [browser, name, order] of [
+  ['chrome', 'Chrome', 'merged'],
+  ['safari', 'Safari', 'turned'],
+] satisfies [Translating, string, WordOrder][]) {
+  test(`${name} translates the office: an order is packed and dispatched, and a note is added`, async ({ page, browser: window }) => {
+    test.setTimeout(120_000)
+    await addToBag(page, 'the-poplin-shirt', 'M')
+    await openCheckout(page)
+    await fillCheckout(page, '400050', /Mumbai/)
+    const number = await placeInCash(page)
+
+    const context = await window.newContext()
+    const office = await context.newPage()
+    const errors: string[] = []
+    office.on('pageerror', ({ message }) => {
+      if (!message.includes('#418')) errors.push(message)
+    })
+    await openOffice(office, `/admin/orders/${number}`, 'manager')
+    await translatePage(office, browser, order)
+    const button = (words: string) => main(office).getByRole('button', { name: written(words), exact: true })
+    const says = (words: string) => expect(main(office).locator('header').first()).toContainText(written(words))
+    await expect(button('Mark as packed')).toBeVisible()
+    await says('To pack')
+    await button('Mark as packed').click()
+    await says('Packed')
+
+    await button('Mark as dispatched').click()
+    const ship = office.getByRole('dialog', { name: written('Mark as dispatched') })
+    const send = ship.getByRole('button', { name: written('Mark order'), exact: false })
+    // Refused beside the field first: the words of the refusal are drawn into a translated page.
+    await send.click()
+    await expect(ship.getByRole('alert').first()).toContainText(written('Enter the AWB'))
+    const awb = `7731${String(Date.now()).slice(-7)}`
+    await ship.getByLabel('AWB').or(ship.getByLabel(written('AWB'))).first().fill(awb)
+    await send.click()
+    await expect(ship).toBeHidden()
+    await says('Dispatched')
+    const [sent] = await db`select o.status, s.awb from orders o join shipments s on s.order_id = o.id where o.number = ${number}`
+    expect(sent).toEqual({ status: 'shipped', awb })
+
+    const words = 'Please deliver in the evening. (English words, typed by staff)'
+    const notes = main(office).getByRole('region', { name: written('Internal notes') })
+    await notes.getByRole('textbox').fill(words)
+    await notes.getByRole('button', { name: written('Add note') }).click()
+    await expect(notes.getByRole('textbox')).toHaveValue('')
+    expect(await db`select body from order_notes where order_id = (select id from orders where number = ${number})`).toMatchObject([{ body: words }])
+    expect(errors).toEqual([])
+    await context.close()
+  })
 }
 
 test('without a translation the page is left as it is, through a whole visit to the bag', async ({ page }) => {

@@ -289,7 +289,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     ) : (
       <>
         The courier will collect {what}
-        {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours},` : ''} and deliver {handedOver} at the same time.
+        {pickup ? <Typeset text={` on ${formatWeekdayDate(pickup)}, ${p.pickupHours},`} /> : null} and deliver {handedOver} at the same time.
         Exchanges are free.
       </>
     )
@@ -384,7 +384,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
           ) : (
             <>
               The courier will collect {what}
-              {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours}${handedOver ? ',' : ''}` : ''}
+              {pickup ? <Typeset text={` on ${formatWeekdayDate(pickup)}, ${p.pickupHours}${handedOver ? ',' : ''}`} /> : null}
               {handedOver ? ` and deliver ${handedOver} at the same time` : ''}.
             </>
           )}
@@ -454,7 +454,11 @@ export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountRe
                 {step.label}
                 <span className="visually-hidden">, {spoken[step.state]}</span>
               </span>
-              {step.when ? <span className={styles.stepWhen}>{step.when}</span> : null}
+              {step.when ? (
+                <span className={styles.stepWhen}>
+                  <Typeset text={step.when} />
+                </span>
+              ) : null}
             </span>
           </li>
         ))}

@@ -78,7 +78,9 @@ export function FabricCard({
             <Typeset text={fabric.name} />
           </Link>
         </Heading>
-        <p className={styles.facts}>{fabricFacts(fabric)}</p>
+        <p className={styles.facts}>
+          <Typeset text={fabricFacts(fabric)} />
+        </p>
       </div>
       {/* What it is used for is shown only while something made in it is for sale. */}
       {fabric.count > 0 ? (

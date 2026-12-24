@@ -19,6 +19,7 @@ import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
 import { useWording } from '@/ui/Brand'
 import { InlineText } from '@/ui/ContentPage/InlineText'
+import { holdPage } from '@/ui/hold-page'
 import { followsLinkHere } from '@/ui/link-click'
 import { oldPage } from '@/ui/old-page'
 import { Typeset } from '@/ui/Typeset'
@@ -142,12 +143,12 @@ function Dialog({ open, categories, fabrics, newIn, newInName, words }: SearchDi
     if (!dialog || !open) return
     if (wasLeft) return closeSearch()
     dialog.showModal()
-    document.documentElement.style.overflow = 'hidden'
+    const letGo = holdPage()
     inputRef.current?.focus()
     inputRef.current?.select()
     return () => {
       if (dialog.open) dialog.close()
-      document.documentElement.style.overflow = ''
+      letGo()
       const opener = takeOpener()
       if (opener?.isConnected) opener.focus({ preventScroll: true })
     }
@@ -579,10 +580,10 @@ function AskUs({ ruled = false }: { ruled?: boolean }) {
   return (
     <div className={ruled ? `${styles.ask} ${styles.ruled}` : styles.ask}>
       <p className={styles.askText}>
-        Need help finding an item? Our customer care team is available {hours}.
+        <Typeset text={`Need help finding an item? Our customer care team is available ${hours}.`} />
       </p>
       <a href={whatsappHref ?? phoneHref} className={styles.askLink}>
-        {whatsappHref ? 'Chat with us on WhatsApp' : `Call ${phone}`}
+        <Typeset text={whatsappHref ? 'Chat with us on WhatsApp' : `Call ${phone}`} />
       </a>
     </div>
   )

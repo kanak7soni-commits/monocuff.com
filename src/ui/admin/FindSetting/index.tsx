@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { findPlaces, type OfficePlace } from '@/lib/office-finder'
 import { goToPart } from '@/ui/admin/GoToPart'
+import { holdPage } from '@/ui/hold-page'
 import { Icon } from '@/ui/Icon'
 import { Selvedge } from '@/ui/Selvedge'
 import styles from './FindSetting.module.css'
@@ -30,6 +31,8 @@ export function FindSetting({ places }: FindSettingProps) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const pressOnScrim = useRef(false)
+  /** Lets go of the page behind. */
+  const letGo = useRef<(() => void) | null>(null)
   /** The place just followed: it has the focus next, so the button does not take it back. */
   const following = useRef(false)
   const [query, setQuery] = useState('')
@@ -41,7 +44,7 @@ export function FindSetting({ places }: FindSettingProps) {
     if (!dialog || dialog.open) return
     following.current = false
     dialog.showModal()
-    document.documentElement.style.overflow = 'hidden'
+    letGo.current = holdPage()
     inputRef.current?.focus()
     inputRef.current?.select()
   }
@@ -52,7 +55,7 @@ export function FindSetting({ places }: FindSettingProps) {
   useEffect(() => {
     const dialog = dialogRef.current
     return () => {
-      document.documentElement.style.overflow = ''
+      letGo.current?.()
       dialog?.close()
     }
   }, [])
@@ -124,7 +127,7 @@ export function FindSetting({ places }: FindSettingProps) {
         aria-label="Find a setting"
         onKeyDown={onKeyDown}
         onClose={() => {
-          document.documentElement.style.overflow = ''
+          letGo.current?.()
           if (!following.current) buttonRef.current?.focus({ preventScroll: true })
         }}
         onPointerDown={(event) => {

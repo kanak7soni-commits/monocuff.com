@@ -46,8 +46,8 @@ export function ChangePasswordForm({ email, temporary, next }: ChangePasswordFor
 
   if (state?.ok) {
     return (
-      <div ref={doneRef} tabIndex={-1} className={styles.done}>
-        <Notice tone="success" title="Password changed.">
+      <div className={styles.done}>
+        <Notice focusRef={doneRef} tone="success" title="Password changed.">
           You have been signed out on all other devices.
         </Notice>
         <Button href={next} size="lg" fullWidth>

@@ -596,15 +596,15 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           <div>
             <dt>Customer care</dt>
             <dd>
-              <a href={derivedSettings(settings).phoneHref}>{contact.clientServices.phone}</a>,{' '}
-              <a href={`mailto:${contact.clientServices.email}`}>{contact.clientServices.email}</a>, {derivedSettings(settings).hours}
+              <a href={derivedSettings(settings).phoneHref}><Typeset text={contact.clientServices.phone} /></a>,{' '}
+              <a href={`mailto:${contact.clientServices.email}`}>{contact.clientServices.email}</a>, <Typeset text={derivedSettings(settings).hours} />
             </dd>
           </div>
           <div>
             <dt>Grievance Officer</dt>
             <dd>
               {go.name}, <a href={`mailto:${go.email}`}>{go.email}</a>,{' '}
-              {go.phone}
+              <Typeset text={go.phone} />
             </dd>
           </div>
         </dl>

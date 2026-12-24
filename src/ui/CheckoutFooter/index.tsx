@@ -3,6 +3,7 @@ import { cacheLife } from 'next/cache'
 import { istParts } from '@/lib/dates'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
+import { Typeset } from '@/ui/Typeset'
 import styles from './CheckoutFooter.module.css'
 
 async function copyrightYear(): Promise<number> {
@@ -32,7 +33,7 @@ export async function CheckoutFooter() {
           <Link href="/help/returns">Returns &amp; exchanges</Link>
           {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : null}
           <span>
-            {clientServices.phone}, {hours}
+            <Typeset text={`${clientServices.phone}, ${hours}`} />
           </span>
         </nav>
       </div>

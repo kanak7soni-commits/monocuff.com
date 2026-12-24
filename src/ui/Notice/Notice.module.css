@@ -13,6 +13,11 @@
   text-wrap: pretty;
 }
 
+/* Given the focus as an answer comes: to be read out, not pressed. */
+.notice:focus {
+  outline: none;
+}
+
 .success {
   --tone: var(--positive);
 }

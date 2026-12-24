@@ -336,7 +336,7 @@ export function SizeGuideDrawer({
 
         <p className={`${styles.unsure} ${styles.ruled}`}>
           Unsure of your size? Our customer care team will help you choose.{' '}
-          {help.whatsappHref ? <a href={help.whatsappHref}>Chat with us on WhatsApp</a> : <a href={help.phoneHref}>Call {help.phone}</a>}.
+          {help.whatsappHref ? <a href={help.whatsappHref}>Chat with us on WhatsApp</a> : <a href={help.phoneHref}><Typeset text={`Call ${help.phone}`} /></a>}.
         </p>
       </div>
     </Drawer>

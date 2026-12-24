@@ -499,6 +499,13 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   for (const [name, code] of Object.entries(DARK_LOOK)) await page.getByLabel(name, { exact: true }).fill(code)
   await expect(page.getByText(/colour pairs are easy to read/)).toBeVisible()
   await expect(stories).toBeVisible()
+  // Saved, the shop is dark, and a product's technical drawing, in dark lines, still lies on the light paper it was drawn for.
+  await save(page, /^Appearance saved/)
+  await shop.goto('/products/the-oxford-shirt')
+  const drawing = shop.getByRole('main').locator('img[src$="/flat.svg"]').filter({ visible: true }).first()
+  await drawing.scrollIntoViewIfNeeded()
+  await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', DARK_LOOK.Oxford)
+  expect(await drawing.evaluate((img) => getComputedStyle(img.parentElement!).backgroundColor)).toBe('rgb(243, 245, 242)')
 
   // Back to the starting appearance: nothing is set on the shop's page any more.
   await page.reload()

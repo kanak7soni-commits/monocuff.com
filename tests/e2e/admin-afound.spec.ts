@@ -167,7 +167,7 @@ test.describe('signing in to the office', () => {
     await page.getByLabel('Temporary password').fill('kq7m-x3pt-9wnc-h2fd')
     await page.getByLabel('New password').fill('a quiet morning in the cutting room')
     await page.getByRole('button', { name: 'Save new password' }).click()
-    await expect(page.getByRole('main').getByRole('status')).toContainText('Password changed.')
+    await expect(page.getByRole('main').locator(':focus')).toContainText('Password changed.')
     await page.getByRole('link', { name: 'Continue to the office' }).click()
     await expect(page).toHaveURL('/admin/stock')
     await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible()

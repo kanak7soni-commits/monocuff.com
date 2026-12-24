@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
 import { sayAloud } from '@/ui/say-aloud'
+import { Typeset } from '@/ui/Typeset'
 import styles from './Toast.module.css'
 import { leaveOffer, useTabToOffer } from './useTabToOffer'
 
@@ -209,9 +210,13 @@ function ToastContent({ message, detail, image, action, tone, onDone }: ToastOpt
       <div className={styles.text}>
         <p className={styles.message}>
           <Icon name={tone === 'info' ? 'info' : 'check-circle'} size={16} strokeWidth={1.4} className={styles.mark} />
-          {message}
+          <Typeset text={message} />
         </p>
-        {detail ? <p className={styles.detail}>{detail}</p> : null}
+        {detail ? (
+          <p className={styles.detail}>
+            <Typeset text={detail} />
+          </p>
+        ) : null}
       </div>
       {action?.href?.startsWith('#') ? (
         // A part of this page, by the browser itself: a Link to the part already in the address goes nowhere.

@@ -265,7 +265,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                       <>
                         {' '}
                         <Link href={piece.href}>
-                          Notify me<span className="visually-hidden"> when {inSentence(piece.name)} is back in stock</span>
+                          Notify me<span className="visually-hidden"> <Typeset text={`when ${inSentence(piece.name)} is back in stock`} /></span>
                         </Link>
                       </>
                     ) : null}

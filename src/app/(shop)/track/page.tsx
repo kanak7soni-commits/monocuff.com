@@ -40,7 +40,7 @@ export default async function TrackPage() {
           <noscript>
             <p className={styles.noscript}>
               To track an order, please enable JavaScript in your browser and reload this page, or call customer care on{' '}
-              {cs.phone}.
+              <Typeset text={`${cs.phone}.`} />
             </p>
           </noscript>
           <TrackForm intro={words.intro} phone={cs.phone} phoneHref={phoneHref} whatsappHref={whatsappHref} />
@@ -74,7 +74,7 @@ export default async function TrackPage() {
               ) : (
                 'Call'
               )}{' '}
-              <a href={phoneHref}>{cs.phone}</a>
+              <a href={phoneHref}><Typeset text={cs.phone} /></a>
             </p>
           </section>
         </aside>

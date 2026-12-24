@@ -152,6 +152,36 @@ test.describe('search', () => {
     await expect(opener).toBeFocused()
   })
 
+  test('the page behind stays in its place as a window opens, where the scroll bar takes room of its own', async ({ page, playwright, baseURL }) => {
+    test.skip(isPhone(page), 'A phone draws its scroll bar over the page')
+    // Browser tests run without scroll bars otherwise.
+    const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
+    try {
+      const shop = await (await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })).newPage()
+      await shop.goto('/products/the-oxford-shirt')
+      const title = shop.getByRole('main').getByRole('heading', { level: 1 })
+      const place = () => title.evaluate((heading) => ({ left: heading.getBoundingClientRect().left, width: document.documentElement.clientWidth }))
+      const before = await place()
+      expect(before.width, 'the scroll bar takes room').toBeLessThan(1440)
+      const windows = [
+        shop.getByRole('banner').getByRole('button', { name: 'Search' }),
+        shop.getByRole('main').getByRole('button', { name: /^Enlarge/ }).first(),
+        shop.getByRole('main').getByRole('button', { name: 'Size guide' }).first(),
+      ]
+      for (const opener of windows) {
+        await interactive(opener)
+        await opener.click()
+        await expect(shop.locator('dialog[open]')).toBeVisible()
+        expect(await place()).toEqual({ left: before.left, width: 1440 })
+        await shop.keyboard.press('Escape')
+        await expect(shop.locator('dialog[open]')).toHaveCount(0)
+        expect(await place()).toEqual(before)
+      }
+    } finally {
+      await browser.close()
+    }
+  })
+
   test('a result on the page already open closes the dialog, and shows the colour searched for', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: 'Search' })
     const searchFor = async (words: string) => {

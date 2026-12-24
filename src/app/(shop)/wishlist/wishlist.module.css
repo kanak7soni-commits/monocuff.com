@@ -285,9 +285,11 @@
   gap: 8px;
   font-size: var(--fs-small);
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .chip {
+  flex: none;
   width: 12px;
   height: 12px;
   outline: 1px solid var(--ink);
@@ -309,6 +311,18 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: 6px;
+}
+
+/* A name longer than "XXL" takes the room it needs: "42 Regular", which can have twelve letters. */
+.sizesNamed {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sizesNamed .size {
+  min-width: 44px;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 
 .invalid {

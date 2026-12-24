@@ -284,7 +284,8 @@ describe('TrackingTimeline', () => {
     )
     expect(html).toContain('Tracking updates')
     expect(html).toMatch(/aria-current="step"[^>]*>.*Arrived at the Mumbai hub/)
-    expect(html).toContain('Today, <span class="num">8</span>:<span class="num">12</span> am')
+    // "am" stays on the line of its hour.
+    expect(html).toContain('Today, <span class="num">8</span>:<span class="num">12</span>\u00a0am')
     expect(html).toContain(', completed')
     expect(html).toContain(', to come')
     expect(count(html, /<li /g)).toBe(4)

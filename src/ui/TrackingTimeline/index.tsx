@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { trackingSteps, type TrackingEvent, type TrackingState } from '@/lib/tracking'
+import { keepUnits } from '@/lib/typeset'
 import styles from './TrackingTimeline.module.css'
 
 export type { TrackingEvent }
@@ -30,7 +31,7 @@ const spoken: Record<TrackingState, string> = {
 function Figures({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\d+)/).map((part, index) =>
+      {keepUnits(text).split(/(\d+)/).map((part, index) =>
         /^\d+$/.test(part) ? (
           <span key={index} className="num">
             {part}

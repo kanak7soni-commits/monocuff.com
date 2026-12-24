@@ -117,7 +117,7 @@ async function ReturnContent({ params }: { params: Params }) {
         <div className={styles.closedActions}>
           <Button href={`/account/orders/${order.number}`}>{order.status === 'cancelled' ? 'View order' : 'Track your order'}</Button>
           <a href={help} className={styles.textLink}>
-            {helpLabel}
+            <Typeset text={helpLabel} />
           </a>
         </div>
       </div>
@@ -147,7 +147,7 @@ async function ReturnContent({ params }: { params: Params }) {
         </div>
         <div className={styles.closedActions}>
           <a href={help} className={styles.textLink}>
-            {helpLabel}
+            <Typeset text={helpLabel} />
           </a>
         </div>
       </div>

@@ -117,6 +117,8 @@ test('a customer unsubscribes, and signs out, once the connection is back', asyn
   await reader.context().setOffline(false)
   await leave.click()
   await expect(main(reader).getByText('You have been unsubscribed.')).toBeVisible()
+  // Read out as it has the focus; the page's heading alone would say "Unsubscribe" once more.
+  await expect(reader.locator(':focus')).toContainText('will no longer receive our newsletter')
   await reader.context().close()
   await db`delete from newsletter_subscribers where email = ${email}`
 

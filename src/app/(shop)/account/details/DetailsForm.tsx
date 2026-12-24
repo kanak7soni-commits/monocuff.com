@@ -10,6 +10,7 @@ import { oldPage } from '@/ui/old-page'
 import { sentFrom } from '@/ui/still-there'
 import { Switch } from '@/ui/Switch'
 import { TextInput } from '@/ui/TextInput'
+import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from '../forms.module.css'
 
@@ -264,7 +265,7 @@ function SignInDetail({ label, value, hint, number = false, words }: { label: st
       <span className={styles.readOnlyLabel}>{label}</span>
       <span className={number ? `${styles.readOnlyValue} num` : styles.readOnlyValue}>{value}</span>
       <span className={styles.hint}>
-        {hint} To change it, please call customer care on <a href={words.phoneHref}>{words.phone}</a>.
+        {hint} To change it, please call customer care on <a href={words.phoneHref}><Typeset text={words.phone} /></a>.
       </span>
     </div>
   )

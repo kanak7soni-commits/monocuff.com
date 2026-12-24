@@ -285,9 +285,11 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
         ) : null}
 
         <div className={styles.ask}>
-          <p className={styles.askText}>Need help finding an item? Our customer care team is available {hours}.</p>
+          <p className={styles.askText}>
+            <Typeset text={`Need help finding an item? Our customer care team is available ${hours}.`} />
+          </p>
           <a href={whatsappHref ?? phoneHref} className={styles.askLink}>
-            {whatsappHref ? 'Chat with us on WhatsApp' : `Call ${settings.contact.clientServices.phone}`}
+            <Typeset text={whatsappHref ? 'Chat with us on WhatsApp' : `Call ${settings.contact.clientServices.phone}`} />
           </a>
         </div>
       </div>

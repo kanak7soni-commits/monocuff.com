@@ -180,7 +180,7 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
                 <Typeset text={order.limitedReturns?.all ? limitedOrderSentence(order.limitedReturns) : `${sentenceCase(returnsPhrase(order.returnTerms, `within ${order.returnTerms.days} days of delivery`))}${pickupClause(order.returnTerms)}${exceptClause(order.limitedReturns)}. ${sendingSentences(order.returnTerms)}`.trim()} /> To arrange a return, {order.returnsByCare ? 'please' : 'sign in to your account or'}{' '}
-                {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}>call {phone}</a>}.
+                {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}><Typeset text={`call ${phone}`} /></a>}.
               </p>
             ) : null}
 
@@ -269,7 +269,7 @@ function Form({ intro, phone, phoneHref, whatsappHref, onFound }: TrackFormProps
             {formError.startsWith('We could not find') ? (
               <>
                 {' '}
-                If you need help, call <a href={phoneHref}>{phone}</a>.
+                If you need help, call <a href={phoneHref}><Typeset text={phone} /></a>.
               </>
             ) : null}
           </span>

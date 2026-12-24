@@ -1,6 +1,7 @@
 import { expect, test, tick, type BrowserContext, type Page } from './base'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, putBack, save, SHOPPER } from './office'
-import { forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
+import { newCustomer, signInCustomer } from './customers'
+import { latestMessage } from './helpers'
 
 /*
  * The shop's status and rules, changed in the office and followed by the shop at once, at 1440 px and
@@ -440,29 +441,20 @@ test('fixed pages can be edited but not removed or taken off the shop', async ({
   await expect(page.getByRole('button', { name: /Remove (the )?page|Unpublish/ })).toHaveCount(0)
 })
 
-test('an exchange suggests the next size with enough left: smaller when it was too big, larger when it was too small', async ({ page }) => {
-  await forgetSignInCodeLimits()
-  const [ananya] = await db<{ id: string; mobile: string }[]>`select id, mobile from users where name = 'Ananya Rao'`
+test('an exchange suggests the next size with enough left: smaller when it was too big, larger when it was too small', async ({ page, browser }) => {
+  const meera = await newCustomer()
   await addToBag(page, 'the-oxford-shirt', 'M')
   await addToBag(page, 'the-oxford-shirt', 'M')
   await openCheckout(page)
   await fillCheckout(page, '400050', /Mumbai/)
   const number = await placeInCash(page)
-  // Ananya's, delivered and paid for yesterday.
-  const [order] = await db<{ id: string }[]>`update orders set user_id = ${ananya!.id}, status = 'delivered' where number = ${number} returning id`
+  // Hers, delivered and paid for yesterday.
+  const [order] = await db<{ id: string }[]>`update orders set user_id = ${meera.id}, status = 'delivered' where number = ${number} returning id`
   await db`update payments set status = 'captured' where order_id = ${order!.id}`
   await db`insert into shipments (order_id, carrier, awb, events) values (${order!.id}, 'Delhivery', ${`7731${String(Date.now()).slice(-7)}`}, ${db.json([{ at: new Date(Date.now() - 86_400_000).toISOString(), label: 'Delivered', location: 'Mumbai' }])})`
 
-  const customer = await shopperOf(page)
-  await db`delete from otp_challenges where mobile = ${ananya!.mobile}`
-  await customer.goto(`/sign-in?next=${encodeURIComponent(`/account/orders/${number}/return`)}`)
+  const customer = await signInCustomer(browser, meera, `/account/orders/${number}/return`)
   const form = main(customer)
-  await form.getByLabel('Mobile number').fill(ananya!.mobile.slice(3))
-  await form.getByRole('button', { name: 'Send code' }).click()
-  await expect(form.getByLabel('6-digit code')).toBeVisible()
-  await form.getByLabel('6-digit code').fill(await latestCode(ananya!.mobile))
-  await form.getByRole('button', { name: 'Verify and sign in' }).click()
-  await expect(customer).toHaveURL(new RegExp(`/account/orders/${number}/return$`))
 
   const reason = form.getByRole('combobox', { name: 'Reason for return' })
   await expect(async () => {

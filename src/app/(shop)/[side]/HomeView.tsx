@@ -204,7 +204,7 @@ async function NewIn({ side, shown: newShown, chosen, words, season, scope, low 
         </h2>
         {newShown.length < NEW_IN_SHOWN && !chosen ? (
           <p className={styles.newNote}>
-            New for {season}: {pieceList(newShown.map((p) => inSentence(p.name)))}.
+            <Typeset text={`New for ${season}: ${pieceList(newShown.map((p) => inSentence(p.name)))}.`} />
           </p>
         ) : null}
         {newCount ? (

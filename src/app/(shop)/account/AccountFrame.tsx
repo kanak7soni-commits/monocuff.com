@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from 'react'
 import { getWishlist } from '@/server/wishlist'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
+import { Typeset } from '@/ui/Typeset'
 import { SignOutButton } from './SignOutButton'
 import { requireAccount } from './shared'
 import styles from './account.module.css'
@@ -32,7 +33,7 @@ export async function AccountFrame({ current, heading, children }: AccountFrameP
         <p className={styles.help}>
           Questions about an order?
           <br />
-          {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : <a href={phoneHref}>Call {settings.contact.clientServices.phone}</a>}
+          {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : <a href={phoneHref}><Typeset text={`Call ${settings.contact.clientServices.phone}`} /></a>}
         </p>
       </div>
       <div className={styles.columns}>

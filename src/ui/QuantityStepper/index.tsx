@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Typeset } from '@/ui/Typeset'
 import styles from './QuantityStepper.module.css'
 
 export interface QuantityStepperProps {
@@ -46,7 +47,7 @@ export function QuantityStepper({ value, min = 1, max, onChange, label, disabled
         {value}
       </span>
       <span className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {`${said.label}: ${said.value}`}
+        <Typeset text={`${said.label}: ${said.value}`} />
       </span>
       <button
         type="button"

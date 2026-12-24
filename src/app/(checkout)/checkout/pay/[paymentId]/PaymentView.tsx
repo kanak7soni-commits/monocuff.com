@@ -18,6 +18,7 @@ import { itemCountLabel, OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { ShopStatusNotice } from '@/ui/ShopStatus'
+import { Typeset } from '@/ui/Typeset'
 import {
   effectiveMethod,
   looksLikeUpiId,
@@ -230,7 +231,7 @@ export function PaymentView({ view, testMode, cardNames, netbankingBanks }: Paym
   const help = (
     <p className={styles.help}>
       Need help?{' '}
-      {view.help.whatsappHref ? <a href={view.help.whatsappHref}>Chat with us on WhatsApp</a> : <a href={view.help.phoneHref}>Call {view.help.phone}</a>}
+      {view.help.whatsappHref ? <a href={view.help.whatsappHref}>Chat with us on WhatsApp</a> : <a href={view.help.phoneHref}><Typeset text={`Call ${view.help.phone}`} /></a>}
     </p>
   )
   const canTryAgain = usable.includes(view.method)
