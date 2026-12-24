@@ -336,4 +336,30 @@ test.describe('A press too many', () => {
     await expect(dialog).toBeHidden()
     expect(await db`select quantity from order_lines where order_id = ${id}`).toEqual([{ quantity: 2 }])
   })
+
+  test('Enter pressed on and on records a delivery attempt once, also as its dialog slides away, and tells the customer once', async ({ page }) => {
+    const customer = await newCustomer()
+    const { id, number } = await deliveredOrder(customer, [{ slug: 'the-poplin-shirt', colour: 'White', size: 'M' }])
+    await db`update orders set status = 'shipped' where id = ${id}`
+    await db`update shipments set events = events - 1 where order_id = ${id}`
+    await openOffice(page, `/admin/orders/${number}`)
+    const dialog = page.getByRole('dialog', { name: 'Record a failed delivery attempt' })
+    await press(position(page, 'Record failed delivery'))
+    await dialog.getByLabel(/^New delivery date/).focus()
+    // The answer has come and the dialog slides away, for a quarter of a second: Enter in just that moment sends its form again.
+    await dialog.evaluate((drawer) =>
+      new MutationObserver((_, watching) => {
+        if (drawer.dataset.state !== 'closing') return
+        watching.disconnect()
+        setTimeout(() => drawer.querySelector('form')!.requestSubmit(), 50)
+      }).observe(drawer, { attributeFilter: ['data-state'] }),
+    )
+    await page.waitForTimeout(600)
+    await pressOn(page, 6, 200)
+    await expect(dialog).toBeHidden()
+    await page.waitForLoadState('networkidle')
+    const events = async () => (await db<{ events: { label: string }[] }[]>`select events from shipments where order_id = ${id}`)[0]!.events.map(({ label }) => label)
+    expect(await events()).toHaveLength(2)
+    expect(await db`select count(distinct template)::int as kinds, count(*)::int as sent from outbox where recipient = ${customer.email}`).toEqual([{ kinds: 1, sent: 1 }])
+  })
 })

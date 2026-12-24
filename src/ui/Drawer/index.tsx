@@ -200,10 +200,25 @@ export function Drawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on unmount
   }, [])
 
+  /** Its owner has closed it already while it slides away: Esc then, or a press beside it, closes nothing more. */
+  function leave() {
+    if (open) onClose()
+  }
+
+  /**
+   * While it slides away it takes no more presses: Enter pressed on after a step had been done sent its form once more,
+   * and the delivery attempt was recorded twice. (Another drawer opened from inside this one passes its events here too.)
+   */
+  function passOver(event: SyntheticEvent<HTMLDialogElement>) {
+    if (open || !event.currentTarget.contains(event.target as Node)) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
     // Esc: keep the dialog open for the exit animation and let the owner close it.
     event.preventDefault()
-    onClose()
+    leave()
   }
 
   function handleNativeClose(event: SyntheticEvent<HTMLDialogElement>) {
@@ -212,7 +227,7 @@ export function Drawer({
     // development remount after it has been shown again; a dialog that is open now is left alone.
     if (shownRef.current && !event.currentTarget.open) {
       finishClose(event.currentTarget)
-      onClose()
+      leave()
     }
   }
 
@@ -258,6 +273,8 @@ export function Drawer({
       onCancel={handleCancel}
       onClose={handleNativeClose}
       onPointerDown={handlePointerDown}
+      onClickCapture={passOver}
+      onSubmitCapture={passOver}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
