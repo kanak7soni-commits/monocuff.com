@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import type { PinCheckResult } from '@/app/actions/checkout'
 import { AddressFields, usePinLookup, type AddressValue } from '@/app/(checkout)/checkout/AddressFields'
+import { placeFor } from '@/lib/pin-code'
 import { fieldsFilled } from '@/ui/admin/AdminForm'
 
 export { EMPTY_ADDRESS, type AddressValue } from '@/app/(checkout)/checkout/AddressFields'
@@ -23,8 +25,17 @@ export interface OfficeAddressProps {
 /** A customer's address as staff type it: checkout's own fields, where the PIN code fills the city and state. */
 export function OfficeAddress({ idPrefix, value, onChange, errors, place = null, onPlace }: OfficeAddressProps) {
   const lookup = usePinLookup(place)
+  // The address as it stands, for an answer that comes later; none once the fields have made way for those of a customer found.
+  const latest = useRef<AddressValue | null>(value)
+  useEffect(() => {
+    latest.current = value
+    return () => {
+      latest.current = null
+    }
+  }, [value])
 
   async function typed(pin: string) {
+    const before = value
     onChange({ pin })
     if (pin.length < 6) {
       lookup.clear()
@@ -32,8 +43,9 @@ export function OfficeAddress({ idPrefix, value, onChange, errors, place = null,
       return
     }
     const found = await lookup.check(pin)
+    if (!latest.current) return
     if (found) {
-      onChange({ city: found.city ?? '', stateCode: found.stateCode ?? '' })
+      onChange(placeFor(found, before, latest.current))
       fieldsFilled((document.getElementById(`${idPrefix}-pin`) as HTMLInputElement | null)?.form, ['city', 'stateCode'])
     }
     onPlace?.(found)

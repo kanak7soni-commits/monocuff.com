@@ -1,7 +1,7 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pinCodeTyped } from '@/lib/pin-code'
+import { pinCodeTyped, placeFor } from '@/lib/pin-code'
 import { deliveryPin, rememberedPin, rememberPin, subscribe } from '@/ui/PinCheck/remembered'
 
 vi.mock('@/app/actions/account', () => ({ deleteAddressAction: vi.fn(), saveAddressAction: vi.fn(), setDefaultAddressAction: vi.fn() }))
@@ -111,5 +111,26 @@ describe('the PIN code checked last', () => {
     rememberPin('400050')
     expect(rememberedPin()).toBe('400050')
     expect(here.kept.get(KEY)).toBe('400050')
+  })
+})
+
+describe('the city and state a PIN code brings', () => {
+  const found = { city: 'Rajkot', stateCode: '24' }
+  const blank = { city: '', stateCode: '' }
+
+  it('fill an address that has none, and take the place of those of the PIN code before', () => {
+    expect(placeFor(found, blank, blank)).toEqual(found)
+    const mumbai = { city: 'Mumbai', stateCode: '27' }
+    expect(placeFor(found, mumbai, mumbai)).toEqual(found)
+  })
+
+  it('leave what has been given since the PIN code was typed', () => {
+    expect(placeFor(found, blank, { city: 'Gondal', stateCode: '' })).toEqual({ city: 'Gondal', stateCode: '24' })
+    expect(placeFor(found, { city: 'Mumbai', stateCode: '27' }, { city: 'Gondal', stateCode: '24' })).toEqual({ city: 'Gondal', stateCode: '24' })
+  })
+
+  it('leave the address as it is where the lookup knows neither', () => {
+    const mumbai = { city: 'Mumbai', stateCode: '27' }
+    expect(placeFor({}, mumbai, mumbai)).toEqual(mumbai)
   })
 })

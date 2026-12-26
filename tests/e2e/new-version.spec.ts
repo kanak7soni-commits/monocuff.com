@@ -2,10 +2,10 @@ import type { ChildProcess } from 'node:child_process'
 import { cpSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
 import path from 'node:path'
-import { expect, test, tick, type Page } from './base'
+import { expect, test, tick, type Locator, type Page } from './base'
 import { deliveredOrder, newCustomer, signInCustomer } from './customers'
 import { interactive } from './helpers'
-import { addToBag, fillCheckout, main, openCheckout, openOffice, placeInCash, toast } from './office'
+import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, toast } from './office'
 import { serveShop, stopShop } from './second-shop'
 
 /*
@@ -114,6 +114,56 @@ test('an order placed leads to its confirmation, and a payment to the payment pa
   await page.waitForURL(/\/checkout\/pay\/[^/]+$/)
   await expect(page.getByRole('heading', { name: 'Approve the payment in your UPI app' })).toBeVisible()
   await isNew(page)
+})
+
+test('the checkout keeps what was typed, and says why the order was not placed', async ({ page }) => {
+  await addToBag(page, 'the-linen-shirt', 'M')
+  await openCheckout(page)
+  const { typed, email, mobile } = await newCustomer({ guest: true })
+  const m = main(page)
+  await fillCheckout(page, '560001', /Bengaluru/)
+  const fields: [Locator, string][] = [
+    [m.getByLabel('Mobile number'), typed],
+    [m.getByLabel('Email address'), email],
+    [m.getByLabel('Full name'), 'Meera R. Iyer'],
+    [m.getByLabel('PIN code'), '560001'],
+    [m.getByLabel('Flat, house no., building'), '22 Lake Road'],
+    [m.getByLabel('Landmark'), 'Next to the post office'],
+    [m.getByLabel('City'), 'Bengaluru'],
+  ]
+  for (const [field, value] of fields) await field.fill(value)
+  const card = m.getByRole('radio', { name: 'Credit or debit card' })
+  await tick(card)
+  const kept = async () => {
+    for (const [field, value] of fields) await expect(field).toHaveValue(value)
+    await expect(card).toBeChecked()
+  }
+
+  // A discount code, whose answer the new version gives.
+  if (page.viewportSize()!.width < 1080) await page.getByRole('button', { name: /Show order summary/ }).click()
+  await page.getByRole('button', { name: 'Add a discount code' }).filter({ visible: true }).first().click()
+  await page.getByRole('textbox', { name: 'Discount code' }).filter({ visible: true }).fill('WELCOME10')
+  await update(page)
+  await page.getByRole('button', { name: 'Apply', exact: true }).filter({ visible: true }).click()
+  await isNew(page)
+  await kept()
+
+  // An order refused, because a price has changed since the page was opened.
+  online = PORT
+  await openCheckout(page)
+  for (const [field, value] of fields) await field.fill(value)
+  await tick(card)
+  await db`update products set price = price + 10000 where slug = 'the-linen-shirt'`
+  try {
+    await update(page)
+    await page.getByRole('button', { name: /^Pay ₹/ }).click()
+    await isNew(page)
+    await expect(page.getByRole('alert').filter({ hasText: 'Your total is now' })).toContainText('You have not been charged. Please review your order and place it again.')
+    await kept()
+    expect((await db`select 1 from orders where mobile = ${mobile}`).length).toBe(0)
+  } finally {
+    await db`update products set price = price - 10000 where slug = 'the-linen-shirt'`
+  }
 })
 
 test('a return requested still gives its number', async ({ browser }) => {

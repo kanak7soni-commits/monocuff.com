@@ -27,3 +27,9 @@ export function formerContactsAfter(was: Contacts & { emailVerifiedAt: Date | nu
   const left = had.filter((c) => !now.includes(c.contact))
   return [...was.formerContacts.filter((c) => !now.includes(c.contact) && !left.some((l) => l.contact === c.contact)), ...left]
 }
+
+/** Which of the two an account has changed after that moment: the one it has is then newer than what was typed for an order. */
+export function contactsChangedAfter(formerContacts: readonly FormerContact[], moment: Date): { mobile: boolean; email: boolean } {
+  const since = formerContacts.filter(({ until }) => new Date(until) > moment).map(({ contact }) => contact.includes('@'))
+  return { mobile: since.includes(false), email: since.includes(true) }
+}

@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
 
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, hourLabel } from '@/lib/dates'
 import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryRowLabel } from '@/lib/order-summary'
 import { codAtPin } from '@/lib/pay-methods'
+import { placeFor } from '@/lib/pin-code'
 import { returnsLine, type ReturnTerms } from '@/lib/return-terms'
 import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
@@ -16,7 +17,7 @@ import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-default
 import type { ShopRules } from '@/lib/shop-rules'
 import { goneItem, notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { ORDER_ANSWER_LOST, totalChangedRefusal } from '@/lib/checkout-changes'
-import { leaveFor } from '@/ui/after-update'
+import { broughtAlong, carry, leaveFor } from '@/ui/after-update'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { DiscountCode } from '@/ui/DiscountCode'
@@ -30,6 +31,7 @@ import { rememberedPin, rememberPin } from '@/ui/PinCheck/remembered'
 import { pinnedBar } from '@/ui/PinnedBar'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { ShopForm } from '@/ui/ShopForm'
+import { wasSentEarly } from '@/ui/ShopForm/early-press'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
@@ -193,6 +195,21 @@ export function CheckoutForm({
   // A bag to check out: an earlier cash-on-delivery order no longer stands in for the empty-bag redirect.
   useEffect(() => markOrderPlaced(false), [])
 
+  // Why the order was not placed is said again should an update of the website load the page again with that answer; what is typed goes along with the form.
+  const refusal = useRef<string | null>(null)
+  useEffect(() => {
+    refusal.current = formError && !formError.fields.length ? formError.message : null
+  }, [formError])
+  useEffect(() => {
+    const message = broughtAlong<string>('checkout-refusal')
+    if (message) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- told by the page before this one
+      setFormError({ message, fields: [], toBag: false })
+      setFocusTarget({ id: 'co-form-error' })
+    }
+    return carry('checkout-refusal', (leaving) => (leaving ? null : refusal.current))
+  }, [])
+
   // A PIN code checked on a product page (remembered in this browser) fills in the address.
   useEffect(() => {
     if (defaults.address?.pin) return
@@ -201,7 +218,7 @@ export function CheckoutForm({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser storage after hydration
     setAddress((a) => (a.pin ? a : { ...a, pin: remembered }))
     void delivery.check(remembered).then((found) => {
-      if (found) setAddress((a) => (a.pin === remembered ? { ...a, city: found.city ?? a.city, stateCode: found.stateCode ?? a.stateCode } : a))
+      if (found) setAddress((a) => (a.pin === remembered ? { ...a, ...placeFor(found, address, a) } : a))
     })
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,6 +244,7 @@ export function CheckoutForm({
   // Cash on delivery adds its fee and leaves out a discount for paying online; every other payment method is the order without the one and with the other.
   const paid = method === 'cod' ? 'cod' : 'online'
   const totals = priced[paid]
+  const [totalAtFirst] = useState(totals.total)
   const told = priced.words[paid]
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
   const arrivesDay = deliveryMethod === 'express' ? pinInfo?.express?.day : pinInfo?.standardDay
@@ -259,6 +277,7 @@ export function CheckoutForm({
     const lookup = target === 'delivery' ? delivery : billingLookup
     const set = target === 'delivery' ? setAddress : setBilling
     const prefix = target === 'delivery' ? 'address' : 'billingAddress'
+    const before = target === 'delivery' ? address : billing
     set((a) => ({ ...a, pin }))
     clearError(`${prefix}.pin`, `${prefix}.stateCode`, `${prefix}.city`)
     if (pin.length < 6) {
@@ -267,7 +286,7 @@ export function CheckoutForm({
     }
     void lookup.check(pin).then((found) => {
       if (!found) return
-      set((a) => (a.pin === pin ? { ...a, city: found.city ?? a.city, stateCode: found.stateCode ?? a.stateCode } : a))
+      set((a) => (a.pin === pin ? { ...a, ...placeFor(found, before, a) } : a))
       if (target === 'delivery') rememberPin(pin)
     })
   }
@@ -276,24 +295,6 @@ export function CheckoutForm({
     const value = target === 'delivery' ? address.pin : billing.pin
     const lookup = target === 'delivery' ? delivery : billingLookup
     if (value.length > 0 && value.length < 6) lookup.incomplete(value)
-  }
-
-
-  /*
-   * The sign-in drawer is drawn into the page body, but React passes its events up through this
-   * form all the same; they belong to the drawer's own form and are left alone.
-   */
-  function fromThisForm(event: { target: EventTarget; currentTarget: HTMLFormElement }) {
-    return event.target instanceof Node && event.currentTarget.contains(event.target)
-  }
-
-  // Enter in a field moves on rather than placing the order: only the button places it.
-  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
-    if (!fromThisForm(event)) return
-    const target = event.target as HTMLElement
-    if (event.key === 'Enter' && target instanceof HTMLInputElement && target.type !== 'checkbox' && target.type !== 'radio') {
-      event.preventDefault()
-    }
   }
 
   function showErrors(fieldErrors: Record<string, string>, message: string) {
@@ -316,9 +317,17 @@ export function CheckoutForm({
   }
 
   function placeOrder(event: FormEvent<HTMLFormElement>) {
+    // The sign-in drawer is drawn into the page body, but React passes its events up through this form all the same.
     if (event.target !== event.currentTarget) return
     event.preventDefault()
     if (placing || !method) return
+    // Pressed before the page was ready, while it still showed the total of before the choices made on it.
+    if (wasSentEarly(event.currentTarget) && totals.total !== totalAtFirst) {
+      setErrors({})
+      setFormError({ message: totalChangedRefusal(totals.total).text, fields: [], toBag: false, totalNow: totals.total })
+      setFocusTarget({ id: 'co-form-error' })
+      return
+    }
     setFormError(null)
     const input = {
       mobile,
@@ -438,7 +447,7 @@ export function CheckoutForm({
       <div className={pageStyles.page}>
         <h1 className={pageStyles.title}>Checkout</h1>
         <div className={pageStyles.layout}>
-          <ShopForm className={styles.form} noValidate onSubmit={placeOrder} onKeyDown={onKeyDown}>
+          <ShopForm className={styles.form} noValidate onSubmit={placeOrder} onlyByButton carriedAs="checkout">
             {/* 1. Contact */}
             <section aria-labelledby="h-contact" className={styles.section}>
               <div className={styles.sectionHead}>
@@ -619,6 +628,8 @@ export function CheckoutForm({
                             value={gstin}
                             onChange={(event) => {
                               setGstin(event.target.value.toUpperCase().replace(/\s/g, ''))
+                              // Brought along from the page before, it stands open again.
+                              setGstOpen(true)
                               clearError('gstin')
                             }}
                             autoComplete="off"

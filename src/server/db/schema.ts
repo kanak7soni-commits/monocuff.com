@@ -530,6 +530,8 @@ export const addresses = pgTable(
     stateCode: text('state_code').notNull(),
     isDefault: boolean('is_default').notNull().default(false),
     createdAt: createdAt(),
+    /** When its customer last saved it or chose the default; of one kept from an order, when that order was begun. Checkout goes on with an unpaid order's address only while the default is older. */
+    updatedAt: updatedAt(),
   },
   (t) => [index('addresses_user_idx').on(t.userId)],
 )

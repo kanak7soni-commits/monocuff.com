@@ -38,6 +38,12 @@ describe('a form of the shop filled in before the page is ready', () => {
     expect(renderToStaticMarkup(createElement(ShopForm, null, field))).toMatch(/^<form id="[^"]+" data-waits="true">/)
   })
 
+  it('keeps a press of Enter too, but at checkout, where only the button places the order', () => {
+    expect(renderToStaticMarkup(createElement(ShopForm, { id: 'pay', onlyByButton: true }))).toBe('<form id="pay" data-waits="button"></form>')
+    const withIt = files.filter(({ code }) => /<ShopForm\b[^>]*\bonlyByButton\b/.test(code)).map(({ file }) => file)
+    expect(withIt).toEqual(['src/app/(checkout)/checkout/CheckoutForm.tsx'])
+  })
+
   it('is a ShopForm wherever React answers for it', () => {
     expect(files.length).toBeGreaterThan(150)
     const plain = files.filter(({ code }) => /<form\b/.test(code)).map(({ file }) => file)

@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, desc, eq, isNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { bagFigures, type DiscountWords } from '@/lib/bag-pricing'
+import { contactsChangedAfter } from '@/lib/former-contacts'
 import { customersAddress, givenName } from '@/lib/given-name'
 import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
@@ -15,8 +16,8 @@ import { getViewer } from './session'
  * What the checkout form starts with: a signed-in customer's saved details and default address
  * (or, without one, the address of their last order that has one), or, for a guest, the details from
  * the last order placed in this browser. An order begun lately and not paid for (its payment did not go
- * through, or its time ran out) is gone on with instead: everything typed for it, whoever it is going to.
- * Request-time: render inside Suspense.
+ * through, or its time ran out) is gone on with instead: everything typed for it, whoever it is going to,
+ * but for what the customer has changed in their account since. Request-time: render inside Suspense.
  */
 
 export interface CheckoutAddress {
@@ -77,18 +78,21 @@ const typed = (a: Omit<CheckoutAddress, 'landmark'> & { landmark?: string | null
 })
 
 /** The order this customer began last, if it still waits for its payment or was given up without one: the checkout goes on with it. */
-async function begunLast(whose: SQL): Promise<Omit<CheckoutDefaults, 'userId' | 'source'> | null> {
+async function begunLast(whose: SQL): Promise<{ at: Date; typedThen: Omit<CheckoutDefaults, 'userId' | 'source'> } | null> {
   const [order] = await db.select().from(orders).where(whose).orderBy(desc(orders.createdAt)).limit(1)
   if (!order || order.placedAt || order.source !== 'shop' || Date.now() - order.createdAt.getTime() > GONE_ON_WITH_MS) return null
   return {
-    firstName: givenName(customersAddress(order).fullName),
-    mobile: typedMobile(order.mobile),
-    email: order.email,
-    whatsappUpdates: order.whatsappUpdates,
-    address: typed(order.shippingAddress),
-    billing: order.billingAddress && typed(order.billingAddress),
-    gstin: order.gstin ?? '',
-    instructions: order.deliveryInstructions ?? '',
+    at: order.createdAt,
+    typedThen: {
+      firstName: givenName(customersAddress(order).fullName),
+      mobile: typedMobile(order.mobile),
+      email: order.email,
+      whatsappUpdates: order.whatsappUpdates,
+      address: typed(order.shippingAddress),
+      billing: order.billingAddress && typed(order.billingAddress),
+      gstin: order.gstin ?? '',
+      instructions: order.deliveryInstructions ?? '',
+    },
   }
 }
 
@@ -106,15 +110,29 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
   if (viewer.userId) {
     const [user] = await db.select().from(users).where(eq(users.id, viewer.userId)).limit(1)
     if (!user) return EMPTY
-    // One begun in this browser before signing in is theirs too.
-    const begun = await begunLast(or(eq(orders.userId, user.id), asGuest)!)
-    if (begun) return { ...begun, userId: user.id, firstName: givenName(user.name) ?? begun.firstName, source: 'account' }
     const [saved] = await db
       .select()
       .from(addresses)
       .where(eq(addresses.userId, user.id))
       .orderBy(desc(addresses.isDefault), desc(addresses.createdAt))
       .limit(1)
+    // One begun in this browser before signing in is theirs too.
+    const begun = await begunLast(or(eq(orders.userId, user.id), asGuest)!)
+    if (begun) {
+      const { at, typedThen } = begun
+      const changed = contactsChangedAfter(user.formerContacts, at)
+      return {
+        ...typedThen,
+        ...(changed.email ? { email: user.email ?? '' } : null),
+        // A default address saved or chosen since, with its number. What the courier was told was about the other door.
+        ...(saved && saved.updatedAt > at ? { address: typed(saved), mobile: typedMobile(user.mobile ?? saved.mobile), instructions: '' } : changed.mobile ? { mobile: typedMobile(user.mobile) } : null),
+        // The tick made at checkout is the account's choice since then (src/server/orders.ts), and may have been withdrawn there.
+        whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
+        userId: user.id,
+        firstName: givenName(user.name) ?? typedThen.firstName,
+        source: 'account',
+      }
+    }
     // An account made with a mobile number alone has no email or address yet; its orders (one placed as a guest
     // before the account was made, say) may hold them. One handed over at a stall has no address, and may have no email.
     const lastOrder = async (given: SQL) => {
@@ -136,7 +154,7 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
   }
 
   const begun = await begunLast(asGuest)
-  if (begun) return { ...begun, userId: null, firstName: null, source: 'previous-order' }
+  if (begun) return { ...begun.typedThen, userId: null, firstName: null, source: 'previous-order' }
   const [order] = await db.select().from(orders).where(asGuest).orderBy(desc(orders.createdAt)).limit(1)
   if (!order) return EMPTY
   return {

@@ -92,7 +92,9 @@ export async function signInAs(userId: string): Promise<void> {
   const { maxPerItem } = (await getSettings()).policies
   await db.transaction(async (tx) => {
     if (previous) await mergeIntoUser(tx, previous.sessionId, userId, maxPerItem)
-    await createSession(userId, tx)
+    const { sessionId } = await createSession(userId, tx)
+    // One begun and not paid for stays with this browser, whoever it is going to: checkout goes on with it, and the next order takes its place.
+    if (previous) await tx.update(orders).set({ sessionId }).where(and(eq(orders.sessionId, previous.sessionId), isNull(orders.userId), isNull(orders.placedAt)))
     // Signing in keeps an account from being closed as unused (./unused-accounts.ts).
     await tx.update(users).set({ lastSignedInAt: sql`now()`, closingNoticeAt: null }).where(eq(users.id, userId))
     if (previous) await tx.delete(sessions).where(eq(sessions.id, previous.sessionId))
@@ -172,7 +174,7 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string, maxPerIt
  * with, and only when no other account has it) and the first saved address. What the account has already
  * stays.
  */
-async function takeDetails(tx: Tx, userId: string, order: Pick<typeof orders.$inferSelect, 'email' | 'mobile' | 'shippingAddress' | 'billingAddress' | 'gstin'>) {
+async function takeDetails(tx: Tx, userId: string, order: Pick<typeof orders.$inferSelect, 'email' | 'mobile' | 'shippingAddress' | 'billingAddress' | 'gstin' | 'createdAt'>) {
   const email = order.email.trim().toLowerCase()
   await tx.update(users).set({ name: customersAddress(order).fullName }).where(and(eq(users.id, userId), isNull(users.name)))
   const [another] = email ? await tx.select({ id: users.id }).from(users).where(eq(sql`lower(${users.email})`, email)).limit(1) : [true]

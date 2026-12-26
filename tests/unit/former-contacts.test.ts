@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formerContactsAfter, type FormerContact } from '@/lib/former-contacts'
+import { contactsChangedAfter, formerContactsAfter, type FormerContact } from '@/lib/former-contacts'
 
 const at = new Date('2026-12-22T06:00:00Z')
 const account = (extra: { mobile?: string | null; email?: string | null; emailVerifiedAt?: Date | null; formerContacts?: FormerContact[] } = {}) => ({
@@ -27,5 +27,15 @@ describe('the numbers and addresses an account had before', () => {
       { contact: '+919820041874', until: at.toISOString(), signedIn: true },
       { contact: '+919820041873', until: later.toISOString(), signedIn: true },
     ])
+  })
+
+  it('tell whether the number or the address was changed after an order was begun', () => {
+    const [before, after] = [new Date('2026-12-22T05:00:00Z'), new Date('2026-12-22T07:00:00Z')]
+    const number = { contact: '+919820041873', until: at.toISOString(), signedIn: true }
+    const email = { contact: 'ananya@example.in', until: at.toISOString(), signedIn: false }
+    expect(contactsChangedAfter([number], before)).toEqual({ mobile: true, email: false })
+    expect(contactsChangedAfter([email], before)).toEqual({ mobile: false, email: true })
+    expect(contactsChangedAfter([number, email], after)).toEqual({ mobile: false, email: false })
+    expect(contactsChangedAfter([], before)).toEqual({ mobile: false, email: false })
   })
 })

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
-import { getAccountDetails, updateDetails } from '@/server/account'
+import { getAccountDetails, listAddresses, saveAddress, setDefaultAddress, updateDetails } from '@/server/account'
 import { db } from '@/server/db/client'
 import { addresses, newsletterSubscribers, orders, outbox, payments, products, rateLimitHits, refunds, users, variants } from '@/server/db/schema'
 import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
@@ -391,6 +391,56 @@ describe('an order that goes to somebody else', () => {
       expect(await placeOrder(present('98450 98450', 'farida.again@example.in'))).toMatchObject({ ok: true })
       expect(await getCheckoutDefaults()).toMatchObject(theirs)
     }
+  })
+
+  it('gives way at the next checkout to what the customer has changed in the account since', async () => {
+    const mine = { mobile: '98450 98452', email: 'farida.moves@example.in' }
+    const [account] = await db.insert(users).values({ mobile: '+919845098452', email: mine.email, name: 'Farida Khan' }).returning()
+    await db.insert(addresses).values({ userId: account!.id, ...farida, mobile: '+919845098452', isDefault: true })
+    await signInAs(account!.id)
+    await addToBag((await variantId('the-denim-shirt', 'L')).id)
+    const begun = await placeOrder({ ...present(mine.mobile, mine.email), payment: { method: 'upi', flow: 'collect', upiId: 'farida@okaxis' } })
+    if (!begun.ok) throw new Error(begun.message)
+    await db.update(orders).set({ deliveryInstructions: 'Please ring twice' }).where(eq(orders.number, begun.orderNumber))
+    const typedThen = { ...mine, address: { fullName: 'Nikhil Menon', pin: '682001' }, billing: { fullName: 'Farida Khan' }, instructions: 'Please ring twice', whatsappUpdates: true }
+    // The addresses of the order itself are kept in the account as it is placed: they are not newer than what was typed for it.
+    expect(await getCheckoutDefaults()).toMatchObject(typedThen)
+
+    expect(await updateDetails({ email: 'farida.new@example.in', whatsappUpdates: false })).toMatchObject({ ok: true })
+    expect(await getCheckoutDefaults()).toMatchObject({ ...typedThen, email: 'farida.new@example.in', whatsappUpdates: false })
+    // Another address, not the one orders go to.
+    const moved = { ...address, fullName: 'Farida Khan', mobile: mine.mobile, line1: '22 Lavelle Road' }
+    expect(await saveAddress(moved)).toMatchObject({ ok: true })
+    expect(await getCheckoutDefaults()).toMatchObject({ address: typedThen.address, instructions: 'Please ring twice' })
+    // Chosen for orders: with the customer's own number, and without what the courier was told about the other door.
+    expect(await setDefaultAddress((await listAddresses()).find((a) => a.line1 === moved.line1)!.id)).toMatchObject({ ok: true })
+    expect(await getCheckoutDefaults()).toMatchObject({ mobile: mine.mobile, address: { fullName: 'Farida Khan', pin: '560001', line1: '22 Lavelle Road' }, instructions: '' })
+    // Its number corrected by customer care.
+    await db.update(users).set({ mobile: '+919845098453', formerContacts: [{ contact: '+919845098452', until: new Date().toISOString(), signedIn: true }] }).where(eq(users.id, account!.id))
+    expect(await getCheckoutDefaults()).toMatchObject({ mobile: '98450 98453' })
+  })
+
+  it('is gone on with once its guest signs in, though it was typed with somebody else’s number, until the next one takes its place', async () => {
+    const [account] = await db.insert(users).values({ mobile: '+919845098460', email: 'farida.signs@example.in', name: 'Farida Khan' }).returning()
+    await db.insert(addresses).values({ userId: account!.id, ...farida, mobile: '+919845098460', isDefault: true })
+    await addToBag((await variantId('the-denim-shirt', 'L')).id)
+    const online = { method: 'upi', flow: 'collect', upiId: 'farida@okaxis' } as const
+    const forNikhil = checkout(online, { mobile: '98450 98461', email: 'nikhil.menon@example.in', address: nikhil })
+    const begun = await placeOrder(forNikhil)
+    if (!begun.ok) throw new Error(begun.message)
+    const its = eq(orders.number, begun.orderNumber)
+
+    await signInAs(account!.id)
+    expect(await getCheckoutDefaults()).toMatchObject({ userId: account!.id, mobile: '98450 98461', email: 'nikhil.menon@example.in', address: { fullName: 'Nikhil Menon', pin: '682001' }, source: 'account' })
+    // It does not become an order of the account, and nobody else sees it.
+    expect((await db.select({ userId: orders.userId }).from(orders).where(its))[0]).toEqual({ userId: null })
+    expect((await listOrdersForUser(account!.id)).map((o) => o.number)).not.toContain(begun.orderNumber)
+    expect(await asStranger(() => getCheckoutDefaults())).toMatchObject({ source: null })
+
+    const next = await placeOrder(forNikhil)
+    if (!next.ok) throw new Error(next.message)
+    const [replaced] = await db.select({ status: orders.status, reason: payments.failureReason }).from(orders).innerJoin(payments, eq(payments.orderId, orders.id)).where(its)
+    expect(replaced).toEqual({ status: 'cancelled', reason: REPLACED_BY_NEW_ORDER })
   })
 
   it('gives an account made after it the same name and addresses', async () => {

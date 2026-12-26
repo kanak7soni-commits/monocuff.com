@@ -25,7 +25,7 @@ async function isServed({ pin, stateCode }: AddressSnapshot): Promise<boolean> {
  * Saves the delivery address of an order in the account that placed it. The next checkout begins with the first one
  * saved, so an account without any keeps its customer's own before that of somebody they send a present to.
  */
-export async function saveAddresses(tx: Tx, userId: string, order: Pick<typeof orders.$inferSelect, 'shippingAddress' | 'billingAddress' | 'gstin' | 'mobile'>): Promise<void> {
+export async function saveAddresses(tx: Tx, userId: string, order: Pick<typeof orders.$inferSelect, 'shippingAddress' | 'billingAddress' | 'gstin' | 'mobile' | 'createdAt'>): Promise<void> {
   const saved: (typeof addresses.$inferSelect)[] = await tx.select().from(addresses).where(eq(addresses.userId, userId))
   const own = customersAddress(order)
   const first = !saved.length && own !== order.shippingAddress && (await isServed(own))
@@ -33,6 +33,6 @@ export async function saveAddresses(tx: Tx, userId: string, order: Pick<typeof o
     const { fullName, pin, line1, line2, landmark, city, stateCode } = address
     // An order handed over at a stall has none.
     if (!line1 || saved.length >= MAX_ADDRESSES || saved.some((a) => sameDoor(a, address))) continue
-    saved.push(...(await tx.insert(addresses).values({ userId, fullName, mobile: order.mobile, pin, line1, line2, landmark, city, stateCode, isDefault: !saved.length }).returning()))
+    saved.push(...(await tx.insert(addresses).values({ userId, fullName, mobile: order.mobile, pin, line1, line2, landmark, city, stateCode, isDefault: !saved.length, updatedAt: order.createdAt }).returning()))
   }
 }

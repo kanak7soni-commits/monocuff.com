@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { deleteAddressAction, saveAddressAction, setDefaultAddressAction } from '@/app/actions/account'
 import { checkPinAction } from '@/app/actions/checkout'
-import { isPinCode, pinCodeTyped } from '@/lib/pin-code'
+import { isPinCode, pinCodeTyped, placeFor } from '@/lib/pin-code'
 import { STATES } from '@/lib/states'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -363,6 +363,7 @@ function AddressForm({
 
   async function lookUp(pin: string) {
     const request = ++latest.current
+    const before = value
     if (!isPinCode(pin)) {
       setPlace(null)
       return
@@ -373,7 +374,7 @@ function AddressForm({
       if (request !== latest.current) return
       if (result.ok) {
         setPlace(result.notServed ? null : `${result.city}, ${result.stateName}`)
-        setValue((v) => ({ ...v, city: result.city ?? v.city, stateCode: result.stateCode ?? v.stateCode }))
+        setValue((v) => ({ ...v, ...placeFor(result, before, v) }))
         setErrors((e) => {
           const copy = { ...e }
           delete copy.pin
