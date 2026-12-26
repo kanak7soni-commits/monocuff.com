@@ -4,7 +4,7 @@ import { useId, type ComponentPropsWithRef, type KeyboardEvent } from 'react'
 import { useTypedEarly } from './useTypedEarly'
 
 export interface ShopFormProps extends ComponentPropsWithRef<'form'> {
-  /** Enter in a field does not send the form: only its button does. */
+  /** Enter in a field, on a choice or on a tick does not send the form: only its button does. */
   onlyByButton?: boolean
   /** The name under which what the form holds goes along when an update of the website loads the page again (src/ui/after-update.ts). Its fields are found again by their ids. */
   carriedAs?: string
@@ -13,7 +13,7 @@ export interface ShopFormProps extends ComponentPropsWithRef<'form'> {
 /** Not in a part drawn elsewhere on the page whose events React passes up through this form (the sign-in drawer): it has a form of its own. */
 function keepEnter(event: KeyboardEvent<HTMLFormElement>) {
   const { target, currentTarget } = event
-  if (event.key === 'Enter' && target instanceof HTMLInputElement && target.type !== 'checkbox' && target.type !== 'radio' && currentTarget.contains(target)) event.preventDefault()
+  if (event.key === 'Enter' && target instanceof HTMLInputElement && currentTarget.contains(target)) event.preventDefault()
 }
 
 /**

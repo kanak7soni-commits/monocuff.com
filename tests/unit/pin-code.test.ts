@@ -129,6 +129,12 @@ describe('the city and state a PIN code brings', () => {
     expect(placeFor(found, { city: 'Mumbai', stateCode: '27' }, { city: 'Gondal', stateCode: '24' })).toEqual({ city: 'Gondal', stateCode: '24' })
   })
 
+  it('put the state right: no order is taken for another than the PIN code’s, as an address kept since before Telangana names', () => {
+    const hyderabad = { city: 'Hyderabad', stateCode: '36' }
+    expect(placeFor(hyderabad, blank, { city: 'Secunderabad', stateCode: '37' })).toEqual({ city: 'Secunderabad', stateCode: '36' })
+    expect(placeFor(hyderabad, { city: 'Hyderabad', stateCode: '37' }, { city: 'Hyderabad', stateCode: '37' })).toEqual(hyderabad)
+  })
+
   it('leave the address as it is where the lookup knows neither', () => {
     const mumbai = { city: 'Mumbai', stateCode: '27' }
     expect(placeFor({}, mumbai, mumbai)).toEqual(mumbai)

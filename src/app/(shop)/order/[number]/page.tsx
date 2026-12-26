@@ -40,6 +40,7 @@ import { getCompleteTheLook, sideOf } from '@/server/related'
 import { deliveredOn, returnsOver } from '@/server/returns'
 import { reaches } from '@/server/senders'
 import { byMobile, sendsOnWhatsapp } from '@/server/senders/updates'
+import { getViewer } from '@/server/session'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
@@ -153,7 +154,8 @@ async function Confirmation({ order }: { order: OrderView }) {
   const toMobile = byMobile(settings, order.whatsappUpdates)
   const email = (reaches('email') && order.email) || null
   const trackingBy = updatesPhrase(toMobile, email !== null)
-  const signsInBy = signInFor(order, reaches('sms'))
+  // Somebody signed in has an account, though the order may not be in it: begun as a guest, with somebody else's details.
+  const signsInBy = signedIn || (await getViewer())?.userId ? null : signInFor(order, reaches('sms'))
 
   const [recommendations, scope] = await Promise.all([
     youMayAlsoLike(order, lowStockOf(settings.policies)),
@@ -401,7 +403,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             <WhatsappUpdates orderNumber={order.number} mobile={mobile} dispatched={parcel !== null} codeUsed={codeKind === 'shop'} sms={reaches('sms')} />
           )}
 
-          {signedIn || !signsInBy ? null : (
+          {signsInBy && (
             <section aria-labelledby="h-account" className={styles.account}>
               <h2 id="h-account" className={styles.smallHeading}>
                 <Typeset text={words.accountHeading} />

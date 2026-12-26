@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, isNotNull, ne, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { exchangedOf, inReturn, itemsOfRefund, itemsRefunded, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import { namesApart, type PaymentMethod } from '@/lib/order-summary'
@@ -343,7 +343,8 @@ export async function deleteAddress(id: unknown): Promise<AddressesResult> {
     if (!removed) return false
     if (removed.isDefault) {
       const [next] = await tx.select({ id: addresses.id }).from(addresses).where(eq(addresses.userId, user.id)).orderBy(asc(addresses.createdAt)).limit(1)
-      if (next) await tx.update(addresses).set({ isDefault: true }).where(eq(addresses.id, next.id))
+      // Nobody chose it: it is no newer than it was (src/server/checkout-defaults.ts).
+      if (next) await tx.update(addresses).set({ isDefault: true, updatedAt: sql`${addresses.updatedAt}` }).where(eq(addresses.id, next.id))
     }
     return true
   })

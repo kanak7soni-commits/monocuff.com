@@ -4,7 +4,7 @@ import { createServer, request, type Server } from 'node:http'
 import path from 'node:path'
 import { expect, test, tick, type Locator, type Page } from './base'
 import { deliveredOrder, newCustomer, signInCustomer } from './customers'
-import { interactive } from './helpers'
+import { forgetSignInCodeLimits, interactive, latestCode } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, toast } from './office'
 import { serveShop, stopShop } from './second-shop'
 
@@ -165,6 +165,30 @@ test('the checkout keeps what was typed, and says why the order was not placed',
   } finally {
     await db`update products set price = price - 10000 where slug = 'the-linen-shirt'`
   }
+})
+
+test('who signs in at checkout finds the details saved in the account, not what a guest had left blank', async ({ page }) => {
+  const customer = await newCustomer()
+  await db`insert into addresses (user_id, full_name, mobile, line1, line2, city, state_code, pin, is_default)
+    values (${customer.id}, ${customer.name}, ${customer.mobile}, '22 Lake Road', 'Market Road', 'Bengaluru', '29', '560001', true)`
+  await addToBag(page, 'the-linen-shirt', 'M')
+  await openCheckout(page)
+  await forgetSignInCodeLimits()
+  await main(page).getByRole('button', { name: 'Sign in', exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: 'Sign in' })
+  await drawer.getByLabel('Mobile number').fill(customer.typed)
+  await drawer.getByRole('button', { name: 'Send code' }).click()
+  await expect(drawer.getByLabel('6-digit code')).toBeVisible()
+  await drawer.getByLabel('6-digit code').fill(await latestCode(customer.mobile))
+  await update(page)
+  await drawer.getByRole('button', { name: 'Verify and sign in' }).click()
+  await isNew(page)
+  const m = main(page)
+  await expect(m.getByText('Signed in as Meera')).toBeVisible()
+  await expect(m.getByLabel('Mobile number')).toHaveValue(customer.typed)
+  await expect(m.getByLabel('Email address')).toHaveValue(customer.email)
+  await expect(m.getByLabel('Full name')).toHaveValue(customer.name)
+  await expect(m.getByLabel('Flat, house no., building')).toHaveValue('22 Lake Road')
 })
 
 test('a return requested still gives its number', async ({ browser }) => {

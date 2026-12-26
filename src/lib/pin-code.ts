@@ -18,11 +18,11 @@ interface Place {
 }
 
 /**
- * The city and state a PIN code brings to an address. They come a moment after it, and one given in that moment stays: `before`
+ * The city and state a PIN code brings to an address. They come a moment after it, and a city given in that moment stays: `before`
  * is the address as the PIN code was typed, `now` as they come. A browser fills in a whole address at once, and what was typed
- * before the page was ready is told at once too (useTypedEarly); a small town would become the city of its district.
+ * before the page was ready is told at once too (useTypedEarly); a small town would become the city of its district. The state is
+ * always the PIN code's: an address kept since before Telangana still says Andhra Pradesh, and no order is taken for it.
  */
 export function placeFor(found: Partial<Place>, before: Place, now: Place): Place {
-  const given = (field: keyof Place) => (now[field] === before[field] ? (found[field] ?? now[field]) : now[field])
-  return { city: given('city'), stateCode: given('stateCode') }
+  return { city: now.city === before.city ? (found.city ?? now.city) : now.city, stateCode: found.stateCode ?? now.stateCode }
 }

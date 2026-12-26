@@ -1,9 +1,9 @@
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
-import { getAccountDetails, listAddresses, saveAddress, setDefaultAddress, updateDetails } from '@/server/account'
+import { deleteAddress, getAccountDetails, listAddresses, saveAddress, setDefaultAddress, updateDetails } from '@/server/account'
 import { db } from '@/server/db/client'
 import { addresses, newsletterSubscribers, orders, outbox, payments, products, rateLimitHits, refunds, users, variants } from '@/server/db/schema'
 import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
@@ -441,6 +441,55 @@ describe('an order that goes to somebody else', () => {
     if (!next.ok) throw new Error(next.message)
     const [replaced] = await db.select({ status: orders.status, reason: payments.failureReason }).from(orders).innerJoin(payments, eq(payments.orderId, orders.id)).where(its)
     expect(replaced).toEqual({ status: 'cancelled', reason: REPLACED_BY_NEW_ORDER })
+  })
+
+  it('keeps the tick for updates on WhatsApp its guest made, once they sign in', async () => {
+    const [account] = await db.insert(users).values({ mobile: '+919845098464', email: 'tick.signs@example.in', name: 'Farida Khan' }).returning()
+    await addToBag((await variantId('the-denim-shirt', 'L')).id)
+    const online = { method: 'upi', flow: 'collect', upiId: 'farida@okaxis' } as const
+    expect(await placeOrder(checkout(online, { mobile: '98450 98464', email: 'tick.signs@example.in', whatsappUpdates: true }))).toMatchObject({ ok: true })
+    expect(await getCheckoutDefaults()).toMatchObject({ source: 'previous-order', whatsappUpdates: true })
+    await signInAs(account!.id)
+    expect(await getCheckoutDefaults()).toMatchObject({ source: 'account', whatsappUpdates: true })
+    // Withdrawn in the account, also once the time to pay has run out.
+    await db.update(orders).set({ paymentDueBy: sql`now() - interval '1 minute'` }).where(and(eq(orders.userId, account!.id), isNull(orders.placedAt)))
+    await expireStaleOrders()
+    expect(await getCheckoutDefaults()).toMatchObject({ email: 'tick.signs@example.in', whatsappUpdates: true })
+    expect(await updateDetails({ whatsappUpdates: false })).toMatchObject({ ok: true })
+    expect(await getCheckoutDefaults()).toMatchObject({ email: 'tick.signs@example.in', whatsappUpdates: false })
+  })
+
+  it('paid for once its guest has signed in, takes its items out of the bag, which has gone into the account', async () => {
+    const [account] = await db.insert(users).values({ mobile: '+919845098465', email: 'pays.later@example.in', name: 'Farida Khan' }).returning()
+    await addToBag((await variantId('the-denim-shirt', 'L')).id)
+    const begun = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'farida@okaxis' }, { mobile: '98450 98466', email: 'nikhil.gets@example.in', address: nikhil }))
+    if (!begun.ok) throw new Error(begun.message)
+    await signInAs(account!.id)
+    expect((await getCart()).lines).toHaveLength(1)
+    // Put into the bag since: it stays there.
+    await addToBag((await variantId('the-linen-shirt', 'M')).id)
+    const [payment] = await db.select({ id: payments.id }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId)).where(eq(orders.number, begun.orderNumber))
+    await applyPaymentOutcome(payment!.id, { kind: 'captured' })
+    expect((await getOrderForViewer(begun.orderNumber))?.status).toBe('confirmed')
+    expect((await getCart()).lines.map((line) => line.productSlug)).toEqual(['the-linen-shirt'])
+  })
+
+  it('is not gone on with at an address nobody chose, which became the default as another was deleted', async () => {
+    const [account] = await db.insert(users).values({ mobile: '+919845098467', email: 'moved.flat@example.in', name: 'Farida Khan' }).returning()
+    const longAgo = new Date(Date.now() - 30 * 86_400_000)
+    const [old] = await db
+      .insert(addresses)
+      .values([
+        { userId: account!.id, ...farida, mobile: '+919845098467', isDefault: true, createdAt: longAgo, updatedAt: longAgo },
+        { userId: account!.id, ...nikhil, mobile: '+919845098468', createdAt: new Date(longAgo.getTime() + 1000), updatedAt: longAgo },
+      ])
+      .returning()
+    await signInAs(account!.id)
+    await addToBag((await variantId('the-denim-shirt', 'L')).id)
+    const newFlat = { ...farida, line1: '7 New Flats' }
+    expect(await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'farida@okaxis' }, { mobile: '98450 98467', email: 'moved.flat@example.in', address: newFlat }))).toMatchObject({ ok: true })
+    expect(await deleteAddress(old!.id)).toMatchObject({ ok: true })
+    expect((await getCheckoutDefaults()).address).toMatchObject({ line1: '7 New Flats' })
   })
 
   it('gives an account made after it the same name and addresses', async () => {

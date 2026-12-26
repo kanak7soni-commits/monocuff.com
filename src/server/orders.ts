@@ -28,7 +28,7 @@ import { sellableSides } from '@/lib/sides'
 import { RETURN_WAYS } from '@/lib/site/settings'
 import { istDay } from '@/lib/working-days'
 import { formatMobile, normaliseMobile } from './auth'
-import { dropCode, getCart, takeOrdered, type CartView } from './cart'
+import { bagOfOrder, dropCode, getCart, takeOrdered, type CartView } from './cart'
 import { db, type Tx } from './db/client'
 import {
   cartLines,
@@ -828,16 +828,10 @@ export async function calledIn(order: Pick<typeof orders.$inferSelect, 'userId' 
 
 /** Once an order that waited for its payment is confirmed: empties the bag that placed it and confirms by email and SMS or WhatsApp. */
 export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cashOnDelivery: boolean, via: Tx | typeof db = db): Promise<void> {
-  const cartRow = confirmed.userId
-    ? await via.select().from(carts).where(eq(carts.userId, confirmed.userId)).limit(1)
-    : confirmed.sessionId
-      ? await via.select().from(carts).where(eq(carts.sessionId, confirmed.sessionId)).limit(1)
-      : []
+  const bag = await bagOfOrder(confirmed, via)
   const ordered = await via.select().from(orderLines).where(eq(orderLines.orderId, confirmed.id)).orderBy(asc(orderLines.id))
-  if (cartRow[0]) {
-    // Only what was ordered leaves the bag; a line no longer available stays until it is removed (§13.4).
-    await takeOrdered(cartRow[0].id, { lines: ordered, discountCode: confirmed.discountCode }, via)
-  }
+  // Only what was ordered leaves the bag; a line no longer available stays until it is removed (§13.4).
+  if (bag) await takeOrdered(bag.id, { lines: ordered, discountCode: confirmed.discountCode }, via)
   await sendOrderConfirmation({
     email: confirmed.email,
     mobile: confirmed.mobile,

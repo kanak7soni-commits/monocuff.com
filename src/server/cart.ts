@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, inArray, lte, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, lte, notExists, or, sql } from 'drizzle-orm'
 import { bagFigures, type BagFigures, type BagPricingLine, type DiscountWords } from '@/lib/bag-pricing'
 import { codeProblem, normaliseCode } from '@/lib/discounts'
 import { totals, type Totals } from '@/lib/pricing'
@@ -17,7 +17,7 @@ import { packedSizeLabel, sizeLabel } from '@/lib/size-chart'
 import { asSizeSystem } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
-import { cartLines, carts, categories, productColours, productImages, products, variants } from './db/schema'
+import { cartLines, carts, categories, productColours, productImages, products, sessions, variants } from './db/schema'
 import { discountChoices, shownCodes, standingOf } from './discounts'
 import { coloursOffered, variantOffered } from './off-shop'
 import { settleSales } from './sale-dates'
@@ -427,6 +427,22 @@ export async function removeCode(): Promise<BagResult> {
 /** Takes the code off a bag (null: a bag not begun, which has none). */
 export async function dropCode(cartId: string | null, tx: Tx | typeof db = db): Promise<void> {
   if (cartId) await tx.update(carts).set({ discountCode: null }).where(eq(carts.id, cartId))
+}
+
+/**
+ * The bag an order was placed from: its account's, or its browser's. One begun as a guest stays with the browser once they
+ * sign in (src/server/session.ts), and its bag has gone into the account's by then.
+ */
+export async function bagOfOrder(order: { userId: string | null; sessionId: string | null }, via: Tx | typeof db = db): Promise<{ id: string; discountCode: string | null } | null> {
+  if (!order.userId && !order.sessionId) return null
+  const [session] = order.userId ? [] : await via.select({ userId: sessions.userId }).from(sessions).where(eq(sessions.id, order.sessionId!))
+  const userId = order.userId ?? session?.userId
+  const [bag] = await via
+    .select({ id: carts.id, discountCode: carts.discountCode })
+    .from(carts)
+    .where(userId ? eq(carts.userId, userId) : and(eq(carts.sessionId, order.sessionId!), isNull(carts.userId)))
+    .limit(1)
+  return bag ?? null
 }
 
 /**

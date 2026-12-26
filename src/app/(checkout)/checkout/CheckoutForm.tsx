@@ -447,7 +447,7 @@ export function CheckoutForm({
       <div className={pageStyles.page}>
         <h1 className={pageStyles.title}>Checkout</h1>
         <div className={pageStyles.layout}>
-          <ShopForm className={styles.form} noValidate onSubmit={placeOrder} onlyByButton carriedAs="checkout">
+          <ShopForm className={styles.form} noValidate onSubmit={placeOrder} onlyByButton carriedAs={`checkout ${defaults.userId ?? 'guest'}`}>
             {/* 1. Contact */}
             <section aria-labelledby="h-contact" className={styles.section}>
               <div className={styles.sectionHead}>

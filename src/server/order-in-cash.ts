@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { and, eq, isNull } from 'drizzle-orm'
 import { priceBag } from '@/lib/bag-pricing'
 import { discountRowLabel, leftOutInCash, type AppliedDiscount } from '@/lib/discounts'
 import { isRemote } from '@/lib/delivery'
@@ -9,8 +8,8 @@ import { orderSeller } from '@/lib/invoice'
 import { orderDiscountLabel, orderTotals, paidInCash } from '@/lib/order-summary'
 import { priceLine, type Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
-import { db } from './db/client'
-import { carts, orderLines, orders } from './db/schema'
+import { bagOfOrder } from './cart'
+import type { orderLines, orders } from './db/schema'
 import { discountChoices, pricingLines, type DiscountCustomer } from './discounts'
 
 /**
@@ -49,9 +48,8 @@ export async function orderInCash(order: UnpaidOrder, shop: ShopRules, now = new
   const rules: ShopRules = { ...shop, sellerStateCode: orderSeller(order).stateCode }
   if (!order.discountOnlineOnly) return { totals: paidInCash(orderTotals(order, rules), rules, order.placeOfSupply), discountLabel: orderDiscountLabel(order), leftOut: null, repriced: null }
   const customer: DiscountCustomer = { userId: order.userId, sessionId: order.sessionId, mobile: order.mobile }
-  const owner = order.userId ? eq(carts.userId, order.userId) : order.sessionId ? and(eq(carts.sessionId, order.sessionId), isNull(carts.userId)) : undefined
-  const [bag] = owner ? await db.select({ id: carts.id, code: carts.discountCode }).from(carts).where(owner).limit(1) : []
-  const [known, choices] = await Promise.all([pricingLines(order.lines), discountChoices(bag?.code ?? null, customer)])
+  const bag = await bagOfOrder(order)
+  const [known, choices] = await Promise.all([pricingLines(order.lines), discountChoices(bag?.discountCode ?? null, customer)])
   // A product removed from the catalogue in the last few minutes is still in the order, at the GST rate it was sold at.
   const pricing = order.lines.map(
     (line) => known.find((one) => one.key === line.id) ?? { key: line.id, unitPrice: line.unitPrice, quantity: line.quantity, productId: 0, categoryId: 0, onSale: false, gstRule: { kind: 'fixed' as const, ratePercent: line.gstRate }, hsn: line.hsn },

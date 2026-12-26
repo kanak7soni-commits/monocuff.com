@@ -26,7 +26,7 @@ import { telHref } from '@/lib/site/telephone'
 import type { ContentPage, IsoDate } from './types'
 
 /** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices, discounts and customer reviews; on the 23rd, refund times by payment method and the personal data kept. */
-const UPDATED: IsoDate = '2026-12-24'
+const UPDATED: IsoDate = '2026-12-26'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function legalPagesWith(f: FactValues): ContentPage[] {
@@ -468,7 +468,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `As one page gives way to the next, the address you are going to and the confirmation on your screen are held in your browser’s session storage as ${store.storageKeys.note}, so that neither is lost if our website is updated at that moment. The entry is removed as soon as the next page loads, or when you close the tab.`,
+        text: `As one page gives way to the next, the address you are going to, the confirmation on your screen and, at checkout, the details you have entered are held in your browser’s session storage as ${store.storageKeys.note}, so that nothing is lost if our website is updated at that moment. The entry remains on your device and is removed as soon as the next page of our website loads, or when you close the tab.`,
       },
 
       { type: 'h2', text: 'Optional cookies', id: 'optional' },

@@ -126,8 +126,8 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
         ...(changed.email ? { email: user.email ?? '' } : null),
         // A default address saved or chosen since, with its number. What the courier was told was about the other door.
         ...(saved && saved.updatedAt > at ? { address: typed(saved), mobile: typedMobile(user.mobile ?? saved.mobile), instructions: '' } : changed.mobile ? { mobile: typedMobile(user.mobile) } : null),
-        // The tick made at checkout is the account's choice since then (src/server/orders.ts), and may have been withdrawn there.
-        whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
+        // Given with the order, perhaps before signing in, or in the account since. Withdrawn there, it is withdrawn from the order as well (`stopWhatsappOnOrders`).
+        whatsappUpdates: typedThen.whatsappUpdates || Boolean(user.marketingWhatsappConsentAt),
         userId: user.id,
         firstName: givenName(user.name) ?? typedThen.firstName,
         source: 'account',

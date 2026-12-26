@@ -98,7 +98,7 @@ test('an order pressed before the page is ready is not placed for a total not sh
   expect(await ordersOf(mobile)).toBe(1)
 })
 
-test('Enter in a field of the checkout places no order, before the page is ready or after', async ({ page, context }) => {
+test('Enter in a field, on a way to pay or on a tick of the checkout places no order, before the page is ready or after', async ({ page, context }) => {
   const { typed, mobile } = await newCustomer({ guest: true })
   await addToBag(page, 'the-oxford-shirt', 'M')
   const slow = await context.newPage()
@@ -111,21 +111,25 @@ test('Enter in a field of the checkout places no order, before the page is ready
   await m.getByLabel('Flat, house no., building').fill('12 Turner Road')
   await m.getByLabel('City').fill('Mumbai')
   await m.getByLabel('State').selectOption({ label: 'Maharashtra' })
-  await tick(m.getByRole('radio', { name: 'Cash on delivery' }))
+  const cash = m.getByRole('radio', { name: 'Cash on delivery' })
+  const sameAddress = m.getByRole('checkbox', { name: /^Billing address is the same/ })
+  await tick(cash)
   const street = m.getByLabel('Street, area, locality')
   await street.fill('Bandra West')
-  await street.press('Enter')
+  for (const field of [street, cash, sameAddress]) await field.press('Enter')
   // Nothing on the page says that something has been sent.
   await expect(slow.locator('[data-sent]')).toHaveCount(0)
   await ready()
   await interactive(street)
-  await street.press('Enter')
+  for (const field of [street, cash, sameAddress]) await field.press('Enter')
   await expect(slow.getByRole('button', { name: 'Place order' })).toBeEnabled()
   // An order takes less than this to be placed.
   await slow.waitForTimeout(2500)
   await expect(slow).toHaveURL(/\/checkout$/)
   await expect(slow.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0)
   await expect(street).toHaveValue('Bandra West')
+  await expect(cash).toBeChecked()
+  await expect(sameAddress).toBeChecked()
   expect(await ordersOf(mobile)).toBe(0)
 })
 
