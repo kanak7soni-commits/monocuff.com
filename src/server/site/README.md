@@ -368,8 +368,9 @@ shop's own pages are read through, and its side menu and the menus come from `ge
 product, with the details kept by Preview changes when `?changes=1`, into the shop's own `ProductView`.
 
 **Words not saved** (src/lib/site/kept-words.ts, `KeptWords` in src/ui/admin/DraftBar): every editor with
-drafts keeps what is typed in the browser (localStorage, 14 days, one entry for each screen) until it is
-saved, and offers it back the next time the screen is opened there. It is kept with the document as it
+drafts keeps what is typed in the browser (localStorage, 14 days, one entry for each screen and staff
+member) until it is saved, and offers it back the next time the same person opens the screen there (who is
+signed in, the office's header says: `SignedIn`, src/ui/admin/signed-in.ts). It is kept with the document as it
 was stored when typing began, so only what was changed goes back into the document as it is by then
 (`rejoin`, src/lib/site/rejoin.ts: field by field, and lists item by item, whether sections were added,
 moved or taken out): what a colleague has published in the meantime stays, and only where both changed

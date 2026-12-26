@@ -624,13 +624,50 @@ test('unsaved words of one collection restored alone: what was published for ano
     // Words kept as this screen kept them before, with every collection's in them, are dropped.
     const before = JSON.stringify({ value: { ...(await published()), introductions: {} }, version: 1, at: new Date().toISOString() })
     await page.goto('/admin/site/collections/men/linen-shirts')
-    await page.evaluate((entry) => localStorage.setItem('office-words:collection-men-linen-shirts', entry), before)
+    const [manager] = await db<{ id: string }[]>`select id from staff where email = ${EMAIL.manager}`
+    const kept = `office-words:${manager!.id}:collection-men-linen-shirts`
+    await page.evaluate(([key, entry]) => localStorage.setItem(key!, entry!), [kept, before])
     await page.reload()
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('office-words:collection-men-linen-shirts'))).toBeNull()
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), kept)).toBeNull()
     await expect(offer).toHaveCount(0)
     await expect(intro).toHaveValue(linen)
   } finally {
     await restoreStarting(browser, '/admin/site/collections/men/denim-shirts')
+  }
+})
+
+test('unsaved words are offered to the person who typed them, and to nobody else at the same computer', async ({ page }) => {
+  const path = '/admin/site/collections/men/denim-shirts'
+  const intro = page.getByRole('textbox', { name: /^Introduction/ })
+  const offer = page.getByText('You have unsaved changes on this screen.')
+  const type = async (words: string) => {
+    await intro.fill(words)
+    await expect(page.getByText(/^Unsaved changes\./)).toBeVisible()
+  }
+  const signOut = async () => {
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/sign-in/)
+  }
+  // The browser's own question before the screen is left.
+  page.on('dialog', (dialog) => void dialog.accept())
+  await signIn(page, 'manager', path)
+  const published = await intro.inputValue()
+  await type('Denim shirts, in the words of the manager.')
+  await signOut()
+
+  await signIn(page, 'owner', path)
+  await page.waitForLoadState('networkidle')
+  await expect(intro).toHaveValue(published)
+  await expect(offer).toHaveCount(0)
+  await type('Denim shirts, in the words of the owner.')
+  await signOut()
+
+  for (const [who, words] of [['manager', 'Denim shirts, in the words of the manager.'], ['owner', 'Denim shirts, in the words of the owner.']] as const) {
+    await signIn(page, who, path)
+    await expect(offer).toBeVisible()
+    await page.getByRole('button', { name: 'Restore changes' }).click()
+    await expect(intro).toHaveValue(words)
+    await signOut()
   }
 })
 

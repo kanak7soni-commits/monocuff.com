@@ -1,6 +1,7 @@
 /**
  * What an editor held when it was left without saving, kept in the browser (never sent to the
- * server) and offered back the next time the editor opens. It is kept with the document as it was
+ * server) and offered back the next time the same person opens the editor there: the next person at a
+ * shared computer is not offered words that are not theirs. It is kept with the document as it was
  * stored then, so that only what was changed goes back into the document as it is by then: what
  * others have saved in it since stays (./rejoin.ts). A screen that edits one part of a document
  * others edit too (a collection's words) keeps its part alone. Pure: the component (KeptWords in
@@ -32,8 +33,23 @@ export interface Kept<T> {
   at: Date
 }
 
-/** The storage name of an editor's words ("page-12", "home.men"). */
-export const keptKey = (editor: string) => `office-words:${editor}`
+const KEPT = 'office-words:'
+
+/** The storage name of what a staff member (their id) typed in an editor ("page-12", "home.men"). */
+export const keptKey = (person: string, editor: string) => `${KEPT}${person}:${editor}`
+
+/** Whether an entry of the browser's storage holds words nobody will be offered again: too old, or not to be read. */
+export function outlived(key: string, entry: string | null, now: Date = new Date()): boolean {
+  if (!key.startsWith(KEPT)) return false
+  try {
+    const { at } = JSON.parse(entry ?? '') as { at?: unknown }
+    return !withinDays(new Date(String(at)), now)
+  } catch {
+    return true
+  }
+}
+
+const withinDays = (at: Date, now: Date) => now.getTime() - at.getTime() < KEPT_DAYS * 86_400_000
 
 export function keptEntry<T>({ value, stored, version }: Omit<Kept<T>, 'at'>, as: KeptAs, at: Date = new Date()): string {
   return JSON.stringify({ [as]: value, stored, version, at: at.toISOString() })
@@ -49,7 +65,7 @@ export function readKept<T>(entry: string | null, as: KeptAs, now: Date = new Da
   try {
     const { [as]: value, stored, version, at } = JSON.parse(entry) as { value?: T; part?: T; stored?: T; version?: unknown; at?: unknown }
     const time = new Date(String(at))
-    if ([value, stored].some((held) => held === undefined || held === null) || typeof version !== 'number' || !(now.getTime() - time.getTime() < KEPT_DAYS * 86_400_000)) return null
+    if ([value, stored].some((held) => held === undefined || held === null) || typeof version !== 'number' || !withinDays(time, now)) return null
     return { value: value!, stored: stored!, version, at: time }
   } catch {
     return null

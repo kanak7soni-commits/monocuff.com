@@ -3,7 +3,7 @@ import type { Block } from '@/content/types'
 import { copyBlock } from '@/lib/site/block-editing'
 import { collectionPart, SHARED_PART, type CollectionWordsPart } from '@/lib/site/collection-parts'
 import { collectionsDocumentSchema, type CollectionsDocument } from '@/lib/site/content'
-import { differs, keptEntry, readKept, withKept } from '@/lib/site/kept-words'
+import { differs, keptEntry, keptKey, outlived, readKept, withKept } from '@/lib/site/kept-words'
 
 describe('words kept in the browser', () => {
   const now = new Date('2026-12-22T10:00:00Z')
@@ -16,6 +16,16 @@ describe('words kept in the browser', () => {
 
   it('are nothing when there are none or they cannot be read', () => {
     for (const bad of [null, '', '{', '{"version":1}', '{"value":{},"stored":{},"version":"4","at":"2026-12-20T10:00:00Z"}', '{"value":{},"stored":{},"version":4,"at":"soon"}']) expect(readKept(bad, 'value', now)).toBeNull()
+  })
+
+  it('are each person’s own, and go once they are too old for anybody', () => {
+    const [priya, arjun] = [keptKey('0b8e2f0c-1111', 'page-12'), keptKey('7c1d9a44-2222', 'page-12')]
+    expect(priya).not.toBe(arjun)
+    expect([priya, arjun].map((key) => outlived(key, entry, now))).toEqual([false, false])
+    expect(outlived(priya, entry, new Date('2027-01-04T10:00:00Z'))).toBe(true)
+    for (const unread of [null, '', '{', '{"version":1}', '{"at":"soon"}']) expect(outlived(priya, unread, now)).toBe(true)
+    // What else the browser keeps for the office stays.
+    expect(outlived('stitchford-label-size', 'a4', new Date('2028-01-01T00:00:00Z'))).toBe(false)
   })
 
   it('are offered only when the editor does not hold all that was changed', () => {

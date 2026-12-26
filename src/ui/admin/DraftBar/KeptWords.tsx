@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { differs, keptEntry, keptKey, readKept, withKept, type DocumentPart, type Kept } from '@/lib/site/kept-words'
+import { differs, keptEntry, keptKey, outlived, readKept, withKept, type DocumentPart, type Kept } from '@/lib/site/kept-words'
 import { whenPhrase } from '@/lib/site/versions'
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
+import { useSignedIn } from '@/ui/admin/signed-in'
 import styles from './DraftBar.module.css'
 import type { DocumentState } from './useDocumentState'
 
@@ -30,12 +31,19 @@ function store(key: string, entry: string | null) {
   } catch {}
 }
 
-function read(key: string): string | null {
+function read(key: string | null): string | null {
   try {
-    return localStorage.getItem(key)
+    return key && localStorage.getItem(key)
   } catch {
     return null
   }
+}
+
+/** Removes the words of every editor that have been kept long enough. */
+function sweep() {
+  try {
+    for (const key of Object.keys(localStorage)) if (outlived(key, localStorage.getItem(key))) localStorage.removeItem(key)
+  } catch {}
 }
 
 const NEVER = () => () => {}
@@ -47,15 +55,17 @@ export function wordsOnOffer(): boolean {
 }
 
 /**
- * Keeps an editor's unsaved words in this browser as they are typed, and offers them back when it is
- * next opened: after the browser's Back button, a closed tab or a computer that stopped. Only what
+ * Keeps an editor's unsaved words in this browser as they are typed, and offers them back to the same
+ * person when it is next opened: after the browser's Back button, a closed tab or a computer that
+ * stopped. Until the header has said who is signed in, nothing is offered or written. Only what
  * was changed goes back: whatever a colleague has saved since stays, and so does what has been typed
  * on this visit. Saved words, and words discarded here, are forgotten. While words are on offer
  * nothing is written over them, whatever is typed. Put it above the editor's form, for those who can
  * change it.
  */
 export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been saved again since, so check them before you save.' }: KeptWordsProps<T, P>) {
-  const key = keptKey(id)
+  const person = useSignedIn()
+  const key = person && keptKey(person, id)
   const as = part ? 'part' : 'value'
   const entry = useSyncExternalStore(NEVER, () => read(key), () => null)
   // Once the offer is answered, or typing begins with none, the entry is this visit's own.
@@ -64,17 +74,18 @@ export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been s
   const [held, setHeld] = useState<Kept<T | P> | null>(null)
   const offer = own ? null : (held ?? (found && differs(found, part ? part.of(doc.value) : doc.value) ? found : null))
   if (!own && offer && !held) setHeld(offer)
-  if (!own && !offer && doc.edited) setOwn(true)
+  if (key && !own && !offer && doc.edited) setOwn(true)
 
   // An entry that cannot be offered (too old, or a whole document where only this part is kept) goes.
   const useless = !own && entry !== null && !found
   useEffect(() => {
-    if (useless) store(key, null)
+    if (key && useless) store(key, null)
   }, [key, useless])
+  useEffect(sweep, [])
 
   const { value, stored, version, edited } = doc
   useEffect(() => {
-    if (!own || !edited) return
+    if (!key || !own || !edited) return
     const write = () => store(key, part ? keptEntry({ value: part.of(value), stored: part.of(stored), version }, as) : keptEntry({ value, stored, version }, as))
     // A moment after the last key, and at once when the tab closes or the screen is left.
     let done = false
@@ -93,7 +104,7 @@ export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been s
   // Saved, or another version brought back: nothing unsaved is left to keep.
   const wasEdited = useRef(false)
   useEffect(() => {
-    if (wasEdited.current && !edited && own) store(key, null)
+    if (key && wasEdited.current && !edited && own) store(key, null)
     wasEdited.current = edited
   }, [key, own, edited])
 
@@ -120,7 +131,7 @@ export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been s
           type="button"
           variant="text"
           onClick={() => {
-            store(key, null)
+            if (key) store(key, null)
             setOwn(true)
           }}
         >
