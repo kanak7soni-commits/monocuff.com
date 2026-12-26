@@ -57,6 +57,15 @@ describe('words put back into a document others have saved since', () => {
     const link = home.links[0]!
     expect(rejoin(link, { ...link, label: 'New arrivals' }, { ...link, href: '/men/new-in?sort=newest' })).toEqual({ label: 'New arrivals', href: '/men/new-in?sort=newest' })
   })
+
+  it('takes one whole where both chose another photograph or link: the one chosen here, with its size and its words', () => {
+    const rail = { src: '/uploads/rail.jpg', width: 4000, height: 6000, alt: 'A rail of shirts', caption: 'Shirts at the mill.', position: '50% 20%' }
+    const mine = { src: '/uploads/folded.jpg', width: 4000, height: 6000, alt: 'A folded shirt', caption: 'Shirts at the mill.' }
+    const theirs = { src: '/uploads/loom.jpg', width: 6000, height: 4000, alt: 'A loom', caption: 'The loom at Bhuj.' }
+    expect(rejoin<object>(rail, mine, theirs)).toEqual(mine)
+    expect(rejoin<object>(rail, theirs, mine)).toEqual(theirs)
+    expect(rejoin({ label: 'Shop now', href: '/men/shirts' }, { label: 'Shop now', href: '/men/new-in' }, { label: 'Read the story', href: '/journal/linen' })).toEqual({ label: 'Shop now', href: '/men/new-in' })
+  })
 })
 
 describe('the sections of a page', () => {
@@ -103,6 +112,32 @@ describe('the sections of a page', () => {
   })
 })
 
+describe('the home page’s own sections, which have no words', () => {
+  const types = ['categories', 'fabric', 'making', 'services', 'journal']
+  const page = types.map((type) => ({ type, shown: true }))
+  /** Every one hidden, moved to every place, and both. */
+  const changes = page.flatMap((section, i) => {
+    const hidden = { ...section, shown: false }
+    const moved = page.flatMap((_, to) => (to === i ? [] : [section, hidden].map((one) => page.filter((__, k) => k !== i).toSpliced(to, 0, one))))
+    return [page.with(i, hidden), ...moved]
+  })
+
+  it('stand there once each, shown or hidden as each was last left, whatever two people do with them', () => {
+    expect(changes).toHaveLength(45)
+    for (const mine of changes) {
+      for (const theirs of changes) {
+        const both = rejoin(page, mine, theirs)
+        const about = JSON.stringify({ mine, theirs, both })
+        expect(both.map(({ type }) => type).sort(), about).toEqual([...types].sort())
+        for (const type of types) {
+          const [here, there, joined] = [mine, theirs, both].map((list) => list.find((section) => section.type === type)!.shown)
+          expect(joined, about).toBe(here && there)
+        }
+      }
+    }
+  })
+})
+
 describe('tables, points and choices', () => {
   it('keep each row with its cells', () => {
     const rows = [
@@ -116,6 +151,21 @@ describe('tables, points and choices', () => {
     expect(rejoin([['A', 'B', 'C']], [['X', 'B', 'C']], [['A', 'B', 'X']])).toEqual([['X', 'B', 'X']])
     // A column added since, and a cell changed here.
     expect(rejoin([['A', 'B']], [['A', 'Changed']], [['A', 'B', 'New']])).toEqual([['A', 'Changed', 'New']])
+  })
+
+  it('have a cell in every row under every column, where one changed the columns and the other the rows', () => {
+    const table = { type: 'table', caption: 'Delivery times', head: ['City', 'Days'], rows: [['Mumbai', '2 days'], ['Pune', '3 days']], numeric: [false, false] }
+    const fee = { ...table, head: ['City', 'Fee', 'Days'], rows: [['Mumbai', '₹49', '2 days'], ['Pune', '₹79', '3 days']], numeric: [false, true, false] }
+    const goa = { ...table, rows: [...table.rows, ['Goa', '5 days']] }
+    const both = { ...fee, rows: [...fee.rows, ['Goa', '', '5 days']] }
+    expect(rejoin(table, fee, goa)).toEqual(both)
+    expect(rejoin(table, goa, fee)).toEqual(both)
+    // A column taken out, one renamed, and a row shown on a condition.
+    const byCash = { ...table, rows: [...table.rows, { cells: ['Goa', '5 days'], offered: 'cod' }] }
+    expect(rejoin<object>(fee, table, { ...fee, rows: [...fee.rows, ['Goa', '₹99', '5 days']] })).toEqual(goa)
+    expect(rejoin<object>(table, { ...fee, head: ['City', 'Fee', 'Working days'] }, byCash)).toEqual({ ...fee, head: ['City', 'Fee', 'Working days'], rows: [...fee.rows, { cells: ['Goa', '', '5 days'], offered: 'cod' }] })
+    // Only the words of a cell and the name of its column.
+    expect(rejoin(table, { ...table, head: ['City', 'Working days'] }, { ...table, rows: [table.rows[0]!, ['Pune', '4 days']] })).toEqual({ ...table, head: ['City', 'Working days'], rows: [table.rows[0], ['Pune', '4 days']] })
   })
 
   it('have a choice made by both once', () => {

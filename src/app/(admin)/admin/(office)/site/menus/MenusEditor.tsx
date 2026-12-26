@@ -54,6 +54,8 @@ export interface MenusEditorProps {
   history: readonly HistoryRow[]
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
   /** Popular searches that find nothing in the shop as it is: not offered (§4.6). */
   notOffered?: readonly string[]
   /** The categories' addresses ("/men/oxford-shirts"): their links open a panel until the owner chooses otherwise. */
@@ -89,7 +91,7 @@ function labelFor(path: string): string {
  * is typed (LinkField) and again on publishing; words may hold facts ({{name}}). Kept as a draft with a
  * preview until it is published or its time comes (the header's navigation and its placeholder follow at once).
  */
-export function MenusEditor({ value: stored, version, state, hasDraft, scheduledAt, facts, linkChoices, history, readOnly, notOffered = [], categoryPaths, products }: MenusEditorProps) {
+export function MenusEditor({ value: stored, version, state, hasDraft, scheduledAt, facts, linkChoices, history, readOnly, staffId, notOffered = [], categoryPaths, products }: MenusEditorProps) {
   const doc = useDocumentState(stored, version)
   const { value, setValue: update } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
@@ -216,7 +218,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
 
   return (
     <>
-      {readOnly ? null : <KeptWords id="menus" doc={doc} />}
+      {readOnly ? null : <KeptWords id="menus" staffId={staffId} doc={doc} />}
       <OfficeForm
         id={FORM}
         onSubmit={(event: FormEvent<HTMLFormElement>) => {

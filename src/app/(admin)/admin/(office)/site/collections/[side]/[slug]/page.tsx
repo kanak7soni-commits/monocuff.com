@@ -112,6 +112,7 @@ async function Screen({ params }: { params: Params }) {
         shownProducts={data.shownProducts}
         history={historyRows(data.history)}
         readOnly={canEdit ? null : 'You can view this collection. Only managers and owners can edit it.'}
+        staffId={staff.id}
         canUpload={canEdit}
       />
       </div>

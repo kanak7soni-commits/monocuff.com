@@ -52,6 +52,7 @@ async function Editor() {
       categories={data.categories}
       history={historyRows(data.history)}
       readOnly={canEdit ? null : READ_ONLY}
+      staffId={staff.id}
       canUpload={canEdit}
     />
   )

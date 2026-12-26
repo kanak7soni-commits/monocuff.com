@@ -81,6 +81,8 @@ export interface CollectionEditorProps {
   shownProducts: readonly string[]
   history: readonly HistoryRow[]
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
   canUpload: boolean
 }
 
@@ -187,7 +189,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id={`collection-${collection.side}-${collection.slug}`} doc={doc} part={part} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
+      {readOnly ? null : <KeptWords id={`collection-${collection.side}-${collection.slug}`} staffId={props.staffId} doc={doc} part={part} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
       <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />

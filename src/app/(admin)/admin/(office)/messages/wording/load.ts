@@ -33,6 +33,8 @@ export interface WordingScreen {
   history: HistoryRow[]
   /** Why this person cannot change it, or null. */
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
   look: EmailLook
   /** The store as the sender follows it while the owner's fields are blank, and the address emails come from. */
   shop: { name: string; careEmail: string; from: string }
@@ -64,6 +66,7 @@ export async function loadWording(path: string = WORDING_PATH): Promise<{ screen
       waiting: info.hasDraft ? messagesChanged(published, value) : [],
       history: historyRows(history),
       readOnly: canEdit ? null : 'You can view the wording of messages. Only managers and owners can edit it.',
+      staffId: staff.id,
       // The shop's own pictures by their path, so the preview shows them wherever the office is open.
       look: { ...look, picture: look.picture && { ...look.picture, src: look.picture.src.replace(siteUrl(), '') } },
       shop: { name: settings.store.name, careEmail: settings.contact.clientServices.email, from: emailFrom(settings) },

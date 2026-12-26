@@ -27,7 +27,7 @@ export default function NewStoryScreen() {
 }
 
 async function Screen() {
-  await requireStaff('content.edit', '/admin/site/journal/new')
+  const staff = await requireStaff('content.edit', '/admin/site/journal/new')
   const [{ context, stories, state, kinds }, groundsLeftOut] = await Promise.all([loadNewStoryEditor(), getStoryGroundsLeftOut()])
   const today = istDay()
   return (
@@ -51,6 +51,7 @@ async function Screen() {
         shopState={state}
         groundsLeftOut={groundsLeftOut}
         readOnly={null}
+        staffId={staff.id}
         canUpload
       />
     </FreshVisit>

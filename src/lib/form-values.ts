@@ -4,6 +4,9 @@
  * too long. Pure.
  */
 
+/** A field added when a form is answered on its page (src/ui/useFormAnswer) rather than sent by the browser itself. */
+export const ANSWERED_HERE = 'answered-here'
+
 /** Every field, the last of a name used twice. */
 export const formValues = (form: FormData): Record<string, FormDataEntryValue> =>
   Object.fromEntries([...form].map(([name, value]) => [name, typeof value === 'string' ? value.replaceAll('\r\n', '\n') : value]))

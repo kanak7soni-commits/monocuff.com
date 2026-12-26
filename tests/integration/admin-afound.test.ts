@@ -6,6 +6,7 @@ import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, cookieOptions, jar, newBrowser, type Browser } from './setup'
 import { staffSignInAction } from '@/app/actions/admin/auth'
+import { ANSWERED_HERE } from '@/lib/form-values'
 import { hashPassword } from '@/lib/password'
 import { recordAction, listActions } from '@/server/admin/audit'
 import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInRules, signInStaff } from '@/server/admin/auth'
@@ -186,6 +187,11 @@ describe('signing in', () => {
     expect(await redirectOf(asBrowser(newBrowser(), () => staffSignInAction(null, form({ email: temporary.email, password: PASSWORD, next: '/admin/stock' }))))).toBe(
       '/admin/password?next=%2Fadmin%2Fstock',
     )
+    // Sent by the page itself, it is told where to go, and loads that afresh: nothing of whoever used the tab before stays in it.
+    const signIn = (email: string, next: string) => asBrowser(newBrowser(), () => staffSignInAction(null, form({ email, password: PASSWORD, next, [ANSWERED_HERE]: '1' })))
+    expect(await signIn(PRIYA, '/admin/orders?status=packed')).toEqual({ ok: true, opens: '/admin/orders?status=packed' })
+    expect(await signIn(PRIYA, 'https://evil.example')).toEqual({ ok: true, opens: '/admin' })
+    expect(await signIn(temporary.email, '/admin/stock')).toEqual({ ok: true, opens: '/admin/password?next=%2Fadmin%2Fstock' })
   })
 })
 

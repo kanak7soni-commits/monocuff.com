@@ -72,6 +72,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         shopState={state}
         groundsLeftOut={groundsLeftOut}
         readOnly={canEdit ? null : 'You can view this story. Only managers and owners can edit it.'}
+        staffId={staff.id}
         canUpload={canEdit}
       />
     </>

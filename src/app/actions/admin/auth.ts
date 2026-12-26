@@ -4,15 +4,26 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ADMIN_HOME, ADMIN_PASSWORD, safeAdminPath } from '@/lib/admin-paths'
-import { formValues } from '@/lib/form-values'
+import { ANSWERED_HERE, formValues } from '@/lib/form-values'
 import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInStaff } from '@/server/admin/auth'
 import { createRecoveryCodes, recoverWithCode, type RecoverResult, type RecoveryCodesResult } from '@/server/admin/recovery'
 import { getStaff } from '@/server/admin/session'
 
+/** Signed in: the page the office opens with. */
+type Opens = { ok: true; opens: string }
+
 /** The sign-in form's state between attempts (useFormAnswer, src/ui). The password is never sent back. */
-export type StaffSignInState =
-  | { ok: true }
-  | { ok: false; message: string; fieldErrors?: { email?: string; password?: string }; email: string }
+export type StaffSignInState = Opens | { ok: false; message: string; fieldErrors?: { email?: string; password?: string }; email: string }
+
+/**
+ * The way into the office, always as a full page load: somebody else may have been signed in at this computer until
+ * their session ended, and the pages the office keeps in memory would be theirs. The form loads it; one that the
+ * browser sent by itself is redirected.
+ */
+function openOffice(form: FormData, page: string): Opens {
+  if (!form.has(ANSWERED_HERE)) redirect(page)
+  return { ok: true, opens: page }
+}
 
 /**
  * Signs a staff member in from the office's sign-in form, then goes to `next` (a path in the
@@ -30,7 +41,7 @@ export async function staffSignInAction(_previous: StaffSignInState | null, form
     const fieldErrors = result.fieldErrors ?? (result.message === STAFF_SIGN_IN_FAILED ? { password: result.message } : undefined)
     return { ok: false, message: result.message, fieldErrors, email: email.trim().slice(0, 254) }
   }
-  redirect(result.staff.mustChangePassword ? `${ADMIN_PASSWORD}?next=${encodeURIComponent(next)}` : next)
+  return openOffice(form, result.staff.mustChangePassword ? `${ADMIN_PASSWORD}?next=${encodeURIComponent(next)}` : next)
 }
 
 /**
@@ -69,14 +80,14 @@ export async function changePasswordAction(_previous: ChangePasswordState | null
   }
 }
 
-/** The Forgotten password form's state after a refusal: only the address is given back. */
-export type RecoverState = Extract<RecoverResult, { ok: false }> & { email: string }
+/** The Forgotten password form's state between attempts: only the address is given back. */
+export type RecoverState = Opens | (Extract<RecoverResult, { ok: false }> & { email: string })
 
 /** Forgotten password: an owner's recovery code sets a new password and signs this browser in. */
 export async function recoverAction(_previous: RecoverState | null, form: FormData): Promise<RecoverState> {
   const result = await recoverWithCode(formValues(form), { userAgent: (await headers()).get('user-agent') })
   if (!result.ok) return { ...result, email: String(form.get('email') ?? '').trim().slice(0, 254) }
-  redirect(ADMIN_HOME)
+  return openOffice(form, ADMIN_HOME)
 }
 
 /** New recovery codes for the signed-in owner, returned once. */

@@ -127,35 +127,37 @@ export function UploadSection() {
         </ul>
       ) : null}
       {added.length ? (
-        <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
-          <input type="hidden" name="photos" value={JSON.stringify(added.map(({ id: photo, name, alt, credit, seen }) => ({ id: photo, name, alt, credit, seen })))} />
-          <p>{added.length === 1 ? 'The photograph is in the library. Add its description now, or later from its own page.' : 'The photographs are in the library. Add their descriptions now, or later from each photograph’s own page.'}</p>
-          <ul className={styles.added} aria-label="Photographs added">
-            {added.map((photo, index) => (
-              <li key={photo.id} className={styles.addedRow}>
-                <Image src={photo.src} alt="" width={photo.width} height={photo.height} sizes="120px" quality={60} className={styles.addedImage} />
-                <div role="group" aria-label={photo.name || `Photograph ${index + 1}`} className={styles.addedFields}>
-                  <Field id={`${id}name${photo.id}`} label="Name" hint={index === 0 ? NAME_HINT : undefined} error={form.errors[`${photo.id}.name`]}>
-                    {(p) => <TextInput {...p} name={`${photo.id}.name`} value={photo.name} maxLength={80} autoComplete="off" onChange={(e) => change(photo.id, { name: e.target.value })} />}
-                  </Field>
-                  <Field id={`${id}alt${photo.id}`} label="Description" hint={index === 0 ? ALT_HINT : undefined} error={form.errors[`${photo.id}.alt`]}>
-                    {(p) => <Textarea {...p} name={`${photo.id}.alt`} value={photo.alt} rows={2} maxLength={300} onChange={(e) => change(photo.id, { alt: e.target.value })} />}
-                  </Field>
-                  <Field id={`${id}credit${photo.id}`} label="Photograph by" optional hint={index === 0 ? CREDIT_HINT : undefined} error={form.errors[`${photo.id}.credit`]}>
-                    {(p) => <TextInput {...p} name={`${photo.id}.credit`} value={photo.credit} maxLength={80} autoComplete="off" onChange={(e) => change(photo.id, { credit: e.target.value })} />}
-                  </Field>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <FormAlert form={form} />
-          <div>
-            <Button type="submit" loading={form.pending} loadingLabel="Saving details">
-              Save details
-            </Button>
-          </div>
+        <>
+          <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
+            <input type="hidden" name="photos" value={JSON.stringify(added.map(({ id: photo, name, alt, credit, seen }) => ({ id: photo, name, alt, credit, seen })))} />
+            <p>{added.length === 1 ? 'The photograph is in the library. Add its description now, or later from its own page.' : 'The photographs are in the library. Add their descriptions now, or later from each photograph’s own page.'}</p>
+            <ul className={styles.added} aria-label="Photographs added">
+              {added.map((photo, index) => (
+                <li key={photo.id} className={styles.addedRow}>
+                  <Image src={photo.src} alt="" width={photo.width} height={photo.height} sizes="120px" quality={60} className={styles.addedImage} />
+                  <div role="group" aria-label={photo.name || `Photograph ${index + 1}`} className={styles.addedFields}>
+                    <Field id={`${id}name${photo.id}`} label="Name" hint={index === 0 ? NAME_HINT : undefined} error={form.errors[`${photo.id}.name`]}>
+                      {(p) => <TextInput {...p} name={`${photo.id}.name`} value={photo.name} maxLength={80} autoComplete="off" onChange={(e) => change(photo.id, { name: e.target.value })} />}
+                    </Field>
+                    <Field id={`${id}alt${photo.id}`} label="Description" hint={index === 0 ? ALT_HINT : undefined} error={form.errors[`${photo.id}.alt`]}>
+                      {(p) => <Textarea {...p} name={`${photo.id}.alt`} value={photo.alt} rows={2} maxLength={300} onChange={(e) => change(photo.id, { alt: e.target.value })} />}
+                    </Field>
+                    <Field id={`${id}credit${photo.id}`} label="Photograph by" optional hint={index === 0 ? CREDIT_HINT : undefined} error={form.errors[`${photo.id}.credit`]}>
+                      {(p) => <TextInput {...p} name={`${photo.id}.credit`} value={photo.credit} maxLength={80} autoComplete="off" onChange={(e) => change(photo.id, { credit: e.target.value })} />}
+                    </Field>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <FormAlert form={form} />
+            <div>
+              <Button type="submit" loading={form.pending} loadingLabel="Saving details">
+                Save details
+              </Button>
+            </div>
+          </OfficeForm>
           <LeaveGuard active={added.some((photo) => photo.alt.trim() !== '')} />
-        </OfficeForm>
+        </>
       ) : null}
     </div>
   )
@@ -250,26 +252,28 @@ export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; n
   })
   const change = (fields: Partial<Typed>) => setTyped((all) => ({ ...all, ...fields }))
   return (
-    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="seen" value={seen} />
-      <Field id="photo-name" label="Name" hint={NAME_HINT} error={form.errors.name}>
-        {(p) => <TextInput {...p} name="name" value={typed.name} maxLength={80} autoComplete="off" onChange={(e) => change({ name: e.target.value })} />}
-      </Field>
-      <Field id="photo-alt" label="Description" hint={ALT_HINT} error={form.errors.alt}>
-        {(p) => <Textarea {...p} name="alt" value={typed.alt} rows={3} maxLength={300} onChange={(e) => change({ alt: e.target.value })} />}
-      </Field>
-      <Field id="photo-credit" label="Photograph by" optional hint={CREDIT_HINT} error={form.errors.credit}>
-        {(p) => <TextInput {...p} name="credit" value={typed.credit} maxLength={80} autoComplete="off" onChange={(e) => change({ credit: e.target.value })} />}
-      </Field>
+    <>
+      <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="seen" value={seen} />
+        <Field id="photo-name" label="Name" hint={NAME_HINT} error={form.errors.name}>
+          {(p) => <TextInput {...p} name="name" value={typed.name} maxLength={80} autoComplete="off" onChange={(e) => change({ name: e.target.value })} />}
+        </Field>
+        <Field id="photo-alt" label="Description" hint={ALT_HINT} error={form.errors.alt}>
+          {(p) => <Textarea {...p} name="alt" value={typed.alt} rows={3} maxLength={300} onChange={(e) => change({ alt: e.target.value })} />}
+        </Field>
+        <Field id="photo-credit" label="Photograph by" optional hint={CREDIT_HINT} error={form.errors.credit}>
+          {(p) => <TextInput {...p} name="credit" value={typed.credit} maxLength={80} autoComplete="off" onChange={(e) => change({ credit: e.target.value })} />}
+        </Field>
+        <FormAlert form={form} />
+        <div>
+          <Button type="submit" loading={form.pending} loadingLabel="Saving details">
+            Save details
+          </Button>
+        </div>
+      </OfficeForm>
       <LeaveGuard active={now !== seen} />
-      <FormAlert form={form} />
-      <div>
-        <Button type="submit" loading={form.pending} loadingLabel="Saving details">
-          Save details
-        </Button>
-      </div>
-    </OfficeForm>
+    </>
   )
 }
 

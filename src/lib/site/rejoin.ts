@@ -26,30 +26,50 @@ function joined(base: unknown, mine: unknown, now: unknown): unknown {
   if (sameWords(now, base)) return mine
   if (Array.isArray(mine) && Array.isArray(now)) return joinedLists(Array.isArray(base) ? base : [], mine, now)
   // Two kinds of section have no words in common to join.
-  if (isObject(mine) && isObject(now) && mine.type === now.type) return joinedFields(isObject(base) ? base : {}, mine, now)
-  return mine
+  if (!isObject(mine) || !isObject(now) || mine.type !== now.type) return mine
+  if (isTable(base) && isTable(mine) && isTable(now)) return joinedTables(base, mine, now)
+  return joinedFields(isObject(base) ? base : {}, mine, now)
 }
 
-/** What a photograph's and a link's other words are about. */
-const ABOUT = ['src', 'href']
+type Table = { head: unknown[]; rows: unknown[]; numeric?: unknown[] }
+const isTable = (value: unknown): value is Table & Record<string, unknown> => isObject(value) && Array.isArray(value.head) && Array.isArray(value.rows)
+
+/** A table under the columns both leave it with: one that somebody added is empty in the rows of the others, and one taken out is in no row. */
+function joinedTables(base: Table, mine: Table, now: Table): unknown {
+  const head = joined(base.head, mine.head, now.head) as unknown[]
+  const under = (table: Table): Record<string, unknown> => {
+    if (sameWords(table.head, head)) return { ...table }
+    const { at } = origins(itemsOf(table.head), itemsOf(head))
+    const cells = (row: unknown[], blank: unknown) => at.map((i) => (i === null ? blank : (row[i] ?? blank)))
+    const rows = table.rows.map((row) => (Array.isArray(row) ? cells(row, '') : isObject(row) && Array.isArray(row.cells) ? { ...row, cells: cells(row.cells, '') } : row))
+    return { ...table, head, rows, ...(table.numeric ? { numeric: cells(table.numeric, false) } : {}) }
+  }
+  return joinedFields(under(base), under(mine), under(now))
+}
+
+/** The photograph or the page that other fields are about: its size, and the words written for it. */
+const ABOUT: Record<string, string> = { width: 'src', height: 'src', position: 'src', alt: 'src', title: 'src', caption: 'src', label: 'href', name: 'href', text: 'href' }
 
 function joinedFields(base: Record<string, unknown>, mine: Record<string, unknown>, now: Record<string, unknown>): Record<string, unknown> {
-  // Another photograph or another page chosen since, and not here: the words both changed go with it.
-  const replaced = ABOUT.some((key) => !sameWords(now[key], base[key]) && sameWords(mine[key], base[key]))
-  const out: Record<string, unknown> = {}
-  for (const key of keysOf(now, mine)) {
-    const both = !sameWords(mine[key], base[key]) && !sameWords(now[key], base[key])
-    const value = replaced && both && typeof now[key] !== 'object' ? now[key] : joined(base[key], mine[key], now[key])
-    if (value !== undefined) out[key] = value
+  const changed = (value: Record<string, unknown>, key: string) => !sameWords(value[key], base[key])
+  const field = (key: string): unknown => {
+    const about = ABOUT[key]
+    if (about && changed(now, about)) {
+      // Another one chosen since, and not here: what both changed goes with it. By both: the one chosen here, as it is described here.
+      if (!changed(mine, about) && changed(mine, key) && changed(now, key)) return now[key]
+      if (changed(mine, about) && !sameWords(mine[about], now[about])) return mine[key]
+    }
+    return joined(base[key], mine[key], now[key])
   }
-  return out
+  const fields = keysOf(now, mine).map((key) => [key, field(key)] as const)
+  return Object.fromEntries(fields.filter(([, value]) => value !== undefined))
 }
 
-/** The words in an item, for telling one that was rewritten from one that is new. */
+/** The words in an item, for telling one that was rewritten from one that is new. Whether it shows is none. */
 function wordsIn(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(wordsIn)
   if (isObject(value)) return Object.entries(value).flatMap(([key, field]) => (key === 'type' ? [] : wordsIn(field)))
-  return value === undefined || value === null ? [] : (String(value).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
+  return value === undefined || value === null || typeof value === 'boolean' ? [] : (String(value).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
 }
 
 interface Item {
@@ -60,8 +80,9 @@ interface Item {
 const itemsOf = (list: readonly unknown[]): Item[] => list.map((value) => ({ value, words: wordsIn(value) }))
 const alike = (a: unknown, b: unknown) => typeof a === typeof b && Array.isArray(a) === Array.isArray(b) && (!isObject(a) || !isObject(b) || a.type === b.type)
 
-/** How much of their words two items share, from 0 to 1. */
+/** How much of their words two items of one kind share, from 0 to 1. Without words they are one: the home page has each of the shop's own sections once. */
 function likeness(a: Item, b: Item): number {
+  if (!a.words.length && !b.words.length) return 1
   if (!a.words.length || !b.words.length) return 0
   const left = new Map<string, number>()
   for (const word of a.words) left.set(word, (left.get(word) ?? 0) + 1)

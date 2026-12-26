@@ -153,6 +153,8 @@ export interface HomeEditorProps {
   season: string
   history: readonly HistoryRow[]
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
   canUpload: boolean
 }
 
@@ -274,7 +276,7 @@ export function HomeEditor(props: HomeEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id={`home.${props.side}`} doc={doc} />}
+      {readOnly ? null : <KeptWords id={`home.${props.side}`} staffId={props.staffId} doc={doc} />}
       <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={key} />
         <input type="hidden" name="version" value={doc.version} />

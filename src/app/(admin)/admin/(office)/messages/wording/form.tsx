@@ -72,7 +72,7 @@ export function WordingEditor<Part>({ screen, part, words, fields, preview }: Wo
 
   return (
     <>
-      {readOnly ? null : <KeptWords id={`message-${part}`} doc={doc} part={words} savedAgain="The messages have been saved again since, so check your changes before you save." />}
+      {readOnly ? null : <KeptWords id={`message-${part}`} staffId={screen.staffId} doc={doc} part={words} savedAgain="The messages have been saved again since, so check your changes before you save." />}
       <div className={styles.editor}>
         <OfficeForm
           id={formId}

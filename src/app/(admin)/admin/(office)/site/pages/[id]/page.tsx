@@ -74,6 +74,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         linkedFrom={linkedFrom}
         addTo={addTo}
         readOnly={canEdit ? null : 'You can view this page. Only managers and owners can edit it.'}
+        staffId={staff.id}
         canUpload={canEdit}
       />
     </>

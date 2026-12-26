@@ -63,7 +63,8 @@ export function markEdited(formId: string): void {
  *
  * The parts of the screen outside the form learn from it that something is unsaved (`useUnsavedOnScreen`).
  *
- * Render it while the form holds changes: `<LeaveGuard active={dirty && !readOnly} />`.
+ * Render it while the form holds changes: `<LeaveGuard active={dirty && !readOnly} />`. Beside the form, never in it:
+ * the question is a form of its own, and a browser sends no form from inside another.
  */
 export function LeaveGuard({ active, kept = false }: { active: boolean; kept?: boolean }) {
   const [leaving, setLeaving] = useState<{ to: string; kept: boolean } | null>(null)

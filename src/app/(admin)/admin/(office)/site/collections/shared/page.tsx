@@ -45,6 +45,7 @@ async function Editor() {
           linkChoices={context.linkChoices}
           history={historyRows(history)}
           readOnly={canEdit ? null : 'You can view these settings. Only managers and owners can edit them.'}
+          staffId={staff.id}
       canUpload={canEdit}
     />
   )

@@ -103,6 +103,8 @@ export interface StoryEditorProps {
   /** The background colours the shop leaves out, because its words could not be read on them in the colours of Settings, Appearance. */
   groundsLeftOut: readonly StoryGround[]
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
   canUpload: boolean
 }
 
@@ -172,7 +174,7 @@ export function StoryEditor(props: StoryEditorProps) {
           {readOnly ? null : <ChangeAddress kind="story" id={id} version={doc.version} prefix="/journal/" slug={storedSlug} wasPublished={props.isPublished} />}
         </AddressLine>
       ) : null}
-      {readOnly ? null : <KeptWords id={`story-${id ?? 'new'}`} doc={doc} />}
+      {readOnly ? null : <KeptWords id={`story-${id ?? 'new'}`} staffId={props.staffId} doc={doc} />}
       <OfficeForm id={FORM} onSubmit={onSubmit} noValidate inert={adding && working} className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         {id ? <input type="hidden" name="id" value={id} /> : null}

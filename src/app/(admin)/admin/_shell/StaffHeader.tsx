@@ -9,7 +9,6 @@ import { AdminHeader, StaffMenu, StaffMenuSkeleton } from '@/ui/admin/AdminHeade
 import { AdminNav } from '@/ui/admin/AdminNav'
 import { AdminNavSkeleton } from '@/ui/admin/AdminNav/skeleton'
 import { FindSetting } from '@/ui/admin/FindSetting'
-import { SignedIn } from '@/ui/admin/signed-in'
 
 /**
  * The office's header with Find a setting and who is signed in, streamed in (the frame itself is static).
@@ -35,7 +34,6 @@ async function SignedInStaff({ search }: { search: boolean }) {
     <>
       {search ? <FindSetting places={placesFor(staff.role)} /> : null}
       <StaffMenu name={staff.name} roleLabel={ROLE_LABELS[staff.role]} />
-      <SignedIn id={staff.id} />
     </>
   )
 }

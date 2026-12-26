@@ -29,7 +29,7 @@ export default function NewPageScreen({ searchParams }: { searchParams: Promise<
 }
 
 async function Screen({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireStaff('content.edit', '/admin/site/pages/new')
+  const staff = await requireStaff('content.edit', '/admin/site/pages/new')
   const asked = (await searchParams).section
   const section: ContentSection = typeof asked === 'string' && (CONTENT_SECTIONS as readonly string[]).includes(asked) ? (asked as ContentSection) : 'help'
   const { context } = await loadNewPageEditor()
@@ -54,6 +54,7 @@ async function Screen({ searchParams }: { searchParams: Promise<Record<string, s
         linkedFrom={[]}
         addTo={[]}
         readOnly={null}
+        staffId={staff.id}
         canUpload
       />
     </FreshVisit>

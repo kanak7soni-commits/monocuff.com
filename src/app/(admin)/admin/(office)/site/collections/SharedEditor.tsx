@@ -87,6 +87,8 @@ export interface SharedEditorProps {
   linkChoices: readonly LinkChoice[]
   history: readonly HistoryRow[]
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
   canUpload: boolean
 }
 
@@ -149,7 +151,7 @@ export function SharedEditor(props: SharedEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id="collections-shared" doc={doc} part={SHARED_PART} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
+      {readOnly ? null : <KeptWords id="collections-shared" staffId={props.staffId} doc={doc} part={SHARED_PART} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
       <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />

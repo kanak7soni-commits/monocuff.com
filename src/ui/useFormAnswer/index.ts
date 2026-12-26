@@ -2,6 +2,7 @@
 
 import { unstable_isUnrecognizedActionError as isUnrecognizedActionError, unstable_rethrow } from 'next/navigation'
 import { useActionState, useState, useTransition, type FormEvent } from 'react'
+import { ANSWERED_HERE } from '@/lib/form-values'
 
 /**
  * A form that must work by itself, as a plain form post, until its page is interactive: signing in to the office,
@@ -13,10 +14,14 @@ import { useActionState, useState, useTransition, type FormEvent } from 'react'
  *   const { state, posted, pending, form } = useFormAnswer(signInAction, (reload) => ({ ok: false, message: … }))
  *   <form {...form}>
  *
+ * `refuse` can answer in the server's place, before anything is sent (a browser that keeps no cookies). An answer
+ * with an address to open (`opens`) is not told: that page is loaded afresh in this one's place, and the button shows that
+ * it is at work until then.
+ *
  * `state` is the last answer, which goes while the form is sent again, so that the same one is read out again;
  * `posted` the answer to a plain form post, with what its fields begin with.
  */
-export function useFormAnswer<State extends object>(action: (previous: State | null, form: FormData) => Promise<State>, lost: (reload: boolean) => State) {
+export function useFormAnswer<State extends object>(action: (previous: State | null, form: FormData) => Promise<State>, lost: (reload: boolean) => State, refuse?: () => State | undefined) {
   const [posted, post] = useActionState<State | null, FormData>(action as (previous: Awaited<State> | null, form: FormData) => Promise<State>, null)
   const [told, setTold] = useState<State | null>(posted)
   const [pending, startTransition] = useTransition()
@@ -25,14 +30,20 @@ export function useFormAnswer<State extends object>(action: (previous: State | n
     event.preventDefault()
     if (pending) return
     const sent = new FormData(event.currentTarget)
+    sent.set(ANSWERED_HERE, '1')
+    const refused = refuse?.()
     startTransition(async () => {
       let answer: State
       try {
-        answer = await action(told, sent)
+        answer = refused ?? (await action(told, sent))
       } catch (error) {
         // Not a failure: the next page is opening.
         unstable_rethrow(error)
         answer = lost(isUnrecognizedActionError(error))
+      }
+      if ('opens' in answer) {
+        window.location.replace(String(answer.opens))
+        return new Promise(() => {})
       }
       startTransition(() => setTold(answer))
     })

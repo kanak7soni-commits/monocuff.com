@@ -65,6 +65,7 @@ async function Editor() {
       linkChoices={context.linkChoices}
       history={historyRows(history)}
       readOnly={canEdit ? null : 'You can view the menus and footer. Only managers and owners can edit them.'}
+      staffId={staff.id}
       notOffered={notOffered}
       categoryPaths={categoryPaths}
       products={Object.fromEntries(products.map((product) => [product.slug, product]))}

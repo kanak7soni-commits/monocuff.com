@@ -40,6 +40,8 @@ export interface JournalIndexEditorProps {
   facts: readonly FactOption[]
   history: readonly HistoryRow[]
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
 }
 
 /**
@@ -48,7 +50,7 @@ export interface JournalIndexEditorProps {
  * description for search engines, and the kinds a story may be. Kept as a draft until published;
  * Preview shows the journal with the draft.
  */
-export function JournalIndexEditor({ value: stored, version, state, hasDraft, scheduledAt, facts, history, readOnly }: JournalIndexEditorProps) {
+export function JournalIndexEditor({ value: stored, version, state, hasDraft, scheduledAt, facts, history, readOnly, staffId }: JournalIndexEditorProps) {
   // Ids made for this editor, so a copy the office keeps hidden after leaving never shares them.
   const uid = useId()
   const FORM = `${uid}form`
@@ -81,7 +83,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, sc
 
   return (
     <>
-      {readOnly ? null : <KeptWords id="journal.index" doc={doc} />}
+      {readOnly ? null : <KeptWords id="journal.index" staffId={staffId} doc={doc} />}
       <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />

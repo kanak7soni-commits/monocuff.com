@@ -151,122 +151,124 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
   }
 
   return (
-    <OfficeForm
-      ref={box}
-      onSubmit={(event) => {
-        event.preventDefault()
-        void upload()
-      }}
-      noValidate
-      className={styles.upload}
-      aria-labelledby={`${id}-heading`}
-      aria-busy={working ? true : undefined}
-    >
-      <h3 id={`${id}-heading`} className={styles.subheading}>
-        Upload photographs
-      </h3>
-      {images.some((i) => i.role === 'main') ? null : <p className={styles.preview}>Add a main photograph to publish this product. It appears on product cards and first on the product page.</p>}
-      {colours.length > 1 ? (
-        <Field id={`${id}-colour`} label="Colour" hint="Applies to all the photographs in this upload. They are shown when a customer chooses this colour.">
+    <>
+      <OfficeForm
+        ref={box}
+        onSubmit={(event) => {
+          event.preventDefault()
+          void upload()
+        }}
+        noValidate
+        className={styles.upload}
+        aria-labelledby={`${id}-heading`}
+        aria-busy={working ? true : undefined}
+      >
+        <h3 id={`${id}-heading`} className={styles.subheading}>
+          Upload photographs
+        </h3>
+        {images.some((i) => i.role === 'main') ? null : <p className={styles.preview}>Add a main photograph to publish this product. It appears on product cards and first on the product page.</p>}
+        {colours.length > 1 ? (
+          <Field id={`${id}-colour`} label="Colour" hint="Applies to all the photographs in this upload. They are shown when a customer chooses this colour.">
+            {(field) => (
+              <Select {...field} value={colourId} onChange={(event) => setPicked(event.currentTarget.value)} disabled={Boolean(working)}>
+                <option value="">All colours</option>
+                {colours.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : null}
+        <Field
+          id={`${id}-files`}
+          label="Photographs"
+          hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. You can choose several at once. Large photographs are resized automatically.`}
+          error={problem ?? undefined}
+        >
           {(field) => (
-            <Select {...field} value={colourId} onChange={(event) => setPicked(event.currentTarget.value)} disabled={Boolean(working)}>
-              <option value="">All colours</option>
-              {colours.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            <input
+              {...field}
+              type="file"
+              multiple
+              accept={PHOTO_ACCEPT}
+              className={styles.file}
+              onChange={(event) => {
+                const input = event.currentTarget
+                void choose(input.files).then(() => {
+                  input.value = ''
+                })
+              }}
+              disabled={Boolean(working)}
+            />
           )}
         </Field>
-      ) : null}
-      <Field
-        id={`${id}-files`}
-        label="Photographs"
-        hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. You can choose several at once. Large photographs are resized automatically.`}
-        error={problem ?? undefined}
-      >
-        {(field) => (
-          <input
-            {...field}
-            type="file"
-            multiple
-            accept={PHOTO_ACCEPT}
-            className={styles.file}
-            onChange={(event) => {
-              const input = event.currentTarget
-              void choose(input.files).then(() => {
-                input.value = ''
-              })
-            }}
-            disabled={Boolean(working)}
-          />
-        )}
-      </Field>
-      {rejected.length ? (
-        <ul role="alert" className={styles.rejected}>
-          {rejected.map((file, index) => (
-            <li key={index}>
-              {file.name}: {file.message}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {chosen.length ? (
-        <ol className={styles.chosen} aria-label="Photographs to upload">
-          {chosen.map((item, index) => (
-            <li key={item.key}>
-              <div role="group" aria-label={item.name} className={styles.toUpload}>
-                <div className={styles.uploadPreview}>
-                  {/* A local preview of the file chosen, before it is uploaded: next/image cannot optimise a blob. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={item.url} alt="" className={styles.uploadPreviewImage} />
-                  <p className={styles.muted}>
-                    {item.name}, {fileSize(item.file.size)}, {item.width.toLocaleString('en-IN')} by {item.height.toLocaleString('en-IN')} pixels
-                  </p>
-                  <Button variant="text" onClick={() => drop(item)} disabled={Boolean(working)}>
-                    Remove<span className="visually-hidden"> {item.name}</span>
-                  </Button>
+        {rejected.length ? (
+          <ul role="alert" className={styles.rejected}>
+            {rejected.map((file, index) => (
+              <li key={index}>
+                {file.name}: {file.message}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {chosen.length ? (
+          <ol className={styles.chosen} aria-label="Photographs to upload">
+            {chosen.map((item, index) => (
+              <li key={item.key}>
+                <div role="group" aria-label={item.name} className={styles.toUpload}>
+                  <div className={styles.uploadPreview}>
+                    {/* A local preview of the file chosen, before it is uploaded: next/image cannot optimise a blob. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.url} alt="" className={styles.uploadPreviewImage} />
+                    <p className={styles.muted}>
+                      {item.name}, {fileSize(item.file.size)}, {item.width.toLocaleString('en-IN')} by {item.height.toLocaleString('en-IN')} pixels
+                    </p>
+                    <Button variant="text" onClick={() => drop(item)} disabled={Boolean(working)}>
+                      Remove<span className="visually-hidden"> {item.name}</span>
+                    </Button>
+                  </div>
+                  {item.errors.file || item.errors.colourId ? (
+                    <p role="alert" className={styles.photoProblem}>
+                      {item.errors.file ?? item.errors.colourId}
+                    </p>
+                  ) : null}
+                  <Field id={`${id}-role-${item.key}`} label="Used as" error={item.errors.role}>
+                    {(field) => (
+                      <Select {...field} value={roleOf(item, index)} onChange={(event) => change(item.key, { role: event.currentTarget.value as ImageRole })} disabled={Boolean(working)}>
+                        {IMAGE_ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {IMAGE_ROLE_LABELS[r]}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                  <Field id={`${id}-alt-${item.key}`} label="Description" hint={index === 0 ? ALT_HINT : undefined} error={item.errors.alt}>
+                    {(field) => (
+                      <Textarea {...field} value={item.alt} onChange={(event) => change(item.key, { alt: event.currentTarget.value, errors: {} })} maxLength={300} rows={2} disabled={Boolean(working)} />
+                    )}
+                  </Field>
+                  <Field id={`${id}-caption-${item.key}`} label="Caption" optional hint={index === 0 ? CAPTION_HINT : undefined} error={item.errors.caption}>
+                    {(field) => <TextInput {...field} value={item.caption} onChange={(event) => change(item.key, { caption: event.currentTarget.value })} maxLength={200} autoComplete="off" disabled={Boolean(working)} />}
+                  </Field>
                 </div>
-                {item.errors.file || item.errors.colourId ? (
-                  <p role="alert" className={styles.photoProblem}>
-                    {item.errors.file ?? item.errors.colourId}
-                  </p>
-                ) : null}
-                <Field id={`${id}-role-${item.key}`} label="Used as" error={item.errors.role}>
-                  {(field) => (
-                    <Select {...field} value={roleOf(item, index)} onChange={(event) => change(item.key, { role: event.currentTarget.value as ImageRole })} disabled={Boolean(working)}>
-                      {IMAGE_ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {IMAGE_ROLE_LABELS[r]}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-                <Field id={`${id}-alt-${item.key}`} label="Description" hint={index === 0 ? ALT_HINT : undefined} error={item.errors.alt}>
-                  {(field) => (
-                    <Textarea {...field} value={item.alt} onChange={(event) => change(item.key, { alt: event.currentTarget.value, errors: {} })} maxLength={300} rows={2} disabled={Boolean(working)} />
-                  )}
-                </Field>
-                <Field id={`${id}-caption-${item.key}`} label="Caption" optional hint={index === 0 ? CAPTION_HINT : undefined} error={item.errors.caption}>
-                  {(field) => <TextInput {...field} value={item.caption} onChange={(event) => change(item.key, { caption: event.currentTarget.value })} maxLength={200} autoComplete="off" disabled={Boolean(working)} />}
-                </Field>
-              </div>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      <div className={styles.formButtons}>
-        <Button type="submit" variant="secondary" loading={Boolean(working)} loadingLabel={working ?? undefined}>
-          {chosen.length > 1 ? `Upload ${chosen.length} photographs` : 'Upload photograph'}
-        </Button>
-        {/* The step in hand, for screen readers too. */}
-        <span role="status" className={styles.muted}>
-          {working}
-        </span>
-      </div>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        <div className={styles.formButtons}>
+          <Button type="submit" variant="secondary" loading={Boolean(working)} loadingLabel={working ?? undefined}>
+            {chosen.length > 1 ? `Upload ${chosen.length} photographs` : 'Upload photograph'}
+          </Button>
+          {/* The step in hand, for screen readers too. */}
+          <span role="status" className={styles.muted}>
+            {working}
+          </span>
+        </div>
+      </OfficeForm>
       <LeaveGuard active={chosen.length > 0} />
-    </OfficeForm>
+    </>
   )
 }

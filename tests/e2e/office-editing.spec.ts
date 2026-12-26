@@ -6,7 +6,7 @@ import { anotherAddress } from './office'
 /*
  * How every office editor treats the person using it, at 1440 px (desktop) and 390 px (phone): a
  * save keeps focus on the button pressed; leaving a screen with changes not saved, by a link in the
- * office, asks first (the announcement, a product's details); words typed while a save is on its way
+ * office, asks first (the announcement, a product's details, its stock); words typed while a save is on its way
  * stay unsaved, and restored later they leave what a colleague has saved since as it is; a form that is
  * left once saved holds its fields; each Restore in a history names its
  * version, and its question reads as a sentence; a field's problem clears once the field is
@@ -14,7 +14,8 @@ import { anotherAddress } from './office'
  * words beside the fields that hold them; a screen an assistant cannot change says so; on a phone
  * the choices read in full and the small controls are 44 px targets; Enter in a field saves the draft and opens
  * nothing; a mistake in a section closed by hand is shown; the letters of a description are counted aloud only near
- * its limit; and a screen opened again by Back shows what it works with. Every test puts back what it
+ * its limit; a screen opened again by Back shows what it works with; and the next person to sign in at the same
+ * computer is offered nothing of what the one before had typed or opened. Every test puts back what it
  * changed, through the office.
  */
 
@@ -183,6 +184,18 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
   await expect(details.getByLabel('Name', { exact: true })).toHaveValue('The Pinstripe Shirt')
   const [product] = await db<{ name: string }[]>`select name from products where slug = 'the-pinstripe-shirt'`
   expect(product!.name).toBe('The Pinstripe Shirt')
+
+  // So do counts typed in its stock, and once they are given up the browser asks nothing more.
+  await page.goto('/admin/products/the-linen-shirt/stock')
+  await page.getByRole('form', { name: 'Update stock' }).getByRole('textbox', { name: /: White, size M$/ }).fill('5')
+  const asked: string[] = []
+  page.on('dialog', (native) => void asked.push(native.type()))
+  await office(page).getByRole('link', { name: 'Products', exact: true }).click()
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Leave without saving' }).click()
+  await expect(page).toHaveURL(/\/admin\/products$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Products' })).toBeVisible()
+  expect(asked).toEqual([])
 })
 
 /** Holds what the page sends (a save) on its way until `release` is called. */
@@ -493,6 +506,49 @@ test('a screen opened again by Back shows what is saved, and saves what it shows
   await interactive(open)
   await expect(open).toBeChecked()
   await expect(paused).not.toBeChecked()
+})
+
+test('whoever signs in next at the same computer is offered nothing of the words of the one before, nor shown their pages by Back', async ({ page }) => {
+  const [faqs] = await db<{ id: number }[]>`select id from content_pages where href = '/help/faqs'`
+  const path = `/admin/site/pages/${faqs!.id}`
+  const intro = page.getByRole('textbox', { name: /^Introduction/ })
+  const offer = page.getByText('You have unsaved changes on this screen.')
+  await signIn(page, 'owner', path)
+  const was = await intro.inputValue()
+  await intro.fill('The introduction as the owner typed it.')
+  await expect(page.getByText(/^Unsaved changes\./)).toBeVisible()
+  await office(page).getByRole('link', { name: 'Customers', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave without saving' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Customers' })).toBeVisible()
+  await office(page).getByRole('link', { name: 'Pages', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
+
+  // The owner's session ends by itself; whoever comes to the computer next finds the sign-in page.
+  await db`delete from staff_sessions where staff_id = (select id from staff where email = ${EMAIL.owner})`
+  await page.evaluate(() => void Object.assign(window, { before: true }))
+  await page.getByRole('link', { name: 'FAQs', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/sign-in\?next=/)
+  await page.getByLabel('Email address').fill(EMAIL.manager)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`${path}$`))
+  await expect(intro).toHaveValue(was)
+  await page.waitForLoadState('networkidle')
+  await expect(offer).toHaveCount(0)
+  // Another document: the pages the owner had opened are gone from it, and Back asks for each again.
+  expect(await page.evaluate(() => 'before' in window)).toBe(false)
+  const read = page.waitForResponse((answer) => new URL(answer.url()).pathname.startsWith('/admin/'))
+  await page.goBack()
+  await read
+  await expect(page.getByText('Arjun Shah').first()).toBeAttached()
+
+  // The owner's words are kept for the owner.
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await signIn(page, 'owner', path)
+  await expect(offer).toBeVisible()
+  await page.getByRole('button', { name: 'Restore changes' }).click()
+  await expect(intro).toHaveValue('The introduction as the owner typed it.')
+  await intro.fill(was)
 })
 
 test('facts and links in the menus read in plain words beside the fields that hold them', async ({ page }) => {

@@ -112,6 +112,8 @@ export interface PageEditorProps {
   addTo: readonly ('menu' | 'footer')[]
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
+  /** Whose unsaved words are kept (KeptWords): the staff member the page was drawn for. */
+  staffId: string
   canUpload: boolean
 }
 
@@ -193,7 +195,7 @@ export function PageEditor(props: PageEditorProps) {
           {readOnly || fixed ? null : <ChangeAddress kind="page" id={id} version={doc.version} prefix={prefix} slug={href.slice(prefix.length)} section={props.section} wasPublished={props.isPublished} />}
         </AddressLine>
       ) : null}
-      {readOnly ? null : <KeptWords id={`page-${id ?? 'new'}`} doc={doc} />}
+      {readOnly ? null : <KeptWords id={`page-${id ?? 'new'}`} staffId={props.staffId} doc={doc} />}
       <OfficeForm id={FORM} onSubmit={onSubmit} noValidate inert={adding && working} className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         {id ? <input type="hidden" name="id" value={id} /> : null}

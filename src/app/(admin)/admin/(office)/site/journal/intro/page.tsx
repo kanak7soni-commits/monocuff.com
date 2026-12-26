@@ -40,6 +40,7 @@ async function Editor() {
       facts={context.facts}
       history={historyRows(history)}
       readOnly={canEdit ? null : 'You can view the journal page. Only managers and owners can edit it.'}
+      staffId={staff.id}
     />
   )
 }
