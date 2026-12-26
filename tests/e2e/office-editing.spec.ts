@@ -69,7 +69,9 @@ async function restoreAnnouncement(page: Page) {
 }
 
 /** Each choice of a select, and whether its words fit inside the closed control (a select cuts off what does not fit). */
-function choicesThatDoNotFit(select: Locator) {
+async function choicesThatDoNotFit(select: Locator) {
+  // One still hidden, on a page whose parts are arriving, has no room at all.
+  await expect(select).toBeVisible()
   return select.evaluate((element: HTMLSelectElement) => {
     const style = getComputedStyle(element)
     const context = document.createElement('canvas').getContext('2d')!
@@ -517,16 +519,16 @@ test('whoever signs in next at the same computer is offered nothing of the words
   const was = await intro.inputValue()
   await intro.fill('The introduction as the owner typed it.')
   await expect(page.getByText(/^Unsaved changes\./)).toBeVisible()
-  await office(page).getByRole('link', { name: 'Customers', exact: true }).click()
+  await office(page).getByRole('link', { name: 'Journal', exact: true }).click()
   await page.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave without saving' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Customers' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
   await office(page).getByRole('link', { name: 'Pages', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
 
   // The owner's session ends by itself; whoever comes to the computer next finds the sign-in page.
   await db`delete from staff_sessions where staff_id = (select id from staff where email = ${EMAIL.owner})`
   await page.evaluate(() => void Object.assign(window, { before: true }))
-  await page.getByRole('link', { name: 'FAQs', exact: true }).click()
+  await page.locator(`main a[href="${path}"]`).filter({ visible: true }).first().click()
   await expect(page).toHaveURL(/\/admin\/sign-in\?next=/)
   await page.getByLabel('Email address').fill(EMAIL.manager)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
