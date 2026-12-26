@@ -133,17 +133,17 @@ test('a browser that keeps the list of what it has loaded to itself, against fin
   await page.addInitScript(() => {
     for (const name of ['getEntries', 'getEntriesByName', 'getEntriesByType'] as const) Performance.prototype[name] = () => []
   })
-  let asked = 0
+  const asked: string[] = []
   page.on('request', (request) => {
-    if (/\/_next\/static\/.*\.(js|css)/.test(request.url())) asked++
+    if (/\/_next\/static\/.*\.(js|css)/.test(request.url())) asked.push(request.url())
   })
   await addToBag(page, 'the-oxford-shirt', 'M')
-  await page.waitForLoadState('networkidle')
-  const once = asked
   // The page looks once more 20 seconds after it was opened.
   await page.waitForTimeout(22_000)
   await expect(notice(page)).toHaveCount(0)
-  expect(asked).toBe(once)
+  // The files of the pages the bag leads to may come at any time; none is asked for again.
+  expect(asked.length).toBeGreaterThan(0)
+  expect(asked.filter((file, at) => asked.indexOf(file) !== at)).toEqual([])
 })
 
 test('a page broken off on the way says so, and is whole once it is loaded again', async ({ page }) => {

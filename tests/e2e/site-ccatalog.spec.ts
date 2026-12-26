@@ -516,13 +516,13 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   const printed = await ink()
   await shop.emulateMedia({ media: 'screen' })
 
-  // Back to the starting appearance: nothing is set on the shop's page any more.
+  // Back to the starting appearance: nothing of it is set on the shop's page any more. (The bar at the foot of a phone says there how high it is.)
   await page.reload()
   await restoreStarting(page)
   await shop.reload()
   expect(await ink()).toBe(printed)
   expect(printed).not.toBe('rgb(242, 244, 243)')
-  expect(await shop.evaluate(() => document.documentElement.getAttribute('style'))).toBeNull()
+  expect(await shop.evaluate(() => [...document.documentElement.style].filter((name) => name !== '--pinned-bar'))).toEqual([])
   await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#eef0ee')
   await expect.poll(() => shop.getByRole('heading', { level: 1 }).first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Albert.Sans/)
   await shop.close()
