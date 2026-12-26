@@ -1,6 +1,6 @@
 # Selvedge: storefront design system, second edition
 
-**Status:** design only, no build yet. The visual design lives on the canvas:
+**Status:** built: the storefront in this repository follows it, as amended for Stitchford (design/STITCHFORD.md). The visual design lives on the canvas:
 https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: System, Desktop pages, Mobile, Other stores).
 
 **Brand:** *Stitchford*, an Indian shop for men's clothing, in Indian rupees (design/STITCHFORD.md). The boards were drawn for *Tenter*, a stand-in luxury label; the build wears Stitchford's brand (`design/brand/`, STITCHFORD.md §2): its palette, Albert Sans as the house voice, the drawn wordmark and icon, and its own details. Where this file and the boards differ on colour, type or motif, this file (and STITCHFORD.md) wins. Every name, price, policy, address and date is stand-in content to replace (see §16).

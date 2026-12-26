@@ -13,6 +13,7 @@ import { stillIn } from '@/ui/still-there'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
+import { useFocusOnceDrawn } from '@/ui/useFocusOnceDrawn'
 import { useSending } from '@/ui/useSending'
 import { UploadPhoto } from './UploadPhoto'
 import styles from './PhotoPicker.module.css'
@@ -67,7 +68,8 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
   const [searching, startSearch] = useSending()
   const pickerRef = useRef<HTMLFieldSetElement>(null)
   const altRef = useRef<HTMLTextAreaElement>(null)
-  const focusAlt = useRef(false)
+  const descriptionNext = useRef(false)
+  const focus = useFocusOnceDrawn()
 
   useEffect(() => {
     if (!open || mode === 'upload') return
@@ -107,16 +109,16 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
     setOpen(false)
     toast({ message: `${message ?? `${photo.name} added.`}${described ? ' Check its description below.' : ''}` })
     if (!described) return
-    // Once the panel has closed and handed focus back to its button, on to the description.
-    focusAlt.current = true
-    window.setTimeout(toDescription, 700)
+    // On to the description, once the panel has closed. An upload takes a while: whoever has closed the panel meanwhile
+    // is taken there at once, and stays where they are when that is another field by now.
+    if (pickerRef.current?.querySelector('dialog')?.open) descriptionNext.current = true
+    else focus(() => (stillIn(pickerRef.current) ? altRef.current : null))
   }
 
-  function toDescription() {
-    if (!focusAlt.current) return
-    focusAlt.current = false
-    // An upload takes a while: whoever has closed the panel and is at another field by then stays there.
-    if (stillIn(pickerRef.current)) altRef.current?.focus()
+  /** The panel has closed and handed focus back to its button. */
+  function panelClosed() {
+    if (descriptionNext.current) altRef.current?.focus()
+    descriptionNext.current = false
   }
 
   return (
@@ -137,10 +139,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
             </p>
           ) : null}
           <div className={styles.buttons}>
-            <Button type="button" variant="secondary" onClick={() => setOpen(true)} onFocus={() => {
-                // The panel hands focus back here as it closes (twice: the browser, then the panel); move on after both.
-                if (focusAlt.current) window.setTimeout(toDescription, 0)
-              }} aria-describedby={errors?.src ? `${id}-src-error` : undefined} aria-haspopup="dialog">
+            <Button type="button" variant="secondary" onClick={() => setOpen(true)} aria-describedby={errors?.src ? `${id}-src-error` : undefined} aria-haspopup="dialog">
               {value?.src ? 'Change photograph' : 'Choose photograph'}
             </Button>
             {optional && value?.src ? (
@@ -164,7 +163,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
         </>
       ) : null}
 
-      <Drawer open={open} onClose={() => setOpen(false)} title={value?.src ? 'Change photograph' : 'Choose photograph'} subtitle={legend} side="bottom" width={720}>
+      <Drawer open={open} onClose={() => setOpen(false)} onClosed={panelClosed} title={value?.src ? 'Change photograph' : 'Choose photograph'} subtitle={legend} side="bottom" width={720}>
         <div className={styles.modes} role="group" aria-label="Photograph source">
           {(canUpload ? (['library', 'products', 'upload'] as const) : (['library', 'products'] as const)).map((source) => (
             <button key={source} type="button" className={styles.mode} aria-pressed={mode === source} onClick={() => show(source)}>

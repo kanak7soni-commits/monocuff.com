@@ -16,12 +16,12 @@ import { refundRoutes, type RefundDestinationInput, type RefundRoute } from '@/l
 import { formatMobile, normaliseMobile } from '../auth'
 import { customerReach } from '../customer-reach'
 import type { Tx } from '../db/client'
-import { orderLines, orderNotes, orders, payments, shipments, staff as staffTable, type AddressSnapshot, type PaymentEvent } from '../db/schema'
+import { orderLines, orderNotes, orders, payments, staff as staffTable, type AddressSnapshot, type PaymentEvent } from '../db/schema'
 import { creditNotesOf } from '../invoices'
 import { sendOrderItemsChanged, sendOrderUpdated } from '../messages'
 import { addressSchema, confirmOrdered, EMAIL_PROBLEM, gstinField, MOBILE_PROBLEM, snapshot, withdrawOpenPayments } from '../orders'
 import { getSettings } from '../site'
-import { moveStock } from '../stock-movements'
+import { moveStock, notPutBack } from '../stock-movements'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { officeItems } from './order-items'
@@ -38,6 +38,7 @@ import {
   ORDER_NOT_FOUND,
   orderIs,
   orderNumber,
+  parcelOf,
   reasonField,
   recipientOf,
   seenField,
@@ -69,10 +70,7 @@ async function beforeDispatch(tx: Tx, number: string, soWhat: string): Promise<{
 }
 
 /** Whether a parcel of the order has left before: it came back, or was lost, and the order is to be sent again. */
-async function hasLeft(tx: Tx, order: OrderRow): Promise<boolean> {
-  const [sent] = await tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
-  return sent !== undefined
-}
+const hasLeft = async (tx: Tx, order: OrderRow): Promise<boolean> => (await parcelOf(tx, order)) !== null
 
 /**
  * Whether something has been taken off the order's GST invoice already (a refund paid once it was
@@ -310,6 +308,7 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
       quantity: input.quantity,
       reason: input.reason,
       restocked,
+      ...notPutBack([{ variantId: line.variantId, quantity: input.quantity - restocked }]),
       total,
       totalWas: order.total,
       ...(back ? { refund: back.amount } : {}),
@@ -410,7 +409,14 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
     }
 
     const product = `${line.name} in ${line.colourName}`
-    await recordAction(tx, actor, 'order.size_changed', 'order', order.number, { item: product, quantity: input.quantity, from: line.size, to: next.size, restocked: input.restock })
+    await recordAction(tx, actor, 'order.size_changed', 'order', order.number, {
+      item: product,
+      quantity: input.quantity,
+      from: line.size,
+      to: next.size,
+      restocked: input.restock,
+      ...(input.restock ? {} : notPutBack([{ variantId: old.variantId, quantity: input.quantity }])),
+    })
     const to = await recipientOf(order, tx)
     await sendOrderItemsChanged(
       {

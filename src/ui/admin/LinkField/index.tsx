@@ -89,6 +89,7 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
   const [checked, setChecked] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const addressNext = useRef(false)
   const hrefProblem = errors?.href ?? checked ?? undefined
   const values = facts ? (Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues) : null
   const labelReading = facts && values ? onTheShop(value.label, values, offeredIn(facts)) : null
@@ -111,8 +112,13 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
     setOther(true)
     setOpen(false)
     if (chosen) onChange({ ...value, href: '' })
-    // Once the list has closed and handed focus back to the button.
-    window.setTimeout(() => document.getElementById(`${id}-href`)?.focus(), 350)
+    addressNext.current = true
+  }
+
+  /** The list has closed and handed focus back to the button: on to the address, when one is to be typed. */
+  function listClosed() {
+    if (addressNext.current) document.getElementById(`${id}-href`)?.focus()
+    addressNext.current = false
   }
 
   return (
@@ -171,7 +177,7 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
           ) : null}
         </div>
       </div>
-      <LinkList open={open} onClose={() => setOpen(false)} choices={linkChoices} current={typing ? null : href} onChoose={choose} onOther={typeAnother} other={another} optional={optional} />
+      <LinkList open={open} onClose={() => setOpen(false)} onClosed={listClosed} choices={linkChoices} current={typing ? null : href} onChoose={choose} onOther={typeAnother} other={another} optional={optional} />
     </fieldset>
   )
 }
@@ -179,6 +185,7 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
 interface LinkListProps {
   open: boolean
   onClose: () => void
+  onClosed: () => void
   choices: readonly LinkChoice[]
   current: string | null
   onChoose: (choice: LinkChoice | null) => void
@@ -188,7 +195,7 @@ interface LinkListProps {
 }
 
 /** The list a link is chosen from: grouped, searched by name or address, with the way to type an address first. */
-function LinkList({ open, onClose, choices, current, onChoose, onOther, other, optional }: LinkListProps) {
+function LinkList({ open, onClose, onClosed, choices, current, onChoose, onOther, other, optional }: LinkListProps) {
   const id = useId()
   const [q, setQ] = useState('')
   const groups = useMemo(() => (open ? choicesMatching(choices, q) : []), [open, choices, q])
@@ -197,7 +204,7 @@ function LinkList({ open, onClose, choices, current, onChoose, onOther, other, o
     onClose()
   }
   return (
-    <Drawer open={open} onClose={close} title="Link to" side="bottom" width={560}>
+    <Drawer open={open} onClose={close} onClosed={onClosed} title="Link to" side="bottom" width={560}>
       {/* The list may open inside a small form of its own (Add link), which must not take its keys. */}
       <div onKeyDown={(e) => e.stopPropagation()}>
         <div className={styles.search}>

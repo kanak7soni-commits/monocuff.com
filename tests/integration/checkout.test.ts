@@ -459,6 +459,23 @@ describe('an order that goes to somebody else', () => {
     expect(await getCheckoutDefaults()).toMatchObject({ email: 'tick.signs@example.in', whatsappUpdates: false })
   })
 
+  it('is gone on with without updates on WhatsApp once they are switched off in the account, though it was begun as a guest for somebody else', async () => {
+    const [account] = await db.insert(users).values({ mobile: '+919845098471', email: 'switched.off@example.in', name: 'Farida Khan', marketingWhatsappConsentAt: new Date() }).returning()
+    await addToBag((await variantId('the-denim-shirt', 'L')).id)
+    const begun = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'farida@okaxis' }, { mobile: '98450 98472', email: 'nikhil.waits@example.in', address: nikhil, whatsappUpdates: true }))
+    if (!begun.ok) throw new Error(begun.message)
+    await signInAs(account!.id)
+    expect(await getCheckoutDefaults()).toMatchObject({ source: 'account', mobile: '98450 98472', whatsappUpdates: true })
+    expect(await updateDetails({ whatsappUpdates: false })).toMatchObject({ ok: true })
+    expect(await getCheckoutDefaults()).toMatchObject({ mobile: '98450 98472', whatsappUpdates: false })
+    // Once placed it is his order, and the updates go to him as they were asked for.
+    const his = eq(orders.number, begun.orderNumber)
+    await db.update(orders).set({ placedAt: new Date(), status: 'confirmed', whatsappUpdates: true }).where(his)
+    expect(await updateDetails({ whatsappUpdates: true })).toMatchObject({ ok: true })
+    expect(await updateDetails({ whatsappUpdates: false })).toMatchObject({ ok: true })
+    expect((await db.select().from(orders).where(his))[0]).toMatchObject({ userId: null, whatsappUpdates: true })
+  })
+
   it('paid for once its guest has signed in, takes its items out of the bag, which has gone into the account', async () => {
     const [account] = await db.insert(users).values({ mobile: '+919845098465', email: 'pays.later@example.in', name: 'Farida Khan' }).returning()
     await addToBag((await variantId('the-denim-shirt', 'L')).id)

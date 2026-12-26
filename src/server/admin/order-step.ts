@@ -9,11 +9,11 @@ import { isOrderNumber } from '@/lib/ids'
 import { parcelSeen } from '@/lib/order-changes'
 import { statusName } from '@/lib/order-status'
 import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
-import { dispatchScan, type stateAfter } from '@/lib/parcels'
+import { dispatchScan, type ParcelState, type stateAfter } from '@/lib/parcels'
 import { customerTold, isReached } from '@/lib/updates'
 import { customerReach, returnReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
-import { orderLines, orders, users, type TrackingEvent } from '../db/schema'
+import { orderLines, orders, shipments, users, type TrackingEvent } from '../db/schema'
 import type { OrderRecipient } from '../messages'
 import { getSettings } from '../site'
 import { changedSince as changedSinceOpened } from './changed-since'
@@ -57,6 +57,12 @@ export function denied(actor: Actor, permission: Permission): AdminFailure | nul
 export async function lockOrder(tx: Tx, number: string): Promise<OrderRow | null> {
   const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
   return order ?? null
+}
+
+/** Where the order's parcel is; null while none has left. */
+export async function parcelOf(tx: Tx, order: OrderRow): Promise<ParcelState | null> {
+  const [parcel] = await tx.select({ state: shipments.state }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
+  return parcel?.state ?? null
 }
 
 /** "Order SF-0421 has been delivered", for refusals. */

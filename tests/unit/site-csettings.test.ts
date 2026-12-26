@@ -267,6 +267,11 @@ describe('refunds and the product page follow the promises', () => {
     const rules = shopRules(settingsWith({ contact: { gstin: '07ABCDE1234F1Z5' } }))
     expect(zoneFor('110001', '07', rules)).toBe('metro')
     expect(daysByZone(rules)).toEqual({ metro: 3, rest: 5, remote: 7 })
+    // Those of the express cities and of the remote areas, while there are any.
+    expect(daysByZone({ ...rules, remotePrefixes: [] })).toEqual({ metro: 3, rest: 5 })
+    expect(daysByZone({ ...rules, expressPrefixes: [] })).toEqual({ sameState: 3, rest: 5, remote: 7 })
+    const nowhereRemote = settingsWith({ delivery: { standardDays: { metro: 3, sameState: 4, rest: 5, remote: 7 }, remotePrefixes: [] } })
+    expect(shippingDetailsNode(nowhereRemote, 699_00)).toMatchObject({ deliveryTime: { transitTime: { minValue: 3, maxValue: 5 } } })
   })
 })
 

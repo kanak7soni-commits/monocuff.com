@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm'
 import type { Tx } from './db/client'
-import { orderLines, returnLines, stockMovements, variants, type StockReason } from './db/schema'
+import { orderLines, returnLines, staffActions, stockMovements, variants, type StockReason } from './db/schema'
 import { noticeSoldOut } from './office-notices'
 
 /**
@@ -84,6 +84,7 @@ export async function moveStock(tx: Tx, movement: Omit<StockMovement, 'stockAfte
   return { ok: true, before, after: row.stock, backInStock: before <= 0 && row.stock > 0 }
 }
 
+/** An item of a return as it was put back into stock. What became of its size as a whole is told once, with the first item of that size. */
 export interface RestockedLine {
   returnLineId: number
   /** Null when the size has since been deleted from the catalogue: nothing could be put back. */
@@ -91,7 +92,9 @@ export interface RestockedLine {
   quantity: number
   /** The size went from none to some (send the waiting Notify me requests their message). */
   backInStock: boolean
-  /** Units a check before had put there, which are not to stay and had been sold. */
+  /** The size is sold out without the units a check before had put there: the customers told of them wait again (`waitAgain`). */
+  soldOut: boolean
+  /** Units of the size a check before had put there, which are not to stay and had been sold. */
   gone: number
 }
 
@@ -114,12 +117,23 @@ async function stockOf(tx: Tx, variantId: number): Promise<number | undefined> {
 }
 
 /**
- * How many pieces of a size a return marked as received by mistake had put into stock and could not take out again, sold as
- * they were by then (`takeOutReturned`): those orders wait for them. A count since has found the stock without them.
+ * What an order gave up without its coming back into stock, before its parcel had left: cancelled, one of its items cancelled, or
+ * changed to another size. Kept with the step in History, by size (`soldBeforehand`): nobody waits for these pieces any more.
  */
-async function soldBeforehand(tx: Tx, returnId: string, variantId: number): Promise<number> {
-  const [row] = await tx
-    .select({ units: sql<number>`coalesce(sum(${stockMovements.delta}), 0)::int` })
+export function notPutBack(pieces: readonly { variantId: number | null; quantity: number }[]): { notPutBack?: Record<string, number> } {
+  const sizes = new Map<number, number>()
+  for (const { variantId, quantity } of pieces) if (variantId && quantity) sizes.set(variantId, (sizes.get(variantId) ?? 0) + quantity)
+  return sizes.size ? { notPutBack: Object.fromEntries(sizes) } : {}
+}
+
+/**
+ * How many pieces of a size a return has put into stock beyond the `kept` ones its items count there from the check before: put
+ * there by a receipt marked by mistake, or by a check corrected since, and sold before they could be taken out again. The orders
+ * that bought them wait for them, but for those given up since (`notPutBack`). A count since has found the stock without them.
+ */
+async function soldBeforehand(tx: Tx, returnId: string, variantId: number, kept: number): Promise<number> {
+  const [put] = await tx
+    .select({ units: sql<number>`coalesce(sum(${stockMovements.delta}), 0)::int`, since: sql<string | null>`min(${stockMovements.createdAt})::text` })
     .from(stockMovements)
     .where(
       and(
@@ -129,7 +143,13 @@ async function soldBeforehand(tx: Tx, returnId: string, variantId: number): Prom
         gt(stockMovements.id, sql`coalesce((select max(m.id) from ${stockMovements} m where m.variant_id = ${variantId} and m.reason = 'correction'), 0)`),
       ),
     )
-  return Math.max(0, row!.units)
+  const sold = put!.units - kept
+  if (sold <= 0) return 0
+  const [given] = await tx
+    .select({ units: sql<number>`coalesce(sum((${staffActions.detail} -> 'notPutBack' ->> ${String(variantId)})::int), 0)::int` })
+    .from(staffActions)
+    .where(and(eq(staffActions.entity, 'order'), sql`${staffActions.createdAt} >= ${put!.since}::timestamptz`))
+  return Math.max(0, sold - given!.units)
 }
 
 /**
@@ -138,7 +158,9 @@ async function soldBeforehand(tx: Tx, returnId: string, variantId: number): Prom
  * `returned` with the return, the staff member and the condition note. A customer's return request
  * itself never moves stock (src/server/returns.ts): the pieces are not on the shelf until they arrive.
  * Received once more, a return moves only the difference: `already` of a line are in stock from the check before
- * (Check items again), or as many as were sold before their parcel had come (`soldBeforehand`).
+ * (Check items again), and with them as many as were sold before they could be taken out of it (`soldBeforehand`).
+ * Each size is counted as a whole, as two items of a return can be of one size: the pieces that wait for it do not
+ * depend on which of the two is in good condition.
  * Lines that are not part of `returnId` are refused (nothing is changed).
  *
  *   await db.transaction(async (tx) => {
@@ -153,30 +175,27 @@ export async function restockReturned(
   staffId: string | null,
 ): Promise<RestockedLine[]> {
   if (!lines.length) return []
-  const rows = await sizesReturned(tx, returnId, lines.map((l) => l.returnLineId))
+  const rows = (await sizesReturned(tx, returnId, lines.map((l) => l.returnLineId))).map((row) => ({ ...lines.find((l) => l.returnLineId === row.id)!, ...row }))
+  if (rows.some((row) => row.quantity > row.booked)) throw new RangeError('restockReturned: more units than the return holds')
   const restocked: RestockedLine[] = []
-  // Of each size, shared among the lines that hold it.
-  const sold = new Map<number, number>()
-  for (const row of rows) {
-    const { quantity, already = null, note = null } = lines.find((l) => l.returnLineId === row.id)!
-    if (quantity > row.booked) throw new RangeError('restockReturned: more units than the return holds')
-    const line = { returnLineId: row.id, variantId: row.variantId, quantity, backInStock: false, gone: 0 }
-    if (!row.variantId) {
-      restocked.push(line)
-      continue
+  for (const variantId of new Set(rows.map((row) => row.variantId))) {
+    const items = rows.filter((row) => row.variantId === variantId)
+    const all = (units: (row: (typeof rows)[number]) => number) => items.reduce((total, row) => total + units(row), 0)
+    // Kept from other changes first: a count saved at the same moment is then read with the size's movements.
+    const left = variantId ? await stockOf(tx, variantId) : undefined
+    const size = { variantId: left === undefined ? null : variantId, backInStock: false, soldOut: false, gone: 0 }
+    if (variantId && left !== undefined) {
+      const [quantity, kept] = [all((row) => row.quantity), all((row) => row.already ?? 0)]
+      const there = Math.min(kept + (await soldBeforehand(tx, returnId, variantId, kept)), Math.max(kept, all((row) => row.booked)))
+      // More than are there go in; those that are not to stay come out, as many as have not been sold.
+      const delta = Math.max(quantity - there, -left)
+      const note = [...new Set(items.flatMap((row) => row.note ?? []))].join('; ') || (delta > 0 ? 'Returned in good condition' : 'Items checked again')
+      if (delta) await moveStock(tx, { variantId, delta, reason: 'returned', returnId, staffId, note })
+      size.backInStock = left <= 0 && delta > 0
+      size.soldOut = delta < 0 && left + delta === 0
+      size.gone = there + delta - quantity
     }
-    const before = already === null ? (sold.get(row.variantId) ?? (await soldBeforehand(tx, returnId, row.variantId))) : 0
-    const there = already ?? Math.min(before, row.booked)
-    sold.set(row.variantId, before - there)
-    const movement = { variantId: row.variantId, reason: 'returned' as const, returnId, staffId, note }
-    if (quantity >= there) {
-      const moved = quantity > there ? await moveStock(tx, { ...movement, delta: quantity - there }) : null
-      restocked.push(moved && !moved.ok ? { ...line, variantId: null } : { ...line, backInStock: moved?.backInStock ?? false })
-    } else {
-      const out = Math.min((await stockOf(tx, row.variantId)) ?? 0, there - quantity)
-      if (out) await moveStock(tx, { ...movement, delta: -out, note: note ?? 'Items checked again' })
-      restocked.push({ ...line, gone: there - quantity - out })
-    }
+    items.forEach((row, i) => restocked.push({ returnLineId: row.id, quantity: row.quantity, ...(i ? { ...size, backInStock: false, soldOut: false, gone: 0 } : size) }))
   }
   return restocked
 }

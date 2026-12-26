@@ -26,6 +26,11 @@ export interface DrawerProps {
   opening?: number
   /** Called for the close button, Esc and a press on the scrim. Set `open` to false in response. */
   onClose: () => void
+  /**
+   * Called once it has closed, slid away and handed focus back to the control that opened it, or been taken off the page:
+   * only then can focus go on to a field outside it. How long that takes depends on the device, so never wait a time for it.
+   */
+  onClosed?: () => void
   /** Closes it when a link inside is followed to the page already open; its owner closes it when the page changes. */
   closeOnLinkHere?: boolean
   /** The drawer's heading ("Your bag (2)", "Filter and sort"); also its accessible name. */
@@ -110,6 +115,7 @@ export function Drawer({
   open,
   opening = 0,
   onClose,
+  onClosed,
   closeOnLinkHere = false,
   title,
   side = 'right',
@@ -142,6 +148,11 @@ export function Drawer({
 
   /** Lets go of the page behind. */
   const letGo = useRef<(() => void) | null>(null)
+  // As its owner last gave it: the effect that closes it may be older.
+  const afterwards = useRef(onClosed)
+  useEffect(() => {
+    afterwards.current = onClosed
+  }, [onClosed])
 
   function finishClose(dialog: HTMLDialogElement) {
     if (!shownRef.current) return
@@ -151,6 +162,7 @@ export function Drawer({
     letGo.current?.()
     const target = openerOf(dialog) ?? returnFocusRef?.current
     if (target?.isConnected) target.focus({ preventScroll: true })
+    afterwards.current?.()
   }
 
   useEffect(() => {
@@ -197,7 +209,9 @@ export function Drawer({
     const dialog = dialogRef.current
     if (!dialog || !open) return
     const size = new ResizeObserver(() => {
-      if (dialog.open && !isDrawn(dialog)) onClose()
+      // One taken off the page is not drawn either, and is measured a last time before it is closed: the size guide of a buy
+      // box that has just given its place to the one with the live stock, which shows the guide itself.
+      if (dialog.isConnected && dialog.open && !isDrawn(dialog)) onClose()
     })
     size.observe(dialog)
     return () => size.disconnect()

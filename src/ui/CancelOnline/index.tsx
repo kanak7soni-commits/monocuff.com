@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
@@ -15,16 +15,19 @@ export interface CancelOnlineProps {
   money: string
   /** Cancels the order; null once it has been, or why it could not be. The page then shows the order as cancelled. */
   cancel: () => Promise<string | null>
+  /** Called once it has been cancelled and this window has closed: the button goes, so focus goes on to what the page now says. */
+  onCancelled?: () => void
 }
 
 /**
  * "Cancel this order", in the account and in Track an order, while the shop lets customers cancel
  * online and the order is not yet packed: asks once, says what happens to the payment, and cancels.
  */
-export function CancelOnline({ number, money, cancel }: CancelOnlineProps) {
+export function CancelOnline({ number, money, cancel, onCancelled }: CancelOnlineProps) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const cancelled = useRef(false)
   useWhenHidden(() => setOpen(false))
 
   async function confirm() {
@@ -32,8 +35,14 @@ export function CancelOnline({ number, money, cancel }: CancelOnlineProps) {
     setProblem(null)
     const refused = await cancel().catch((error: unknown) => oldPage(error) ?? 'We could not cancel your order. Please check your connection and try again.')
     setPending(false)
-    if (refused) setProblem(refused)
-    else setOpen(false)
+    if (refused) return setProblem(refused)
+    cancelled.current = true
+    setOpen(false)
+  }
+
+  function closed() {
+    if (cancelled.current) onCancelled?.()
+    cancelled.current = false
   }
 
   return (
@@ -50,6 +59,7 @@ export function CancelOnline({ number, money, cancel }: CancelOnlineProps) {
       <Drawer
         open={open}
         onClose={() => setOpen(false)}
+        onClosed={closed}
         title={`Cancel order ${number}?`}
         side="bottom"
         footer={

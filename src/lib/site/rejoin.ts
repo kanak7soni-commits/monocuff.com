@@ -46,7 +46,7 @@ const columnsOf = ({ head, rows }: Table): Item[] => head.map((value, at) => ({ 
 function joinedTables(base: Table, mine: Table, now: Table): unknown {
   const columns = placed(base.head, mine.head, now.head, [base, mine, now].map(columnsOf))
   const figures = [base, mine, now].some((table) => table.numeric)
-  const under = (table: Table, whose: 'base' | 'mine' | 'now'): Record<string, unknown> => {
+  const under = (table: Table, whose: 'base' | 'mine' | 'now') => {
     // By column, without the blank ones.
     const cells = (row: unknown[]) =>
       Object.fromEntries(
@@ -56,16 +56,20 @@ function joinedTables(base: Table, mine: Table, now: Table): unknown {
         }),
       )
     const rows = table.rows.map((row) => (Array.isArray(row) ? { cells: cells(row) } : isObject(row) && Array.isArray(row.cells) ? { ...row, cells: cells(row.cells) } : row))
-    return { ...table, rows, ...(figures ? { numeric: cells(table.numeric ?? []) } : {}) }
+    return { rows, others: { ...table, rows: null, ...(figures ? { numeric: cells(table.numeric ?? []) } : {}) } }
   }
-  const table = joinedFields(under(base, 'base'), under(mine, 'mine'), under(now, 'now'))
+  const [was, here, there] = [under(base, 'base'), under(mine, 'mine'), under(now, 'now')]
+  // A row is known by its cells under the columns that all three have: a column added since would make every row another.
+  const shared = columns.flatMap((column, i) => (column.base === null || column.mine === null || column.now === null ? [] : [i]))
+  const known = (row: unknown) => (isObject(row) && isObject(row.cells) ? { ...row, cells: shared.map((i) => (row.cells as Record<number, unknown>)[i] ?? '') } : row)
   const inOrder = (cells: unknown, blank: unknown) => columns.map((_, i) => (cells as Record<number, unknown>)[i] ?? blank)
-  const rows = (table.rows as unknown[]).map((row) => {
+  const rows = placed(was.rows, here.rows, there.rows, [was, here, there].map((version) => itemsOf(version.rows.map(known)))).map(({ value: row }) => {
     if (!isObject(row) || !isObject(row.cells)) return row
     const cells = inOrder(row.cells, '')
     return Object.keys(row).length === 1 ? cells : { ...row, cells }
   })
-  return { ...table, head: columns.map(({ value }) => value), rows, ...(figures ? { numeric: inOrder(table.numeric, false) } : {}) }
+  const others: Record<string, unknown> = joinedFields(was.others, here.others, there.others)
+  return { ...others, head: columns.map(({ value }) => value), rows, ...(figures ? { numeric: inOrder(others.numeric, false) } : {}) }
 }
 
 /** The photograph or the page that other fields are about: its size, and the words written for it. */
@@ -121,10 +125,14 @@ const MOVED = 0.7
 
 /**
  * Which item of `before` each item of `after` is, as an index or null for a new one: the pairs in
- * the same order that agree best (the same item first, then a rewritten one), and items moved.
+ * the same order that agree best (the same item first, then a rewritten one), and items moved. One that stands
+ * in both lists word for word is itself wherever it has gone, never another one that has only come where it stood.
  */
 function origins(before: Item[], after: Item[]): { at: (number | null)[]; moved: Set<number> } {
-  const score = (b: Item, a: Item) => (sameWords(b.value, a.value) ? 5 : alike(b.value, a.value) ? 0.1 + likeness(b, a) : -1)
+  const times = (list: Item[], item: Item) => list.filter((other) => sameWords(other.value, item.value)).length
+  const itself = (own: Item[], others: Item[]) => new Set(own.filter((item) => times(others, item) >= times(own, item)))
+  const [stays, stayed] = [itself(before, after), itself(after, before)]
+  const score = (b: Item, a: Item) => (sameWords(b.value, a.value) ? 5 : alike(b.value, a.value) && !stays.has(b) && !stayed.has(a) ? 0.1 + likeness(b, a) : -1)
   // The best total of pairs among the first i items before and the first j after.
   const best: number[][] = [new Array<number>(after.length + 1).fill(0)]
   const scores = before.map((b) => after.map((a) => score(b, a)))
@@ -180,10 +188,12 @@ interface Placed {
  * The list as it is now, in its order, with the items changed here, those
  * added here after the item they followed, those moved here in their new place, and those taken out
  * here left out. An item one took out and the other rewrote stays, so no words are lost unseen.
+ * `items` say what each is known by, where that is not the item itself.
  */
 function placed(base: unknown[], mine: unknown[], now: unknown[], items: Item[][] = [base, mine, now].map(itemsOf)): Placed[] {
-  if (placeByPlace(base, mine, now)) return now.map((item, i) => ({ value: joined(base[i], mine[i], item), base: i, mine: i, now: i }))
   const [was, here, there] = items as [Item[], Item[], Item[]]
+  const values = (list: Item[]) => list.map(({ value }) => value)
+  if (placeByPlace(values(was), values(here), values(there))) return now.map((item, i) => ({ value: joined(base[i], mine[i], item), base: i, mine: i, now: i }))
   const [mineFrom, nowFrom] = [origins(was, here), origins(was, there)]
   const nowAt = new Map(nowFrom.at.flatMap((i, k) => (i === null ? [] : [[i, k] as const])))
   const mineAt = new Map(mineFrom.at.flatMap((i, j) => (i === null ? [] : [[i, j] as const])))

@@ -65,6 +65,7 @@ import {
   windowDays,
 } from '@/lib/refunds'
 import { formatWeekdayDate } from '@/lib/dates'
+import { returnStatus } from '@/ui/admin/StatusChip'
 
 vi.mock('@/app/actions/returns', () => ({ requestReturnAction: vi.fn(async () => ({ ok: false, message: '' })) }))
 
@@ -76,8 +77,14 @@ describe('the order of an order’s steps', () => {
     expect(order('pending_payment')).toBe('Order SF-0421 is awaiting payment, so it cannot be packed.')
     expect(orderStands('confirmed')).toBe('has not been packed yet')
     expect(orderStands('packed')).toBe('has not been dispatched yet')
-    expect(`Return RT-0121 ${returnStands('picked_up')}, so it can no longer be cancelled.`).toBe('Return RT-0121 has been picked up, so it can no longer be cancelled.')
-    expect(returnStands('requested')).toBe('has not been picked up yet')
+    const stands = (status: Parameters<typeof returnStands>[0]['status'], sentBy: 'pickup' | 'customer') => `Return RT-0121 ${returnStands({ status, sentBy })}, so it can no longer be cancelled.`
+    expect(stands('picked_up', 'pickup')).toBe('Return RT-0121 has been picked up, so it can no longer be cancelled.')
+    expect(returnStands({ status: 'requested', sentBy: 'pickup' })).toBe('has not been picked up yet')
+    // One the customer sends has no pickup: its parcel is awaited, and here once its items are to be checked again.
+    expect(stands('picked_up', 'customer')).toBe('Return RT-0121 has arrived, so it can no longer be cancelled.')
+    expect(returnStands({ status: 'pickup_scheduled', sentBy: 'customer' })).toBe('has not arrived yet')
+    expect((['pickup_scheduled', 'picked_up', 'received'] as const).map((status) => returnStatus({ status, sentBy: 'customer' }).label)).toEqual(['Awaiting the parcel', 'To be checked', 'Received'])
+    expect((['pickup_scheduled', 'picked_up'] as const).map((status) => returnStatus({ status, sentBy: 'pickup' }).label)).toEqual(['Pickup scheduled', 'Picked up'])
   })
 
   it('offers the next step by status, and cancelling only before the courier has it', () => {
@@ -107,6 +114,9 @@ describe('the order of an order’s steps', () => {
     const after: ReturnFacts = { ...exchange, exchangeAt: 'after' }
     expect(newSizesToSend(after)).toBe(false)
     expect(newSizesToSend({ ...after, status: 'picked_up' })).toBe(true)
+    // One the customer sent is here then, with its items to be checked again: the new size goes once they have been.
+    expect(newSizesToSend({ ...after, status: 'picked_up', sentBy: 'customer' })).toBe(false)
+    expect(nextReturnStep({ ...after, status: 'picked_up', sentBy: 'customer' })).toBe('receive')
     expect(nextReturnStep({ ...after, status: 'received' })).toBe('send_new_size')
     expect(nextReturnStep({ ...after, status: 'received', exchangeSentOn: '2026-10-30' })).toBe('exchange')
     expect(newSizeGone({ ...after, status: 'received' })).toBe(false)
@@ -522,6 +532,10 @@ describe('a step undone', () => {
     expect(auditDetail('return.receipt_undone', { order: 'SF-0419', note: 'Another parcel had come.' })).toBe('Another parcel had come.')
     expect(auditDetail('return.receipt_undone', { order: 'SF-0419', note: 'Wrong parcel', counted: 1, waiting: 2 })).toBe(
       '1 item not taken out, as the stock has been counted since. 2 customers to be told again that their size is back in stock. Wrong parcel.',
+    )
+    // Received again, its items checked once more.
+    expect(auditDetail('return.received', { lines: [{ name: 'The Oxford Shirt', received: 1, booked: 1, restocked: 0, note: 'Stained' }], restocked: 0, gone: 1, waiting: 1 })).toBe(
+      'The Oxford Shirt: not returned to stock. Stained. 1 item no longer in stock. 1 customer to be told again that their size is back in stock.',
     )
   })
 })

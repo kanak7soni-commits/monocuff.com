@@ -31,6 +31,7 @@ import {
   receiptStays,
   RETURN_CANCEL_REASONS,
   RETURN_CLOSE_REASONS,
+  type ReturnStatus,
 } from '@/lib/admin-orders'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatDate } from '@/lib/dates'
@@ -356,7 +357,7 @@ export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail;
   if (stays) return <p className={styles.why}>{stays}</p>
   const reach = returnReach(order, settings)
   const restocked = lines.reduce((n, l) => n + (l.received?.restocked ?? 0), 0)
-  const before = returnStatus({ status: beforeReceipt(ret), sentBy: ret.sentBy }).label
+  const standing = (status: ReturnStatus) => returnStatus({ status, sentBy: ret.sentBy }).label
   const reason: ConfirmField = { name: 'reason', label: 'Reason', kind: 'textarea', maxLength: 300, hint: 'Kept in the return’s history. Visible to staff only.' }
   return (
     <div className={styles.steps}>
@@ -373,7 +374,7 @@ export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail;
         ]}
       >
         <p>
-          Use this when return {ret.number} was marked as received by mistake and its parcel has not reached us. Its status changes back to {before}
+          Use this when return {ret.number} was marked as received by mistake and its parcel has not reached us. Its status changes back to {standing(beforeReceipt(ret))}
           {restocked ? `, and ${countLabel(restocked, 'item')} returned to stock ${restocked === 1 ? 'is' : 'are'} taken out, unless the stock has been counted since` : ''}.
           {!isReached(reach) ? ` ${customerTold(reach)}` : told ? '' : ' No message is sent to the customer.'}
         </p>
@@ -388,7 +389,7 @@ export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail;
         fields={[reason]}
       >
         <p>
-          Use this when the parcel of return {ret.number} is here, but its items were not checked correctly. Its status changes back to {before} until you mark it as received again.
+          Use this when the parcel of return {ret.number} is here, but its items were not checked correctly. Its status is {standing('picked_up')} until you mark it as received again.
           {restocked ? ` ${countLabel(restocked, 'item')} returned to stock ${restocked === 1 ? 'stays' : 'stay'} there, and the new check corrects the number.` : ''} No message is sent to the customer until then.
         </p>
       </ConfirmDialog>

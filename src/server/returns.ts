@@ -58,7 +58,12 @@ const someItem = (is: string) => sql`exists (select 1 from return_lines l where 
  * not accepted. The same as `newSizesToSend` and `itemsToSendBack` (src/lib/admin-orders.ts), for a query.
  */
 export const parcelToSend = or(
-  and(inArray(returns.status, ['picked_up', 'received', 'refunded']), eq(returns.exchangeAt, 'after'), isNull(returns.exchangeSentOn), someItem('l.exchange_size is not null and l.accepted is not false')),
+  and(
+    or(inArray(returns.status, ['received', 'refunded']), and(eq(returns.status, 'picked_up'), eq(returns.sentBy, 'pickup'))),
+    eq(returns.exchangeAt, 'after'),
+    isNull(returns.exchangeSentOn),
+    someItem('l.exchange_size is not null and l.accepted is not false'),
+  ),
   and(inArray(returns.status, ['received', 'refunded']), isNull(returns.sentBackAt), isNull(returns.notWantedAt), someItem('l.accepted is false')),
 )!
 

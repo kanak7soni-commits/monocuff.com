@@ -65,7 +65,7 @@ import {
   type InvoiceForMessage,
 } from '../messages'
 import { getSettings } from '../site'
-import { moveStock } from '../stock-movements'
+import { moveStock, notPutBack } from '../stock-movements'
 import { queuedMessages } from '../back-in-stock'
 import { transactOnce } from '../once'
 import { releaseWithin } from '../unpaid-orders'
@@ -87,6 +87,7 @@ import {
   ORDER_NOT_FOUND,
   orderIs,
   parcelChangedSince,
+  parcelOf,
   orderNumber,
   recipientOf,
   seenField,
@@ -928,8 +929,9 @@ export async function closeOrder(
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.variantId))
   let restocked = 0
   const back: number[] = []
+  const goesBack = ({ id }: { id: number }) => (input.restock ? input.restock.includes(id) : input.reason !== 'unavailable' && input.reason !== 'lost')
   for (const line of lines) {
-    if (!line.variantId || !(input.restock ? input.restock.includes(line.id) : input.reason !== 'unavailable' && input.reason !== 'lost')) continue
+    if (!line.variantId || !goesBack(line)) continue
     const moved = await moveStock(tx, {
       variantId: line.variantId,
       delta: line.quantity,
@@ -987,6 +989,8 @@ export async function closeOrder(
     reason: input.reason,
     ...(input.note ? { note: input.note } : {}),
     restocked,
+    // It waited for them until now: they are neither in a parcel nor back with us in one.
+    ...(canCancelOrder(order.status) && (await parcelOf(tx, order)) !== 'back' ? notPutBack(lines.filter((line) => !goesBack(line))) : {}),
     ...(refund ? { refund } : {}),
     ...(creditNote ? { creditNote } : {}),
     ...(notified ? { notified } : {}),

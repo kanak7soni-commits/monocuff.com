@@ -127,10 +127,13 @@ export function Chip({ tone = 'neutral', children, className }: { tone?: ChipTon
   )
 }
 
-/** A return's status in words: one the customer sends themselves has no pickup, and is waited for. */
+/** A return's status in words: one the customer sends themselves has no pickup. It is waited for, and here once its items are to be checked again. */
 export function returnStatus(ret: { status: StatusOf<'return'>; sentBy: 'pickup' | 'customer' }): { label: string; tone: ChipTone } {
-  const waiting = ret.sentBy === 'customer' && (ret.status === 'requested' || ret.status === 'pickup_scheduled')
-  return waiting ? { label: 'Awaiting the parcel', tone: 'attention' } : statusChip('return', ret.status)
+  if (ret.sentBy === 'customer') {
+    if (ret.status === 'requested' || ret.status === 'pickup_scheduled') return { label: 'Awaiting the parcel', tone: 'attention' }
+    if (ret.status === 'picked_up') return { label: 'To be checked', tone: 'attention' }
+  }
+  return statusChip('return', ret.status)
 }
 
 export function ReturnChip({ ret }: { ret: Parameters<typeof returnStatus>[0] }) {

@@ -1,8 +1,8 @@
 import 'server-only'
 
-import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, notInArray, or } from 'drizzle-orm'
 import { db, type Tx } from './db/client'
-import { orders } from './db/schema'
+import { orders, sessions } from './db/schema'
 import { getOrderForViewer } from './orders'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
 import { getSettings } from './site'
@@ -31,11 +31,22 @@ export async function setOrderWhatsappUpdates(
 
 /**
  * Updates on WhatsApp withdrawn for an account, by the customer or by staff at their request: an order keeps the choice made with it, so those still on
- * their way follow, and those never paid for, which checkout goes on with (src/server/checkout-defaults.ts).
+ * their way follow, and those never paid for, which checkout goes on with (src/server/checkout-defaults.ts), also when begun as a guest in a
+ * browser that is signed in to the account now.
  */
 export async function stopWhatsappOnOrders(tx: Tx, userId: string): Promise<void> {
+  const neverPaid = isNull(orders.placedAt)
+  const theirBrowsers = tx.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId))
   await tx
     .update(orders)
     .set({ whatsappUpdates: false })
-    .where(and(eq(orders.userId, userId), eq(orders.whatsappUpdates, true), or(isNull(orders.placedAt), notInArray(orders.status, ['delivered', 'cancelled']))))
+    .where(
+      and(
+        eq(orders.whatsappUpdates, true),
+        or(
+          and(eq(orders.userId, userId), or(neverPaid, notInArray(orders.status, ['delivered', 'cancelled']))),
+          and(isNull(orders.userId), neverPaid, inArray(orders.sessionId, theirBrowsers)),
+        ),
+      ),
+    )
 }

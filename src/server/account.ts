@@ -514,8 +514,10 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     const facts = { ...ret, lines: lines.map((l) => l.line) }
     const named = namesApart(lines, ordered.filter((l) => l.orderId === ret.orderId))
     const paidBack = refunded.filter((r) => r.returnId === ret.id && r.status === 'processed')
+    // While its items are checked again (Check items again), its parcel is here all the same: the customer has been told so.
+    const here = ret.status === 'picked_up' && facts.lines.some((l) => l.restockedQuantity !== null) ? 'received' : ret.status
     // Received again for one more item, and nothing is left to refund for it: it stands as refunded.
-    const status = ret.status === 'received' && ret.refundAmount === 0 && paidBack.length ? 'refunded' : ret.status
+    const status = here === 'received' && ret.refundAmount === 0 && paidBack.length ? 'refunded' : here
     // Refunded: its last refund. Otherwise the one still due, after any paid for its other items.
     const last = status === 'refunded' ? paidBack.at(-1) : undefined
     const before = paidBack.filter((r) => r !== last).reduce((t, r) => t + r.amount, 0)

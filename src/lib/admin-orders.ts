@@ -10,6 +10,8 @@
  *
  *   pickup_scheduled → picked_up → received → refunded (or exchanged, when an item was exchanged and
  *   none refunded, or closed, when neither was); sent by the customer, it is received without a pickup
+ *   received → pickup_scheduled | picked_up (marked by mistake: it is on its way again)
+ *            → picked_up (its items are to be checked again, whoever sent the parcel, as it is here)
  *   requested | pickup_scheduled → cancelled
  */
 
@@ -210,9 +212,9 @@ export function newSizeShort({ size, stock }: { size: string; stock: number }): 
   return stock > 0 ? `Only ${stock} of new size ${size} in stock` : `New size ${size} out of stock`
 }
 
-/** A new size is still to be sent: the old item has been collected, or received and accepted. */
+/** A new size is still to be sent: the old item has been collected, or received and accepted. One the customer sent waits while it is checked again. */
 export function newSizesToSend(ret: ReturnFacts): boolean {
-  const back = ret.status === 'picked_up' || ret.status === 'received' || ret.status === 'refunded'
+  const back = (ret.status === 'picked_up' && ret.sentBy === 'pickup') || ret.status === 'received' || ret.status === 'refunded'
   return back && ret.exchangeAt === 'after' && !ret.exchangeSentOn && ret.lines.some((l) => l.exchangeSize && inReturn(l))
 }
 
@@ -306,14 +308,14 @@ export const RETURN_CLOSE_REASONS = [
 ] as const
 export type ReturnCloseReason = (typeof RETURN_CLOSE_REASONS)[number]['value']
 
-/** Where a return stands, for the same refusals: "Return RT-0121 has been picked up, so it can no longer be cancelled." */
-export function returnStands(status: ReturnStatus): string {
+/** Where a return stands, for the same refusals: "Return RT-0121 has been picked up, so it can no longer be cancelled." One the customer sends has no pickup. */
+export function returnStands({ status, sentBy }: Pick<ReturnFacts, 'status' | 'sentBy'>): string {
   switch (status) {
     case 'requested':
     case 'pickup_scheduled':
-      return 'has not been picked up yet'
+      return sentBy === 'customer' ? 'has not arrived yet' : 'has not been picked up yet'
     case 'picked_up':
-      return 'has been picked up'
+      return sentBy === 'customer' ? 'has arrived' : 'has been picked up'
     case 'received':
       return 'has been received'
     case 'refunded':
@@ -327,7 +329,7 @@ export function returnStands(status: ReturnStatus): string {
   }
 }
 
-/** A return can be cancelled until the courier has collected it. */
+/** A return can be cancelled until the courier has collected it, or its parcel is here. */
 export function canCancelReturn(status: ReturnStatus): boolean {
   return status === 'requested' || status === 'pickup_scheduled'
 }
@@ -416,6 +418,9 @@ const money = (paise: unknown) => (typeof paise === 'number' ? formatINR(paise) 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
 /** Words typed by staff, ended as a sentence. */
 const ended = (value: unknown) => (text(value) ? `${text(value)!.replace(/[.\s]+$/, '')}.` : null)
+
+/** Customers told that a size is back by a return whose items were not in stock after all. */
+const waitingAgain = (customers: unknown) => (typeof customers === 'number' ? `${countLabel(customers, 'customer')} to be told again that their size is back in stock.` : null)
 
 /** Staff's own words as a sentence: "The customer asked us to wait." */
 export function sentenceOf(value: unknown): string | null {
@@ -565,6 +570,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
         parts.push(ended(line.refusal), ended(line.note))
       }
       if (typeof detail.gone === 'number') parts.push(`${countLabel(detail.gone, 'item')} no longer in stock.`)
+      parts.push(waitingAgain(detail.waiting))
       break
     }
     case 'return.receipt_undone': {
@@ -573,8 +579,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       if (detail.outOfStock) parts.push(`${count(detail.outOfStock)} taken out of stock.`)
       if (detail.gone) parts.push(`${count(detail.gone)} no longer in stock.`)
       if (detail.counted) parts.push(`${count(detail.counted)} not taken out, as the stock has been counted since.`)
-      if (typeof detail.waiting === 'number') parts.push(`${countLabel(detail.waiting, 'customer')} to be told again that their size is back in stock.`)
-      parts.push(ended(detail.note))
+      parts.push(waitingAgain(detail.waiting), ended(detail.note))
       break
     }
     case 'return.booked':

@@ -51,11 +51,17 @@ export function zoneFor(pin: string, stateCode: string | undefined, rules: ZoneR
 
 /**
  * The working days of standard delivery in every zone that holds a PIN code. The home state has days of its own only while
- * some of it is neither an express city nor a remote area (`zoneFor`): Delhi lies in Delhi NCR, and Assam is remote.
+ * some of it is neither an express city nor a remote area (`zoneFor`): Delhi lies in Delhi NCR, and Assam is remote. The
+ * express cities and the remote areas have theirs while there are any (Settings, Delivery).
  */
 export function daysByZone({ standardDays, expressPrefixes, remotePrefixes, sellerStateCode }: ZoneRules & Pick<ShopRules, 'standardDays'>): Partial<Record<DeliveryZone, number>> {
-  const { sameState, ...others } = standardDays
-  return allInState([...expressPrefixes, ...remotePrefixes], sellerStateCode) ? others : { ...others, sameState }
+  const { metro, sameState, rest, remote } = standardDays
+  return {
+    ...(expressPrefixes.length ? { metro } : {}),
+    ...(allInState([...expressPrefixes, ...remotePrefixes], sellerStateCode) ? {} : { sameState }),
+    rest,
+    ...(remotePrefixes.length ? { remote } : {}),
+  }
 }
 
 /** Whether standard delivery to this PIN code is charged the remote fee (when the store has one). */

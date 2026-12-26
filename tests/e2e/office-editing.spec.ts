@@ -13,7 +13,8 @@ import { anotherAddress } from './office'
  * changed, and a refused fabric moves focus to the faulty field; facts and links read in plain
  * words beside the fields that hold them; a screen an assistant cannot change says so; on a phone
  * the choices read in full and the small controls are 44 px targets; Enter in a field saves the draft and opens
- * nothing; a mistake in a section closed by hand is shown; the letters of a description are counted aloud only near
+ * nothing; the field a choice leads to is ready to type in once its window has closed, however long that takes;
+ * a mistake in a section closed by hand is shown; the letters of a description are counted aloud only near
  * its limit; a screen opened again by Back shows what it works with; and the next person to sign in at the same
  * computer is offered nothing of what the one before had typed or opened. Every test puts back what it
  * changed, through the office.
@@ -448,6 +449,38 @@ test('a field corrected while its save is on its way gets no problem from the an
   const [after] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
   expect(after!.version).toBe(menus!.version)
 })
+
+test('the field that a choice leads to is ready to type in once the window has closed, however long that takes', async ({ page }) => {
+  await signIn(page, 'manager', '/admin/site/pages/new')
+  const add = page.getByRole('button', { name: 'Add section', exact: true })
+  await interactive(add)
+  /** A section of this kind at the end of the page, open. */
+  const added = async (kind: RegExp) => {
+    await add.click()
+    await page.getByRole('group', { name: 'Choose a section type' }).getByRole('button', { name: kind }).click()
+    return page.locator('[data-section]').last()
+  }
+  // A computer busy with other things: the window is taken away without its having slid all the way.
+  await page.addStyleTag({ content: 'dialog[data-state="closing"], dialog[data-state="closing"] * { animation-duration: 5s !important }' })
+  const picture = await added(/^Photograph One /)
+  await picture.getByRole('button', { name: 'Choose photograph' }).click()
+  await page.getByRole('dialog', { name: 'Choose photograph' }).getByRole('button', { name: /hangers/i }).first().click()
+  await expect(picture.getByRole('textbox', { name: 'Description' })).toBeFocused()
+
+  const button = await added(/^Button /)
+  await anotherAddress(page, button.getByRole('group', { name: 'Button', exact: true }))
+  await page.keyboard.type('/help/returns#refunds')
+  await expect(button.getByLabel('Link address', { exact: true })).toHaveValue('/help/returns#refunds')
+
+  const words = (await added(/^Paragraph /)).getByLabel('Text', { exact: true })
+  await words.fill('Written by ')
+  await page.locator('[data-section]').last().getByRole('button', { name: 'Insert from Settings' }).click()
+  await page.getByRole('dialog', { name: 'Insert from Settings' }).getByRole('button', { name: /^Store name/ }).click()
+  await expect(words).toBeFocused()
+  await page.keyboard.type(', with care.')
+  await expect(words).toHaveValue('Written by {{name}}, with care.')
+})
+
 test('a page written with the keys: Enter saves the draft and opens nothing, and a mistake in a closed section is shown', async ({ page, context }, info) => {
   const slug = `keys-${info.project.name}`
   await signIn(page, 'manager', '/admin/site/pages/new')
@@ -547,6 +580,7 @@ test('whoever signs in next at the same computer is offered nothing of the words
 
   // The owner's words are kept for the owner.
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/sign-in/)
   await signIn(page, 'owner', path)
   await expect(offer).toBeVisible()
   await page.getByRole('button', { name: 'Restore changes' }).click()

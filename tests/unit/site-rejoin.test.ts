@@ -94,6 +94,19 @@ describe('the sections of a page', () => {
     expect(rejoin(page, now, mine)).toEqual([page[3], now[4], page[0], page[1], page[2]])
   })
 
+  it('are never taken for another one that has come to where they stood', () => {
+    // Reworded here; there moved to the end, with a new one written in its place.
+    const [reworded, notice] = [p('Express delivery is available in the larger cities, and in Goa.'), p('Deliveries pause on public holidays.')]
+    const mine = page.with(2, reworded)
+    const now = [page[0]!, page[1]!, notice, page[3]!, page[4]!, page[2]!]
+    const both = [page[0], page[1], notice, page[3], page[4], reworded]
+    expect(rejoin(page, mine, now)).toEqual(both)
+    expect(rejoin(page, now, mine)).toEqual(both)
+    // The only paragraph of a page, with a new one above it.
+    expect(rejoin([page[2]!], [reworded], [notice, page[2]!])).toEqual([notice, reworded])
+    expect(rejoin([page[2]!], [notice, page[2]!], [reworded])).toEqual([notice, reworded])
+  })
+
   it('stand once when both added the same', () => {
     const added = p('We are closed on Republic Day.')
     expect(rejoin(page, [...page, added], [added, ...page])).toEqual([added, ...page])
@@ -188,6 +201,29 @@ describe('tables, points and choices', () => {
     expect(rejoin<object>(plainly(table), plainly(charges), plainly(goa))).not.toHaveProperty('numeric')
     // Only the words of a cell and the name of its column.
     expect(rejoin(table, { ...table, head: ['City', 'Working days'] }, { ...table, rows: [table.rows[0]!, ['Pune', '4 days']] })).toEqual({ ...table, head: ['City', 'Working days'], rows: [table.rows[0], ['Pune', '4 days']] })
+  })
+
+  it('are known by their words though a column was moved and another added at the same time', () => {
+    const table = {
+      type: 'table',
+      head: ['Payment method', 'Refunded to', 'Refund time'],
+      rows: [['UPI', 'Your UPI account', 'Within 3 working days'], ['Card', 'Your card', 'Within 7 working days'], ['Cash on delivery', 'A UPI ID or bank account', 'Within 3 working days']],
+    }
+    const under = (rows: string[][]) => ({ ...table, head: ['Payment method', 'Refund time', 'Refunded to', 'Charges'], rows })
+    const [upi, card, cash] = [['UPI', 'Within 3 working days', 'Your UPI account', 'None'], ['Card', 'Within 7 working days', 'Your card', 'None'], ['Cash on delivery', 'Within 3 working days', 'A UPI ID or bank account', '₹50']]
+    const now = under([upi, card, cash] as string[][])
+    /** The same, whoever of the two saved first. */
+    const joined = (mine: typeof table, result: string[][]) => {
+      expect(rejoin<object>(table, mine, now)).toEqual(under(result))
+      expect(rejoin<object>(table, now, mine)).toEqual(under(result))
+    }
+    joined({ ...table, rows: table.rows.with(0, ['UPI', 'Your UPI account', 'The same day']) }, [['UPI', 'The same day', 'Your UPI account', 'None'], card!, cash!])
+    joined({ ...table, rows: [...table.rows, ['Net banking', 'Your bank account', 'Within 7 working days']] }, [upi!, card!, cash!, ['Net banking', 'Within 7 working days', 'Your bank account', '']])
+    // A row moved as the column was added: the time written here stays with its own payment method.
+    const moved = { ...now, rows: [cash!, upi!, card!] }
+    const sooner = { ...table, rows: table.rows.with(1, ['Card', 'Your card', 'Within 5 working days']) }
+    expect(rejoin<object>(table, sooner, moved)).toEqual(under([cash!, upi!, ['Card', 'Within 5 working days', 'Your card', 'None']]))
+    expect(rejoin<object>(table, moved, sooner)).toEqual(under([cash!, upi!, ['Card', 'Within 5 working days', 'Your card', 'None']]))
   })
 
   it('have a choice made by both once', () => {

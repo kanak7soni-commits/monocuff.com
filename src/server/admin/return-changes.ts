@@ -58,7 +58,6 @@ import { addressSchema, MOBILE_PROBLEM, snapshot } from '../orders'
 import { lookupPinCode, type PinCodeInfo } from '../pincode'
 import { deliveredOn, insertReturn, itemsNamed, leftToRefund, otherReturnsOf, paidForReturned, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
-import { waitAgain } from '../back-in-stock'
 import { takeOutReturned } from '../stock-movements'
 import { recordAction } from './audit'
 import { changedSince } from './changed-since'
@@ -66,7 +65,7 @@ import { checkDestination } from './order-address'
 import { can, type StaffRole } from './permissions'
 import { reasonField, returnToldAfter, seenField, tellByPhone, tickField } from './order-step'
 import type { Actor } from './refunds'
-import { accountMark, allExchanged, denied, exchangeStockFor, linesOf, lockReturn, newSizesSeen, refundDue, refundsPaid, returnIs, returnNumber, standingAfter, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
+import { accountMark, allExchanged, denied, exchangeStockFor, linesOf, lockReturn, newSizesSeen, refundDue, refundsPaid, returnIs, returnNumber, standingAfter, takeNewSizes, waitForSizes, waitOnceMore, type ReturnDetail, type ReturnLineView } from './returns'
 import { transact } from './tx'
 
 /*
@@ -647,7 +646,8 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     const newSizes = newSizesNoun(exchanged)
     if (ret.exchangeSentOn) return refused(`The ${newSizesHave(exchanged)} already been sent for return ${ret.number}.`)
     if (!newSizesToSend(facts)) {
-      return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its ${newSizes} cannot be sent.` : `Return ${ret.number} has no ${newSizes} to send.`)
+      if (!canCancelReturn(ret.status) && !(ret.status === 'picked_up' && ret.sentBy === 'customer')) return refused(`Return ${ret.number} has no ${newSizes} to send.`)
+      return refused(`Return ${ret.number} ${ret.sentBy === 'customer' ? 'is not marked as received' : 'has not been collected'} yet, so its ${newSizes} cannot be sent.`)
     }
     if (input.seen !== undefined && input.seen !== newSizesSeen(ret, facts.lines)) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed', 'return.received', 'return.receipt_undone', ...PICKUP_STEPS])
     if (daysBetween(istDateValue(ret.createdAt), input.sentOn) < 0) return check({ sentOn: 'Enter a date after the return was booked.' })
@@ -710,7 +710,8 @@ const undoReceivedSchema = z.object({ number: returnNumber, seen: seenField, rea
  * stock stays as it was counted. Customers told by it that a size is back wait for it again.
  *
  * Check items again (`again`), for a parcel that is here and whose items were not checked correctly: they stay in stock,
- * and the next check moves only the difference (`restockReturned`). No message is sent until then.
+ * and the next check moves only the difference (`restockReturned`). Whoever sent the parcel, the return stands as `picked_up`
+ * until then, so that it can neither be cancelled nor given another pickup. No message is sent.
  *
  * Neither once a payment has been recorded for it or a parcel has gone to its customer (`receiptStays`), nor
  * while another return holds an item that was missing from this one. Needs returns.process.
@@ -728,7 +729,7 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
     if (ret.status !== 'received') return refused(`${returnIs(ret)}, so there is nothing to undo.`)
     if (input.seen !== undefined && input.seen !== receiptSeen(ret)) return changedSince(tx, actor, 'return', ret.number, ['return.received'])
     const steps = await tx
-      .select({ id: staffActions.id, action: staffActions.action, detail: staffActions.detail })
+      .select({ action: staffActions.action })
       .from(staffActions)
       .where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, ret.number)))
       .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
@@ -745,17 +746,14 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
     }
     const restocked = lines.flatMap(({ line }) => (line.restockedQuantity && !input.again ? [{ returnLineId: line.id, quantity: line.restockedQuantity }] : []))
     const out = await takeOutReturned(tx, ret.id, restocked, actor.id, 'Marked as received by mistake')
-    // The receipt that put its items into stock: the first since they were last taken out, however often they were checked again.
-    const undone = steps.findIndex((step) => step.action === 'return.receipt_undone' && !step.detail.again)
-    const receipt = steps.slice(0, undone < 0 ? undefined : undone).findLast((step) => step.action === 'return.received')
-    const waiting = receipt ? await waitAgain(tx, out.soldOut, { returnId: ret.id, receipt: receipt.id }) : 0
+    const waiting = await waitForSizes(tx, ret, out.soldOut)
     const restockedOf = (of: (id: number) => boolean) => sum(restocked.filter((l) => of(l.returnLineId)).map((l) => l.quantity))
     for (const { line, ordered } of lines) {
       const counted = Math.max(line.receivedQuantity ?? line.quantity, line.newSizeQuantity ?? 0)
       const paid = counted === line.quantity ? line.paid : await paidForReturned(tx, ret.id, ordered, line.quantity)
       await tx.update(returnLines).set({ receivedQuantity: null, restockedQuantity: input.again ? line.restockedQuantity : null, accepted: null, refusal: null, paid }).where(eq(returnLines.id, line.id))
     }
-    await tx.update(returns).set({ status: beforeReceipt(ret), receivedAt: null, notWantedAt: null }).where(eq(returns.id, ret.id))
+    await tx.update(returns).set({ status: input.again ? 'picked_up' : beforeReceipt(ret), receivedAt: null, notWantedAt: null }).where(eq(returns.id, ret.id))
     await recountReturns(tx, order)
     const taken = sum([...out.taken.values()])
     const counted = restockedOf((id) => out.counted.has(id))
@@ -779,7 +777,7 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
         ? `${countLabel(gone, 'item')} returned to stock ${gone === 1 ? 'is' : 'are'} no longer there: ${named((l) => !out.counted.has(l.id) && l.restockedQuantity! > (out.taken.get(l.id) ?? 0))}. Please check the orders to be packed.`
         : null,
       counted ? `The stock has been counted since the return was received and stays as it was counted: ${named((l) => out.counted.has(l.id))}.` : null,
-      waiting ? `${countLabel(waiting, 'customer')} had been told that their size is back in stock, and will be told again once it is.` : null,
+      waiting ? waitOnceMore(waiting) : null,
       input.tell ? await returnToldAfter(order) : (await tellByPhone(order)).trim(),
     ]
     return { ok: true, message: answer.filter(Boolean).join(' ') }

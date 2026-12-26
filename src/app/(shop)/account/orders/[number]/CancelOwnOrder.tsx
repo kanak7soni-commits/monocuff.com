@@ -11,11 +11,9 @@ export function CancelOwnOrder({ number, money }: { number: string; money: strin
       money={money}
       cancel={async () => {
         const result = await cancelOwnOrderAction(number)
-        if (!result.ok) return result.message
-        // The button goes with the refresh, so focus moves to what the page now says of the order.
-        window.setTimeout(() => document.getElementById('h-status')?.focus(), 400)
-        return null
+        return result.ok ? null : result.message
       }}
+      onCancelled={() => document.getElementById('h-status')?.focus()}
     />
   )
 }

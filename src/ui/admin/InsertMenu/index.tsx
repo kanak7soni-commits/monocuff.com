@@ -71,9 +71,10 @@ export function InsertMenu({ target, label, subtitle, groups, placeholder, onIns
     setOpen(true)
   }
 
-  // What waits to go in: put in once the panel has closed and handed focus back to the button.
+  // What waits to go in.
   const waiting = useRef<string | null>(null)
 
+  /** The panel has closed and handed focus back to the button: what was chosen goes in, and focus to the field with it. */
   function insertWaiting() {
     const token = waiting.current
     if (!token) return
@@ -86,19 +87,14 @@ export function InsertMenu({ target, label, subtitle, groups, placeholder, onIns
   function choose(option: InsertOption) {
     waiting.current = option.token
     setOpen(false)
-    // Should focus not come back to the button (it was removed), put it in all the same.
-    window.setTimeout(insertWaiting, 700)
   }
 
   return (
     <>
-      <Button type="button" variant="text" onClick={openMenu} onFocus={() => {
-          // The panel hands focus back here as it closes (twice: the browser, then the panel); insert after both.
-          if (waiting.current) window.setTimeout(insertWaiting, 0)
-        }} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog" aria-controls={open ? `${id}-list` : undefined}>
+      <Button type="button" variant="text" onClick={openMenu} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog" aria-controls={open ? `${id}-list` : undefined}>
         {label}
       </Button>
-      <Drawer open={open} onClose={() => setOpen(false)} title={label} subtitle={subtitle} side="bottom" width={520}>
+      <Drawer open={open} onClose={() => setOpen(false)} onClosed={insertWaiting} title={label} subtitle={subtitle} side="bottom" width={520}>
         <div className={styles.search}>
           <label htmlFor={`${id}-q`} className={styles.searchLabel}>
             Find a detail

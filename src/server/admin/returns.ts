@@ -42,7 +42,8 @@ import { courierChargeOf, isOurFault, type CourierCharge } from '@/lib/return-te
 import { forNewSize, newSizesNoun, type Exchanged } from '@/lib/sizes'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
-import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
+import { waitAgain } from '../back-in-stock'
+import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, staffActions, variants } from '../db/schema'
 import { sendReturnCancelled, sendReturnPickedUp, sendReturnReceived } from '../messages'
 import { noticeRefundDue } from '../office-notices'
 import { sentBefore } from '../once'
@@ -69,7 +70,8 @@ import { Refusal, transact } from './tx'
  *       nothing is to be refunded) or closed (neither: no refund is due, or what was not accepted has gone back)
  *   requested | pickup_scheduled → cancelled
  *
- * A return the customer sends themselves is received without a pickup. An exchange whose new size is
+ * A return the customer sends themselves is received without a pickup: it is `picked_up` only while its items
+ * are to be checked again (Check items again), as its parcel is here. An exchange whose new size is
  * sent on its own has it sent once the old item is back. A return refunded before that parcel, or
  * the items not accepted, have been sent is still to be completed; its unsent item can be refunded
  * instead, and it is then received again with that amount due. What changes a return on its way (its items,
@@ -152,7 +154,7 @@ const ofStatus = (status: NonNullable<ReturnFilter['status']>): SQL => {
   if (status === 'to_complete') return toComplete
   if (status === 'to_receive') return toReceive
   if (status === 'awaiting_parcel') return awaitingParcel
-  return status === 'pickup_scheduled' ? and(eq(returns.status, status), eq(returns.sentBy, 'pickup'))! : eq(returns.status, status)
+  return status === 'pickup_scheduled' || status === 'picked_up' ? and(eq(returns.status, status), eq(returns.sentBy, 'pickup'))! : eq(returns.status, status)
 }
 
 /** The conditions of a filter, for a query on `returns` joined to its order: the list and its download share them. */
@@ -542,7 +544,7 @@ export async function lockReturn(tx: Tx, number: string): Promise<{ ret: ReturnR
 }
 
 export function returnIs(ret: ReturnRow): string {
-  return `Return ${ret.number} ${returnStands(ret.status)}`
+  return `Return ${ret.number} ${returnStands(ret)}`
 }
 
 /** The return's lines with what was bought, inside the caller's transaction. */
@@ -679,7 +681,7 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
     const found = await lockReturn(tx, parsed.data.number)
     if (!found) return refused('This return could not be found. Please reload the page.')
     const { ret, order } = found
-    if (ret.status === 'picked_up') return refused(`Return ${ret.number} is already marked as picked up.`)
+    if (ret.status === 'picked_up' && ret.sentBy === 'pickup') return refused(`Return ${ret.number} is already marked as picked up.`)
     if (ret.status !== 'requested' && ret.status !== 'pickup_scheduled') return refused(`${returnIs(ret)}, so it cannot be marked as picked up.`)
     if (ret.sentBy === 'customer') return refused(`The customer sends return ${ret.number}, so there is no pickup. Mark it as received when the parcel arrives.`)
     if (daysBetween(istDateValue(ret.createdAt), collectedOn) < 0) return fieldProblem('collectedOn', 'Enter a date after the return was booked.')
@@ -749,8 +751,8 @@ export type ReceiveInput = z.input<typeof receiveSchema>
  * go back into stock (a damaged item stays out), and whether it is accepted, or refused with a
  * reason the customer reads. What is refunded follows it; what is refused is sent back. An item whose
  * new size the customer already has is accepted. Sizes that come back send their Notify me messages. Checked
- * again, a return moves only what the check before had not (`restockReturned`).
- * Needs returns.process.
+ * again, a return moves only what the check before had not (`restockReturned`), and customers told of a size that
+ * is sold out by it wait again. Needs returns.process.
  */
 export async function markReceived(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -795,13 +797,12 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     const restocked = await restockReturned(
       tx,
       ret.id,
-      counted.map((l) => ({ returnLineId: l.line.id, quantity: l.restock, already: l.line.restockedQuantity, note: l.note ?? (l.restock ? 'Returned in good condition' : null) })),
+      counted.map((l) => ({ returnLineId: l.line.id, quantity: l.restock, already: l.line.restockedQuantity, note: l.note })),
       actor.id,
     )
-    const notified = await notifyBackInStock(
-      tx,
-      restocked.filter((r) => r.backInStock && r.variantId).map((r) => r.variantId!),
-    )
+    const sizesOf = (is: 'backInStock' | 'soldOut') => restocked.flatMap((r) => (r[is] && r.variantId ? [r.variantId] : []))
+    const notified = await notifyBackInStock(tx, sizesOf('backInStock'))
+    const waitingOn = await waitForSizes(tx, ret, sizesOf('soldOut'))
     const backOf = (id: number) => restocked.find((r) => r.returnLineId === id && r.variantId !== null)?.quantity ?? 0
     for (const l of counted) {
       // Its new size given, an item is exchanged though it did not come: it cannot be returned again.
@@ -835,6 +836,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
       restocked: pieces,
       ...(gone ? { gone } : {}),
       ...(notified ? { notified } : {}),
+      ...(waitingOn ? { waiting: waitingOn } : {}),
     })
     const current = await linesOf(tx, ret.id)
     const facts = { ...after, lines: current.map(({ line }) => line) }
@@ -859,10 +861,28 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
       : ''
     return {
       ok: true,
-      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${missed}${told ? await tellByPhone(order) : ''}${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount, exchangedOf(facts.lines)) ?? ''}`,
+      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${missed}${waitingOn ? ` ${waitOnceMore(waitingOn)}` : ''}${told ? await tellByPhone(order) : ''}${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount, exchangedOf(facts.lines)) ?? ''}`,
     }
   })
 }
+
+/**
+ * Customers told that a size is back in stock wait for it again, once a return has taken the pieces out that it had put there
+ * (`waitAgain`): all of those told since it was first received, however often its items were checked again. Returns how many they are.
+ */
+export async function waitForSizes(tx: Tx, ret: ReturnRow, soldOut: readonly number[]): Promise<number> {
+  if (!soldOut.length) return 0
+  const steps = await tx
+    .select({ id: staffActions.id, action: staffActions.action, detail: staffActions.detail })
+    .from(staffActions)
+    .where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, ret.number), inArray(staffActions.action, ['return.received', 'return.receipt_undone'])))
+    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
+  const undone = steps.findIndex((step) => step.action === 'return.receipt_undone' && !step.detail.again)
+  const receipt = steps.slice(0, undone < 0 ? undefined : undone).findLast((step) => step.action === 'return.received')
+  return receipt ? waitAgain(tx, soldOut, { returnId: ret.id, receipt: receipt.id }) : 0
+}
+
+export const waitOnceMore = (customers: number) => `${countLabel(customers, 'customer')} had been told that their size is back in stock, and will be told again once it is.`
 
 /** What to do next, said once a return is received. */
 const NEXT: Partial<Record<ReturnStep, (refund: Paise, exchanged: Exchanged[]) => string>> = {
