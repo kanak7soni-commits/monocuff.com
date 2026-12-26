@@ -14,12 +14,12 @@ beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
 })
 
-/** What the shop was called, spelt as each place spelt it. */
+/** What the shop was called, spelt as each place spelt it. The entry `stitchford_note` in the browser's storage came later, and never had another name. */
 const older = (words: string) =>
   words
     .replaceAll('Stitchford Clothing', 'Monocuff Clothing')
     .replaceAll('Stitchford', 'monocuff')
-    .replaceAll('stitchford', 'monocuff')
+    .replaceAll(/stitchford(?!_note\b)/g, 'monocuff')
 
 const document = async (key: string) => (await db.select().from(siteDocuments).where(eq(siteDocuments.key, key)))[0]!
 const page = async (href: string) => (await db.select().from(contentPages).where(eq(contentPages.href, href)))[0]!
