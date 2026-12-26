@@ -129,6 +129,45 @@ test('a script that is gone for good, or never answers, leaves a way to load the
   await silent.close()
 })
 
+test('a browser that keeps the list of what it has loaded to itself, against fingerprinting, is told nothing that is not so', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ['getEntries', 'getEntriesByName', 'getEntriesByType'] as const) Performance.prototype[name] = () => []
+  })
+  let asked = 0
+  page.on('request', (request) => {
+    if (/\/_next\/static\/.*\.(js|css)/.test(request.url())) asked++
+  })
+  await addToBag(page, 'the-oxford-shirt', 'M')
+  await page.waitForLoadState('networkidle')
+  const once = asked
+  // The page looks once more 20 seconds after it was opened.
+  await page.waitForTimeout(22_000)
+  await expect(notice(page)).toHaveCount(0)
+  expect(asked).toBe(once)
+})
+
+test('a page broken off on the way says so, and is whole once it is loaded again', async ({ page }) => {
+  for (const path of [PRODUCT, '/checkout']) {
+    let whole = false
+    await page.route((url) => url.pathname === path, async (route) => {
+      if (whole || route.request().resourceType() !== 'document') return route.continue()
+      const answer = await route.fetch()
+      const body = await answer.body()
+      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: body.subarray(0, Math.floor(body.length * 0.3)) })
+    })
+    await page.goto(path)
+    await expect(notice(page), path).toBeVisible()
+    whole = true
+    await Promise.all([page.waitForEvent('load'), notice(page).getByRole('button', { name: 'Reload page' }).click()])
+    await expect(main(page).getByRole('heading', { level: 1 }).first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    // Three seconds after a whole page there is nothing to say.
+    await page.waitForTimeout(3500)
+    await expect(notice(page), path).toHaveCount(0)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
+})
+
 test('the office asks again too: its forms are ready once the script is there', async ({ page, context }) => {
   await openOffice(page, '/admin/products/the-linen-shirt/stock')
   const { scripts } = await filesOf(page, '/admin/products/the-linen-shirt/stock')

@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
+import { isShopPath } from '@/lib/site/shop-paths'
 import { config } from '@/proxy'
 
 /*
@@ -20,6 +21,7 @@ const reachesProxy = (path: string) => matchers.some((m) => new RegExp(m.regexp)
 describe('the proxy matcher', () => {
   it('leaves out only Next’s own files and the three upload routes', () => {
     expect(reachesProxy('/_next/static/chunks/main.js')).toBe(false)
+    expect(reachesProxy('/_next/image')).toBe(false)
     expect(reachesProxy('/admin/site/photographs/upload')).toBe(false)
     expect(reachesProxy('/admin/products/the-oxford-shirt/photographs')).toBe(false)
     expect(reachesProxy('/admin/settings/store/upload')).toBe(false)
@@ -40,6 +42,13 @@ describe('the proxy matcher', () => {
       '/admin/products/the-oxford-shirt/photographs/1',
     ]) {
       expect(reachesProxy(path), path).toBe(true)
+    }
+  })
+
+  it('sends made-up addresses that begin like Next’s own through the proxy, which answers them with the 404 page', () => {
+    for (const path of ['/_next', '/_next/x', '/_next/anything/else', '/_next/static', '/_next/images', '/_next/image/x', '/_nextx/static/y']) {
+      expect(reachesProxy(path), path).toBe(true)
+      expect(isShopPath(path.slice(1).split('/')), path).toBe(false)
     }
   })
 

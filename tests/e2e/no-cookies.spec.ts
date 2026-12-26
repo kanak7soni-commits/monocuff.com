@@ -39,6 +39,28 @@ test('the bag and the wishlist say that they need cookies', async ({ page }) => 
   expect(sent).toEqual([])
 })
 
+test('the office says so before a password is sent or a recovery code used up', async ({ page }) => {
+  await page.goto('/admin/sign-in')
+  await page.getByLabel('Email address').fill('priya@stitchford.com')
+  await page.getByLabel('Password', { exact: true }).fill('stitchford-office-2026')
+  const signIn = page.getByRole('button', { name: 'Sign in', exact: true })
+  await interactive(signIn)
+  await signIn.click()
+  await expect(page.getByRole('alert').filter({ hasText: TOLD('sign in') })).toBeVisible()
+  await expect(page.getByLabel('Email address')).toHaveValue('priya@stitchford.com')
+
+  await page.goto('/admin/recover')
+  const sent = sends(page)
+  await page.getByLabel('Email address').fill('priya@stitchford.com')
+  await page.getByLabel('Recovery code').fill('any-code')
+  await page.getByLabel('New password').fill('a new password for the office')
+  const recover = page.getByRole('button', { name: 'Set password and sign in' })
+  await interactive(recover)
+  await recover.click()
+  await expect(page.getByRole('alert').filter({ hasText: TOLD('sign in') })).toBeVisible()
+  expect(sent).toEqual([])
+})
+
 test('nobody waits for a code that could not sign them in', async ({ page }) => {
   await forgetSignInCodeLimits()
   await page.goto('/sign-in')

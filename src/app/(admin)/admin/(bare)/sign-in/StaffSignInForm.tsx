@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { staffSessionAction, staffSignInAction, type StaffSignInState } from '@/app/actions/admin/auth'
 import { safeAdminPath } from '@/lib/admin-paths'
@@ -10,6 +9,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
 import { typeAgain, useFormAnswer } from '@/ui/useFormAnswer'
+import { withoutCookies } from '@/ui/without-cookies'
 import styles from './sign-in.module.css'
 
 /** The form's id: the page puts `next` in a hidden field outside it (`form=`), once it has read the address. */
@@ -21,6 +21,12 @@ const lost = (reload: boolean): StaffSignInState => ({
   email: '',
 })
 
+/** The office finds a signed-in member of staff again by a cookie: a browser that keeps none would come back here without a word. */
+export function needsCookies(): { ok: false; message: string; email: string } | undefined {
+  const message = withoutCookies('sign in')
+  return message ? { ok: false, message, email: '' } : undefined
+}
+
 /**
  * Email address and password. A form action, so it works as soon as the page arrives, before it
  * is interactive. Problems are announced beside the field they concern and focus moves there; the
@@ -28,8 +34,7 @@ const lost = (reload: boolean): StaffSignInState => ({
  */
 export function StaffSignInForm() {
   const id = useId()
-  const router = useRouter()
-  const { state, posted, pending, form } = useFormAnswer<StaffSignInState>(staffSignInAction, lost)
+  const { state, posted, pending, form } = useFormAnswer<StaffSignInState>(staffSignInAction, lost, needsCookies)
   const [showPassword, setShowPassword] = useState(false)
   // A refusal goes once something is typed, so that the next one is new on the page and is read out again.
   const [answered, setAnswered] = useState<StaffSignInState | null>(null)
@@ -39,20 +44,21 @@ export function StaffSignInForm() {
   /*
    * The office's cookie is same-site strict, so a link to an office page followed from an email
    * or a chat arrives without it and lands here. Asking the server from this page (a same-site
-   * request, which carries the cookie) tells whether this browser is in fact signed in.
+   * request, which carries the cookie) tells whether this browser is in fact signed in. The office
+   * is then loaded afresh, as after signing in (src/app/actions/admin/auth.ts).
    */
   useEffect(() => {
     let cancelled = false
     staffSessionAction()
       .then(({ signedIn }) => {
         if (!signedIn || cancelled) return
-        router.replace(safeAdminPath(new URLSearchParams(window.location.search).get('next')))
+        window.location.replace(safeAdminPath(new URLSearchParams(window.location.search).get('next')))
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [router])
+  }, [])
 
   const failed = state && !state.ok && state !== answered ? state : null
   const emailError = failed?.fieldErrors?.email

@@ -13,7 +13,8 @@ const RELOAD = 'Reload page'
  * nothing until it was loaded again. Now it is asked for after 1, 2, 5, 10, 20 and then every 30 seconds, and at once as the
  * connection comes back. The second time, and whenever something is still missing after 20 seconds, a notice at the foot of the
  * page says so, with a way to load it again; it goes by itself once everything is there. What has been typed meanwhile stays,
- * and a form that has been sent is answered then (ShopForm).
+ * and a form that has been sent is answered then (ShopForm). A page that was itself broken off on the way says so in the same
+ * words.
  */
 export function LostFiles() {
   return <script dangerouslySetInnerHTML={{ __html: askAgain({ look: styles.notice!, words: WORDS, action: RELOAD }) }} />

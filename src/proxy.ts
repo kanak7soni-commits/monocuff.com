@@ -432,12 +432,13 @@ function decodeSegment(segment: string): string {
 }
 
 export const config = {
-  // Next's own files never reach the proxy. Nor do photograph uploads from the office (up to
+  // Next's own files and pictures never reach the proxy; any other address that begins with /_next is made up, and is
+  // answered as such (isShopPath). Nor do photograph uploads from the office (up to
   // 15 MB), or of the store's logo and icon: the proxy would hold each body in memory, and cut it
   // off at 10 MB. Their route handlers check the staff session themselves
   // (src/app/(admin)/admin/(office)/products/[slug]/photographs, site/photographs/upload and
   // settings/store/upload). Each is anchored with `$`, so only those three addresses skip the
   // proxy: /admin/site/photographs/uploads, or a page added under either, still gets the sign-in
   // redirect and the noindex header (tests/unit/proxy-matcher.test.ts).
-  matcher: ['/((?!_next/|admin/products/[^/]+/photographs$|admin/site/photographs/upload$|admin/settings/store/upload$).*)'],
+  matcher: ['/((?!_next/static/|_next/image$|admin/products/[^/]+/photographs$|admin/site/photographs/upload$|admin/settings/store/upload$).*)'],
 }
