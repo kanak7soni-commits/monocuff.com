@@ -174,7 +174,7 @@ function refundSentence(policies: PoliciesSettings, piece: string): string {
 export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>, item: ItemReturns = {}): string[] {
   const { policies, delivery } = settings
   const rules = shopRules(settings)
-  const { remote: _, ...days } = daysByZone(rules)
+  const days = Object.entries(daysByZone(rules)).flatMap(([zone, count]) => (zone === 'remote' ? [] : [count]))
   const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
   const terms = returnTerms(policies)
   const deliveryFee = deliveryFeeFor('standard', price, rules)
@@ -185,7 +185,7 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   // Nothing about cash on delivery while it is not offered.
   const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
-    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${workingDaysRange(Object.values(days))} from dispatch.${express}`,
+    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${workingDaysRange(days)} from dispatch.${express}`,
     `${itemReturnsSentence(item) ?? [returnsSentence(terms), sendingSentences(terms)].filter(Boolean).join(' ')} ${refundSentence(policies, piece)}`,
     ...cash,
   ]
