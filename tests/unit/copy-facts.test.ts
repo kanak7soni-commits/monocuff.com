@@ -313,6 +313,11 @@ describe('a number from Settings in words, when it is 1 and when it is more', ()
     expect(registered('29ABCDE1234F1Z5').homeStateArea).toBe('Rest of Karnataka')
     expect(registered('09ABCDE1234F1Z5').homeStateArea).toBe('Rest of Uttar Pradesh')
     expect(startingFacts.homeStateArea).toBe('Rest of Maharashtra')
+    // All of Delhi lies in Delhi NCR: nothing of it is left to name, in the phrase or on a row of its own.
+    for (const days of [3, 4]) expect(registered('07ABCDE1234F1Z5', days).standardTimes).toBe('3 working days to Mumbai, Delhi NCR and Bengaluru, 5 to the rest of India')
+    expect(registered('07ABCDE1234F1Z5').homeStateArea).toBe('Delhi')
+    const [row] = helpPagesWith(startingFacts).flatMap((page) => page.blocks.flatMap((block) => (block.type === 'table' ? block.rows : []))).filter((r) => JSON.stringify(r).includes('Rest of Maharashtra'))
+    expect(row).toEqual({ cells: ['Rest of Maharashtra', '3 working days'], offered: 'homeState' })
   })
 })
 

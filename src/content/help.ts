@@ -141,7 +141,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         head: ['Location', 'Delivery time'],
         rows: [
           [f.expressCities, `${f.standardDaysMetro} working days`],
-          [f.homeStateArea, `${f.standardDaysSameState} working days`],
+          { cells: [f.homeStateArea, `${f.standardDaysSameState} working days`], offered: 'homeState' },
           ['Rest of India', `${f.standardDaysRest} working days`],
           ['North East, Jammu and Kashmir, Ladakh, Andaman and Nicobar Islands, Lakshadweep', `Up to ${f.standardDaysRemote} working days`],
         ],

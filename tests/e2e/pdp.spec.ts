@@ -95,7 +95,7 @@ test.describe('product page', () => {
     expect(product.aggregateRating).toMatchObject({ ratingValue: '5.0', reviewCount: 1 })
     const crumbs = ld.find((d) => d['@type'] === 'BreadcrumbList')
     expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Home', 'Oxford shirts', 'The Oxford Shirt'])
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /white-front\.jpg$/)
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/_next\/image\?url=%2Fimages%2Fproducts%2Fthe-oxford-shirt%2Fwhite-front\.jpg&w=1280&q=75$/)
 
     await expectProfessionalCopy(page)
     await axe(page)

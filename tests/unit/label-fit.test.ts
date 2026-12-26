@@ -45,6 +45,13 @@ describe('an address label', () => {
     expect(labelFits(label({ name: 'W'.repeat(80), address: ['W'.repeat(120), 'W'.repeat(120)] }))).toBe(false)
   })
 
+  it('counts a figure 1 as wide as every other: tracking and telephone numbers are set in columns', () => {
+    // By the width of its letters alone the courier's line would fit beside the number of items, and the last line would print in the margin.
+    const facts = (awb: string) => ({ ...business, instructions: 'Delivery instructions: Call before delivery.', facts: ['Order SF-1111', '11 items', `Delhivery Surface, AWB ${awb}`] })
+    expect(labelFits(facts('1'.repeat(26)))).toBe(labelFits(facts('8'.repeat(26))))
+    expect(labelFits(label({ address: ['14 Carter Road', 'Mobile +91 98200 41111'], town: 'Mumbai, Maharashtra 411111' }))).toBe(true)
+  })
+
   it('counts words of another script as well, whose marks take no room of their own', () => {
     expect(labelFits(label({ name: 'अनन्या राव', address: ['फ्लैट ४०२, सी ब्रीज़ अपार्टमेंट्स', '१४ कार्टर रोड, बांद्रा पश्चिम', 'Mobile +91 98200 41873'] }))).toBe(true)
   })

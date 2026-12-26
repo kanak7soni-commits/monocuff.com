@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anyInState } from '@/lib/pin-states'
+import { allInState, anyInState, besideCities } from '@/lib/pin-states'
 import { STATES } from '@/lib/states'
 import table from '@/server/data/pincodes.json'
 
@@ -25,5 +25,19 @@ describe('the beginnings of the PIN codes of a state', () => {
     // Half typed, or nothing of the kind.
     expect(anyInState(['', '0', 'Mumbai'], '27')).toBe(false)
     expect(anyInState(['400'], '')).toBe(false)
+  })
+
+  it('tell when the express cities hold a whole state, and what is left of one beside them', () => {
+    for (const express of [['110'], ['11'], ['1'], ['400', '110', '560']]) expect(allInState(express, '07')).toBe(true)
+    // Half of its beginnings, or places within one, are not all of it.
+    expect(allInState(['797'], '13')).toBe(false)
+    expect(allInState(['797', '798'], '13')).toBe(true)
+    expect(allInState(['110001', '110002'], '07')).toBe(false)
+    expect(allInState([''], '07')).toBe(false)
+    expect(allInState(['400', '110', '560'], '')).toBe(false)
+    const express = ['400', '110', '122', '201', '560']
+    expect(besideCities({ name: 'Delhi', code: '07' }, express)).toBeNull()
+    expect(besideCities({ name: 'Maharashtra', code: '27' }, express)).toBe('the rest of Maharashtra')
+    expect(besideCities({ name: 'Rajasthan', code: '08' }, express)).toBe('Rajasthan')
   })
 })

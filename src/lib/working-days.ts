@@ -105,16 +105,18 @@ export function workingDaysRange(times: readonly number[]): string {
  * rest of Maharashtra, 5 to the rest of India", with the home state apart when it takes longer or
  * less than the express cities. "Working days" is said once, and again where one day stands beside
  * several. The office's editor gives the days as they are typed. `homeState` is what stands for it beside the
- * cities (`besideCities`, src/lib/pin-states.ts).
+ * cities (`besideCities`, src/lib/pin-states.ts), or null where they hold all of it.
  */
-export function standardTimesPhrase(days: Readonly<Record<'metro' | 'sameState' | 'rest', number | string>>, cities: string, homeState: string): string {
+export function standardTimesPhrase(days: Readonly<Record<'metro' | 'sameState' | 'rest', number | string>>, cities: string, homeState: string | null): string {
   const near: [number | string, string][] =
-    days.metro === days.sameState
-      ? [[days.metro, `${cities.replace(' and ', ', ')} and ${homeState}`]]
-      : [
-          [days.metro, cities],
-          [days.sameState, homeState],
-        ]
+    homeState === null
+      ? [[days.metro, cities]]
+      : days.metro === days.sameState
+        ? [[days.metro, `${cities.replace(' and ', ', ')} and ${homeState}`]]
+        : [
+            [days.metro, cities],
+            [days.sameState, homeState],
+          ]
   const one = (count: number | string) => String(count) === '1'
   return [...near, [days.rest, 'the rest of India'] as const]
     .map(([count, place], i, all) => `${i > 0 && one(count) === one(all[i - 1]![0]) ? count : workingDays(count)} to ${place}`)

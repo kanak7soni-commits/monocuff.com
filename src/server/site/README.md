@@ -369,9 +369,9 @@ product, with the details kept by Preview changes when `?changes=1`, into the sh
 
 **Words not saved** (src/lib/site/kept-words.ts, `KeptWords` in src/ui/admin/DraftBar): every editor with
 drafts keeps what is typed in the browser (localStorage, 14 days, one entry for each screen and staff
-member) until it is saved, and offers it back the next time the same person opens the screen there (who is
-signed in, the office's header says: `SignedIn`, src/ui/admin/signed-in.ts). It is kept with the document as it
-was stored when typing began, so only what was changed goes back into the document as it is by then
+member) until it is saved, and offers it back the next time the same person opens the screen there (the
+page says whom it was drawn for: `staffId`). It is kept with the document as it was stored when typing began,
+so only what was changed goes back into the document as it is by then
 (`rejoin`, src/lib/site/rejoin.ts: field by field, and lists item by item, whether sections were added,
 moved or taken out): what a colleague has published in the meantime stays, and only where both changed
 the same words do the restored ones stand. A screen that edits one part of a document others edit too
@@ -642,7 +642,8 @@ code is known (`cart.remote`, `getDeliveryTotals().remote`).
 **Couriers and the delivery code** (src/lib/courier.ts, pure). An order is shipped with a courier that is on, or
 with Own delivery, which has no AWB; `CourierLine` (src/ui/ParcelWords) and the dispatch message link to the
 courier's tracking page when it has one: the list's address by the courier's name, or, once the courier is
-renamed or removed, the one kept with the parcel (`shipments.tracking_address`). `delivery.deliveryCode` is `none`,
+renamed or removed, the one kept with the parcel (`shipments.tracking_address`; `returns` keeps one for each of its
+three parcels: the pickup, the new size and what is sent back). `delivery.deliveryCode` is `none`,
 `courier` (typed when shipped, optional) or `shop` (made then).
 
 **The limits of an order** (src/lib/order-limits.ts, pure): `overLimits` gives the one sentence that says what to
@@ -654,7 +655,7 @@ limit is above ₹0, and everything follows it: checkout and the payment page (`
 limits, and cash on delivery only where `codAtPin`), the bag's UPI button, the product page's cash on
 delivery paragraph, the footer's marks and sentence (`marksOffered`, in `getSettings`), the fact
 `{{paymentMethods}}`, and any part of a page with `offered: 'upi' | 'card' | 'netbanking' | 'cod'`, or `'deliveryCode' | 'notify' |
-'reviews' | 'limitedArea'` for the other choices of Settings (src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
+'reviews' | 'limitedArea' | 'homeState'` for the other choices of Settings (src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
 line under it). The server refuses the rest (`methodRefusal`, orders.ts). An unpaid order may become cash on
 delivery (`retryPayment` with `cod` and the total shown): the fee is added, the open attempt withdrawn and the
 order confirmed.

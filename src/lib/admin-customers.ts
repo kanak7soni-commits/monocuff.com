@@ -124,8 +124,8 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.char
 /** The file as a page any browser opens and prints, with nothing loaded from elsewhere. */
 export function customerDataPage(input: { shop: string; name: string; prepared: string; contact: string; sections: readonly DataSection[] }): string {
   const e = escapeHtml
-  // In a table a very long word may be divided, so that every column stays on the paper.
-  const cellText = (text: string) => e(text.replace(/\S{24}(?=\S)/gu, '$&\0')).replaceAll('\0', '<wbr>')
+  // In a table a very long word may be divided, so that every column stays on the paper: an address of a page, a number. Between the letters of an Indian script it would part a letter from its sign.
+  const cellText = (text: string) => e(text.replace(/[!-~]{24}(?=[!-~])/g, '$&\0')).replaceAll('\0', '<wbr>')
   const section = (s: DataSection) => {
     if ('facts' in s) return `<h2>${e(s.title)}</h2>\n<dl>${s.facts.map(([label, value]) => `<dt>${e(label)}</dt><dd>${e(value)}</dd>`).join('')}</dl>`
     if (!s.rows.length) return `<h2>${e(s.title)}</h2>\n<p>${e(s.empty)}</p>`

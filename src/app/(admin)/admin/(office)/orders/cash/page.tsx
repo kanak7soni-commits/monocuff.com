@@ -15,6 +15,7 @@ import { CourierPaymentForm } from '@/ui/admin/CourierPaymentForm'
 import { DataTable } from '@/ui/admin/DataTable'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
+import { Count } from '@/ui/Count'
 import { Skeleton } from '@/ui/Skeleton'
 
 export const metadata: Metadata = { title: 'Cash with the courier' }
@@ -85,7 +86,7 @@ async function CourierCash({ searchParams }: { searchParams: Promise<SearchParam
             { key: 'date', header: 'Date', phone: 'title', cell: (p) => arrivalLabel(p.paidOn) },
             { key: 'courier', header: 'Courier', cell: (p) => p.carrier },
             { key: 'reference', header: 'Reference', cell: (p) => p.reference },
-            { key: 'orders', header: 'Orders', align: 'end', cell: (p) => <span className="num">{p.orders}</span> },
+            { key: 'orders', header: 'Orders', align: 'end', cell: (p) => <Count n={p.orders} /> },
             { key: 'amount', header: 'Amount', align: 'end', cell: (p) => <span className="price">{formatINR(p.amount)}</span> },
             { key: 'by', header: 'Recorded by', cell: (p) => p.staffName },
             ...(canRecord

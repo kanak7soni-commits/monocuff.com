@@ -32,20 +32,21 @@ const [GAP, HEADING_GAP] = [16, 8]
 /** The frame around the cash to collect, and the space within it. */
 const FRAME = { width: 28, height: 20 }
 
-/** How wide the letters of the shop's face are, in letter heights (measured; a group is as wide as its widest). */
+/** How wide the letters of the shop's face are, in letter heights (measured; a group is as wide as its widest). The figures are counted as they are set in telephone numbers, PIN codes and tracking numbers: every one as wide as the 0. */
 const LETTER_WIDTHS: readonly [letters: string, width: number][] = [
   [' il!|\'’', 0.26],
   ['.,:;j', 0.28],
   ['()[]', 0.31],
-  ['ft1I"', 0.35],
+  ['ftI"', 0.35],
   ['r', 0.4],
   ['/*', 0.44],
   ['sz-', 0.51],
-  ['J7?', 0.54],
+  ['J?', 0.54],
   ['ackvyxgLF', 0.56],
-  ['hnue23458', 0.58],
-  ['bdpqoEZ69', 0.6],
-  ['PSY0', 0.62],
+  ['hnue', 0.58],
+  ['bdpqoEZ', 0.6],
+  ['PSY', 0.62],
+  ['0123456789', 0.64],
   ['BRTX#', 0.65],
   ['KUV&', 0.69],
   ['ACD', 0.7],

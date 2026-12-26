@@ -120,7 +120,9 @@ describe('the store’s own icon and picture for shared links (Settings, Store d
     const page = { title: 'Delivery', description: 'd', path: '/help/delivery', store }
     expect(siteMetadata({ store, description: 'd' }).openGraph).toMatchObject({ images: [shared] })
     expect(pageMetadata(page)).toMatchObject({ openGraph: { images: [shared] }, twitter: { images: [shared] } })
-    expect(pageMetadata({ ...page, image: defaultShareImage() }).openGraph).toMatchObject({ images: [{ url: 'https://www.stitchford.com/images/brand/share.png' }] })
+    // A photograph of the page's own comes before it.
+    const own = { src: '/images/editorial/folded.jpg', width: 1600, height: 2000, alt: 'Folded shirts' }
+    expect(pageMetadata({ ...page, image: own }).openGraph).toMatchObject({ images: [{ url: 'https://www.stitchford.com/_next/image?url=%2Fimages%2Feditorial%2Ffolded.jpg&w=1280&q=75' }] })
   })
 })
 
@@ -153,11 +155,12 @@ describe('pageMetadata', () => {
   it('uses the page photograph when given', () => {
     const m = pageMetadata({ ...SHIRT, image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1500, alt: 'The Oxford Shirt, full length' } })
     expect(m.openGraph).toMatchObject({
-      images: [{ url: 'https://www.stitchford.com/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1500 }],
+      images: [{ url: 'https://www.stitchford.com/_next/image?url=%2Fimages%2Fproducts%2Foxford-shirt%2F1-full-length.jpg&w=1280&q=75', width: 1200, height: 1500 }],
     })
   })
 
-  it('shares a large photograph at a size WhatsApp shows, through the picture service', () => {
+  it('shares every photograph at a size WhatsApp shows, through the picture service, as one stored small can be heavy too', () => {
+    // The fabric photographs are 1200 points square, and one of them 850 kB.
     const shared = (src: string, width: number, height: number) => (pageMetadata({ ...SHIRT, image: { src, width, height, alt: 'Folded shirts' } }).openGraph as { images: { url: string; width: number; height: number }[] }).images[0]!
     expect(shared('/images/editorial/folded.jpg', 2000, 2500)).toMatchObject({ url: 'https://www.stitchford.com/_next/image?url=%2Fimages%2Feditorial%2Ffolded.jpg&w=1280&q=75', width: 1280, height: 1600, alt: 'Folded shirts' })
     // One stored on another host, and one that is tall but no wider than what is asked for, which the service does not enlarge.

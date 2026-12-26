@@ -28,11 +28,12 @@ describe('a number and its unit', () => {
 
 describe('T-shirt', () => {
   it('is never broken at its hyphen, and the words read as written', () => {
-    expect(markup('The Heavyweight T-Shirt')).toBe('The Heavyweight <span class="unbroken">T-Shirt</span>')
-    expect(markup('T-shirts and a T-shirt')).toBe('<span class="unbroken">T-shirts</span> and a <span class="unbroken">T-shirt</span>')
-    expect(markup('1 sold and not yet packed (SF-0421)')).toBe('1 sold and not yet packed (<span class="unbroken">SF-0421</span>)')
+    expect(markup('T-shirts')).toBe('<span class="unbroken">T-shirts</span>')
+    expect(markup('The Heavyweight T-Shirt')).toBe('<span>The Heavyweight <span class="unbroken">T-Shirt</span></span>')
+    expect(markup('T-shirts and a T-shirt')).toBe('<span><span class="unbroken">T-shirts</span> and a <span class="unbroken">T-shirt</span></span>')
+    expect(markup('1 sold and not yet packed (SF-0421)')).toBe('<span>1 sold and not yet packed (<span class="unbroken">SF-0421</span>)</span>')
     // A telephone number stays on one line, however it is grouped; a PIN code, sizes and years are words like others.
-    for (const phone of ['+91 22 6900 0418', '1800 123 4567', '98200 00000', '+91 98200 11223']) expect(markup(`Call ${phone}, please`)).toBe(`Call <span class="unbroken">${phone}</span>, please`)
+    for (const phone of ['+91 22 6900 0418', '1800 123 4567', '98200 00000', '+91 98200 11223']) expect(markup(`Call ${phone}, please`)).toBe(`<span>Call <span class="unbroken">${phone}</span>, please</span>`)
     for (const words of ['Sizes 38 40 42 44', 'Mumbai 400050', 'in 2025 and 2026', 'Invoice STF/26-27/0419, 2 items']) expect(markup(words)).toBe(words)
     for (const text of ['The Heavyweight T-Shirt', 'T-shirts and a T-shirt', 'The Oxford Shirt']) expect(plain(markup(text))).toBe(text)
   })
@@ -44,26 +45,37 @@ describe('T-shirt', () => {
 
 describe('an amount', () => {
   it('is set in the shop face on one line, whatever the words around it are set in', () => {
-    expect(markup('Get ₹100 off your first order')).toBe('Get <span class="price">₹100</span> off your first order')
-    expect(markup('T-shirts from ₹599. Free delivery from ₹1,48,000.')).toBe('<span class="unbroken">T-shirts</span> from <span class="price">₹599</span>. Free delivery from <span class="price">₹1,48,000</span>.')
+    expect(markup('₹100')).toBe('<span class="price">₹100</span>')
+    expect(markup('Get ₹100 off your first order')).toBe('<span>Get <span class="price">₹100</span> off your first order</span>')
+    expect(markup('T-shirts from ₹599. Free delivery from ₹1,48,000.')).toBe('<span><span class="unbroken">T-shirts</span> from <span class="price">₹599</span>. Free delivery from <span class="price">₹1,48,000</span>.</span>')
     // The full stop and the comma after an amount belong to the sentence.
-    expect(markup('₹999, or ₹749.50')).toBe('<span class="price">₹999</span>, or <span class="price">₹749.50</span>')
+    expect(markup('₹999, or ₹749.50')).toBe('<span><span class="price">₹999</span>, or <span class="price">₹749.50</span></span>')
     expect(plain(markup('Shirts from ₹699, delivered free.'))).toBe('Shirts from ₹699, delivered free.')
+  })
+})
+
+describe('words of several parts', () => {
+  it('stand in one element, so that a link, a title or a message laid out as a row does not divide them', () => {
+    for (const text of ['Cancel order SF-0419?', 'Shirts from ₹699', 'Call +91 22 6900 0418', 'Two\nlines', 'Kurtas कुर्ते']) {
+      expect(markup(text), text).toMatch(/^<span>.*<\/span>$/)
+      expect(createElement(Typeset, { text }).type({ text }), text).not.toBeInstanceOf(Array)
+    }
   })
 })
 
 describe('a line break', () => {
   it('is one in the shop, and a blank line an empty one, as typed or as a form sends it', () => {
-    expect(markup('14, Marine Drive\nMumbai 400020')).toBe('14, Marine Drive<br/>Mumbai 400020')
-    expect(markup('Line one\r\nLine two\r\n\r\nNew paragraph')).toBe('Line one<br/>Line two<br/><br/>New paragraph')
-    expect(markup('T-shirts from ₹599.\nOpen 10 am to 7 pm')).toBe('<span class="unbroken">T-shirts</span> from <span class="price">₹599</span>.<br/>Open 10\u00a0am to 7\u00a0pm')
+    expect(markup('14, Marine Drive\nMumbai 400020')).toBe('<span>14, Marine Drive<br/>Mumbai 400020</span>')
+    expect(markup('Line one\r\nLine two\r\n\r\nNew paragraph')).toBe('<span>Line one<br/>Line two<br/><br/>New paragraph</span>')
+    expect(markup('T-shirts from ₹599.\nOpen 10 am to 7 pm')).toBe('<span><span class="unbroken">T-shirts</span> from <span class="price">₹599</span>.<br/>Open 10\u00a0am to 7\u00a0pm</span>')
   })
 })
 
 describe('words in another language of India', () => {
   it('are marked as such, with the digits, signs and spaces between them, so that a screen reader reads them in it', () => {
-    expect(markup('₹999 से अधिक के ऑर्डर पर मुफ़्त डिलीवरी')).toBe('<span class="price">₹999</span> <span lang="hi">से अधिक के ऑर्डर पर मुफ़्त डिलीवरी</span>')
-    expect(markup('कमीज़ें ₹699 से शुरू। Free delivery')).toBe('<span lang="hi">कमीज़ें <span class="price">₹699</span> से शुरू।</span> Free delivery')
+    expect(markup('₹999 से अधिक के ऑर्डर पर मुफ़्त डिलीवरी')).toBe('<span><span class="price">₹999</span> <span lang="hi">से अधिक के ऑर्डर पर मुफ़्त डिलीवरी</span></span>')
+    expect(markup('कमीज़ें ₹699 से शुरू। Free delivery')).toBe('<span><span lang="hi">कमीज़ें <span class="price">₹699</span> से शुरू।</span> Free delivery</span>')
+    expect(markup('सफ़ेद')).toBe('<span lang="hi">सफ़ेद</span>')
     expect(byLanguage('Kurtas कुर्ते, 100% cotton')).toEqual([{ text: 'Kurtas ' }, { text: 'कुर्ते', lang: 'hi' }, { text: ', 100% cotton' }])
     expect(byLanguage('வணக்கம் and নমস্কার').map((run) => run.lang)).toEqual(['ta', undefined, 'bn'])
   })

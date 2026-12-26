@@ -156,6 +156,7 @@ const OFFER_LINES: Record<(typeof OTHER_OFFERS)[number], string> = {
   notify: 'Shown only while Notify me is on',
   reviews: 'Shown only while ratings and reviews are shown',
   limitedArea: 'Shown only while some PIN codes are not served',
+  homeState: 'Shown only while the express cities leave out part of your home state',
   exchanges: 'Shown only while exchanges are offered',
   returnFee: 'Shown only while there is a return fee',
   returnLimits: 'Shown only while some items cannot be returned',

@@ -131,12 +131,10 @@ const SHARED_WIDTH = 1280
 const SHARED_QUALITY = 75
 
 /**
- * A page's own photograph as it goes out under a shared link. WhatsApp leaves out a picture of more than 600 kB, and a
- * photograph as it is stored can be nearer a megabyte: one with more points than the shop's 1200 × 1500 goes through the
- * picture service, as it does on the page.
+ * A page's own photograph as it goes out under a shared link: through the picture service, as it does on the page.
+ * WhatsApp leaves out a picture of more than 600 kB, and a photograph as it is stored can be nearer a megabyte.
  */
 function sharedPhotograph(image: ShareImage): ShareImage {
-  if (image.width * image.height <= 1200 * 1500) return image
   const width = Math.min(image.width, SHARED_WIDTH)
   const src = `/_next/image?url=${encodeURIComponent(image.src)}&w=${SHARED_WIDTH}&q=${SHARED_QUALITY}`
   return { ...image, src, width, height: Math.round((image.height * width) / image.width) }

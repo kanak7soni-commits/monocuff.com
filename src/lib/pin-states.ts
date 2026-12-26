@@ -42,9 +42,11 @@ const BEGINNINGS: Readonly<Record<string, string>> = {
   '38': '194',
 }
 
+const rangesOf = (stateCode: string) => (BEGINNINGS[stateCode]?.split(' ') ?? []).map((range) => range.split('-'))
+
 /** Whether any of these beginnings of PIN codes ("400", "11", "560001") lies in the state with this GST code. */
 export function anyInState(prefixes: readonly string[], stateCode: string): boolean {
-  const ranges = (BEGINNINGS[stateCode]?.split(' ') ?? []).map((range) => range.split('-'))
+  const ranges = rangesOf(stateCode)
   return prefixes.some((prefix) => {
     if (!/^[1-9]\d*$/.test(prefix)) return false
     // One of fewer digits stands for all that begin so: 11 for 110 to 119.
@@ -53,10 +55,23 @@ export function anyInState(prefixes: readonly string[], stateCode: string): bool
   })
 }
 
+/** Whether these beginnings hold every PIN code of the state: "110" is all of Delhi, "400" a part of Maharashtra. */
+export function allInState(prefixes: readonly string[], stateCode: string): boolean {
+  const ranges = rangesOf(stateCode)
+  return (
+    ranges.length > 0 &&
+    ranges.every(([from, to = from]) => {
+      for (let n = Number(from); n <= Number(to); n++) if (!prefixes.some((prefix) => prefix !== '' && String(n).startsWith(prefix))) return false
+      return true
+    })
+  )
+}
+
 /**
  * The home state named after the cities express delivery goes to: "the rest of Maharashtra" where one of their PIN
- * codes lies in it, and "Rajasthan", all of it, where none does.
+ * codes lies in it, and "Rajasthan", all of it, where none does. Null where they hold all of it: Delhi, after Delhi NCR.
  */
-export function besideCities(state: { name: string; code: string }, expressPrefixes: readonly string[]): string {
+export function besideCities(state: { name: string; code: string }, expressPrefixes: readonly string[]): string | null {
+  if (allInState(expressPrefixes, state.code)) return null
   return anyInState(expressPrefixes, state.code) ? `the rest of ${state.name}` : state.name
 }

@@ -71,9 +71,10 @@ function headingTypeface({ appearance }: SiteSettings): string {
   return `[${label}](${source}) by the ${label} Project Authors`
 }
 
-const homeState = (s: SiteSettings) => sellerStateName(s.contact.gstin) ?? 'the home state'
-/** The home state named after the express cities: "the rest of Maharashtra", or all of it where none of them lies in it. */
-const homeStateBeside = (s: SiteSettings) => besideCities({ name: homeState(s), code: sellerStateCode(s.contact.gstin) }, s.delivery.expressPrefixes)
+const homeState = (s: Pick<SiteSettings, 'contact'>) => sellerStateName(s.contact.gstin) ?? 'the home state'
+/** The home state named after the express cities: "the rest of Maharashtra", all of it where none of them lies in it, or null where they hold all of it. */
+export const homeStateBeside = (s: Pick<SiteSettings, 'contact' | 'delivery'>) =>
+  besideCities({ name: homeState(s), code: sellerStateCode(s.contact.gstin) }, s.delivery.expressPrefixes)
 
 /**
  * To complete "GST on clothing is …": the rates with the day they began, and the next change with its
@@ -325,7 +326,7 @@ export const FACTS = [
     label: 'Home state after the express cities',
     description: 'The home state in a list that begins with the express cities: “Rest of Maharashtra” when one of them lies in it, otherwise the name of the state alone.',
     group: 'Delivery',
-    compute: (s) => sentenceCase(homeStateBeside(s).replace(/^the rest of /, 'rest of ')),
+    compute: (s) => sentenceCase((homeStateBeside(s) ?? homeState(s)).replace(/^the rest of /, 'rest of ')),
   },
   { name: 'standardDaysMetro', label: 'Days to the express cities', description: 'The number of working days for standard delivery to the express cities.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.metro) },
   { name: 'standardDaysSameState', label: 'Days within the home state', description: 'The number of working days for standard delivery within the home state.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.sameState) },

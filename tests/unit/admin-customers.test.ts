@@ -63,7 +63,10 @@ describe('a customer’s own data', () => {
     const table = (cell: string) => customerDataPage({ shop: 'Stitchford', name: 'Meera Iyer', prepared: '', contact: '', sections: [{ title: 'Orders', head: ['Address'], rows: [[cell]], empty: '' }] })
     const ordinary = 'Flat 4, Kanchanjunga Apartments,\nThiruvananthapuram 695001'
     expect(table(ordinary)).toContain(`<td>${ordinary}</td>`)
-    expect(table(`${'क'.repeat(24)}ख<${'a'.repeat(24)}`)).toContain(`<td>${'क'.repeat(24)}<wbr>ख&#60;${'a'.repeat(22)}<wbr>aa</td>`)
+    expect(table(`https://<${'a'.repeat(24)} b`)).toContain(`<td>https:&#47;&#47;&#60;${'a'.repeat(15)}<wbr>${'a'.repeat(9)} b</td>`.replaceAll('&#47;', '/'))
+    // Between the letters of an Indian script it would part a letter from its vowel sign.
+    const review = 'எதிர்பார்த்துக்கொண்டிருந்ததைவிட நல்ல துணி.'
+    expect(table(review)).toContain(`<td>${review}</td>`)
   })
 })
 

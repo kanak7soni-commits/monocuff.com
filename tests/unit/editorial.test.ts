@@ -232,8 +232,11 @@ describe('content blocks', () => {
     expect(html.indexOf('One.')).toBeLessThan(html.indexOf('Folded shirts stacked on wooden shelves'))
   })
 
+  /** Without the elements that only hold the parts of a text together (Typeset): they show nothing. */
+  const inline = (html: string) => html.replace(/<\/?span>/g, '')
+
   it('sets each sentence of a pull quote on a line of its own, as on the Journal board', () => {
-    const quote = (text: string) => render(h(ContentBlocks, { blocks: [{ type: 'quote', text }], variant: 'story' }))
+    const quote = (text: string) => inline(render(h(ContentBlocks, { blocks: [{ type: 'quote', text }], variant: 'story' })))
     expect(quote('You can tell how well a shirt is made by looking inside it. That is why we check every seam.')).toContain(
       '<p>You can tell how well a shirt is made by looking inside it.<br/>That is why we check every seam.</p>',
     )
@@ -253,7 +256,7 @@ describe('content blocks', () => {
       { type: 'dl', items: [{ term: 'Shop', text }] },
       { type: 'faq', items: [{ question: 'Where is the shop?', answer: text }] },
     ]
-    for (const block of blocks) expect(render(h(ContentBlocks, { blocks: [block] })), block.type).toMatch(lines)
-    expect(render(h(ContentBlocks, { blocks: [{ type: 'image', ...figure, caption: 'Our shop.\nMarine Drive' }] }))).toContain('Our shop.<br/>Marine Drive')
+    for (const block of blocks) expect(inline(render(h(ContentBlocks, { blocks: [block] }))), block.type).toMatch(lines)
+    expect(inline(render(h(ContentBlocks, { blocks: [{ type: 'image', ...figure, caption: 'Our shop.\nMarine Drive' }] })))).toContain('Our shop.<br/>Marine Drive')
   })
 })

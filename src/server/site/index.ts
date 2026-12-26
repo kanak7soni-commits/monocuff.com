@@ -8,7 +8,7 @@ import { toContentPage, toJournalStory, type PageDocument } from '@/lib/site/con
 import { announcementLeading, menusLeading, wordingLeading } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { marksOffered, offeredMethods } from '@/lib/pay-methods'
-import { factValues, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
+import { factValues, homeStateBeside, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
 import { announcementChangesAt, announcementDue } from '@/lib/site/announcement'
 import { lifeUntil } from '@/lib/site/schedule'
 import { packingFor } from '@/lib/return-terms'
@@ -202,11 +202,12 @@ async function systemsOnShop(): Promise<SizeSystem[]> {
  * §4.6): the products of a side that is off and of the categories hidden in Catalogue, Categories,
  * with their own photographs; the links and buttons to addresses that do not answer now (a link's
  * words stay); and the parts that show only with a hidden category, with something Settings has turned
- * off (a way to pay, the delivery code, Notify me, exchanges, doorstep pickup) or with items sold on
- * other return terms when there are none. Read inside the cached reads of the pages and stories, which carry every tag it
+ * off (a way to pay, the delivery code, Notify me, exchanges, doorstep pickup), with items sold on
+ * other return terms when there are none, or with a home state that lies wholly in the express cities.
+ * Read inside the cached reads of the pages and stories, which carry every tag it
  * follows, and by the office's previews, so a draft reads as the shop would show it.
  */
-export async function offShop(scope: ShopScope, { policies, delivery }: Pick<SiteSettings, 'policies' | 'delivery'>): Promise<OffShop> {
+export async function offShop(scope: ShopScope, { policies, delivery, contact }: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>): Promise<OffShop> {
   const closedSide = scope.closed
   const [openPaths, shownCategories, hiddenRows, limited] = await Promise.all([
     readOpenAddresses(closedSide),
@@ -242,6 +243,7 @@ export async function offShop(scope: ShopScope, { policies, delivery }: Pick<Sit
     ...(policies.notifyOn ? (['notify'] as const) : []),
     ...(policies.reviewsOn ? (['reviews'] as const) : []),
     ...(delivery.notServed.length ? (['limitedArea'] as const) : []),
+    ...(homeStateBeside({ contact, delivery }) ? (['homeState'] as const) : []),
     ...(policies.exchangesOn ? (['exchanges'] as const) : []),
     ...(policies.returnFee > 0 ? (['returnFee'] as const) : []),
     ...(limited.length ? (['returnLimits'] as const) : []),

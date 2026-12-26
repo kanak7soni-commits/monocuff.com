@@ -15,22 +15,28 @@ const SET_APART = /\bT-shirts?\b|\b(?:SF|RT|GR)-\d{4,}\b|₹ ?\d+(?:,\d+)*(?:\.\
  * hours) is one here too, and words in Hindi or another language of India are marked as such, so that
  * a screen reader reads them in that language. The words themselves do not change, so search, copying
  * and screen readers get them as written.
+ *
+ * Words of several parts come in one element. In a link, a title or a message laid out as a row (`display: flex`), each part would
+ * otherwise stand by itself, with the row's gap beside it and without the spaces around it: "Cancel order  SF-0419  ?".
  */
 export function Typeset({ text }: { text: string }) {
   const lines = keepUnits(text).split(/\r\n?|\n/)
-  if (lines.length === 1) return setLine(lines[0]!)
-  return lines.map((line, index) => (
-    <Fragment key={index}>
-      {index > 0 ? <br /> : null}
-      {setLine(line)}
-    </Fragment>
-  ))
+  const set =
+    lines.length === 1
+      ? setLine(lines[0]!)
+      : lines.map((line, index) => (
+          <Fragment key={index}>
+            {index > 0 ? <br /> : null}
+            {setLine(line)}
+          </Fragment>
+        ))
+  return Array.isArray(set) ? <span>{set}</span> : set
 }
 
 function setLine(line: string): ReactNode {
   const runs = byLanguage(line)
   if (runs.length === 1 && !runs[0]!.lang) return setRun(line)
-  return runs.map(({ text, lang }, index) =>
+  const parts = runs.map(({ text, lang }, index) =>
     lang ? (
       <span key={index} lang={lang}>
         {setRun(text)}
@@ -39,6 +45,7 @@ function setLine(line: string): ReactNode {
       <Fragment key={index}>{setRun(text)}</Fragment>
     ),
   )
+  return parts.length === 1 ? parts[0] : parts
 }
 
 function setRun(words: string): ReactNode {
@@ -55,5 +62,5 @@ function setRun(words: string): ReactNode {
   }
   if (!parts.length) return words
   if (from < words.length) parts.push(words.slice(from))
-  return parts
+  return parts.length === 1 ? parts[0] : parts
 }
