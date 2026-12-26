@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Browser, type Page } from './base'
+import { expect, signedIn, test, type Browser, type Page } from './base'
 import { db } from './db'
 import { expectProfessionalCopy } from './helpers'
 
@@ -40,7 +40,7 @@ async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel('Email address').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
 }
 
 /** A browser of its own (cookies apart), at this project's size, signed in to the office. */
@@ -261,6 +261,7 @@ test.describe('staff', () => {
     await ravi.getByLabel('Email address').fill(email)
     await ravi.getByLabel('Password', { exact: true }).fill(password)
     await ravi.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await signedIn(ravi)
     await expect(ravi).toHaveURL(/\/admin\/password/)
     await expect(ravi.getByRole('heading', { level: 1, name: 'Set a new password' })).toBeVisible()
     await ravi.getByLabel('Temporary password').fill(password)
@@ -308,6 +309,7 @@ test.describe('staff', () => {
     await ravi.getByLabel('Email address').fill(email)
     await ravi.getByLabel('Password', { exact: true }).fill(temporary)
     await ravi.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await signedIn(ravi)
     await expect(ravi).toHaveURL(/\/admin\/password/)
     await ravi.context().close()
     await priya.context().close()

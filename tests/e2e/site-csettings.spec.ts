@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from './base'
+import { expect, signedIn, test, type Browser, type Page } from './base'
 import { db } from './db'
 import { fillCheckout, linkTo, openCheckout, placeInCash } from './office'
 
@@ -47,7 +47,7 @@ async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
   await page.getByLabel('Email address').fill(EMAIL[who])
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
 }
 
 function toast(page: Page, text: string | RegExp) {

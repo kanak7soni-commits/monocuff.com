@@ -1,4 +1,5 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test'
+import { signedIn } from './base'
 import { db } from './db'
 
 /** "24 October", a day of 2026 in the loaded orders, as the pages write a day of the past: with its year once that is not this one. */
@@ -266,7 +267,7 @@ async function asOwner(browser: Browser, path: string): Promise<Page> {
   await page.getByLabel('Email address').fill(OWNER.email)
   await page.getByLabel('Password', { exact: true }).fill(OWNER.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
   return page
 }
 

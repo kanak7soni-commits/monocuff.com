@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from './base'
+import { expect, signedIn, test, type Browser, type Locator, type Page } from './base'
 import sharp from 'sharp'
 import { db } from './db'
 
@@ -46,7 +46,7 @@ async function openAsOwner(page: Page, path: string) {
   await page.getByLabel('Email address').fill('priya@stitchford.com')
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
 

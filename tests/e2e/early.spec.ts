@@ -150,7 +150,7 @@ test('a return pressed before its choice of a new size is there asks for the siz
 
   await newSize.selectOption('XL')
   await m.getByRole('button', { name: 'Request pickup' }).click()
-  await expect(account.getByRole('heading', { name: 'Your exchange is booked' })).toBeVisible()
+  await expect(account.getByRole('heading', { name: 'Your pickup is booked' })).toBeVisible()
   expect(await booked()).toBe(1)
   const [line] = await db<{ exchange_size: string }[]>`
     select l.exchange_size from return_lines l join returns r on r.id = l.return_id where r.order_id = ${order.id}`

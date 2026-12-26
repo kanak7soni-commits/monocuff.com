@@ -7,7 +7,7 @@ import { db } from './db'
  * (src/ui/admin/OfficeForm), which nobody can get round: it is `inert`. Playwright does not look at `inert`
  * and types into the field all the same; React then puts the saved value back, and the test goes on with
  * words that were never taken. On a busy machine that happens now and then, in any spec. So a visit to an
- * office page, by `goto` or `reload` in any browser context, ends once its forms take typing.
+ * office page, by `goto` or `reload` in any browser context, ends once its forms take typing; signing in ends with `signedIn`.
  */
 export { expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 
@@ -15,6 +15,13 @@ export { expect, type APIRequestContext, type Browser, type BrowserContext, type
 async function formsReady(page: Page) {
   if (!/^\/admin(\/|$)/.test(new URL(page.url()).pathname)) return
   await page.waitForFunction(() => !document.querySelector('[inert]'))
+}
+
+/** After Sign in has been pressed in the office: waits until its next page, a document of its own (`openOffice`, src/app/actions/admin/auth.ts), takes typing. */
+export async function signedIn(page: Page) {
+  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await page.waitForLoadState('load')
+  await formsReady(page)
 }
 
 /**

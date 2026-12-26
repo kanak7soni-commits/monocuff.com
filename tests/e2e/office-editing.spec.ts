@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from './base'
+import { expect, signedIn, test, type Locator, type Page } from './base'
 import { db } from './db'
 import { interactive, listenTo } from './helpers'
 import { anotherAddress } from './office'
@@ -36,7 +36,7 @@ async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
   await page.getByLabel('Email address').fill(EMAIL[who])
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
 }
 
 function toast(page: Page, text: string | RegExp) {
@@ -531,6 +531,7 @@ test('whoever signs in next at the same computer is offered nothing of the words
   await page.getByLabel('Email address').fill(EMAIL.manager)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await signedIn(page)
   await expect(page).toHaveURL(new RegExp(`${path}$`))
   await expect(intro).toHaveValue(was)
   await page.waitForLoadState('networkidle')

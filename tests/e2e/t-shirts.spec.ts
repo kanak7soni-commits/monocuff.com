@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './base'
+import { expect, signedIn, test, type Page } from './base'
 import { db } from './db'
 import { expectNoEmptyColumn, expectNoOverflow, expectProfessionalCopy, expectSharpPhotographs, RAILS } from './helpers'
 
@@ -38,6 +38,7 @@ async function signIn(page: Page) {
   await page.getByLabel('Email address').fill('priya@stitchford.com')
   await page.getByLabel('Password', { exact: true }).fill('stitchford-office-2026')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await signedIn(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible()
 }
 

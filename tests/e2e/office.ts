@@ -1,5 +1,5 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test'
-import { tick } from './base'
+import { signedIn, tick } from './base'
 import { db } from './db'
 
 /*
@@ -26,7 +26,7 @@ export async function openOffice(page: Page, path: string, who: keyof typeof EMA
   await page.getByLabel('Email address').fill(EMAIL[who])
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
   await page.waitForLoadState('networkidle')
 }
 

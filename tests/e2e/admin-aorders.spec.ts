@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, tick, type Browser, type Locator, type Page } from './base'
+import { expect, signedIn, test, tick, type Browser, type Locator, type Page } from './base'
 import { readFileSync } from 'node:fs'
 import { db } from './db'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
@@ -58,7 +58,7 @@ async function office(browser: Browser, who: keyof typeof STAFF, viewport: { wid
   await page.getByLabel('Email address').fill(STAFF[who])
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
   return page
 }
 

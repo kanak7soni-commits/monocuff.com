@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, test, tick, type Browser, type Locator, type Page } from './base'
+import { expect, signedIn, test, tick, type Browser, type Locator, type Page } from './base'
 import { db } from './db'
 import { anotherAddress, linkTo } from './office'
 import sharp from 'sharp'
@@ -67,7 +67,7 @@ async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
   await page.getByLabel('Email address').fill(EMAIL[who])
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
 }
 
 /** A confirmation in the toast region (the words are also in a live region for screen readers); the newest when the same words show twice. */

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { createHash, randomBytes, scryptSync } from 'node:crypto'
-import { expect, test, type Page } from './base'
+import { expect, signedIn, test, type Page } from './base'
 import { db } from './db'
 
 /*
@@ -47,7 +47,7 @@ async function signIn(page: Page, who: keyof typeof STAFF, path = '/admin') {
   await page.goto(path)
   await expect(page).toHaveURL(/\/admin\/sign-in/)
   await fillSignIn(page, STAFF[who].email, PASSWORD)
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
 }
 
 async function axe(page: Page) {

@@ -1,7 +1,7 @@
 import { readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, tick, type Page } from './base'
+import { expect, signedIn, test, tick, type Page } from './base'
 import sharp from 'sharp'
 import { db } from './db'
 
@@ -28,7 +28,7 @@ async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
   await page.getByLabel('Email address').fill(EMAIL[who])
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  await signedIn(page)
 }
 
 async function axe(page: Page) {

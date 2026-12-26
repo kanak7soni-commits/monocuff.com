@@ -128,6 +128,7 @@ test('the checkout keeps what was typed, and says why the order was not placed',
     [m.getByLabel('Full name'), 'Meera R. Iyer'],
     [m.getByLabel('PIN code'), '560001'],
     [m.getByLabel('Flat, house no., building'), '22 Lake Road'],
+    [m.getByLabel('Street, area, locality'), 'Market Road'],
     [m.getByLabel('Landmark'), 'Next to the post office'],
     [m.getByLabel('City'), 'Bengaluru'],
   ]

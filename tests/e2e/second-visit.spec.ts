@@ -1,4 +1,4 @@
-import { expect, test, tick, type Page } from './base'
+import { expect, signedIn, test, tick, type Page } from './base'
 import { db } from './db'
 import { forgetSignInCodeLimits, latestCode } from './helpers'
 
@@ -147,7 +147,8 @@ test('the office opens an empty form after something was added', async ({ page }
   await page.getByLabel('Email address').fill('priya@stitchford.com')
   await page.getByLabel('Password', { exact: true }).fill('stitchford-office-2026')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await page.waitForURL((url) => url.pathname === '/admin/categories/new')
+  await signedIn(page)
+  await expect(page).toHaveURL('/admin/categories/new')
   const field = main(page).getByLabel('Name', { exact: true }).filter({ visible: true })
 
   // Left half-way, what was typed is still there.
