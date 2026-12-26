@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { menusLeading } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { menusFields } from '@/lib/site/copy-fields'
-import { startingFacts } from '@/lib/site/facts'
+import { settingsWithFacts, startingFacts } from '@/lib/site/facts'
 import { footerWithLink, linksOn, menusOnShop } from '@/lib/site/menus'
 import { menusSettingsSchema, navItemSchema, type MenusSettings } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -59,6 +59,14 @@ describe('where a link shows', () => {
     expect(shown.nav.men).toEqual(MENUS.nav.men)
     expect(shown.menuLinks).toEqual([])
     expect(shown.footer.columns).toEqual(MENUS.footer.columns)
+  })
+
+  it('leaves out a link without words, such as one that only states a detail left blank', () => {
+    const settings = structuredClone(startingSettings)
+    settings.menus.nav.men = [{ label: '{{cin}}', href: '/about' }, { label: 'About', href: '/about' }]
+    const labels = (cin: string) => settingsWithFacts({ ...settings, contact: { ...settings.contact, cin } }).menus.nav.men.map((link) => link.label)
+    expect(labels('')).toEqual(['About'])
+    expect(labels('U18101MH2024PTC123456')).toEqual(['U18101MH2024PTC123456', 'About'])
   })
 
   it('leaves out the words of a newsletter that is not offered', () => {

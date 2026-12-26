@@ -58,6 +58,13 @@ describe('a customer’s own data', () => {
     expect(page).toContain('<td>SF-0401</td>')
     expect(page).toContain('<h2>Reviews</h2>\n<p>None.</p>')
   })
+
+  it('divides only a word too long for a column, so that the last columns stay on the paper', () => {
+    const table = (cell: string) => customerDataPage({ shop: 'Stitchford', name: 'Meera Iyer', prepared: '', contact: '', sections: [{ title: 'Orders', head: ['Address'], rows: [[cell]], empty: '' }] })
+    const ordinary = 'Flat 4, Kanchanjunga Apartments,\nThiruvananthapuram 695001'
+    expect(table(ordinary)).toContain(`<td>${ordinary}</td>`)
+    expect(table(`${'क'.repeat(24)}ख<${'a'.repeat(24)}`)).toContain(`<td>${'क'.repeat(24)}<wbr>ख&#60;${'a'.repeat(22)}<wbr>aa</td>`)
+  })
 })
 
 describe('small rules', () => {

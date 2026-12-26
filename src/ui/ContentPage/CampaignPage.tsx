@@ -34,7 +34,7 @@ export function CampaignPage({ page, products, sizeCharts, children }: CampaignP
     <div>
       {page.hero && photo ? (
         <div className={styles.hero}>
-          <Image src={photo.src} width={photo.width} height={photo.height} alt={page.hero.alt} sizes={coverSizes('(min-width: 768px) 100vw, 100vw', photo, HERO_FRAMES)} preload style={cropStyle(page.hero)} className={styles.photo} />
+          <Image src={photo.src} width={photo.width} height={photo.height} alt={page.hero.alt} sizes={coverSizes('(min-width: 768px) 100vw, 100vw', photo, HERO_FRAMES)} preload fetchPriority="high" style={cropStyle(page.hero)} className={styles.photo} />
         </div>
       ) : null}
       <div className={`page-width ${styles.page}`}>

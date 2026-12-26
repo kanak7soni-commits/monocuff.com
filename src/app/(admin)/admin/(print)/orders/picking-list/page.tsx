@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
+import { Fragment, Suspense } from 'react'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { inSentence } from '@/lib/admin-orders'
 import type { SearchParamsRecord } from '@/lib/admin-query'
@@ -76,7 +76,14 @@ async function PickingList({ searchParams }: { searchParams: Promise<SearchParam
                     </th>
                     <td className={`${styles.nowrap} num`}>{row.sku}</td>
                     <td className={`${styles.quantity} num`}>{row.quantity}</td>
-                    <td>{row.orders.map((o) => (o.quantity > 1 ? `${o.number} (${o.quantity})` : o.number)).join(', ')}</td>
+                    <td>
+                      {row.orders.map((o, index) => (
+                        <Fragment key={o.number}>
+                          {index ? ', ' : null}
+                          <span className="unbroken">{o.quantity > 1 ? `${o.number} (${o.quantity})` : o.number}</span>
+                        </Fragment>
+                      ))}
+                    </td>
                   </tr>
                 ))}
               </tbody>

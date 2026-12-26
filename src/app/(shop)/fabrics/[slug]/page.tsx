@@ -143,6 +143,7 @@ export default async function FabricPage({ params, searchParams }: { params: Pro
               alt={swatchAlt(fabric)}
               sizes={swatchSizes}
               preload
+              fetchPriority="high"
               className={styles.swatchImage}
             />
           </div>

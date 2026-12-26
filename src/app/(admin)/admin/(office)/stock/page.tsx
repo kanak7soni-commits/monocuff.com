@@ -17,6 +17,7 @@ import { StockAdjust } from '@/ui/admin/StockAdjust'
 import { Button } from '@/ui/Button'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import styles from './stock.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
 import { getShopScope } from '@/server/site/sides'
@@ -133,7 +134,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                   <Count n={r.stock} />
                   {stockStatus(r.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock, low)} />}
                 </span>
-                {r.toPack.quantity ? <span className={styles.toPack}>{toPackLine(r.toPack)}</span> : null}
+                {r.toPack.quantity ? <span className={styles.toPack}><Typeset text={toPackLine(r.toPack)!} /></span> : null}
               </>
             ),
           },

@@ -88,6 +88,8 @@ async function openingFacts(confirmed: Confirmations): Promise<OpeningFacts> {
     sampleStaff: sampleStaff.map((member) => member.email),
     ...inShop,
     sitePictures,
+    nameOnSharePicture: settings.store.name === startingSettings.store.name ? null : startingSettings.store.name,
+    ownSharePicture: Boolean(settings.store.sharePicture),
     signedStories: stories.filter((story) => story.document.author === STARTING_AUTHOR).length,
     startingAuthor: STARTING_AUTHOR,
     photographStorage: photographStorage(),

@@ -494,7 +494,7 @@ export function FigureView({ figure, sizes, className, preload = false, eager = 
           sizes={sizes}
           style={cropStyle(figure)}
           unoptimized={drawing}
-          {...(preload ? { preload: true } : { loading: eager ? ('eager' as const) : ('lazy' as const) })}
+          {...(preload ? ({ preload: true, fetchPriority: 'high' } as const) : ({ loading: eager ? 'eager' : 'lazy' } as const))}
         />
       </div>
       {figure.title || caption ? (

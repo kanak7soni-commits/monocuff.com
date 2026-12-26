@@ -227,6 +227,12 @@
   font-weight: 500;
 }
 
+/* A long email address goes on to a second line. */
+.messageHead .muted {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .messageSubject {
   font-size: var(--fs-ui);
   color: var(--ink-muted);

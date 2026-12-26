@@ -102,6 +102,7 @@ export function StoryCard({
           style={cropStyle(figure)}
           className={styles.image}
           preload={preload}
+          fetchPriority={preload ? 'high' : undefined}
         />
       </div>
       <div className={styles.text}>

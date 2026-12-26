@@ -14,7 +14,7 @@ export function linksOn<Link extends Shown>(screen: 'computers' | 'phones', link
 }
 
 /** The menus with only the links `keep` accepts, in every menu and footer column; a column left with no link goes too. */
-export function menusKeeping(menus: MenusSettings, keep: (link: { href: string } & Shown) => boolean): MenusSettings {
+export function menusKeeping(menus: MenusSettings, keep: (link: { href: string; label: string } & Shown) => boolean): MenusSettings {
   return {
     ...menus,
     nav: { women: menus.nav.women.filter(keep), men: menus.nav.men.filter(keep) },
@@ -26,9 +26,9 @@ export function menusKeeping(menus: MenusSettings, keep: (link: { href: string }
   }
 }
 
-/** The menus as the shop reads them: without the links kept hidden, or the words of a newsletter that is not offered. */
+/** The menus as the shop reads them: without the links kept hidden, those left without words (a label that is only the CIN, once the CIN is cleared), or the words of a newsletter that is not offered. */
 export function menusOnShop(menus: MenusSettings): MenusSettings {
-  const shown = menusKeeping(menus, (link) => link.show !== 'hidden')
+  const shown = menusKeeping(menus, (link) => link.show !== 'hidden' && link.label.trim() !== '')
   const { newsletter } = shown.footer
   return newsletter.on ? shown : { ...shown, footer: { ...shown.footer, newsletter: { on: false, title: '', text: '' } } }
 }

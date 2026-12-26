@@ -200,7 +200,8 @@ export async function ItemsSection({ detail, role }: { detail: OrderDetail; role
 
 /* ───────────────────────── Delivery ───────────────────────── */
 
-export async function DeliverySection({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
+/** `told`: the customer has been told that the order was delivered, since it was last marked so. */
+export async function DeliverySection({ detail, role, told, now }: { detail: OrderDetail; role: StaffRole; told: boolean; now: Date }) {
   const { order, shipment } = detail
   const codeSent = isReached(await reachOf(order))
   const delivered = shipment?.events.find((e) => e.label === 'Delivered')
@@ -284,7 +285,7 @@ export async function DeliverySection({ detail, role, now }: { detail: OrderDeta
           <TrackingTimeline events={timeline.events} upcoming={timeline.upcoming} heading="Tracking shown to the customer" headingLevel={3} now={now} />
         </div>
       ) : null}
-      <DeliverySteps detail={detail} role={role} now={now} />
+      <DeliverySteps detail={detail} role={role} told={told} now={now} />
     </AdminSection>
   )
 }
@@ -493,7 +494,7 @@ export async function PaymentSection({ detail, role, now }: { detail: OrderDetai
             { key: 'amount', header: 'Amount', phone: 'title', cell: (r) => <Amount value={r.amount} /> },
             { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="refund" status={r.status} /> },
             { key: 'to', header: 'Refund to', cell: (r) => refundRouteForStaff(r.method, r.payee) },
-            { key: 'why', header: 'Reason', cell: (r) => (r.returnNumber ? <Link href={`/admin/returns/${r.returnNumber}`}>Return {r.returnNumber}</Link> : r.reasonLabel) },
+            { key: 'why', header: 'Reason', cell: (r) => (r.returnNumber ? <Link href={`/admin/returns/${r.returnNumber}`}>Return <span className="unbroken">{r.returnNumber}</span></Link> : r.reasonLabel) },
             { key: 'recorded', header: 'Recorded', cell: (r) => `${formatStamp(r.createdAt, now)} by ${r.staffName}` },
             {
               key: 'paid',

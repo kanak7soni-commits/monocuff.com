@@ -271,7 +271,7 @@ async function CustomerOffice({ params }: { params: Params }) {
 
 function MessagesLink({ to, label }: { to: string; label: string }) {
   return (
-    <Link href={hrefWith('/admin/messages', {}, { q: to })} prefetch={false}>
+    <Link href={hrefWith('/admin/messages', {}, { q: to })} prefetch={false} className={styles.messages}>
       {label}
     </Link>
   )

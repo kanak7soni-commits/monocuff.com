@@ -25,6 +25,8 @@ const NEW_SHOP: OpeningFacts = {
   illustrated: 21,
   startingSales: [{ name: 'The Chambray Shirt', slug: 'the-chambray-shirt' }],
   sitePictures: 14,
+  nameOnSharePicture: null,
+  ownSharePicture: false,
   signedStories: 3,
   startingAuthor: 'Meera Iyer',
   photographStorage: false,
@@ -62,6 +64,8 @@ const READY: OpeningFacts = {
   illustrated: 0,
   startingSales: [],
   sitePictures: 0,
+  nameOnSharePicture: 'Stitchford',
+  ownSharePicture: true,
   signedStories: 0,
   photographStorage: true,
   emailsConnected: true,
@@ -81,7 +85,7 @@ const keys = Object.keys(OPENING_ITEMS) as OpeningKey[]
 describe('Before you open', () => {
   it('lists everything to do in a new shop, each with what to do, why, and a place in the office', () => {
     const lines = openingLines(NEW_SHOP)
-    expect(lines.map((l) => l.key)).toEqual(keys.filter((key) => key !== 'first-product'))
+    expect(lines.map((l) => l.key)).toEqual(keys.filter((key) => key !== 'first-product' && key !== 'share-picture'))
     expect(leftToDo(lines)).toBe(lines.length)
     for (const { key, group, text, href, permission, state } of [...lines, ...[EMPTY_SHOP, { ...EMPTY_SHOP, productDrafts: 1 }, { ...EMPTY_SHOP, productsPublished: 1 }].map((shop) => line(shop, 'first-product')!)]) {
       expect(OPENING_GROUPS.map((g) => g.key), key).toContain(group)
@@ -133,6 +137,17 @@ describe('Before you open', () => {
     expect(lines).not.toContain('sample-staff')
     expect(lines).not.toContain('starting-sale')
     expect(line(NEW_SHOP, 'starting-sale')!.href).toBe('/admin/products/the-chambray-shirt')
+  })
+
+  it('names the picture of shared links only once the shop has another name than the one on it', () => {
+    expect(line(NEW_SHOP, 'share-picture')).toBeUndefined()
+    const renamed = { ...NEW_SHOP, nameOnSharePicture: 'Stitchford' }
+    expect(line(renamed, 'share-picture')).toMatchObject({
+      done: false,
+      href: '/admin/settings/store#store-share',
+      text: 'Links to the shop shared on WhatsApp and similar services show a picture with the name Stitchford. Choose a photograph of your own.',
+    })
+    expect(line({ ...renamed, ownSharePicture: true }, 'share-picture')).toMatchObject({ done: true, text: null })
   })
 
   it('asks for the first product while customers have nothing to buy, and says what is still missing', () => {

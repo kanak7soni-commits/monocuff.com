@@ -26,6 +26,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A link that is the whole value: 24 px high at least, as another often stands straight under it. */
+.value > a {
+  padding-block: 2px;
+}
+
 .empty {
   color: var(--ink-muted);
 }

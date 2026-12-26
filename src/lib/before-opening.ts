@@ -76,6 +76,7 @@ export const OPENING_ITEMS = {
   'product-photographs': { group: 'samples', title: 'Product photographs', state: 'Sample', href: '/admin/products?status=active', permission: 'products.edit' },
   'starting-sale': { group: 'samples', title: 'Starting sale price', state: 'Sample', href: '/admin/products', permission: 'products.price' },
   'site-photographs': { group: 'samples', title: 'Photographs on the site', state: 'Sample', href: '/admin/site/photographs?kind=built-in', permission: 'content.edit', confirm: 'Keep these pictures' },
+  'share-picture': { group: 'samples', title: 'Picture for shared links', state: 'Sample', href: '/admin/settings/store#store-share', permission: 'settings.edit', confirm: 'Keep this picture' },
   'journal-author': { group: 'samples', title: 'Journal author', state: 'Sample', href: '/admin/site/journal', permission: 'content.edit', confirm: 'This is correct' },
 
   storage: { group: 'services', title: 'Photograph storage', state: 'Not connected', href: '/admin/site/photographs', permission: 'settings.edit' },
@@ -154,6 +155,9 @@ export interface OpeningFacts {
   startingSales: readonly { name: string; slug: string }[]
   /** Pictures on the site that came with the shop. */
   sitePictures: number
+  /** The name written on the standard picture for shared links, once the shop has another; and whether the owner has chosen a picture. */
+  nameOnSharePicture: string | null
+  ownSharePicture: boolean
   /** Journal stories signed by the starting author, and that name. */
   signedStories: number
   startingAuthor: string
@@ -219,6 +223,8 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
       ? `${pieceList(sales.map((product) => product.name))} ${sales.length === 1 ? 'shows' : 'show'} an earlier price that no customer was charged, which consumer law does not allow. Remove the sale price.`
       : undefined,
   'site-photographs': ({ sitePictures: n }) => (n ? `${countLabel(n, 'picture')} on the site came with the shop: illustrations, and photographs of other makers’ clothing. Replace ${them(n)} with your own.` : null),
+  'share-picture': ({ nameOnSharePicture: name, ownSharePicture }) =>
+    !name ? undefined : ownSharePicture ? null : `Links to the shop shared on WhatsApp and similar services show a picture with the name ${name}. Choose a photograph of your own.`,
   'journal-author': ({ signedStories: n, startingAuthor }) =>
     n ? `${countLabel(n, 'journal story', 'journal stories')} ${are(n)} signed by ${startingAuthor}, a sample name. Enter the name of your own author.` : null,
 

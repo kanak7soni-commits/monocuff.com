@@ -195,7 +195,7 @@ export function ProductGallery({
                 sizes={single ? singleSizes : kind === 'wide' ? coverSizes(wideSizes, image, 3 / 2) : cellSizes(image, sizes)}
                 className={flat ? styles.drawing : styles.photo}
                 unoptimized={isSvg(image.src)}
-                {...(index === 0 ? { preload: true } : { loading: 'lazy' as const })}
+                {...(index === 0 ? ({ preload: true, fetchPriority: 'high' } as const) : ({ loading: 'lazy' } as const))}
               />
             )
             return (
@@ -274,7 +274,7 @@ export function ProductGallery({
                     width={image.width}
                     height={image.height}
                     alt=""
-                    sizes={coverSizes('44px', image, CELL_FRAME)}
+                    sizes={coverSizes('38px', image, CELL_FRAME)}
                     loading="lazy"
                     unoptimized={isSvg(image.src)}
                     className={image.role === 'flat' ? `${styles.thumbImage} ${styles.thumbFlat}` : styles.thumbImage}

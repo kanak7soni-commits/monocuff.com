@@ -124,11 +124,13 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.char
 /** The file as a page any browser opens and prints, with nothing loaded from elsewhere. */
 export function customerDataPage(input: { shop: string; name: string; prepared: string; contact: string; sections: readonly DataSection[] }): string {
   const e = escapeHtml
+  // In a table a very long word may be divided, so that every column stays on the paper.
+  const cellText = (text: string) => e(text.replace(/\S{24}(?=\S)/gu, '$&\0')).replaceAll('\0', '<wbr>')
   const section = (s: DataSection) => {
     if ('facts' in s) return `<h2>${e(s.title)}</h2>\n<dl>${s.facts.map(([label, value]) => `<dt>${e(label)}</dt><dd>${e(value)}</dd>`).join('')}</dl>`
     if (!s.rows.length) return `<h2>${e(s.title)}</h2>\n<p>${e(s.empty)}</p>`
     return `<h2>${e(s.title)}</h2>\n<table><thead><tr>${s.head.map((h) => `<th scope="col">${e(h)}</th>`).join('')}</tr></thead><tbody>${s.rows
-      .map((row) => `<tr>${row.map((cell) => `<td>${e(cell)}</td>`).join('')}</tr>`)
+      .map((row) => `<tr>${row.map((cell) => `<td>${cellText(cell)}</td>`).join('')}</tr>`)
       .join('')}</tbody></table>`
   }
   return `<!DOCTYPE html>
@@ -140,7 +142,7 @@ export function customerDataPage(input: { shop: string; name: string; prepared: 
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem}
 h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:2rem;border-top:1px solid;padding-top:1rem}
-dl{display:grid;grid-template-columns:minmax(8rem,14rem) 1fr;gap:.35rem 1rem}dd{margin:0}
+dl{display:grid;grid-template-columns:minmax(8rem,14rem) 1fr;gap:.35rem 1rem}dd{margin:0;overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;vertical-align:top;padding:.4rem .6rem .4rem 0;border-bottom:1px solid;white-space:pre-line}
 </style>
 </head>

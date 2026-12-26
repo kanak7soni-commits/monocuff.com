@@ -33,6 +33,7 @@ import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { productHistoryDetail } from '@/lib/product-history'
 import { saleSeen } from '@/lib/sale'
 import { priceInShop, priceState } from '../price-words'
@@ -470,7 +471,7 @@ function VariantsTable({ product, low, mayEdit, mayAdjust, shopOpen }: { product
                 </Link>
                 {stockStatus(v.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock, low)} />}
               </span>
-              {v.toPack.quantity ? <span className={styles.toPack}>{toPackLine(v.toPack)}</span> : null}
+              {v.toPack.quantity ? <span className={styles.toPack}><Typeset text={toPackLine(v.toPack)!} /></span> : null}
             </>
           ),
         },

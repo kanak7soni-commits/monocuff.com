@@ -18,6 +18,12 @@
   outline: none;
 }
 
+/* Straight under the number or the address it belongs to, so it is as high as a link may be at least. */
+.messages {
+  display: inline-block;
+  padding-block: 3px;
+}
+
 /* How to reach the customer, under the title while the side column comes after the orders. */
 .quick {
   display: flex;
