@@ -40,6 +40,7 @@ import {
 } from '@/server/admin/return-changes'
 import { accountMark, cancelReturn, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, newSizesSeen, refundReturn, returnQueueCounts } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
+import { notifyBackInStock } from '@/server/back-in-stock'
 import { addToBag, getCart } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { notifyRequests, orderLines, orders, outbox, products, rateLimitHits, refunds, returnLines, returns, users, variants } from '@/server/db/schema'
@@ -47,6 +48,7 @@ import { creditNotesOf } from '@/server/invoices'
 import { getReturnable, newSizeToCome, parcelToSend, requestReturn, returnOpen, staffPickupDates } from '@/server/returns'
 import { signInAs } from '@/server/session'
 import { getPage, getSettings } from '@/server/site'
+import { moveStock } from '@/server/stock-movements'
 
 /*
  * What staff do with a return besides its usual steps (src/server/admin/return-changes.ts): booking one
@@ -414,6 +416,77 @@ describe('a return marked as received by mistake', () => {
     expect(auditDetail(history[0]!.action, history[0]!.detail)).toBe(`2 items taken out of stock. 1 item not taken out, as the stock has been counted since. ${reason}.`)
   })
 
+  it('counts pieces sold before their parcel came once: they are for the orders that wait for them', async () => {
+    const m = await linen('M')
+    await setStock(m.id, 2)
+    const order = await delivered([{ id: m.id, quantity: 2 }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    await markPickedUp(neha, { number })
+    await receive(number, await linesOf(number))
+    expect(await stockOf(m.id)).toBe(2)
+    await place([{ id: m.id }])
+    await undoReceived(neha, { number, reason })
+    expect(await stockOf(m.id)).toBe(0)
+    // The parcel comes, with both: one is sent to whoever bought it meanwhile, and the other is for sale.
+    expect(await receive(number, await linesOf(number))).toMatchObject({ ok: true, message: expect.stringContaining('marked as received, 2 items returned to stock.') })
+    expect(await stockOf(m.id)).toBe(1)
+    // Undone once more, and counted without them: the next parcel adds what it brings.
+    await undoReceived(neha, { number, reason })
+    expect(await stockOf(m.id)).toBe(0)
+    await setStock(m.id, 3)
+    await setStock(m.id, 2)
+    await receive(number, await linesOf(number))
+    expect(await stockOf(m.id)).toBe(4)
+    await setStock(m.id, 20)
+  })
+
+  it('leaves its items in stock while they are checked again, and then moves only the difference', async () => {
+    const [m, l] = [await linen('M'), await linen('L')]
+    for (const size of [m, l]) await setStock(size.id, 5)
+    const order = await delivered([{ id: m.id, quantity: 2 }, { id: l.id }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    await markPickedUp(neha, { number })
+    const [had, other] = [await stockOf(m.id), await stockOf(l.id)]
+    const lines = await linesOf(number)
+    // Size L is refused by mistake, and one of the two in M put on the shelf though it is damaged.
+    await receive(number, [lines[1]!, lines[0]!], { restock: false, accepted: false, refusal: 'The item has been worn' })
+    expect([await stockOf(m.id), await stockOf(l.id)]).toEqual([had + 2, other])
+    const [sold, told] = [await place([{ id: m.id }]), (await sent(order.email, 'return-received')).length]
+    // A count finds what the ledger says, but one.
+    await setStock(m.id, had)
+    const again = { number, reason: 'Size L is as new, and one in M is stained', again: 'on' }
+    expect(await undoReceived(neha, { ...again, tell: 'on', seen: receiptSeen(await retOf(number)) })).toMatchObject({
+      ok: true,
+      message: `Return ${number} is no longer marked as received. Please check its items, then mark it as received again.`,
+    })
+    expect(await stockOf(m.id)).toBe(had)
+    expect(await retOf(number)).toMatchObject({ status: 'picked_up', receivedAt: null })
+    expect(await sent(order.email, 'return-corrected')).toEqual([])
+    const { history, lines: shown } = (await getReturnDetail(number))!
+    expect(auditDetail(history[0]!.action, history[0]!.detail)).toBe(`Its items are to be checked again. ${again.reason}.`)
+    expect(shown.map((line) => line.received)).toEqual([null, null])
+
+    expect(await receive(number, lines, { restock: '1' })).toMatchObject({ ok: true, message: expect.stringContaining('marked as received, 2 items returned to stock.') })
+    expect([await stockOf(m.id), await stockOf(l.id)]).toEqual([had - 1, other + 1])
+    expect(await sent(order.email, 'return-received')).toHaveLength(told + 1)
+    expect((await linesOf(number)).map((line) => line.restockedQuantity)).toEqual([1, 1])
+
+    // All of it sold by the time the last one turns out to be damaged as well: the orders that wait for it are to be looked at.
+    await setStock(m.id, 0)
+    await undoReceived(neha, again)
+    expect(await receive(number, lines, { restock: '0' })).toMatchObject({
+      ok: true,
+      message: expect.stringContaining('marked as received, 1 item returned to stock. 1 item returned to stock before is no longer there: The Linen Shirt in White, size M. Please check the orders to be packed.'),
+    })
+    expect([await stockOf(m.id), await stockOf(l.id)]).toEqual([0, other + 1])
+    const last = (await getReturnDetail(number))!.history[0]!
+    expect(auditDetail(last.action, last.detail)).toContain('1 item no longer in stock.')
+    expect(sold.number).toMatch(/^SF-/)
+    for (const size of [m, l]) await setStock(size.id, 20)
+  })
+
   it('has the customers it told of their size told again, once it is really there', async () => {
     const m = await linen('M')
     await setStock(m.id, 1)
@@ -446,6 +519,52 @@ describe('a return marked as received by mistake', () => {
     expect(await stockOf(m.id)).toBe(3)
     expect((await db.select().from(notifyRequests).where(isNull(notifyRequests.notifiedAt)))).toEqual([])
     await db.delete(notifyRequests)
+  })
+
+  it('tells nobody again who was told rightly, or has ordered the size since', async () => {
+    const m = await linen('M')
+    await setStock(m.id, 1)
+    const order = await delivered([{ id: m.id }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    await markPickedUp(neha, { number })
+    const [misled, bought, later] = ['misled@example.in', 'bought@example.in', 'later@example.in']
+    const ask = (...contacts: string[]) => db.insert(notifyRequests).values(contacts.map((contact) => ({ variantId: m.id, contact })))
+    const waiting = async () => (await db.select({ contact: notifyRequests.contact }).from(notifyRequests).where(isNull(notifyRequests.notifiedAt))).map(({ contact }) => contact).sort()
+    await ask(misled, bought)
+    await receive(number, await linesOf(number))
+    expect(await waiting()).toEqual([])
+    // One of them orders it; then pieces are delivered, and another customer is told of those.
+    const theirs = await place([{ id: m.id }])
+    await db.update(orders).set({ email: 'Bought@example.in' }).where(eq(orders.number, theirs.number))
+    await ask(later)
+    await db.transaction(async (tx) => {
+      await moveStock(tx, { variantId: m.id, delta: 1, reason: 'received' })
+      await notifyBackInStock(tx, [m.id])
+    })
+    expect(await waiting()).toEqual([])
+
+    // The parcel is here: whoever was told of its items was told rightly.
+    await undoReceived(neha, { number, reason, again: 'on' })
+    await receive(number, await linesOf(number))
+    expect(await waiting()).toEqual([])
+    expect(await undoReceived(neha, { number, reason })).toMatchObject({ ok: true, message: `Return ${number} is no longer marked as received. 1 item taken out of stock.` })
+    expect(await waiting()).toEqual([])
+
+    // It never came: whoever was told by its receipt waits again, but for the one who has ordered the size.
+    await db.delete(notifyRequests)
+    await ask(misled, bought)
+    await receive(number, await linesOf(number))
+    await db.update(orders).set({ placedAt: new Date() }).where(eq(orders.number, theirs.number))
+    // A count finds none: they had been told of nothing all the same.
+    await setStock(m.id, 0)
+    expect(await undoReceived(neha, { number, reason })).toMatchObject({
+      ok: true,
+      message: `Return ${number} is no longer marked as received. The stock has been counted since the return was received and stays as it was counted: The Linen Shirt in White, size M. 1 customer had been told that their size is back in stock, and will be told again once it is.`,
+    })
+    expect(await waiting()).toEqual([misled])
+    await db.delete(notifyRequests)
+    await setStock(m.id, 20)
   })
 
   it('stops the next steps of a page opened before it, which name another item', async () => {

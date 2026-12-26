@@ -347,8 +347,8 @@ export function ChangeItem({ line, options, detail, settings }: { line: ReturnLi
 }
 
 /**
- * Undo Received, for a return marked by mistake, or why it stays once something has followed. The customer
- * is offered a correction only when a message has told them of the parcel (`told`).
+ * Undo Received, for a return marked by mistake, and Check items again, for a parcel that is here; or why it stays as it is
+ * once something has followed. The customer is offered a correction only when a message has told them of the parcel (`told`).
  */
 export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail; told: boolean; settings: SiteSettings }) {
   const { ret, order, lines } = detail
@@ -356,6 +356,8 @@ export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail;
   if (stays) return <p className={styles.why}>{stays}</p>
   const reach = returnReach(order, settings)
   const restocked = lines.reduce((n, l) => n + (l.received?.restocked ?? 0), 0)
+  const before = returnStatus({ status: beforeReceipt(ret), sentBy: ret.sentBy }).label
+  const reason: ConfirmField = { name: 'reason', label: 'Reason', kind: 'textarea', maxLength: 300, hint: 'Kept in the return’s history. Visible to staff only.' }
   return (
     <div className={styles.steps}>
       <ConfirmDialog
@@ -366,16 +368,28 @@ export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail;
         hidden={{ number: ret.number, seen: receiptSeen(ret) }}
         action={undoReceivedAction}
         fields={[
-          { name: 'reason', label: 'Reason', kind: 'textarea', maxLength: 300, hint: 'Kept in the return’s history. Visible to staff only.' },
-          ...(told && isReached(reach)
-            ? [{ name: 'tell', label: 'Notify the customer', hint: 'The message says that the parcel has not reached us yet. Leave this unticked if it has, and you are only correcting the check.', kind: 'checkbox' as const, defaultValue: 'on' }]
-            : []),
+          reason,
+          ...(told && isReached(reach) ? [{ name: 'tell', label: 'Notify the customer', hint: 'The message says that the parcel has not reached us yet.', kind: 'checkbox' as const, defaultValue: 'on' }] : []),
         ]}
       >
         <p>
-          Use this when return {ret.number} was marked as received by mistake, or to correct how its items were checked. Its status changes back to {returnStatus({ status: beforeReceipt(ret), sentBy: ret.sentBy }).label}
+          Use this when return {ret.number} was marked as received by mistake and its parcel has not reached us. Its status changes back to {before}
           {restocked ? `, and ${countLabel(restocked, 'item')} returned to stock ${restocked === 1 ? 'is' : 'are'} taken out, unless the stock has been counted since` : ''}.
           {!isReached(reach) ? ` ${customerTold(reach)}` : told ? '' : ' No message is sent to the customer.'}
+        </p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        trigger={{ label: 'Check items again', variant: 'secondary' }}
+        title="Check items again?"
+        confirmLabel="Check items again"
+        pendingLabel="Saving"
+        hidden={{ number: ret.number, seen: receiptSeen(ret), again: 'on' }}
+        action={undoReceivedAction}
+        fields={[reason]}
+      >
+        <p>
+          Use this when the parcel of return {ret.number} is here, but its items were not checked correctly. Its status changes back to {before} until you mark it as received again.
+          {restocked ? ` ${countLabel(restocked, 'item')} returned to stock ${restocked === 1 ? 'stays' : 'stay'} there, and the new check corrects the number.` : ''} No message is sent to the customer until then.
         </p>
       </ConfirmDialog>
     </div>

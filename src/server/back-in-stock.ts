@@ -1,9 +1,9 @@
 import 'server-only'
 
-import { and, eq, gt, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, isNull, lte, ne, notExists, or, sql, type SQL } from 'drizzle-orm'
 import { scopeOf, sellableSides, type ShopScope } from '@/lib/sides'
 import { db, type Tx } from './db/client'
-import { notifyRequests, productColours, products, siteDocuments, variants } from './db/schema'
+import { notifyRequests, orderLines, orders, productColours, products, siteDocuments, staffActions, stockMovements, variants } from './db/schema'
 import { sendBackInStock } from './messages'
 import { categoryShown, coloursOffered, variantOffered } from './off-shop'
 import { reaches } from './senders'
@@ -113,14 +113,32 @@ export async function answerWaitingRequests(): Promise<number> {
 
 /**
  * For sizes sold out again once pieces are taken out of stock that never came back (Undo Received): the customers told
- * `since` then that one of them is back wait for it again. Returns how many they are.
+ * because of that receipt (`receipt`, its entry in History) wait for their size again. Not one told once other pieces had
+ * come, nor one who has ordered the size since. Returns how many they are.
  */
-export async function waitAgain(tx: Tx, variantIds: readonly number[], since: Date): Promise<number> {
+export async function waitAgain(tx: Tx, variantIds: readonly number[], receipt: number): Promise<number> {
   if (!variantIds.length) return 0
+  const receivedAt = sql`(select a.created_at from ${staffActions} a where a.id = ${receipt})`
+  const others = tx
+    .select({ id: stockMovements.id })
+    .from(stockMovements)
+    .where(and(eq(stockMovements.variantId, notifyRequests.variantId), gt(stockMovements.delta, 0), gt(stockMovements.createdAt, receivedAt), lte(stockMovements.createdAt, notifyRequests.notifiedAt)))
+  const ordered = tx
+    .select({ id: orders.id })
+    .from(orders)
+    .innerJoin(orderLines, eq(orderLines.orderId, orders.id))
+    .where(
+      and(
+        eq(orderLines.variantId, notifyRequests.variantId),
+        gte(orders.placedAt, receivedAt),
+        ne(orders.status, 'cancelled'),
+        or(sql`lower(${orders.email}) = lower(${notifyRequests.contact})`, eq(orders.mobile, notifyRequests.contact)),
+      ),
+    )
   const again = await tx
     .update(notifyRequests)
     .set({ notifiedAt: null })
-    .where(and(inArray(notifyRequests.variantId, [...variantIds]), gte(notifyRequests.notifiedAt, since)))
+    .where(and(inArray(notifyRequests.variantId, [...variantIds]), gte(notifyRequests.notifiedAt, receivedAt), notExists(others), notExists(ordered)))
     .returning({ contact: notifyRequests.contact })
   return new Set(again.map((request) => request.contact.toLowerCase())).size
 }

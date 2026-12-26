@@ -564,10 +564,12 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
         parts.push(`${line.name ?? 'Item'}: ${counted}${stock}.`)
         parts.push(ended(line.refusal), ended(line.note))
       }
+      if (typeof detail.gone === 'number') parts.push(`${countLabel(detail.gone, 'item')} no longer in stock.`)
       break
     }
     case 'return.receipt_undone': {
       const count = (n: unknown) => (typeof n === 'number' ? countLabel(n, 'item') : null)
+      if (detail.again) parts.push('Its items are to be checked again.')
       if (detail.outOfStock) parts.push(`${count(detail.outOfStock)} taken out of stock.`)
       if (detail.gone) parts.push(`${count(detail.gone)} no longer in stock.`)
       if (detail.counted) parts.push(`${count(detail.counted)} not taken out, as the stock has been counted since.`)

@@ -138,7 +138,7 @@ export async function sendBackRefusedAction(_previous: AdminResult | null, form:
   return run('returns.process', form, (staff, data) => sendBackRefused(staff, textFields(data)))
 }
 
-/** Undo Received, for a return marked by mistake (returns.process): what went back into stock leaves it again. */
+/** Undo Received, for a return marked by mistake (returns.process): what went back into stock leaves it again. With `again`, Check items again: it stays there. */
 export async function undoReceivedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   return run('returns.process', form, (staff, data) => undoReceived(staff, textFields(data)), { stock: true })
 }

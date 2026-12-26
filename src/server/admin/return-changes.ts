@@ -700,15 +700,20 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
 
 /* ───────────────────────── Received by mistake ───────────────────────── */
 
-const undoReceivedSchema = z.object({ number: returnNumber, seen: seenField, reason: reasonField, tell: tickField })
+/** `again`: the parcel is here, and its items are to be checked again. */
+const undoReceivedSchema = z.object({ number: returnNumber, seen: seenField, reason: reasonField, again: tickField, tell: tickField })
 
 /**
  * Undo Received, for a return marked by mistake, as when the parcel of another customer had come: it is on
  * its way to us again, with every item expected as it was booked. What had gone back into stock is taken out
  * again; pieces no longer there, as when they have been sold, are named, and so are sizes counted since, whose
- * stock stays as it was counted. Customers told by it that a size is back wait for it again. Not once a payment has been recorded
- * for it or a parcel has gone to its customer (`receiptStays`), nor while another return holds an item that
- * was missing from this one. Needs returns.process.
+ * stock stays as it was counted. Customers told by it that a size is back wait for it again.
+ *
+ * Check items again (`again`), for a parcel that is here and whose items were not checked correctly: they stay in stock,
+ * and the next check moves only the difference (`restockReturned`). No message is sent until then.
+ *
+ * Neither once a payment has been recorded for it or a parcel has gone to its customer (`receiptStays`), nor
+ * while another return holds an item that was missing from this one. Needs returns.process.
  */
 export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -723,7 +728,7 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
     if (ret.status !== 'received') return refused(`${returnIs(ret)}, so there is nothing to undo.`)
     if (input.seen !== undefined && input.seen !== receiptSeen(ret)) return changedSince(tx, actor, 'return', ret.number, ['return.received'])
     const steps = await tx
-      .select({ action: staffActions.action, at: staffActions.createdAt })
+      .select({ id: staffActions.id, action: staffActions.action })
       .from(staffActions)
       .where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, ret.number)))
       .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
@@ -738,15 +743,15 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
         return refused(`${lineTitle(ordered)}, was missing from the parcel and is now in return ${others.at(-1)!.number}, so return ${ret.number} stays marked as received.`)
       }
     }
-    const restocked = lines.flatMap(({ line }) => (line.restockedQuantity ? [{ returnLineId: line.id, quantity: line.restockedQuantity }] : []))
+    const restocked = lines.flatMap(({ line }) => (line.restockedQuantity && !input.again ? [{ returnLineId: line.id, quantity: line.restockedQuantity }] : []))
     const out = await takeOutReturned(tx, ret.id, restocked, actor.id, 'Marked as received by mistake')
     const receipt = steps.find((step) => step.action === 'return.received')
-    const waiting = receipt ? await waitAgain(tx, out.soldOut, receipt.at) : 0
+    const waiting = receipt ? await waitAgain(tx, out.soldOut, receipt.id) : 0
     const restockedOf = (of: (id: number) => boolean) => sum(restocked.filter((l) => of(l.returnLineId)).map((l) => l.quantity))
     for (const { line, ordered } of lines) {
       const counted = Math.max(line.receivedQuantity ?? line.quantity, line.newSizeQuantity ?? 0)
       const paid = counted === line.quantity ? line.paid : await paidForReturned(tx, ret.id, ordered, line.quantity)
-      await tx.update(returnLines).set({ receivedQuantity: null, restockedQuantity: null, accepted: null, refusal: null, paid }).where(eq(returnLines.id, line.id))
+      await tx.update(returnLines).set({ receivedQuantity: null, restockedQuantity: input.again ? line.restockedQuantity : null, accepted: null, refusal: null, paid }).where(eq(returnLines.id, line.id))
     }
     await tx.update(returns).set({ status: beforeReceipt(ret), receivedAt: null, notWantedAt: null }).where(eq(returns.id, ret.id))
     await recountReturns(tx, order)
@@ -760,8 +765,9 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
       ...(gone ? { gone } : {}),
       ...(counted ? { counted } : {}),
       ...(waiting ? { waiting } : {}),
-      told: input.tell,
+      ...(input.again ? { again: true } : { told: input.tell }),
     })
+    if (input.again) return { ok: true, message: `Return ${ret.number} is no longer marked as received. Please check its items, then mark it as received again.` }
     if (input.tell) await sendReceiptWithdrawn(recipient(ret, order, lines), tx)
     const named = (of: (line: (typeof lines)[number]['line']) => boolean) => lines.filter(({ line }) => line.restockedQuantity && of(line)).map(({ ordered }) => lineTitle(ordered)).join('; ')
     const answer = [

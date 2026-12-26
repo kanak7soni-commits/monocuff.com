@@ -748,7 +748,8 @@ export type ReceiveInput = z.input<typeof receiveSchema>
  * Mark received: the return has reached us and been checked. For each item: how many came, how many
  * go back into stock (a damaged item stays out), and whether it is accepted, or refused with a
  * reason the customer reads. What is refunded follows it; what is refused is sent back. An item whose
- * new size the customer already has is accepted. Sizes that come back send their Notify me messages.
+ * new size the customer already has is accepted. Sizes that come back send their Notify me messages. Checked
+ * again, a return moves only what the check before had not (`restockReturned`).
  * Needs returns.process.
  */
 export async function markReceived(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
@@ -794,7 +795,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     const restocked = await restockReturned(
       tx,
       ret.id,
-      counted.filter((l) => l.restock > 0).map((l) => ({ returnLineId: l.line.id, quantity: l.restock, note: l.note ?? 'Returned in good condition' })),
+      counted.map((l) => ({ returnLineId: l.line.id, quantity: l.restock, already: l.line.restockedQuantity, note: l.note ?? (l.restock ? 'Returned in good condition' : null) })),
       actor.id,
     )
     const notified = await notifyBackInStock(
@@ -819,6 +820,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     await tx.update(returns).set({ status: 'received', receivedAt: now }).where(eq(returns.id, ret.id))
     const after = (await recountReturns(tx, order)).get(ret.id)!
     const pieces = restocked.filter((r) => r.variantId !== null).reduce((n, r) => n + r.quantity, 0)
+    const gone = sum(restocked.map((r) => r.gone))
     await recordAction(tx, actor, 'return.received', 'return', ret.number, {
       order: order.number,
       lines: counted.map((l): ReceivedLine & { name: string } => ({
@@ -831,6 +833,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         note: l.note,
       })),
       restocked: pieces,
+      ...(gone ? { gone } : {}),
       ...(notified ? { notified } : {}),
     })
     const current = await linesOf(tx, ret.id)
@@ -851,9 +854,12 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
       tx,
     )
     if (after.refundAmount > 0) await noticeRefundDue({ amount: after.refundAmount, orderNumber: order.number, returnNumber: ret.number, why: `Return ${ret.number} has been received.` }, tx)
+    const missed = gone
+      ? ` ${countLabel(gone, 'item')} returned to stock before ${gone === 1 ? 'is' : 'are'} no longer there: ${lines.filter(({ line }) => restocked.some((r) => r.returnLineId === line.id && r.gone)).map(({ ordered }) => lineTitle(ordered)).join('; ')}. Please check the orders to be packed.`
+      : ''
     return {
       ok: true,
-      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${told ? await tellByPhone(order) : ''}${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount, exchangedOf(facts.lines)) ?? ''}`,
+      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${missed}${told ? await tellByPhone(order) : ''}${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount, exchangedOf(facts.lines)) ?? ''}`,
     }
   })
 }

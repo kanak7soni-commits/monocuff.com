@@ -603,7 +603,7 @@ describe('the stock ledger', () => {
     const [ret] = await db.select().from(returns).where(eq(returns.number, requested.returnNumber))
     const [line] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
     const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id, quantity: 1 }], null))
-    expect(restocked).toEqual([{ returnLineId: line!.id, variantId: null, quantity: 1, backInStock: false }])
+    expect(restocked).toEqual([{ returnLineId: line!.id, variantId: null, quantity: 1, backInStock: false, gone: 0 }])
     expect(await movementsOf(eq(stockMovements.returnId, ret!.id))).toHaveLength(0)
   })
 
@@ -624,7 +624,7 @@ describe('the stock ledger', () => {
     const neha = await staffId(NEHA)
     const stockBefore = await stockOf(size.id)
     const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id, quantity: 1, note: 'As new, tags on' }], neha))
-    expect(restocked).toEqual([{ returnLineId: line!.id, variantId: size.id, quantity: 1, backInStock: stockBefore === 0 }])
+    expect(restocked).toEqual([{ returnLineId: line!.id, variantId: size.id, quantity: 1, backInStock: stockBefore === 0, gone: 0 }])
     expect(await stockOf(size.id)).toBe(stockBefore + 1)
     expect(await movementsOf(eq(stockMovements.returnId, ret!.id))).toEqual([
       expect.objectContaining({ variantId: size.id, delta: 1, reason: 'returned', staffId: neha, orderId: null, note: 'As new, tags on', stockAfter: stockBefore + 1 }),
