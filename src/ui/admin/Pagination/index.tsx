@@ -20,10 +20,12 @@ export interface PaginationProps {
 
 /**
  * Under an office list: how many rows match ("Showing 51 to 100 of 312 orders", or "12 orders" on one
- * page) and Previous and Next as links that keep the filters and the sort.
+ * page) and Previous and Next as links that keep the filters and the sort. After a search or a filter
+ * the number is read out too (data-found, src/ui/keep-focus.ts), which tells one search from another by its key.
  */
 export function Pagination({ page, pageSize, total, path, params, noun, className }: PaginationProps) {
-  if (total <= 0) return null
+  const search = hrefWith(path, params, {})
+  if (total <= 0) return <div key={search} data-found={`No ${noun[1]} found.`} />
   const last = lastPage(total, pageSize)
   const current = Math.min(Math.max(1, page), last)
   const first = (current - 1) * pageSize + 1
@@ -32,7 +34,7 @@ export function Pagination({ page, pageSize, total, path, params, noun, classNam
   const classes = className ? `${styles.pagination} ${className}` : styles.pagination
   if (last === 1) {
     return (
-      <div className={classes}>
+      <div key={search} data-found={counted} className={classes}>
         <p className={styles.count}>{counted}</p>
       </div>
     )
@@ -40,7 +42,7 @@ export function Pagination({ page, pageSize, total, path, params, noun, classNam
   const position = `Page ${current} of ${last}`
   return (
     // data-pages: once it changes, src/ui/keep-focus.ts leads the keyboard to the beginning of the list (data-list).
-    <nav aria-label="Pages" data-pages={position} className={classes}>
+    <nav key={search} aria-label="Pages" data-pages={position} data-found={counted} className={classes}>
       <p className={styles.count}>
         Showing {first.toLocaleString('en-IN')} to {end.toLocaleString('en-IN')} of {counted}
       </p>

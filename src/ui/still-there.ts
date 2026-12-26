@@ -38,8 +38,16 @@ export function stillIn(part?: Element | null): boolean {
   return at === placed || at.tabIndex < 0 || Boolean(part && (part.contains(at) || at.form === part))
 }
 
-/** Asked as something is sent: what it returns says, whenever it is called, whether the focus is still on what was pressed, or in this part. */
+const TYPED_IN = 'textarea, select, input:not([type="checkbox"], [type="radio"], [type="file"], [type="submit"], [type="button"])'
+
+/**
+ * Asked as something is sent: what it returns says, whenever it is called, whether the focus is still on what was pressed, or
+ * in this part. In another field of a long form somebody is typing already: the rest of the words would go to the one with the problem.
+ */
 export function sentFrom(part?: Element | null): () => boolean {
   const pressed = document.activeElement
-  return () => document.activeElement === pressed || stillIn(part)
+  return () => {
+    const at = document.activeElement
+    return at === pressed || (stillIn(part) && (isNowhere() || at === placed || !at!.matches(TYPED_IN)))
+  }
 }

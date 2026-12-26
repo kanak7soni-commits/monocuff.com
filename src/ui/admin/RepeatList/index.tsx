@@ -41,6 +41,8 @@ export interface RepeatListProps<T> {
   movable?: boolean
   /** A list that can grow long also offers a position to move to in one step, once it has more than a few rows. */
   positions?: boolean
+  /** Its fields are called the same in every row ("Name", "Text"): a screen reader then says which row they are of. */
+  grouped?: boolean
   className?: string
 }
 
@@ -58,7 +60,7 @@ const freshKey = (keys: readonly number[], offset = 0) => Math.max(-1, ...keys) 
  *     newItem={() => ({ label: '', href: '' })} addLabel="Add a link" max={12}
  *     render={(link, i, update) => <LinkField … value={link} onChange={update} />} />
  */
-export function RepeatList<T>({ id: listId, legend, hint, items, onChange, render, itemLabel, newItem, addLabel = 'Add', min = 0, max = Infinity, empty, error, movable = true, positions = false, className }: RepeatListProps<T>) {
+export function RepeatList<T>({ id: listId, legend, hint, items, onChange, render, itemLabel, newItem, addLabel = 'Add', min = 0, max = Infinity, empty, error, movable = true, positions = false, grouped, className }: RepeatListProps<T>) {
   const id = useId()
   const listRef = useRef<HTMLOListElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
@@ -189,7 +191,7 @@ export function RepeatList<T>({ id: listId, legend, hint, items, onChange, rende
                         <span aria-hidden="true">Down</span>
                       </button>
                       {positions && offersPosition(items.length) ? (
-                        <button type="button" className={styles.control} data-act="place" aria-expanded={placing === key} onClick={() => setPlacing(placing === key ? null : key)} aria-label={`Move ${name} to a position`}>
+                        <button type="button" className={styles.control} data-act="place" aria-expanded={placing === key} onClick={() => setPlacing(placing === key ? null : key)} aria-label={`Move to a position: ${name}`}>
                           Move to
                         </button>
                       ) : null}
@@ -208,7 +210,7 @@ export function RepeatList<T>({ id: listId, legend, hint, items, onChange, rende
                   <MoveTo index={index} count={items.length} name={name} focused onMove={(to) => move(index, to, 'place')} />
                 </div>
               ) : null}
-              <div className={styles.fields}>{render(item, index, (next) => onChange(items.map((it, i) => (i === index ? next : it)), items.map((_, i) => i)))}</div>
+              <div role={grouped ? 'group' : undefined} aria-label={grouped ? name : undefined} className={styles.fields}>{render(item, index, (next) => onChange(items.map((it, i) => (i === index ? next : it)), items.map((_, i) => i)))}</div>
             </li>
           )
         })}

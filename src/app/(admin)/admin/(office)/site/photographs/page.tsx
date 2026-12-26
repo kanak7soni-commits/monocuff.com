@@ -78,7 +78,7 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
             defaultValue={kind}
           />
         </FiltersBar>
-        <p className={styles.count} aria-live="polite">
+        <p className={styles.count}>
           {found.length === 1 ? '1 photograph' : `${found.length} photographs`}
           {filtered ? ' match.' : '.'}
         </p>

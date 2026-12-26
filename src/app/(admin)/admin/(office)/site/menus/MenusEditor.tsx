@@ -279,6 +279,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
               addLabel="Add search"
               max={8}
               empty="No popular searches yet."
+              grouped
               error={errors.popularSearches}
               render={(item, i, change) => (
                 <div className={styles.pair}>
@@ -315,6 +316,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
               addLabel="Add page"
               max={6}
               empty="No pages yet. Nothing is shown in the shop."
+              grouped
               error={errors.social}
               render={(item, i, change) => (
                 <div className={styles.pair}>

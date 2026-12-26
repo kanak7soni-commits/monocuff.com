@@ -106,7 +106,7 @@ export function Measurements({ id, sizes, system, charts, products, initial, err
         </div>
       ) : null}
       <div className={styles.measureWrap}>
-        <table className={styles.measureTable}>
+        <table aria-label="Measurements" className={styles.measureTable}>
           <thead>
             <tr>
               <th scope="col">Measurement</th>

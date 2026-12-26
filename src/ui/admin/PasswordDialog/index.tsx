@@ -1,6 +1,6 @@
 'use client'
 
-import { startTransition, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { startTransition, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { refused, type AdminResult } from '@/lib/admin-result'
 import { givenName } from '@/lib/given-name'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
@@ -59,7 +59,8 @@ export interface PasswordDialogProps {
  * A step that gives a staff member a temporary password (adding them, resetting their password,
  * reactivating them), in the shop's Drawer like ConfirmDialog. Once the step is done the dialog
  * shows the password, once, with a Copy button and how to pass it on; closing the dialog, or
- * leaving the page, forgets it. Refusals are announced beside each field, as in ConfirmDialog. An
+ * leaving the page, forgets it. What was typed before that stays, as in FormDialog, when the dialog is closed by
+ * Esc or a press beside it. Refusals are announced beside each field, as in ConfirmDialog. An
  * answer that comes after the dialog was closed is told in a message.
  */
 export function PasswordDialog({
@@ -76,16 +77,18 @@ export function PasswordDialog({
   fieldNames = [],
 }: PasswordDialogProps) {
   const [open, setOpen] = useState(false)
-  // A fresh form each time the dialog opens; 0 once it is closed, so a password shown is dropped at once.
-  const [generation, setGeneration] = useState(0)
+  // Without a form the next opening begins a new one, and a password shown is dropped at once.
+  const [begun, setBegun] = useState(false)
   const [revealed, setRevealed] = useState(false)
+  const editedRef = useRef(false)
   const send = useSendOnce(action)
-  const close = () => {
+  const end = () => {
     setOpen(false)
-    setGeneration(0)
+    setBegun(false)
     setRevealed(false)
+    editedRef.current = false
   }
-  useWhenHidden(close)
+  useWhenHidden(end)
 
   return (
     <>
@@ -95,18 +98,17 @@ export function PasswordDialog({
           fullWidth={trigger.fullWidth}
           aria-haspopup="dialog"
           onClick={() => {
-            setGeneration((n) => n + 1)
-            setRevealed(false)
+            setBegun(true)
             setOpen(true)
           }}
         >
           {trigger.label}
         </Button>
       )}
-      <Drawer open={open} onClose={close} title={revealed ? doneTitle : title} side="bottom" width={520}>
-        {generation > 0 ? (
+      <Drawer open={open} onClose={() => (editedRef.current && !revealed ? setOpen(false) : end())} title={revealed ? doneTitle : title} side="bottom" width={520}>
+        {begun ? (
           <DialogBody
-            key={generation}
+            shown={open}
             confirmLabel={confirmLabel}
             pendingLabel={pendingLabel}
             cancelLabel={cancelLabel}
@@ -114,7 +116,8 @@ export function PasswordDialog({
             action={send}
             intro={intro}
             fieldNames={fieldNames}
-            onClose={close}
+            editedRef={editedRef}
+            onClose={end}
             onReveal={() => setRevealed(true)}
           >
             {children}
@@ -126,6 +129,8 @@ export function PasswordDialog({
 }
 
 interface DialogBodyProps {
+  /** Whether the dialog is open. */
+  shown: boolean
   confirmLabel: string
   pendingLabel: string
   cancelLabel: string
@@ -133,18 +138,20 @@ interface DialogBodyProps {
   action: PasswordAction
   intro?: ReactNode
   fieldNames: readonly string[]
+  /** Something has been filled in. */
+  editedRef: RefObject<boolean>
   onClose: () => void
   /** The password is about to be shown. */
   onReveal: () => void
   children?: (props: PasswordDialogFieldsProps) => ReactNode
 }
 
-function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, intro, fieldNames, onClose, onReveal, children }: DialogBodyProps) {
+function DialogBody({ shown, confirmLabel, pendingLabel, cancelLabel, hidden, action, intro, fieldNames, editedRef, onClose, onReveal, children }: DialogBodyProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const [result, setResult] = useState<PasswordResult | null>(null)
   const [pending, startSending] = useSending()
-  const late = useLateRefusal()
+  const late = useLateRefusal(shown)
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
 
   useEffect(() => {
@@ -167,7 +174,10 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     const from = late.madeOn()
     startSending(async () => {
       const next = await action(result, data)
-      if (late.tell(next.ok ? refused(`${next.message ?? 'Done.'} ${NOT_SHOWN}`) : next, from)) return
+      if (late.tell(next.ok ? refused(`${next.message ?? 'Done.'} ${NOT_SHOWN}`) : next, from)) {
+        if (next.ok) onClose()
+        return
+      }
       startTransition(() => {
         setResult(next)
         if (next.ok && next.password) onReveal()
@@ -187,7 +197,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     .map(([, message]) => message)
 
   return (
-    <OfficeForm ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
+    <OfficeForm ref={formRef} className={styles.form} onSubmit={submit} onInput={() => void (editedRef.current = true)} noValidate aria-busy={pending || undefined}>
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

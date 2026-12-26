@@ -42,6 +42,37 @@ export function CharacterCount({ id, length, max, including }: CharacterCountPro
   )
 }
 
+/** Typing has paused. */
+const PAUSE_MS = 700
+
+/**
+ * The count of a text that is not the one typed: a description with the details from Settings put in. It stands under its
+ * field, and is read out as a field's own count is: from the last tenth of the limit on, once typing pauses.
+ */
+export function WholeCount({ className, ...count }: CharacterCountProps & { className?: string }) {
+  const { length, max } = count
+  const [said, setSaid] = useState('')
+  const seen = useRef(length)
+  useEffect(() => {
+    if (seen.current === length) return
+    const timer = setTimeout(() => {
+      seen.current = length
+      setSaid(max - length <= max / 10 ? leftInWords(max - length) : '')
+    }, PAUSE_MS)
+    return () => clearTimeout(timer)
+  }, [length, max])
+  return (
+    <>
+      <p className={className}>
+        <CharacterCount {...count} />
+      </p>
+      <span role="status" className="visually-hidden">
+        {said}
+      </span>
+    </>
+  )
+}
+
 type FieldValue = ComponentPropsWithRef<'textarea'>['value']
 
 /** The characters a field keeps: the spaces round its words are not. */
@@ -78,7 +109,7 @@ export function useCharacterCount({ value, defaultValue, max, near }: { value: F
     setTyped(length)
     if (max === undefined) return
     if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => setAnnouncement(max - length <= near ? leftInWords(max - length) : ''), 700)
+    timer.current = setTimeout(() => setAnnouncement(max - length <= near ? leftInWords(max - length) : ''), PAUSE_MS)
   }
 
   const length = value === undefined ? typed : lengthOf(value)

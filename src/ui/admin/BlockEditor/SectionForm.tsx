@@ -248,6 +248,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
           <TableColumns block={block} update={update} id={id} path={path} errors={errors} />
           <RepeatList<TableRow>
             legend="Rows"
+            grouped
             hint="The first cell of each row is the row heading."
             items={block.rows.map(asTableRow)}
             onChange={(next) => update({ ...block, rows: next.map(storedTableRow) })}
@@ -298,6 +299,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         <>
           <RepeatList<{ term: string; text: string }>
             legend="Terms and descriptions"
+            grouped
             hint="For example Telephone, with the number and opening hours."
             items={block.items}
             onChange={(next) => update({ ...block, items: next })}
@@ -343,6 +345,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         <>
           <RepeatList<FaqItem>
             legend="Questions"
+            grouped
             hint="Customers open a question to read its answer. Search engines may also show them."
             items={block.items}
             onChange={(next) => update({ ...block, items: next })}

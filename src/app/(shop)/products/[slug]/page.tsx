@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { isDrawing } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { nameWithFabric } from '@/lib/product-display'
 import { slugParams } from '@/lib/static-params'
@@ -36,7 +37,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const [product, settings] = await Promise.all([getProduct(slug), getSettings()])
   if (!product) return {}
   const { sharing } = product.details
-  const shared = product.images.find((i) => i.id === sharing?.imageId) ?? product.images.find((i) => i.role === 'main') ?? product.images[0]
+  const photographs = product.images.filter((i) => !isDrawing(i.src))
+  const shared = photographs.find((i) => i.id === sharing?.imageId) ?? photographs.find((i) => i.role === 'main') ?? photographs[0]
   return pageMetadata({
     title: sharing?.title ?? nameWithFabric(product.name, product.fabricLine),
     description: sharing?.description ?? product.summary,

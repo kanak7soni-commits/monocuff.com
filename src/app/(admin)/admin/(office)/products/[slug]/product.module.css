@@ -551,9 +551,12 @@
 }
 
 .chosen > li {
+  padding: var(--s-4) 0 var(--s-5);
+  border-top: 1px solid var(--hairline);
+}
+
+.toUpload {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
-  padding: var(--s-4) 0 var(--s-5);
-  border-top: 1px solid var(--hairline);
 }

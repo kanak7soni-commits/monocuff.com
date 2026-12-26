@@ -24,14 +24,18 @@ function usePageReady(): boolean {
  *
  * A date, a time or a number that is not finished holds the form back: the browser would send it as blank.
  *
+ * What was chosen in a form that was left is gone, as was said on leaving. With `autocomplete` on, the browser would
+ * put it back by itself after Back, on the screen only: "Not taking orders" ticked, and "Open" saved.
+ *
  * Forms the browser sends by itself (the filters of a list, signing in) are plain `<form>`s: they keep what is
  * typed at any moment. tests/unit/office-forms.test.ts holds every form of the office to this.
  */
-export function OfficeForm({ inert, className, onSubmit, ...form }: ComponentProps<'form'>) {
+export function OfficeForm({ inert, className, onSubmit, autoComplete = 'off', ...form }: ComponentProps<'form'>) {
   const ready = usePageReady()
   return (
     <form
       {...form}
+      autoComplete={autoComplete}
       onSubmit={(event) => {
         const [unread] = unreadFields(event.currentTarget)
         if (!unread) return onSubmit?.(event)

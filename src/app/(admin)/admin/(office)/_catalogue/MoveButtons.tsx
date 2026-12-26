@@ -86,7 +86,7 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
           <span aria-hidden="true">Down</span>
         </button>
         {place && offersPosition(place.count) ? (
-          <button ref={placeRef} type="button" className={styles.control} aria-disabled={busy} aria-expanded={placing} onClick={() => (pending ? undefined : setPlacing(!placing))} aria-label={`Move ${name} to a position`}>
+          <button ref={placeRef} type="button" className={styles.control} aria-disabled={busy} aria-expanded={placing} onClick={() => (pending ? undefined : setPlacing(!placing))} aria-label={`Move to a position: ${name}`}>
             Move to
           </button>
         ) : null}

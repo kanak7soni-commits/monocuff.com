@@ -37,14 +37,15 @@ export function SpreadsheetForm() {
   const [pending, startSending] = useSending()
   const late = useLateRefusal()
   const [saving, setSaving] = useState(false)
-  const [text, setText] = useState('')
+  /** The file as it was read: its name and what is in it. */
+  const [file, setFile] = useState({ name: '', text: '' })
   const [plan, setPlan] = useState<SheetPlan | null>(null)
   const [again, setAgain] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   /** Why the changes were not saved: they stay on the page, to be made again. */
   const [unsaved, setUnsaved] = useState<string | null>(null)
   const [refused, setRefused] = useState<readonly ProductOutcome[]>([])
-  const save = useSendOnce((_previous: SheetAnswer | null, sent: FormData) => applySheetAction(text, plan?.key, sent.get(FORM_KEY)))
+  const save = useSendOnce((_previous: SheetAnswer | null, sent: FormData) => applySheetAction(file.text, plan?.key, sent.get(FORM_KEY)))
 
   function show(answer: SheetAnswer) {
     if (!answer.ok) {
@@ -65,12 +66,11 @@ export function SpreadsheetForm() {
   }
 
   function clear() {
-    setText('')
+    setFile({ name: '', text: '' })
     setPlan(null)
     setAgain(null)
     setProblem(null)
     setRefused([])
-    if (input.current) input.current.value = ''
   }
 
   function run(action: () => Promise<SheetAnswer>, saves = false) {
@@ -93,14 +93,16 @@ export function SpreadsheetForm() {
   }
 
   function choose(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0]
+    const chosen = event.currentTarget.files?.[0]
+    // Emptied, or the browser says nothing when the same file is chosen again, corrected and saved under its own name.
+    event.currentTarget.value = ''
     setPlan(null)
     setRefused([])
-    if (!file) return setProblem(null)
+    if (!chosen) return setProblem(null)
     run(async () => {
-      const read = sheetText(await file.arrayBuffer())
-      setText(read)
-      return checkSheetAction(read)
+      const text = sheetText(await chosen.arrayBuffer())
+      setFile({ name: chosen.name, text })
+      return checkSheetAction(text)
     })
   }
 
@@ -118,7 +120,10 @@ export function SpreadsheetForm() {
         {pending ? (saving ? 'Saving the changes.' : 'Reading the file.') : null}
       </p>
       {plan ? (
-        <div ref={results} tabIndex={-1} role="region" aria-label="Changes in the file" className={styles.sheet}>
+        <div ref={results} tabIndex={-1} role="region" aria-labelledby={`${id}-changes`} className={styles.sheet}>
+          <p id={`${id}-changes`} className={catalogue.note}>
+            Changes in {file.name}
+          </p>
           {again ? <Notice tone="info">{again}</Notice> : null}
           {toCheck ? (
             <Notice tone="error" title={`${countLabel(toCheck, 'row')} to check. Nothing listed here will be changed.`}>

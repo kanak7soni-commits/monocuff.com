@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { isDrawing } from '@/lib/images'
 import { getOfficeProduct, productFormOptions } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
 import { titleOf } from '@/server/admin/titles'
@@ -59,7 +60,7 @@ async function Details({ params }: { params: Params }) {
         version={product.version}
         slug={product.slug}
         sizes={product.sizes}
-        images={product.images.map(({ id, alt }) => ({ id, alt }))}
+        images={product.images.flatMap(({ id, alt, src }, index) => (isDrawing(src) ? [] : [{ id, label: `${index + 1}. ${alt}` }]))}
         look={look}
         alsoLike={alsoLike}
         slugEditable={!product.everPublished}

@@ -174,7 +174,7 @@ test('a product moved straight to a position in All products, seen in its catego
   const before = await shown(shop, '/men/linen-shirts')
   const last = before.at(-1)!
   await openOffice(page, '/admin/site/collections/men/all')
-  const opens = page.getByRole('button', { name: `Move ${last} to a position` })
+  const opens = page.getByRole('button', { name: `Move to a position: ${last}` })
   const move = async (position: number) => {
     await opens.click()
     const place = main(page).getByLabel('Move to position')
@@ -513,7 +513,7 @@ test('prices and stock from a spreadsheet: downloaded, changed, checked and put 
     const field = page.getByLabel('Spreadsheet (CSV)')
     await interactive(field)
     await field.setInputFiles(file)
-    return page.getByRole('region', { name: 'Changes in the file' })
+    return page.getByRole('region', { name: `Changes in ${file.name}` })
   }
 
   const changes = await upload(edited(original, { price: price + 100, stock: stock + 3 }, [`${','.repeat(5)}NO-SUCH-SKU,100`]))
@@ -553,7 +553,7 @@ test('changes of a spreadsheet whose answer was lost are told of once, stay to b
   await interactive(field)
   // A file made by hand holds only the columns it changes.
   await field.setInputFiles({ name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from(`SKU,Stock\r\n${sku},${stock + 3}`) })
-  const changes = page.getByRole('region', { name: 'Changes in the file' })
+  const changes = page.getByRole('region', { name: 'Changes in stock.csv' })
   const make = changes.getByRole('button', { name: 'Make 1 change' })
   await expect(make).toBeVisible()
 

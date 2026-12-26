@@ -25,7 +25,7 @@ import { RepeatList } from '@/ui/admin/RepeatList'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
-import { CharacterCount } from '@/ui/CharacterCount'
+import { WholeCount } from '@/ui/CharacterCount'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -281,9 +281,7 @@ export function PageEditor(props: PageEditorProps) {
                 multiline
                 rows={3}
               />
-              <p aria-live="polite">
-                <CharacterCount length={descriptionLength} max={META_MAX} including="including details inserted from Settings" />
-              </p>
+              <WholeCount length={descriptionLength} max={META_MAX} including="including details inserted from Settings" />
               <SideOptions
                 id={`${uid}description-side`}
                 what="the description"
@@ -412,6 +410,7 @@ export function PageEditor(props: PageEditorProps) {
             set({ blocks: blocks as PageDocument['blocks'] })
           }}
           errors={errors}
+          answer={form.result}
           name="blocks"
           variant="page"
           facts={facts}

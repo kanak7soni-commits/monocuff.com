@@ -92,6 +92,7 @@ export function RowsField<T extends object>({ name, legend, hint, empty, addLabe
         movable={movable && !readOnly}
         min={readOnly ? rows.length : min}
         max={max}
+        grouped
         error={errors[name]}
         render={(row, index, update) =>
           render(

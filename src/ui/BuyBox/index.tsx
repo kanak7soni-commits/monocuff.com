@@ -20,6 +20,7 @@ import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePic
 import { sentFrom } from '@/ui/still-there'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import { WishlistButton, type WishlistButtonProps } from '@/ui/WishlistButton'
+import { withoutCookies } from '@/ui/without-cookies'
 import { ProductChoiceProvider, useProductChoice, type ProductChoice } from './context'
 import styles from './BuyBox.module.css'
 
@@ -172,6 +173,8 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
       return
     }
     setError(null)
+    const blocked = withoutCookies('keep your bag')
+    if (blocked) return setRefusal(blocked)
     setAdding(true)
     const item = { title: nameInColour(product.name, colour?.name, product.colours.length), href: window.location.pathname + window.location.search }
     const there = sentFrom()

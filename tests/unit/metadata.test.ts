@@ -14,6 +14,7 @@ import {
   webManifest,
 } from '@/lib/metadata'
 import { startingSettings } from '@/lib/site/starting-settings'
+import nextConfig from '../../next.config'
 
 /** What pages state of the store: its name, with the drawn icon and share image. */
 const STORE = startingSettings.store
@@ -147,17 +148,34 @@ describe('pageMetadata', () => {
     const m = pageMetadata({ title: 'Oxford', description: 'Woven in Ahmedabad.\r\nSoft from the first wash.', path: '/fabrics/oxford', store: STORE })
     for (const part of [m, m.openGraph, m.twitter]) expect(part?.description).toBe('Woven in Ahmedabad. Soft from the first wash.')
   })
+  const SHIRT = { title: 'The Oxford Shirt in Oxford cotton', description: 'A classic button-down shirt in soft Oxford cotton.', path: '/products/the-oxford-shirt', store: STORE }
+
   it('uses the page photograph when given', () => {
-    const m = pageMetadata({
-      title: 'The Oxford Shirt in Oxford cotton',
-      description: 'A classic button-down shirt in soft Oxford cotton.',
-      path: '/products/the-oxford-shirt',
-      image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Oxford Shirt, full length' },
-      store: STORE,
-    })
+    const m = pageMetadata({ ...SHIRT, image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1500, alt: 'The Oxford Shirt, full length' } })
     expect(m.openGraph).toMatchObject({
-      images: [{ url: 'https://www.stitchford.com/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800 }],
+      images: [{ url: 'https://www.stitchford.com/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1500 }],
     })
+  })
+
+  it('shares a large photograph at a size WhatsApp shows, through the picture service', () => {
+    const shared = (src: string, width: number, height: number) => (pageMetadata({ ...SHIRT, image: { src, width, height, alt: 'Folded shirts' } }).openGraph as { images: { url: string; width: number; height: number }[] }).images[0]!
+    expect(shared('/images/editorial/folded.jpg', 2000, 2500)).toMatchObject({ url: 'https://www.stitchford.com/_next/image?url=%2Fimages%2Feditorial%2Ffolded.jpg&w=1280&q=75', width: 1280, height: 1600, alt: 'Folded shirts' })
+    // One stored on another host, and one that is tall but no wider than what is asked for, which the service does not enlarge.
+    expect(shared('https://a1.public.blob.vercel-storage.com/shirt 1.jpg', 1100, 3300)).toMatchObject({
+      url: 'https://www.stitchford.com/_next/image?url=https%3A%2F%2Fa1.public.blob.vercel-storage.com%2Fshirt%201.jpg&w=1280&q=75',
+      width: 1100,
+      height: 3300,
+    })
+    // The service answers only the widths and qualities it is set up for.
+    const asked = new URL(shared('/images/editorial/folded.jpg', 2000, 2500).url).searchParams
+    const { images } = nextConfig('phase-production-server')
+    expect(images!.deviceSizes).toContain(Number(asked.get('w')))
+    expect(images!.qualities).toContain(Number(asked.get('q')))
+  })
+
+  it('shares the store’s picture for a page whose own is a drawing, which no app shows', () => {
+    const m = pageMetadata({ ...SHIRT, image: { src: '/images/products/the-oxford-shirt/flat.svg', width: 1600, height: 2400, alt: 'Technical drawing' } })
+    expect(m.openGraph).toMatchObject({ images: [{ url: 'https://www.stitchford.com/images/brand/share.png' }] })
   })
   it('describes journal stories as articles', () => {
     const m = pageMetadata({

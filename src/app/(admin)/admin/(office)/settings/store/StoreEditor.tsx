@@ -4,7 +4,8 @@ import { META_MAX } from '@/lib/site/copy-checks'
 import type { FactOption } from '@/lib/site/facts'
 import { storeToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
-import { LiveNote, Section, SettingField, SettingsForm, useFactReader, useFormValues, type StatedIn } from '../_form/SettingsForm'
+import { WholeCount } from '@/ui/CharacterCount'
+import { Section, SettingField, SettingsForm, useFactReader, useFormValues, type StatedIn } from '../_form/SettingsForm'
 import styles from '../_form/settings-form.module.css'
 import { BrandFileField, IconPreview, LogoPreview, WordmarkPreview } from './BrandFileField'
 import { SharePictureField } from './SharePictureField'
@@ -99,9 +100,7 @@ function SearchPreview({ address }: { address: string }) {
       </span>
       <span className={styles.previewText}>{address}</span>
       <span className={styles.previewText}>{description || 'The description appears here.'}</span>
-      <LiveNote>
-        {description.length > META_MAX ? `The description has ${description.length} characters. Keep it to ${META_MAX}.` : `The description has ${description.length} of ${META_MAX} characters.`}
-      </LiveNote>
+      <WholeCount length={description.length} max={META_MAX} including="including details inserted from Settings" />
     </div>
   )
 }

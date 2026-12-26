@@ -65,6 +65,7 @@ async function Sales({ searchParams }: { searchParams: Promise<SearchParamsRecor
 
       <AdminSection
         title={periodLabel(period)}
+        found={periodLabel(period)}
         actions={
           <Link href={ordersPlacedHref(period.from, period.to)} prefetch={false}>
             View these orders

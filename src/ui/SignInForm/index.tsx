@@ -13,6 +13,7 @@ import { oldPage } from '@/ui/old-page'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
 import { useFreshVisit } from '@/ui/useWhenHidden'
+import { withoutCookies } from '@/ui/without-cookies'
 import { takeSignInStart } from './start'
 import styles from './SignInForm.module.css'
 
@@ -183,7 +184,10 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
 
   function sendCode(kind: 'send' | 'resend', by: Way, address: string) {
     const key = addressKey(by, address)
+    const refuse = (message: string) => (kind === 'resend' ? setCodeMessage({ tone: 'alert', text: message }) : setAddressError(message))
     setCodeMessage(null)
+    const blocked = withoutCookies('sign in')
+    if (blocked) return refuse(blocked)
 
     run(
       kind,
@@ -217,7 +221,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
           focusNext.current = { target: 'address', select: true }
         }
       },
-      (message) => (kind === 'resend' ? setCodeMessage({ tone: 'alert', text: message }) : setAddressError(message)),
+      refuse,
     )
   }
 

@@ -134,7 +134,7 @@ export function UploadSection() {
             {added.map((photo, index) => (
               <li key={photo.id} className={styles.addedRow}>
                 <Image src={photo.src} alt="" width={photo.width} height={photo.height} sizes="120px" quality={60} className={styles.addedImage} />
-                <div className={styles.addedFields}>
+                <div role="group" aria-label={photo.name || `Photograph ${index + 1}`} className={styles.addedFields}>
                   <Field id={`${id}name${photo.id}`} label="Name" hint={index === 0 ? NAME_HINT : undefined} error={form.errors[`${photo.id}.name`]}>
                     {(p) => <TextInput {...p} name={`${photo.id}.name`} value={photo.name} maxLength={80} autoComplete="off" onChange={(e) => change(photo.id, { name: e.target.value })} />}
                   </Field>

@@ -216,41 +216,43 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
         <ol className={styles.chosen} aria-label="Photographs to upload">
           {chosen.map((item, index) => (
             <li key={item.key}>
-              <div className={styles.uploadPreview}>
-                {/* A local preview of the file chosen, before it is uploaded: next/image cannot optimise a blob. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.url} alt="" className={styles.uploadPreviewImage} />
-                <p className={styles.muted}>
-                  {item.name}, {fileSize(item.file.size)}, {item.width.toLocaleString('en-IN')} by {item.height.toLocaleString('en-IN')} pixels
-                </p>
-                <Button variant="text" onClick={() => drop(item)} disabled={Boolean(working)}>
-                  Remove<span className="visually-hidden"> {item.name}</span>
-                </Button>
+              <div role="group" aria-label={item.name} className={styles.toUpload}>
+                <div className={styles.uploadPreview}>
+                  {/* A local preview of the file chosen, before it is uploaded: next/image cannot optimise a blob. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.url} alt="" className={styles.uploadPreviewImage} />
+                  <p className={styles.muted}>
+                    {item.name}, {fileSize(item.file.size)}, {item.width.toLocaleString('en-IN')} by {item.height.toLocaleString('en-IN')} pixels
+                  </p>
+                  <Button variant="text" onClick={() => drop(item)} disabled={Boolean(working)}>
+                    Remove<span className="visually-hidden"> {item.name}</span>
+                  </Button>
+                </div>
+                {item.errors.file || item.errors.colourId ? (
+                  <p role="alert" className={styles.photoProblem}>
+                    {item.errors.file ?? item.errors.colourId}
+                  </p>
+                ) : null}
+                <Field id={`${id}-role-${item.key}`} label="Used as" error={item.errors.role}>
+                  {(field) => (
+                    <Select {...field} value={roleOf(item, index)} onChange={(event) => change(item.key, { role: event.currentTarget.value as ImageRole })} disabled={Boolean(working)}>
+                      {IMAGE_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {IMAGE_ROLE_LABELS[r]}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <Field id={`${id}-alt-${item.key}`} label="Description" hint={index === 0 ? ALT_HINT : undefined} error={item.errors.alt}>
+                  {(field) => (
+                    <Textarea {...field} value={item.alt} onChange={(event) => change(item.key, { alt: event.currentTarget.value, errors: {} })} maxLength={300} rows={2} disabled={Boolean(working)} />
+                  )}
+                </Field>
+                <Field id={`${id}-caption-${item.key}`} label="Caption" optional hint={index === 0 ? CAPTION_HINT : undefined} error={item.errors.caption}>
+                  {(field) => <TextInput {...field} value={item.caption} onChange={(event) => change(item.key, { caption: event.currentTarget.value })} maxLength={200} autoComplete="off" disabled={Boolean(working)} />}
+                </Field>
               </div>
-              {item.errors.file || item.errors.colourId ? (
-                <p role="alert" className={styles.photoProblem}>
-                  {item.errors.file ?? item.errors.colourId}
-                </p>
-              ) : null}
-              <Field id={`${id}-role-${item.key}`} label="Used as" error={item.errors.role}>
-                {(field) => (
-                  <Select {...field} value={roleOf(item, index)} onChange={(event) => change(item.key, { role: event.currentTarget.value as ImageRole })} disabled={Boolean(working)}>
-                    {IMAGE_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {IMAGE_ROLE_LABELS[r]}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field id={`${id}-alt-${item.key}`} label="Description" hint={index === 0 ? ALT_HINT : undefined} error={item.errors.alt}>
-                {(field) => (
-                  <Textarea {...field} value={item.alt} onChange={(event) => change(item.key, { alt: event.currentTarget.value, errors: {} })} maxLength={300} rows={2} disabled={Boolean(working)} />
-                )}
-              </Field>
-              <Field id={`${id}-caption-${item.key}`} label="Caption" optional hint={index === 0 ? CAPTION_HINT : undefined} error={item.errors.caption}>
-                {(field) => <TextInput {...field} value={item.caption} onChange={(event) => change(item.key, { caption: event.currentTarget.value })} maxLength={200} autoComplete="off" disabled={Boolean(working)} />}
-              </Field>
             </li>
           ))}
         </ol>

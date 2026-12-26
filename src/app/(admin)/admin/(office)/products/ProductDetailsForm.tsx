@@ -93,7 +93,7 @@ export interface ProductDetailsFormProps {
   /** The product's sizes, for the measurements and the model's size. */
   sizes: string[]
   /** Its photographs, for the picture of shared links. */
-  images: { id: number; alt: string }[]
+  images: { id: number; label: string }[]
   /** The products chosen for the two rails, in order. */
   look: PickedProduct[]
   alsoLike: PickedProduct[]
@@ -380,9 +380,9 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
                   {(f) => (
                     <Select {...f} name="shareImageId" defaultValue={initial.shareImageId}>
                       <option value="">Main photograph</option>
-                      {images.map((image, index) => (
+                      {images.map((image) => (
                         <option key={image.id} value={image.id}>
-                          {index + 1}. {image.alt}
+                          {image.label}
                         </option>
                       ))}
                     </Select>

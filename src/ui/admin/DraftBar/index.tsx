@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { istDateTimeValue } from '@/lib/site/shop-status'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
+import { unreadFields } from '@/ui/TextInput/unread'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { WhenReady } from '@/ui/admin/OfficeForm'
 import { pinnedBar } from '@/ui/PinnedBar'
@@ -99,7 +100,8 @@ export interface DraftBarProps {
  *
  * Its buttons submit the editor's form by id (`form`), and send `intent` = draft | publish | schedule. While
  * the work is under way the pressed button shows it and keeps focus (a disabled button would drop
- * focus to the top of the page); neither button sends the form again until it is done.
+ * focus to the top of the page); neither button sends the form again until it is done. Enter in a field of the
+ * editor saves the draft, and in the time of Publish on it schedules.
  */
 export function DraftBar({ form, version, edited, state, drafts, hasDraft = false, previewHref, kept, pending, intent, toFinish, updates = 'shop', discard, schedule, option, readOnly, publishLabel }: DraftBarProps) {
   const dirty = edited && !readOnly
@@ -115,6 +117,25 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
   // Open while there is a problem with the time, or one is offered; its button opens and closes it until the next save.
   const [pressed, setPressed] = useState<{ version: number; open: boolean } | null>(null)
   const choosing = Boolean(schedule) && !readOnly && (pressed?.version === version ? pressed.open : Boolean(schedule?.error || (schedule?.offered && !schedule.at)))
+
+  const saves = useRef<HTMLButtonElement>(null)
+  const schedules = useRef<HTMLButtonElement>(null)
+  /** Presses a button of the form, unless its work is under way. */
+  const press = (button: HTMLButtonElement | null) => {
+    if (!pending) button?.form?.requestSubmit(button)
+  }
+  // Sent by Save draft: the browser presses the first submit button of a form at Enter, and a field would open a tab.
+  function saveAndPreview() {
+    if (pending || !saves.current?.form) return
+    // One held back by a date that is not finished saves nothing there would be to show.
+    if (!unreadFields(saves.current.form).length) openPreviewTab()
+    press(saves.current)
+  }
+  function atEnter(event: KeyboardEvent) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    press(schedules.current)
+  }
 
   const line = dirty ? (drafts ? (schedule?.at ? 'Unsaved changes. The scheduled draft does not include them until you save.' : `Unsaved changes. Save them as a draft, or ${PUBLISHED[updates].publish}.`) : 'Unsaved changes. They appear in the shop as soon as you save.') : state
 
@@ -173,12 +194,13 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
                 <span className="visually-hidden"> the draft (opens in a new tab)</span>
               </a>
             ) : drafts && previewHref !== undefined && (dirty || previewHref === null) ? (
-              <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="draft" variant="text" onClick={pending ? undefined : openPreviewTab}>
+              <Button type="button" variant="text" onClick={saveAndPreview}>
                 Save and preview
               </Button>
             ) : null}
             {drafts ? (
               <Button
+                ref={saves}
                 type={pending ? 'button' : 'submit'}
                 form={form}
                 name="intent"
@@ -210,9 +232,9 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
         {choosing && schedule ? (
           <div className={styles.schedule} id={panelId}>
             <Field id={`${panelId}at`} label="Publish on" hint={`Indian time. ${PUBLISHED[updates].schedule}`} error={schedule.error}>
-              {(p) => <TextInput {...p} key={schedule.at ?? schedule.offered} form={form} name="publishAt" type="datetime-local" defaultValue={schedule.at ? istDateTimeValue(schedule.at) : schedule.offered} />}
+              {(p) => <TextInput {...p} key={schedule.at ?? schedule.offered} form={form} name="publishAt" type="datetime-local" onKeyDown={atEnter} defaultValue={schedule.at ? istDateTimeValue(schedule.at) : schedule.offered} />}
             </Field>
-            <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="schedule" variant="secondary" loading={pending && intent === 'schedule'} loadingLabel="Scheduling">
+            <Button ref={schedules} type={pending ? 'button' : 'submit'} form={form} name="intent" value="schedule" variant="secondary" loading={pending && intent === 'schedule'} loadingLabel="Scheduling">
               Schedule
             </Button>
           </div>

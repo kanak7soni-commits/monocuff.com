@@ -52,7 +52,7 @@ async function Gst({ searchParams }: { searchParams: Promise<SearchParamsRecord>
           {countLabel(figures.testOrders, 'order')} paid in test mode {figures.testOrders === 1 ? 'is' : 'are'} left out, as no money was received.
         </Notice>
       ) : null}
-      <AdminSection title="Tax invoices" description={`${label}. ${countLabel(figures.count, 'invoice')}, by the date on the invoice.`}>
+      <AdminSection title="Tax invoices" found={`${label}. ${countLabel(figures.count, 'invoice')}.`} description={`${label}. ${countLabel(figures.count, 'invoice')}, by the date on the invoice.`}>
         <Totals totals={invoices} />
         {figures.count ? (
           <p className={styles.downloads}>

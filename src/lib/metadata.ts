@@ -25,7 +25,7 @@
 import type { Metadata, MetadataRoute } from 'next'
 import type { StoreSettings } from './site/settings'
 import { hostSiteUrl } from './hosting'
-import { staticImage } from './images'
+import { isDrawing, staticImage } from './images'
 
 export const DEFAULT_SITE_URL = 'http://localhost:3000'
 
@@ -124,6 +124,22 @@ export function defaultShareImage(): ShareImage {
 /** The share image of a page without a picture of its own: the owner's (Settings, Store details), else the drawn one. */
 export function storeShareImage({ sharePicture }: Pick<StoreSettings, 'sharePicture'>): ShareImage {
   return sharePicture ? { src: sharePicture.file, ...SHARE_SIZE, alt: sharePicture.alt } : defaultShareImage()
+}
+
+/** The width and quality a page's own photograph is shared at, of those next.config.ts allows the picture service. */
+const SHARED_WIDTH = 1280
+const SHARED_QUALITY = 75
+
+/**
+ * A page's own photograph as it goes out under a shared link. WhatsApp leaves out a picture of more than 600 kB, and a
+ * photograph as it is stored can be nearer a megabyte: one with more points than the shop's 1200 × 1500 goes through the
+ * picture service, as it does on the page.
+ */
+function sharedPhotograph(image: ShareImage): ShareImage {
+  if (image.width * image.height <= 1200 * 1500) return image
+  const width = Math.min(image.width, SHARED_WIDTH)
+  const src = `/_next/image?url=${encodeURIComponent(image.src)}&w=${SHARED_WIDTH}&q=${SHARED_QUALITY}`
+  return { ...image, src, width, height: Math.round((image.height * width) / image.width) }
 }
 
 /* ───────────────────────── Icons and the web app manifest ───────────────────────── */
@@ -257,7 +273,7 @@ export interface PageMetadataInput {
   description: string
   /** The page's own path, used for the canonical link and og:url. Query strings are dropped. */
   path: string
-  /** The page's own share image; without one, the store's (`storeShareImage`). */
+  /** The page's own photograph; without one, or with a drawing, which no app shows under a link, the store's (`storeShareImage`). */
   image?: ShareImage
   /** `article` for journal stories. */
   type?: 'website' | 'article'
@@ -272,7 +288,7 @@ export interface PageMetadataInput {
 /** Metadata for one page: title, description, canonical link, Open Graph and Twitter card. */
 export function pageMetadata(input: PageMetadataInput): Metadata {
   const url = canonicalUrl(input.path)
-  const image = openGraphImage(input.image ?? storeShareImage(input.store))
+  const image = openGraphImage(input.image && !isDrawing(input.image.src) ? sharedPhotograph(input.image) : storeShareImage(input.store))
   // A text the owner typed in lines is one line in a search result and under a shared link.
   const shared = { title: input.title, description: input.description.replace(/\s+/g, ' ') }
   const siteName = input.store.name

@@ -8,6 +8,7 @@ import { Icon } from '@/ui/Icon'
 import { oldPage } from '@/ui/old-page'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { toast } from '@/ui/Toast'
+import { withoutCookies } from '@/ui/without-cookies'
 import { ask, knownState, seed, subscribe } from './record'
 import styles from './WishlistButton.module.css'
 
@@ -81,6 +82,8 @@ export function WishlistButton({
   const [spoken, setSpoken] = useState('')
 
   async function change(wanted: boolean, chosenSize: string | null | undefined, undoing = false) {
+    const blocked = withoutCookies('keep your wishlist')
+    if (blocked) return tell(blocked)
     try {
       const answer = await ask(key, wanted, () => setWishlistAction(productId, { colourId: choice.colourId, size: chosenSize }, wanted))
       if (!answer) return

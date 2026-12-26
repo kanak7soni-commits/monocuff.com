@@ -23,6 +23,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { sentFrom } from '@/ui/still-there'
 import { Typeset } from '@/ui/Typeset'
+import { withoutCookies } from '@/ui/without-cookies'
 import type { LookPiece } from './types'
 import { addAllLabel, inSentence, pieceList } from './words'
 import styles from './ShopTheLook.module.css'
@@ -148,6 +149,8 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
       return
     }
 
+    const blocked = withoutCookies('keep your bag')
+    if (blocked) return setNotice(blocked)
     setBusy(true)
     const there = sentFrom()
     let cart: Cart | null = null

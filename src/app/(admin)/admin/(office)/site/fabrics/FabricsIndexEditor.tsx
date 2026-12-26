@@ -15,7 +15,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
-import { CharacterCount } from '@/ui/CharacterCount'
+import { WholeCount } from '@/ui/CharacterCount'
 import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import styles from '../pages/pages.module.css'
@@ -111,9 +111,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
                 multiline
                 rows={3}
               />
-              <p aria-live="polite">
-                <CharacterCount length={length} max={META_MAX} including="including details inserted from Settings" />
-              </p>
+              <WholeCount length={length} max={META_MAX} including="including details inserted from Settings" />
             </div>
           </fieldset>
         </ToolsContext.Provider>

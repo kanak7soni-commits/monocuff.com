@@ -27,7 +27,7 @@ import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { productNamed } from '@/ui/admin/ProductPicker/named'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
-import { CharacterCount } from '@/ui/CharacterCount'
+import { WholeCount } from '@/ui/CharacterCount'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
@@ -227,9 +227,7 @@ export function StoryEditor(props: StoryEditorProps) {
                 multiline
                 rows={3}
               />
-              <p aria-live="polite">
-                <CharacterCount length={descriptionLength} max={META_MAX} including="including details inserted from Settings" />
-              </p>
+              <WholeCount length={descriptionLength} max={META_MAX} including="including details inserted from Settings" />
             </div>
 
             <div className={styles.group}>
@@ -329,6 +327,7 @@ export function StoryEditor(props: StoryEditorProps) {
               set({ blocks: blocks as StoryDocument['blocks'] })
             }}
             errors={errors}
+            answer={form.result}
             name="blocks"
             variant="story"
             facts={facts}

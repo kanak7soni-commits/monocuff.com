@@ -7,7 +7,6 @@ import { toast } from '@/ui/Toast'
 import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
 import { useLateRefusal } from '@/ui/admin/useLateRefusal'
 import { useSendOnce } from '@/ui/admin/useSendOnce'
-import { stillIn } from '@/ui/still-there'
 import { useSending } from '@/ui/useSending'
 import { useFinished } from '@/ui/useWhenHidden'
 import styles from './AdminForm.module.css'
@@ -171,7 +170,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
         if (next.ok) {
           finished()
           if (options.resetOnSuccess) formRef.current?.reset()
-          if (options.onSuccess) options.onSuccess(next as Extract<Result, { ok: true }>, stillIn(form))
+          if (options.onSuccess) options.onSuccess(next as Extract<Result, { ok: true }>, from.form?.there() ?? true)
           else if (next.message) toast({ message: next.message })
         } else told.current = late.tell(next, from)
       })

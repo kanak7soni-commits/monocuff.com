@@ -186,6 +186,7 @@ export function MakingFields({ making, tools }: { making: HomeMakingBand; tools:
         addLabel="Add point"
         min={1}
         max={3}
+        grouped
         error={errors['making.facts']}
         render={(point, index, update) => (
           <div className={styles.pair}>
@@ -249,6 +250,7 @@ export function ServicesFields({ services, tools }: { services: HomeServicesBand
         newItem={readOnly ? undefined : () => ({ name: '', text: '' })}
         addLabel="Add service"
         max={SERVICE_ROWS_MAX}
+        grouped
         error={errors['services.rows']}
         render={(row, index, update) => (
           <>

@@ -39,6 +39,8 @@ export interface BlockEditorProps {
   onChange: (blocks: Block[], order: number[]) => void
   /** The problems the server returned for the whole form, by path ("blocks.3.text"). */
   errors?: Readonly<Record<string, string>>
+  /** The answer to the last save: after each, every section with a problem is open again, one closed by hand too. */
+  answer?: unknown
   /** The path of the sections in the document, and their fields' names' prefix ("blocks"). */
   name?: string
   /** Written pages (shop face, size charts offered) or journal stories (house face). */
@@ -128,6 +130,7 @@ export function BlockEditor({
   blocks,
   onChange,
   errors = {},
+  answer,
   name = 'blocks',
   variant,
   facts,
@@ -142,6 +145,11 @@ export function BlockEditor({
   // Sections opened and closed by hand (an empty one, as on a new page, starts open); sections added in this visit (their heading's address follows its words).
   const [opened, setOpened] = useState<Set<number>>(() => new Set(blocks.flatMap((block, i) => (blockExcerpt(block) ? [] : [i]))))
   const [closed, setClosed] = useState<Set<number>>(() => new Set())
+  const [answered, setAnswered] = useState(answer)
+  if (answered !== answer) {
+    setAnswered(answer)
+    setClosed(new Set())
+  }
   const [fresh, setFresh] = useState<Set<number>>(() => new Set())
   // The products chosen on this visit; the others come with the page, and again after a version is restored.
   const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})

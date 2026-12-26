@@ -29,8 +29,14 @@ describe('a field typed into before the page is ready', () => {
   it('cannot be: the HTML the server sends holds the form still', () => {
     const field = createElement('input', { name: 'sundays', defaultValue: 'Closed' })
     const html = renderToString(createElement(OfficeForm, { className: 'form' }, field))
-    expect(html).toMatch(/^<form inert="" class="form [^"]*waiting[^"]*">/)
+    expect(html).toMatch(/^<form [^>]*inert="" class="form [^"]*waiting[^"]*">/)
     expect(renderToStaticMarkup(createElement(WhenReady, null, field))).toMatch(/^<div inert="" class="[^"]*">/)
+  })
+
+  it('is not filled in by the browser either: opened anew by Back, a form shows what it works with', () => {
+    expect(renderToString(createElement(OfficeForm, { className: 'form' }))).toMatch(/^<form autocomplete="off" /i)
+    // Nor a field that belongs to a form of its own: `autoComplete` of a form counts for those inside it.
+    expect(files.flatMap(({ file, code }) => tags(code, 'OfficeForm').filter((tag) => tag.includes('autoComplete')).map(() => file))).toEqual([])
   })
 
   it('holds for every form of the office that React handles', () => {

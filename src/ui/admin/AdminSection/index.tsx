@@ -16,16 +16,18 @@ export interface AdminSectionProps {
   id?: string
   /** The first part of a list with pages (Pagination). */
   startsList?: boolean
+  /** What the page answers a choice of dates with, read out once it is there: "1 to 24 December". */
+  found?: string
   className?: string
 }
 
 /** A titled part of an office page, set apart by a hairline and space, never a box. */
-export function AdminSection({ title, headingLevel = 2, description, actions, children, id, startsList, className }: AdminSectionProps) {
+export function AdminSection({ title, headingLevel = 2, description, actions, children, id, startsList, found, className }: AdminSectionProps) {
   const madeId = useId()
   const headingId = id ?? madeId
   const Heading = `h${headingLevel}` as const
   return (
-    <section aria-labelledby={headingId} data-list={startsList ? '' : undefined} className={className ? `${styles.section} ${className}` : styles.section}>
+    <section aria-labelledby={headingId} data-list={startsList ? '' : undefined} data-found={found} className={className ? `${styles.section} ${className}` : styles.section}>
       <div className={styles.head}>
         <Heading id={headingId} className={headingLevel === 2 ? styles.title : styles.subtitle}>
           {title}

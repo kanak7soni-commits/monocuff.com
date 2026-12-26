@@ -114,7 +114,13 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
     focus(rowTool(rowId(chart, Math.min(index, editor.rows[chart.key].length - 2)), 'remove'))
     toast({
       message: `Size ${row.size || index + 1} removed from ${nameInSentence(chart.title)}.`,
-      action: { label: 'Undo', onClick: () => setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: [...v.rows[chart.key].slice(0, index), row, ...v.rows[chart.key].slice(index)] } })) },
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: [...v.rows[chart.key].slice(0, index), row, ...v.rows[chart.key].slice(index)] } }))
+          setAnnounce(`Size ${row.size || index + 1} restored.`)
+        },
+      },
     })
   }
   const add = (chart: ChartDefinition) => {
@@ -134,9 +140,16 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
     const column = editor.extra[chart.key][index]!
     const cells = editor.rows[chart.key].map((row) => row[`more.${index}`] ?? '')
     setValue((v) => removeMeasurement(v, chart.key, index))
+    const name = column.label.trim() || `Measurement ${index + 1}`
     toast({
-      message: `${column.label.trim() || `Measurement ${index + 1}`} removed from ${nameInSentence(chart.title)}.`,
-      action: { label: 'Undo', onClick: () => setValue((v) => restoreMeasurement(v, chart.key, index, column, cells)) },
+      message: `${name} removed from ${nameInSentence(chart.title)}.`,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          setValue((v) => restoreMeasurement(v, chart.key, index, column, cells))
+          setAnnounce(`${name} restored.`)
+        },
+      },
     })
   }
 

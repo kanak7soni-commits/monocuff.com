@@ -5,7 +5,8 @@
  * Tab went on from there, to the newsletter field in the footer, and a screen reader was given the name of the
  * page just left. The focus goes to the heading of the new page (or the part of it the link names), which is read
  * out; where it stays on a link of the header, the name of the page is spoken instead. Back returns to the link
- * that was followed. Another search on the search page is a new page too, by its heading.
+ * that was followed. Another search on the search page is a new page too, by its heading; a list of the office, filtered
+ * or searched, says how many it has found (`data-found`).
  *
  * "Skip to content" gives the focus to the page's content, for as long as it has it. Were `main` able to take it all
  * the time, a press on any words of the page would give it the focus, and the next Tab went back to the beginning.
@@ -20,7 +21,8 @@
  * "Next" under a list: the view goes back to the top, and the focus with it, to the beginning of the list.
  *
  * It acts only when the focus is on nothing and was not taken away on purpose, so whatever a page does for
- * itself comes first.
+ * itself comes first. The page stays where it is, but for somebody who uses the keys and would not see where they are now:
+ * at the heading of an editor whose changes have been discarded, far above.
  */
 
 import { focusOn } from './focus-on'
@@ -77,6 +79,8 @@ export function keepFocus(): void {
   let lostAt = 0
   /** How often a place has been tried that did not take it. */
   let tried = 0
+  /** Whether the keyboard was used last, and not a press. */
+  let byKeys = false
   /** A control that was switched off, and what has the focus until it can be used again. */
   let away: { from: HTMLElement; to: HTMLElement } | null = null
   let timer = 0
@@ -95,6 +99,8 @@ export function keepFocus(): void {
   /** The heading of the page as it was used last, and until when to wait for another after a search. */
   let called = ''
   let searched = 0
+  /** What the list of the page said then that it had found, and where. */
+  let found: { part?: HTMLElement; words?: string } = {}
 
   /** The same control drawn anew, the row now in its place, the item it was in, or the heading of the part it was in. */
   function placeNear({ control, round }: Place, passed = new Set<Element>()): HTMLElement | undefined {
@@ -144,11 +150,20 @@ export function keepFocus(): void {
     if (heading || waited > DRAWN_MS) arrival = null
   }
 
-  /** The same page for other words ("Results for linen"), once they are there. */
+  const nowFound = () => {
+    const part = shownIn(document, '[data-found]')
+    return { part, words: part?.dataset.found }
+  }
+
+  /** The same page for other words ("Results for linen"), or its list for another search ("12 orders"), once they are there. */
   function hearResults() {
     const now = wordsOf(shownIn(document, 'h1'))
+    const list = nowFound()
     if (now && now !== called) sayAloud((called = now))
+    // Drawn anew for each search, so that as many as before are found too.
+    else if (list.words && (list.part !== found.part || list.words !== found.words)) sayAloud(list.words)
     else if (performance.now() < searched) return
+    found = list
     searched = 0
   }
 
@@ -161,6 +176,7 @@ export function keepFocus(): void {
     const list = shownIn(document, '[data-list]')
     if (list) focusOn(list)
     sayAloud(now)
+    found = nowFound()
   }
 
   function look() {
@@ -180,6 +196,7 @@ export function keepFocus(): void {
     if (isOff) away = { from: control, to: place }
     focusOn(place)
     placedOn(place)
+    if (byKeys && document.activeElement === place && isOutOfView()) place.scrollIntoView({ block: 'center' })
     // Behind a dialog that is still sliding away nothing takes the focus yet.
     if (isNowhere() && tried++ < 10) lookSoon()
   }
@@ -201,11 +218,16 @@ export function keepFocus(): void {
     turning = false
     pages = target.closest<HTMLElement>('[data-pages]')?.dataset.pages
     called = wordsOf(shownIn(document, 'h1'))
+    // Not while a list is still on its way: it is what has changed since the search.
+    if (!searched) found = nowFound()
     for (let inner: Element = target; inner.parentElement; inner = inner.parentElement) last.round.push([inner.parentElement, [...inner.parentElement.children].indexOf(inner)])
   })
 
+  document.addEventListener('keydown', () => void (byKeys = true), true)
+
   // A press beside every control gives the focus up on purpose.
   document.addEventListener('pointerdown', () => {
+    byKeys = false
     last = null
     lost = false
     away = null
@@ -248,7 +270,8 @@ export function keepFocus(): void {
     if (location.search !== query) {
       query = location.search
       turning = pages !== undefined
-      searched = performance.now() + DRAWN_MS
+      // The next page of a list says which it is.
+      searched = turning ? 0 : performance.now() + DRAWN_MS
     }
     // Asked at every change of the page, so without measuring it.
     if (last && !lost && (document.activeElement ?? document.body) === document.body) {

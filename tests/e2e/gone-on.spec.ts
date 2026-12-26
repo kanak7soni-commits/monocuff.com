@@ -91,6 +91,24 @@ test.describe('in the office', () => {
     await expect(price.getByLabel('Price', { exact: true })).toHaveAttribute('aria-invalid', 'true')
     await page.unrouteAll()
   })
+
+  test('a refusal that comes while another field of the same long form is typed in leaves the words where they belong', async ({ page }) => {
+    await openOffice(page, '/admin/settings/contact')
+    const m = main(page)
+    const email = m.getByLabel('Email address').first()
+    const legal = m.getByLabel('Legal name')
+    await email.fill('help@')
+    const held = await holdNext(page)
+    await m.getByRole('button', { name: 'Save changes' }).click()
+    await held.asked
+    await legal.fill('Second Floor')
+    held.answer()
+    await expect(toast(page, /email address/i)).toBeVisible()
+    await stillTypingIn(page, legal, 'Second Floor', ', Industrial Estate')
+    await expect(email).toHaveValue('help@')
+    await expect(email).toHaveAttribute('aria-invalid', 'true')
+    await page.unrouteAll()
+  })
 })
 
 test.describe('in the shop', () => {

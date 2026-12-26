@@ -27,6 +27,7 @@ export function Facts({ id, initial, errors, onEdit }: { id: string; initial: { 
       newItem={() => ({ label: '', text: '' })}
       addLabel="Add a detail"
       max={FACT_ROWS}
+      grouped
       error={errors.facts}
       render={(fact, index, update) => (
         <div className={styles.grid}>

@@ -30,6 +30,9 @@ const table = dims as Record<string, BuiltInImage>
  */
 export const ILLUSTRATION_NOTE = 'Image for illustration purposes only.'
 
+/** Whether `src` is a technical drawing. */
+export const isDrawing = (src: string): boolean => /\.svg$/i.test(src)
+
 /**
  * Whether `src` is a generated stand-in for a photograph (STITCHFORD.md §4.5): a built-in picture
  * credited to the store itself in src/data/images.json, such as a shirt's flat-lay or a fabric's
@@ -38,7 +41,7 @@ export const ILLUSTRATION_NOTE = 'Image for illustration purposes only.'
  */
 export function isIllustration(src: string): boolean {
   const credit = isBuiltInImage(src) ? table[src]?.credit : undefined
-  return credit === store.name && !/\.svg$/i.test(src)
+  return credit === store.name && !isDrawing(src)
 }
 
 /**
