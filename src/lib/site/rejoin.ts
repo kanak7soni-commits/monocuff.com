@@ -33,6 +33,10 @@ function joined(base: unknown, mine: unknown, now: unknown): unknown {
 
 type Table = { head: unknown[]; rows: unknown[]; numeric?: unknown[] }
 const isTable = (value: unknown): value is Table & Record<string, unknown> => isObject(value) && Array.isArray(value.head) && Array.isArray(value.rows)
+const cellsOf = (row: unknown): unknown[] => (Array.isArray(row) ? row : isObject(row) && Array.isArray(row.cells) ? row.cells : [])
+
+/** The columns of a table, known by their heading and by the words of their cells: one both renamed and moved is still the same. */
+const columnsOf = ({ head, rows }: Table): Item[] => head.map((value, at) => ({ value, words: wordsIn([value, ...rows.map((row) => cellsOf(row)[at])]) }))
 
 /**
  * A table under the columns both leave it with: one that somebody added is empty in the rows of the others, and one taken out
@@ -40,7 +44,7 @@ const isTable = (value: unknown): value is Table & Record<string, unknown> => is
  * under theirs; a column only one of the two still has keeps its cells. Columns of figures are named in a table once one is.
  */
 function joinedTables(base: Table, mine: Table, now: Table): unknown {
-  const columns = placed(base.head, mine.head, now.head)
+  const columns = placed(base.head, mine.head, now.head, [base, mine, now].map(columnsOf))
   const figures = [base, mine, now].some((table) => table.numeric)
   const under = (table: Table, whose: 'base' | 'mine' | 'now'): Record<string, unknown> => {
     // By column, without the blank ones.
@@ -177,9 +181,9 @@ interface Placed {
  * added here after the item they followed, those moved here in their new place, and those taken out
  * here left out. An item one took out and the other rewrote stays, so no words are lost unseen.
  */
-function placed(base: unknown[], mine: unknown[], now: unknown[]): Placed[] {
+function placed(base: unknown[], mine: unknown[], now: unknown[], items: Item[][] = [base, mine, now].map(itemsOf)): Placed[] {
   if (placeByPlace(base, mine, now)) return now.map((item, i) => ({ value: joined(base[i], mine[i], item), base: i, mine: i, now: i }))
-  const [was, here, there] = [itemsOf(base), itemsOf(mine), itemsOf(now)]
+  const [was, here, there] = items as [Item[], Item[], Item[]]
   const [mineFrom, nowFrom] = [origins(was, here), origins(was, there)]
   const nowAt = new Map(nowFrom.at.flatMap((i, k) => (i === null ? [] : [[i, k] as const])))
   const mineAt = new Map(mineFrom.at.flatMap((i, j) => (i === null ? [] : [[i, j] as const])))

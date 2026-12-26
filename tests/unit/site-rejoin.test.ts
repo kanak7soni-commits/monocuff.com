@@ -177,6 +177,11 @@ describe('tables, points and choices', () => {
     const days = { ...table, head: ['City', 'Working days'] }
     expect(rejoin<object>(table, days, { ...table, head: ['City'], rows: [['Mumbai'], ['Pune'], ['Goa']], numeric: [false] })).toEqual({ ...days, rows: [...table.rows, ['Goa', '']] })
     expect(rejoin<object>(table, { ...table, head: ['City'], rows: [['Mumbai'], ['Pune']], numeric: [false] }, days)).toEqual(days)
+    // Renamed and moved as well, it is known by its cells: one written meanwhile stays in it.
+    const moved = { ...table, head: ['Arrives within', 'City'], rows: [['2 days', 'Mumbai'], ['3 days', 'Pune']] }
+    const sooner = { ...table, rows: [table.rows[0]!, ['Pune', 'The next day']] }
+    expect(rejoin<object>(table, sooner, moved)).toEqual({ ...moved, rows: [moved.rows[0], ['The next day', 'Pune']] })
+    expect(rejoin<object>(table, moved, sooner)).toEqual({ ...moved, rows: [moved.rows[0], ['The next day', 'Pune']] })
     // Columns of figures named by one alone, as the shop's own tables name none.
     const plainly = ({ type, caption, head, rows }: typeof table) => ({ type, caption, head, rows })
     expect(rejoin<object>(plainly(table), { ...plainly(table), numeric: [false, true] }, plainly(charges))).toEqual({ ...charges, numeric: [false, true, false] })
@@ -270,12 +275,12 @@ describe('any two people’s changes', () => {
         if (what === 3) out[at] = { ...out[at]!, name: `${out[at]!.name} ${WORDS[next(WORDS.length)]}` }
         return out
       }
-      const table = (of: readonly Column[]) => ({ type: 'table', head: of.map(({ name }) => name), rows: rows.map((row) => of.map(({ id }) => `${id} in row ${row}`)) })
+      const table = (of: readonly Column[]) => ({ type: 'table', head: of.map(({ name }) => name), rows: rows.map((row) => of.map(({ id }) => `${WORDS[id]}${row}`)) })
       const [mine, theirs] = [change(columns), change(columns)]
       const out = rejoin<ReturnType<typeof table>>(table(columns), table(mine), table(theirs))
       const about = `seed ${seed}: ${JSON.stringify({ columns, mine, theirs, out })}`
       const named = new Map([...columns, ...theirs, ...mine].map(({ id, name }) => [name, id]))
-      expect(out.rows, about).toEqual(rows.map((row) => out.head.map((name) => `${named.get(name)} in row ${row}`)))
+      expect(out.rows, about).toEqual(rows.map((row) => out.head.map((name) => `${WORDS[named.get(name)!]}${row}`)))
       for (const added of [...mine, ...theirs].filter(({ id }) => id >= columns.length)) expect(out.head, about).toContain(added.name)
       for (const { id, name } of columns) if (![mine, theirs].every((version) => version.some((other) => other.id === id)) && [mine, theirs].every((version) => version.every((other) => other.id !== id || other.name === name))) expect(out.head, about).not.toContain(name)
     }
