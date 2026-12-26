@@ -62,8 +62,17 @@ describe('a field typed into before the page is ready', () => {
     expect(late, 'read the value first, then set it').toEqual([])
   })
 
-  it('holds for the ticks and files that stand outside a form', () => {
-    const outside = ['src/ui/admin/OrderTicks/index.tsx', 'src/ui/admin/CourierPaymentForm/index.tsx', 'src/ui/admin/DraftBar/index.tsx', 'BulkActions.tsx', 'SpreadsheetForm.tsx']
+  it('holds for the ticks and buttons that stand outside a form', () => {
+    const outside = ['src/ui/admin/OrderTicks/index.tsx', 'src/ui/admin/CourierPaymentForm/index.tsx', 'src/ui/admin/DraftBar/index.tsx', 'BulkActions.tsx']
     for (const name of outside) expect(files.find(({ file }) => file.endsWith(name))?.code, name).toContain('<WhenReady>')
+  })
+
+  it('holds for every field that takes a file: one chosen before the page is ready would be named there, and never sent', () => {
+    /** Whether what begins here stands inside a component of this name. */
+    const inside = (before: string, name: string) => (before.match(new RegExp(`<${name}\\b`, 'g'))?.length ?? 0) > (before.match(new RegExp(`</${name}>`, 'g'))?.length ?? 0)
+    const early = files.flatMap(({ file, code }) => [...code.matchAll(/type="file"/g)].flatMap(({ index }) => (['OfficeForm', 'WhenReady'].some((name) => inside(code.slice(0, index), name)) ? [] : [file])))
+    // The photograph library's window and "Replace" open only on a page that is ready; the logo's fields are part of the form of Store details.
+    expect(early.map((file) => file.split('/').at(-1)).sort()).toEqual(['BrandFileField.tsx', 'Photographs.tsx', 'UploadPhoto.tsx'])
+    expect(files.find(({ file }) => file.endsWith('StoreEditor.tsx'))?.code).toContain('<SettingsForm')
   })
 })

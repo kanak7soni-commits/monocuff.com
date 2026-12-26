@@ -11,7 +11,7 @@ import { mediaDetailsSchema, mediaDetailsSeen, nameFromFile, type LibraryPhoto }
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
-import { OfficeForm } from '@/ui/admin/OfficeForm'
+import { OfficeForm, WhenReady } from '@/ui/admin/OfficeForm'
 import { PHOTO_UPLOAD_PATH, PhotoPicker, type PickedPhoto } from '@/ui/admin/PhotoPicker'
 import { useRefresh } from '@/ui/admin/useRefresh'
 import { useRouterHere } from '@/ui/admin/useRouterHere'
@@ -92,28 +92,30 @@ export function UploadSection() {
 
   return (
     <div className={styles.uploadBox}>
-      <Field
-        id={`${id}files`}
-        label="Photographs to upload"
-        hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. You can choose several at once. Large photographs are resized automatically.`}
-      >
-        {(p) => (
-          <input
-            {...p}
-            type="file"
-            multiple
-            accept={PHOTO_ACCEPT}
-            className={styles.file}
-            disabled={Boolean(working)}
-            onChange={(event) => {
-              const input = event.currentTarget
-              void send(input.files).then(() => {
-                input.value = ''
-              })
-            }}
-          />
-        )}
-      </Field>
+      <WhenReady>
+        <Field
+          id={`${id}files`}
+          label="Photographs to upload"
+          hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. You can choose several at once. Large photographs are resized automatically.`}
+        >
+          {(p) => (
+            <input
+              {...p}
+              type="file"
+              multiple
+              accept={PHOTO_ACCEPT}
+              className={styles.file}
+              disabled={Boolean(working)}
+              onChange={(event) => {
+                const input = event.currentTarget
+                void send(input.files).then(() => {
+                  input.value = ''
+                })
+              }}
+            />
+          )}
+        </Field>
+      </WhenReady>
       <p role="status" className={styles.meta}>
         {working}
       </p>

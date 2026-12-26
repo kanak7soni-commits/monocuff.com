@@ -189,7 +189,8 @@ export async function restockReturned(
       const there = Math.min(kept + (await soldBeforehand(tx, returnId, variantId, kept)), Math.max(kept, all((row) => row.booked)))
       // More than are there go in; those that are not to stay come out, as many as have not been sold.
       const delta = Math.max(quantity - there, -left)
-      const note = [...new Set(items.flatMap((row) => row.note ?? []))].join('; ') || (delta > 0 ? 'Returned in good condition' : 'Items checked again')
+      // The words written of the pieces that go in: what is said of a damaged one explains only what comes out.
+      const note = [...new Set(items.flatMap((row) => (delta < 0 || row.quantity ? (row.note ?? []) : [])))].join('; ') || (delta > 0 ? 'Returned in good condition' : 'Items checked again')
       if (delta) await moveStock(tx, { variantId, delta, reason: 'returned', returnId, staffId, note })
       size.backInStock = left <= 0 && delta > 0
       size.soldOut = delta < 0 && left + delta === 0

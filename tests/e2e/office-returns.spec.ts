@@ -234,7 +234,7 @@ test('a return marked as received by mistake is expected again, its item out of 
   // Now it is here, and one of its items was not checked correctly: what is in stock stays there until the new check.
   const written = await messagesTo(customer)
   const again = await dialog(page, 'Check items again', 'Check items again?')
-  await expect(again).toContainText('Its status changes back to Picked up until you mark it as received again. 2 items returned to stock stay there, and the new check corrects the number.')
+  await expect(again).toContainText('Its status is Picked up until you mark it as received again. 2 items returned to stock stay there, and the new check corrects the number.')
   await expect(again.getByRole('checkbox')).toHaveCount(0)
   await look(page, 'Check items again')
   await again.getByLabel('Reason').fill('A stain was found on the poplin shirt')

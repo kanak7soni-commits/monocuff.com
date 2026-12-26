@@ -477,7 +477,8 @@ describe('a return marked as received by mistake', () => {
 
   it('counts a size as a whole, whichever of its two items is in good condition', async () => {
     const [neha, arjun, m, l] = [await actor('assistant'), await actor('manager'), await linen('M'), await linen('L')]
-    for (const good of [0, 1]) {
+    /** A return of two items in size M, one of them bought in L and changed before it was sent; none is in stock. */
+    const twoItems = async () => {
       for (const size of [m, l]) await setStock(size.id, 9)
       const order = await place([{ id: m.id }, { id: l.id }])
       expect(await changeItemSize(arjun, { number: order.number, line: String((await orderLinesOf(order))[1]!.id), variant: String(m.id), quantity: '1', restock: 'on' })).toMatchObject({ ok: true })
@@ -488,6 +489,10 @@ describe('a return marked as received by mistake', () => {
       await markPickedUp(neha, { number })
       const lines = await linesOf(number)
       expect(lines.map(({ quantity }) => quantity)).toEqual([1, 1])
+      return { number, lines }
+    }
+    for (const good of [0, 1]) {
+      const { number, lines } = await twoItems()
       await receive(number, lines)
       await place([{ id: m.id }])
       await undoReceived(neha, { number, reason })
@@ -495,6 +500,12 @@ describe('a return marked as received by mistake', () => {
       // One of the two is damaged: the other is for the order that waits.
       expect(await markReceived(neha, { number, lines: lines.map(({ id }, i) => ({ id, restock: i === good ? '1' : '0' })) })).toMatchObject({ ok: true, message: expect.stringContaining('marked as received, 1 item returned to stock. Next,') })
       expect(await stockOf(m.id)).toBe(0)
+    }
+    // The stock history has what was written of the piece that went in, not of the damaged one beside it.
+    for (const [good, note, words] of [[0, '', 'Returned in good condition'], [1, 'Washed', 'Washed']] as const) {
+      const { number, lines } = await twoItems()
+      expect(await markReceived(neha, { number, lines: lines.map(({ id }, i) => (i === good ? { id, restock: '1', note } : { id, restock: '0', note: 'Stained at the collar' })) })).toMatchObject({ ok: true })
+      expect(await db.select({ delta: stockMovements.delta, note: stockMovements.note }).from(stockMovements).where(eq(stockMovements.returnId, (await retOf(number)).id))).toEqual([{ delta: 1, note: words }])
     }
     await setStock(m.id, 20)
   })

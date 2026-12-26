@@ -105,6 +105,10 @@ describe('the sections of a page', () => {
     // The only paragraph of a page, with a new one above it.
     expect(rejoin([page[2]!], [reworded], [notice, page[2]!])).toEqual([notice, reworded])
     expect(rejoin([page[2]!], [notice, page[2]!], [reworded])).toEqual([notice, reworded])
+    // Moved up, with another one much like it written above it.
+    const similar = p('Express delivery is available in the larger towns.')
+    const above = [similar, page[2]!, page[0]!, page[1]!, page[3]!, page[4]!]
+    for (const [one, other] of [[mine, above], [above, mine]] as const) expect(rejoin(page, one, other)).toEqual(above.with(1, reworded))
   })
 
   it('stand once when both added the same', () => {

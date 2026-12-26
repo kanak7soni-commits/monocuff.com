@@ -132,7 +132,12 @@ function origins(before: Item[], after: Item[]): { at: (number | null)[]; moved:
   const times = (list: Item[], item: Item) => list.filter((other) => sameWords(other.value, item.value)).length
   const itself = (own: Item[], others: Item[]) => new Set(own.filter((item) => times(others, item) >= times(own, item)))
   const [stays, stayed] = [itself(before, after), itself(after, before)]
-  const score = (b: Item, a: Item) => (sameWords(b.value, a.value) ? 5 : alike(b.value, a.value) && !stays.has(b) && !stayed.has(a) ? 0.1 + likeness(b, a) : -1)
+  /** How much two items agree: 2 for the same one, their likeness where one may be the other rewritten, and -1 where it cannot be. */
+  const agree = (b: Item, a: Item) => (sameWords(b.value, a.value) ? 2 : alike(b.value, a.value) && !stays.has(b) && !stayed.has(a) ? likeness(b, a) : -1)
+  const score = (b: Item, a: Item) => {
+    const like = agree(b, a)
+    return like < 0 ? -1 : like === 2 ? 5 : 0.1 + like
+  }
   // The best total of pairs among the first i items before and the first j after.
   const best: number[][] = [new Array<number>(after.length + 1).fill(0)]
   const scores = before.map((b) => after.map((a) => score(b, a)))
@@ -155,7 +160,7 @@ function origins(before: Item[], after: Item[]): { at: (number | null)[]; moved:
   after.forEach((a, j) => {
     if (at[j] !== null) return
     const [found] = before
-      .map((b, i) => ({ i, like: taken.has(i) || !alike(b.value, a.value) ? 0 : sameWords(b.value, a.value) ? 2 : likeness(b, a) }))
+      .map((b, i) => ({ i, like: taken.has(i) ? -1 : agree(b, a) }))
       .filter(({ like }) => like >= MOVED)
       .sort((x, y) => y.like - x.like)
     if (!found) return
