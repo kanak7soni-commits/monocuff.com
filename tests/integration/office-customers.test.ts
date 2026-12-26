@@ -96,6 +96,20 @@ describe('the list', () => {
     expect(named.map(({ name }) => name)).toEqual(WHOSE_ORDER.map((order) => order[order.own]))
   })
 
+  it('takes little work to tell whose name an order is in: a statement the database expects to be costly is prepared for seconds first', async () => {
+    const [read] = (await db.execute(sql`explain (format json) select ${OWN_ADDRESS} from orders`)) as unknown as { 'QUERY PLAN': [{ Plan: { 'Total Cost': number; 'Plan Rows': number } }] }[]
+    const { 'Total Cost': cost, 'Plan Rows': rows } = read!['QUERY PLAN'][0].Plan
+    expect(cost / rows).toBeLessThan(20)
+  })
+
+  it('gives an account without saved addresses the city of its own latest order, not of a present', async () => {
+    const own = await place([{ id: oxford }], { method: 'cod' })
+    const [user] = await db.insert(users).values({ mobile: own.mobile }).returning()
+    const gift = await place([{ id: oxford }], { method: 'card' }, { address: { ...address, fullName: 'Nikhil Menon', pin: '682001', city: 'Kochi', stateCode: '32' }, billingSame: false, billingAddress: { ...address, fullName: 'Farida Khan', city: 'Mysuru', pin: '570001' } })
+    await db.update(orders).set({ userId: user!.id }).where(inArray(orders.id, [own.id, gift.id]))
+    expect((await listCustomers({ q: own.mobile })).rows).toMatchObject([{ kind: 'account', id: user!.id, city: 'Mysuru', orders: 2, spent: own.total + gift.total }])
+  })
+
   it('narrows by orders, amount spent, last order and newsletter, and downloads what is shown', async () => {
     const guest = await place([{ id: oxford }], { method: 'cod' })
     await subscribe(db, guest.email, 'checkout')

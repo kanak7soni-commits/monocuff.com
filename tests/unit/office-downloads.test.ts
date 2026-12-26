@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { gstCreditNotesCsv, gstInvoicesCsv, gstTotals, monthLabel, monthWindow, recentMonths, returnsCsv, type GstCreditRow, type GstRow } from '@/lib/office-downloads'
+import { sheetAsRead, sheetCsv } from '@/lib/admin-newsletter'
+import { gstCreditNotesCsv, gstInvoicesCsv, gstTotals, monthLabel, monthWindow, recentMonths, RETURNS_SHEET, type GstCreditRow, type GstRow, type ReturnCells } from '@/lib/office-downloads'
 import { customerHasInvoice, hasInvoice, hrefForOrders, numbersFrom } from '@/lib/office-orders'
 import { noInvoiceReason, pickingRows, type PickInput } from '@/lib/office-papers'
 import { isRunningLate } from '@/lib/order-status'
@@ -36,9 +37,23 @@ describe('a month’s GST', () => {
 })
 
 describe('the Returns download', () => {
+  it('is the same file when it is written as its rows are read', async () => {
+    const item = { name: 'The Poplin Shirt', colourName: 'White', size: 'M', quantity: 1, reason: 'Too big', comment: 'Tight, at the collar', exchangeSize: null, paid: 99_900 }
+    const entry = (number: string, items = [item]) => ({ number, order: 'SF-0419', requestedAt: new Date('2026-11-03T10:00:00+05:30'), status: 'Received', outcome: 'Refund', customer: 'Meera Iyer', mobile: '+919820041873', city: 'Bengaluru', items, pickupDate: null, refundAmount: 99_900, refundedAt: null })
+    const entries = [entry('R-0101'), entry('R-0102', [item, item]), entry('R-0103', [])]
+    const written = async (parts: ReturnCells[][]) => {
+      let text = ''
+      for await (const part of sheetAsRead(RETURNS_SHEET, (async function* () { yield* parts })())) text += part
+      return text
+    }
+    for (const parts of [[entries], entries.map((e) => [e]), [entries.slice(0, 1), [], entries.slice(1)]]) expect(await written(parts)).toBe(sheetCsv(RETURNS_SHEET, entries))
+    expect(await written([])).toBe(sheetCsv(RETURNS_SHEET, []))
+    expect(await written([])).toMatch(/^Return,Order,[^\n]+\r\n$/)
+  })
+
   it('has a row for each item, with the refund once, and never a formula', () => {
     const item = { name: 'The Poplin Shirt', colourName: 'White', size: 'M', quantity: 1, reason: 'Too big', comment: '=SUM(A1)', exchangeSize: null, paid: 99_900 }
-    const text = returnsCsv([{ number: 'R-0101', order: 'SF-0419', requestedAt: new Date('2026-11-03T10:00:00+05:30'), status: 'Received', outcome: 'Refund', customer: 'Meera Iyer', mobile: '+919820041873', city: 'Bengaluru', items: [item, { ...item, size: 'L', comment: null }], pickupDate: null, refundAmount: 199_800, refundedAt: null }])
+    const text = sheetCsv(RETURNS_SHEET, [{ number: 'R-0101', order: 'SF-0419', requestedAt: new Date('2026-11-03T10:00:00+05:30'), status: 'Received', outcome: 'Refund', customer: 'Meera Iyer', mobile: '+919820041873', city: 'Bengaluru', items: [item, { ...item, size: 'L', comment: null }], pickupDate: null, refundAmount: 199_800, refundedAt: null }])
     const rows = text.trim().split('\r\n').slice(1)
     expect(rows).toHaveLength(2)
     expect(rows[0]).toContain("'=SUM(A1)")

@@ -32,8 +32,21 @@ export async function recordAction(
   entityId: string | number,
   detail: Record<string, unknown> = {},
 ): Promise<void> {
+  await recordActions(tx, actor, action, entity, [{ entityId, detail }])
+}
+
+/** The same step taken for many at once, an entry for each: written together, as hundreds one after another take long. */
+export async function recordActions(
+  tx: Tx | typeof db,
+  actor: { id: string } | null,
+  action: string,
+  entity: AuditEntity,
+  entries: readonly { entityId: string | number; detail: Record<string, unknown> }[],
+): Promise<void> {
   if (!/^[a-z]+(?:_[a-z]+)*\.[a-z]+(?:_[a-z]+)*$/.test(action)) throw new Error(`Audit action names read entity.past_tense, not "${action}"`)
-  await tx.insert(staffActions).values({ staffId: actor?.id ?? null, action, entity, entityId: String(entityId), detail })
+  for (let at = 0; at < entries.length; at += 1000) {
+    await tx.insert(staffActions).values(entries.slice(at, at + 1000).map(({ entityId, detail }) => ({ staffId: actor?.id ?? null, action, entity, entityId: String(entityId), detail })))
+  }
 }
 
 export interface AuditEntry {
@@ -98,6 +111,7 @@ const LABELS: Record<string, string> = {
   'return.note_added': 'Note added',
   'return.picked_up': 'Marked as picked up',
   'return.received': 'Marked as received',
+  'return.receipt_undone': 'Received status withdrawn',
   'return.refunded': 'Refunded',
   'return.exchanged': 'Marked as exchanged',
   'return.cancelled': 'Return cancelled',

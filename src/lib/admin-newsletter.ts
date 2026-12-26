@@ -45,9 +45,31 @@ export function csvCell(value: string | number | null | undefined): string {
 /** "+919820041873" as "9820041873", in every download: a number that starts with + would be read as a formula. */
 export const mobileCell = (e164: string | null | undefined) => e164?.replace(/^\+91/, '') ?? ''
 
+type CsvRow = readonly (string | number | null | undefined)[]
+
 /** Rows of cells as a CSV file (CRLF line ends, as spreadsheets expect). */
-export function csvFile(rows: readonly (readonly (string | number | null | undefined)[])[]): string {
+export function csvFile(rows: readonly CsvRow[]): string {
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
+}
+
+/** A list as a spreadsheet: its headings, and the rows of one of its entries. */
+export interface CsvSheet<Entry> {
+  headings: CsvRow
+  rowsOf: (entry: Entry) => readonly CsvRow[]
+}
+
+/** The whole sheet as a CSV file. */
+export function sheetCsv<Entry>(sheet: CsvSheet<Entry>, entries: readonly Entry[]): string {
+  return csvFile([sheet.headings, ...entries.flatMap(sheet.rowsOf)])
+}
+
+/** The same file in parts, each written once its entries have been read: for a list of any length. */
+export async function* sheetAsRead<Entry>(sheet: CsvSheet<Entry>, read: AsyncIterable<readonly Entry[]>): AsyncGenerator<string> {
+  yield csvFile([sheet.headings])
+  for await (const entries of read) {
+    const rows = entries.flatMap(sheet.rowsOf)
+    if (rows.length) yield csvFile(rows)
+  }
 }
 
 export interface SubscriberRow {

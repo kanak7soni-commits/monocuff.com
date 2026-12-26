@@ -431,6 +431,7 @@ Track an order read the order at request time and show the new state on their ne
 | Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes; it names the day, so one that has passed is refused then |
 | The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
 | Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason; one whose new size has left stock stays exchanged, `return_lines.new_size_quantity`, though it did not come, and cannot be refused) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
+| Undo Received | `undoReceived` (a return marked by mistake; not once a refund or the courier charge has been recorded for it, or its new size or what was not accepted sent since: `receiptStays`, which the page says in place of the button; nor once an item missing from its parcel is in another return) | `returns.process` | received → picked_up, or pickup_scheduled when the customer sends it | `returned`, what had gone back; pieces no longer there are named | `return-corrected`, when ticked; offered when the customer had been told |
 | Send the new size | `sendNewSize` (courier, AWB, date) | `returns.process` | received → exchanged when nothing else is due (`standingAfter`); a return refunded before ends as refunded | `exchange` | `return-new-size-sent` |
 | Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | when nothing else is due, received → exchanged if another of its items was exchanged, else closed; a return refunded before ends as refunded, for what it refunded | | `return-sent-back` |
 | The customer does not want them back | `closeReturn` with the reason `not_wanted` | `returns.cancel` | as Send back, without a parcel | | |
@@ -607,8 +608,9 @@ Track an order read the order at request time and show the new state on their ne
   on hold left out) read the orders named in `?orders=SF-0419,SF-0420` (`numbersFrom`, `hrefForOrders`: up to 100); order-papers.ts reads them,
   src/lib/office-papers.ts words them.
 - **Downloads** (`orders.export`; download.ts checks the staff member and records it): `/admin/orders/export`
-  and `/admin/returns/export` give the list as it is filtered, a row for each order or item returned, up to 5,000
-  orders or returns (order-export.ts; columns and safe cells in src/lib/office-downloads.ts). `/admin/orders/gst` shows a
+  and `/admin/returns/export` give the list as it is filtered, a row for each order or item returned (order-export.ts;
+  columns and safe cells in src/lib/office-downloads.ts). A file holds all of its list, however long: the rows of
+  orders, returns and History are read 2,000 at a time (`longList`) while the file is sent. `/admin/orders/gst` shows a
   month's GST and `/admin/orders/gst/export` its two files, invoices and credit notes, each by the date it
   was issued (gst.ts). Orders paid in test mode are left out and counted. `/admin/sales/export` (`figures.view`)
   gives the sales of its dates by product, or by day or month (`part=date`). A link to a download has no

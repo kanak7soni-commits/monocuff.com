@@ -11,7 +11,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import type { CollectedAs } from '@/lib/office-orders'
 import { db } from '../db/client'
 import { courierPayments, orders, payments, shipments, staff as staffTable } from '../db/schema'
-import { recordAction } from './audit'
+import { recordActions } from './audit'
 import { denied, fieldProblem, reasonField } from './order-step'
 import type { Actor } from './refunds'
 import { Refusal, transact } from './tx'
@@ -77,6 +77,12 @@ const referenceField = z
   .max(64, 'Enter a reference of up to 64 characters.')
   .regex(/^[\w./-]+$/, 'Enter the reference as issued, using letters, digits, hyphens and slashes.')
 
+/** The most orders one payment is recorded for at a time: a courier who collects cash pays for hundreds together. */
+const MOST_ORDERS = 5000
+
+/** The largest payment a record holds (`courier_payments.amount`, a whole number of paise), in round figures. */
+const LARGEST_PAYMENT: Paise = 2_14_00_000_00
+
 const paymentSchema = z.object({
   carrier: z.string().trim().min(1).max(80),
   paidOn: z
@@ -89,7 +95,8 @@ const paymentSchema = z.object({
     .string()
     .transform((v) => [...new Set(v.split(',').filter(Boolean))])
     .refine((v) => v.length > 0, 'Tick the orders this payment covers.')
-    .refine((v) => v.length <= 500 && v.every(isOrderNumber), 'Please reload the page.'),
+    .refine((v) => v.every(isOrderNumber), 'Please reload the page.')
+    .refine((v) => v.length <= MOST_ORDERS, `Tick up to ${MOST_ORDERS.toLocaleString('en-IN')} orders at a time. A payment for more is recorded in parts, each with the same reference.`),
 })
 
 /** Record the courier's payment: the transfer's date and reference, and the orders whose cash it brings. Needs orders.edit. */
@@ -113,6 +120,7 @@ export async function recordCourierPayment(actor: Actor, raw: unknown, now = new
       return refused('One of these orders is already covered by another payment. Please reload the page.')
     }
     const amount = rows.reduce((t, r) => t + r.amount, 0)
+    if (amount > LARGEST_PAYMENT) return refused(`One record holds a payment of up to ${formatINR(LARGEST_PAYMENT)}. Tick fewer orders, and record the payment in parts, each with the same reference.`)
     const [payment] = await tx
       .insert(courierPayments)
       .values({ carrier: input.carrier, paidOn: input.paidOn, reference: input.reference, amount, staffId: actor.id })
@@ -123,9 +131,8 @@ export async function recordCourierPayment(actor: Actor, raw: unknown, now = new
       .where(and(inArray(payments.id, rows.map((r) => r.paymentId)), isNull(payments.courierPaymentId)))
       .returning({ id: payments.id })
     if (covered.length !== rows.length) throw new Refusal(refused('One of these orders is already covered by another payment. Please reload the page.'))
-    for (const row of rows) {
-      await recordAction(tx, actor, 'order.courier_paid', 'order', row.number, { amount: row.amount, carrier: input.carrier, reference: input.reference, paidOn: input.paidOn })
-    }
+    const { carrier, reference, paidOn } = input
+    await recordActions(tx, actor, 'order.courier_paid', 'order', rows.map((row) => ({ entityId: row.number, detail: { amount: row.amount, carrier, reference, paidOn } })))
     return { ok: true, message: `Payment of ${formatINR(amount)} from ${input.carrier} recorded for ${countLabel(rows.length, 'order')}.` }
   })
 }
@@ -145,9 +152,8 @@ export async function removeCourierPayment(actor: Actor, raw: unknown): Promise<
     const rows = await tx.select({ number: orders.number, amount: payments.amount }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId)).where(eq(payments.courierPaymentId, id))
     // Its orders are waiting again (the payment's row lets go of them, on delete set null).
     await tx.delete(courierPayments).where(eq(courierPayments.id, id))
-    for (const row of rows) {
-      await recordAction(tx, actor, 'order.courier_payment_removed', 'order', row.number, { amount: row.amount, carrier: payment.carrier, reference: payment.reference, reason })
-    }
+    const { carrier, reference } = payment
+    await recordActions(tx, actor, 'order.courier_payment_removed', 'order', rows.map((row) => ({ entityId: row.number, detail: { amount: row.amount, carrier, reference, reason } })))
     return { ok: true, message: `Payment ${payment.reference} removed. ${countLabel(rows.length, 'order')} ${rows.length === 1 ? 'is' : 'are'} awaiting the courier’s payment again.` }
   })
 }

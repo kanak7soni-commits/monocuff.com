@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { addressInline } from '@/lib/address'
 import { arrivalDate, orderDiscountLabel, paymentChoice } from '@/lib/order-summary'
 import { istDateValue, returnOutcome } from '@/lib/admin-orders'
@@ -9,24 +9,30 @@ import type { OrderCells, ReturnCells } from '@/lib/office-downloads'
 import { returnStatus, statusChip } from '@/ui/admin/StatusChip'
 import { db } from '../db/client'
 import { orderLines, orders, payments, returnLines, returns, shipments, variants } from '../db/schema'
+import { longList, type LongList } from './download'
 import { listConditions, listOrder, type OrderFilter } from './orders'
 import { paymentTook, refundedOffTotals } from './refunds'
 import { listConditions as returnConditions, type ReturnFilter } from './returns'
 
-/** The most rows one file holds: narrow the dates for more. */
-export const MOST_IN_A_FILE = 5000
+/** `rows` in the order of `keys`: a statement that names its rows gives them in any order. */
+function inOrder<Key, Row>(keys: readonly Key[], rows: readonly Row[], keyOf: (row: Row) => Key): Row[] {
+  const byKey = new Map(rows.map((row) => [keyOf(row), row]))
+  return keys.flatMap((key) => byKey.get(key) ?? [])
+}
 
-/** Every order a filter finds (not one page of them), for the Orders download. */
-export async function exportOrders(filter: OrderFilter): Promise<OrderCells[]> {
+/** Every order a filter finds (not one page of them), in the order of the list, for the Orders download. */
+export async function exportOrders(filter: OrderFilter): Promise<LongList<OrderCells>> {
   const found = await db
-    .select()
+    .select({ id: orders.id })
     .from(orders)
     .where(listConditions(filter))
     .orderBy(...listOrder(filter.sort))
-    .limit(MOST_IN_A_FILE)
-  if (!found.length) return []
-  const ids = found.map((o) => o.id)
-  const [lines, parcels, paid, refunded] = await Promise.all([
+  return longList(found.map(({ id }) => id), orderCells)
+}
+
+async function orderCells(ids: string[]): Promise<OrderCells[]> {
+  const [found, lines, parcels, paid, refunded] = await Promise.all([
+    db.select().from(orders).where(inArray(orders.id, ids)),
     db.select({ line: orderLines, sku: variants.sku }).from(orderLines).leftJoin(variants, eq(variants.id, orderLines.variantId)).where(inArray(orderLines.orderId, ids)).orderBy(asc(orderLines.id)),
     db.select().from(shipments).where(inArray(shipments.orderId, ids)),
     db.select().from(payments).where(inArray(payments.orderId, ids)),
@@ -35,7 +41,7 @@ export async function exportOrders(filter: OrderFilter): Promise<OrderCells[]> {
   const linesOf = grouped(lines, (l) => l.line.orderId)
   const parcelOf = new Map(parcels.map((p) => [p.orderId, p]))
   const paymentsOf = grouped(paid, (p) => p.orderId)
-  return found.map((o) => {
+  return inOrder(ids, found, (o) => o.id).map((o) => {
     const parcel = parcelOf.get(o.id)
     const delivered = parcel?.events.findLast((e) => e.label === 'Delivered')
     const address = o.shippingAddress
@@ -80,24 +86,29 @@ export function isTestPaid(rows: readonly (typeof payments.$inferSelect)[]): boo
 /** SQL: the orders `isTestPaid` is true of, as a table of `order_id` to join. */
 export const testPaidOrders = sql`(select distinct order_id from payments where provider = 'test' and method <> 'cod' and (status = 'captured' or events @> '[{"type":"captured"}]'::jsonb))`
 
-/** Every return a filter finds, with its items, for the Returns download. */
-export async function exportReturns(filter: ReturnFilter): Promise<ReturnCells[]> {
+/** Every return a filter finds, newest first, with its items, for the Returns download. */
+export async function exportReturns(filter: ReturnFilter): Promise<LongList<ReturnCells>> {
   const found = await db
-    .select({ ret: returns, order: orders })
+    .select({ id: returns.id })
     .from(returns)
     .innerJoin(orders, eq(orders.id, returns.orderId))
     .where(returnConditions(filter))
-    .orderBy(sql`${returns.createdAt} desc`)
-    .limit(MOST_IN_A_FILE)
-  if (!found.length) return []
-  const lines = await db
-    .select({ item: returnLines, line: orderLines })
-    .from(returnLines)
-    .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
-    .where(inArray(returnLines.returnId, found.map((f) => f.ret.id)))
-    .orderBy(asc(returnLines.id))
+    .orderBy(desc(returns.createdAt), desc(returns.id))
+  return longList(found.map(({ id }) => id), returnCells)
+}
+
+async function returnCells(ids: string[]): Promise<ReturnCells[]> {
+  const [found, lines] = await Promise.all([
+    db.select({ ret: returns, order: orders }).from(returns).innerJoin(orders, eq(orders.id, returns.orderId)).where(inArray(returns.id, ids)),
+    db
+      .select({ item: returnLines, line: orderLines })
+      .from(returnLines)
+      .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
+      .where(inArray(returnLines.returnId, ids))
+      .orderBy(asc(returnLines.id)),
+  ])
   const linesOf = grouped(lines, (l) => l.item.returnId)
-  return found.map(({ ret, order }) => ({
+  return inOrder(ids, found, ({ ret }) => ret.id).map(({ ret, order }) => ({
     number: ret.number,
     order: order.number,
     requestedAt: ret.createdAt,

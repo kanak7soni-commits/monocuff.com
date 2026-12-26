@@ -70,25 +70,34 @@ export interface CustomerListRow {
  * Accounts and guests as one list. A guest is a mobile number that placed orders without signing in,
  * unless they are an account's (src/server/customer-data.ts): those orders are on the account's page.
  * A replacement sent free of charge is on its customer's page, and is not counted as an order.
+ *
+ * Whose name an order is in (OWN_ADDRESS) is worked out apart, once and only for the orders billed to
+ * another address: the database expects it to cost more than all the rest of an order, and prepares a
+ * statement that seems so costly for seconds before it runs it.
  */
 const people = sql`(
+  with own as materialized (
+    select id, ${OWN_ADDRESS} as address from orders where billing_address is not null and gstin is null
+  ), placed as not materialized (
+    select o.*, coalesce(own.address, o.shipping_address) as address from orders o left join own on own.id = o.id where o.placed_at is not null
+  )
   select u.id::text as id, 'account' as kind, u.name, u.email, u.mobile, u.created_at as joined,
     coalesce(o.orders, 0)::int as orders, coalesce(o.spent, 0)::bigint as spent, o.last_order,
     coalesce((select a.city from addresses a where a.user_id = u.id order by a.is_default desc, a.created_at desc limit 1), o.city) as city,
     (select string_agg(f.contact, ' ') from jsonb_to_recordset(u.former_contacts) as f(contact text)) as former,
     case when u.email_verified_at is not null or u.marketing_email_consent_at is not null then lower(u.email) end as subscriber
   from users u
-  left join lateral (
-    select count(*) filter (where source <> 'replacement') as orders, sum(total) filter (where status <> 'cancelled') as spent, max(placed_at) filter (where source <> 'replacement') as last_order,
-      (array_agg(${OWN_ADDRESS}->>'city' order by placed_at desc) filter (where ${OWN_ADDRESS}->>'city' <> ''))[1] as city
-    from orders where user_id = u.id and placed_at is not null
-  ) o on true
+  left join (
+    select user_id, count(*) filter (where source <> 'replacement') as orders, sum(total) filter (where status <> 'cancelled') as spent, max(placed_at) filter (where source <> 'replacement') as last_order,
+      (array_agg(address->>'city' order by placed_at desc) filter (where address->>'city' <> ''))[1] as city
+    from placed where user_id is not null group by user_id
+  ) o on o.user_id = u.id
   union all
-  select substr(o.mobile, 2), 'guest', (array_agg(${OWN_ADDRESS}->>'fullName' order by o.placed_at desc))[1], (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1], o.mobile, min(o.placed_at),
+  select substr(o.mobile, 2), 'guest', (array_agg(o.address->>'fullName' order by o.placed_at desc))[1], (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1], o.mobile, min(o.placed_at),
     (count(*) filter (where o.source <> 'replacement'))::int, coalesce(sum(o.total) filter (where o.status <> 'cancelled'), 0)::bigint, max(o.placed_at) filter (where o.source <> 'replacement'),
-    (array_agg(${OWN_ADDRESS}->>'city' order by o.placed_at desc) filter (where ${OWN_ADDRESS}->>'city' <> ''))[1], null, (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1]
-  from orders o
-  where o.user_id is null and o.placed_at is not null and o.customer_erased_at is null
+    (array_agg(o.address->>'city' order by o.placed_at desc) filter (where o.address->>'city' <> ''))[1], null, (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1]
+  from placed o
+  where o.user_id is null and o.customer_erased_at is null
     and o.id not in (select a.order_id from ${guestOrdersOfAccounts()} a)
   group by o.mobile
 )`
@@ -129,8 +138,8 @@ function conditions(filter: CustomerFilter): SQL {
   return where.length ? sql.join(where, sql` and `) : sql`true`
 }
 
-/** The customers found, in order, and how many there are in all. */
-async function readCustomers(filter: CustomerFilter, limit: number, offset: number): Promise<{ rows: CustomerListRow[]; total: number }> {
+/** The customers found, in order (`limit` null: all of them), and how many there are in all. */
+async function readCustomers(filter: CustomerFilter, limit: number | null, offset: number): Promise<{ rows: CustomerListRow[]; total: number }> {
   const sort = filter.sort ?? { key: 'joined', dir: 'desc' }
   const column = { joined: sql`p.joined`, name: sql`lower(p.name)`, orders: sql`p.orders`, spent: sql`p.spent`, last: sql`p.last_order` }[sort.key]
   const found = sql`from ${people} p where ${conditions(filter)}`
@@ -164,7 +173,7 @@ export function listCustomers(filter: CustomerFilter = {}): Promise<{ rows: Cust
 
 /** Every customer matching the filters, for the download. */
 export async function exportCustomers(filter: CustomerFilter): Promise<CustomerListRow[]> {
-  return (await readCustomers(filter, 100_000, 0)).rows
+  return (await readCustomers(filter, null, 0)).rows
 }
 
 /* ───────────────────────── One customer ───────────────────────── */

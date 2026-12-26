@@ -9,6 +9,7 @@ import { db } from '../db/client'
 import { staff, staffActions } from '../db/schema'
 import { auditLabel, type AuditEntry } from './audit'
 import { subjectsOf, type AuditSubject } from './audit-subjects'
+import { longList, type LongList } from './download'
 
 /*
  * Settings, History (owners, history.view): every change made in the office and every sign-in and
@@ -19,8 +20,6 @@ import { subjectsOf, type AuditSubject } from './audit-subjects'
  */
 
 export const HISTORY_PAGE_SIZE = 50
-/** The most entries one download holds; more are had by a shorter time. */
-const EXPORT_LIMIT = 10_000
 
 export interface HistoryFilter {
   /** A staff member's id. */
@@ -55,15 +54,18 @@ function conditions(filter: HistoryFilter): SQL | undefined {
   return and(...where)
 }
 
-async function read(filter: HistoryFilter, limit: number, offset: number): Promise<HistoryEntry[]> {
-  const rows = await db
+const NEWEST_FIRST = [desc(staffActions.createdAt), desc(staffActions.id)]
+
+/** The entries a condition finds, newest first: of one page, or all. */
+async function read(which: SQL | undefined, page?: { limit: number; offset: number }): Promise<HistoryEntry[]> {
+  const found = db
     .select({ action: staffActions, name: staff.name })
     .from(staffActions)
     .leftJoin(staff, eq(staff.id, staffActions.staffId))
-    .where(conditions(filter))
-    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
-    .limit(limit)
-    .offset(offset)
+    .where(which)
+    .orderBy(...NEWEST_FIRST)
+    .$dynamic()
+  const rows = await (page ? found.limit(page.limit).offset(page.offset) : found)
   const entries: AuditEntry[] = rows.map(({ action: a, name }) => ({
     id: a.id,
     action: a.action,
@@ -86,15 +88,18 @@ async function read(filter: HistoryFilter, limit: number, offset: number): Promi
 
 /** One page of the history, newest first, and how many entries match. */
 export async function listHistory(filter: HistoryFilter & { page?: number } = {}): Promise<{ entries: HistoryEntry[]; total: number }> {
-  const { limit, offset } = pageWindow(filter.page ?? 1, HISTORY_PAGE_SIZE)
-  const [entries, [counted]] = await Promise.all([read(filter, limit, offset), db.select({ n: count() }).from(staffActions).where(conditions(filter))])
+  const which = conditions(filter)
+  const [entries, [counted]] = await Promise.all([read(which, pageWindow(filter.page ?? 1, HISTORY_PAGE_SIZE)), db.select({ n: count() }).from(staffActions).where(which)])
   return { entries, total: counted?.n ?? 0 }
 }
 
-/** The history for the download, newest first. */
-export async function exportHistory(filter: HistoryFilter): Promise<HistoryExportRow[]> {
-  const entries = await read(filter, EXPORT_LIMIT, 0)
-  return entries.map((e) => ({ at: e.createdAt, person: e.staff.name, what: e.label, subject: e.subject?.name ?? null, detail: e.line }))
+/** All of the history a filter finds, newest first, for the download. */
+export async function exportHistory(filter: HistoryFilter): Promise<LongList<HistoryExportRow>> {
+  const found = await db.select({ id: staffActions.id }).from(staffActions).where(conditions(filter)).orderBy(...NEWEST_FIRST)
+  return longList(
+    found.map(({ id }) => id),
+    async (ids) => (await read(inArray(staffActions.id, ids))).map((e) => ({ at: e.createdAt, person: e.staff.name, what: e.label, subject: e.subject?.name ?? null, detail: e.line })),
+  )
 }
 
 /** Everyone who has changed something, for the filter. */

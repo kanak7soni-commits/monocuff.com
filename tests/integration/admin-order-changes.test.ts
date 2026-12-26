@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
 import { wordsOf } from './page-words'
@@ -911,6 +911,47 @@ describe('cash on delivery money', () => {
     expect(await waiting()).toEqual(expect.arrayContaining([cash.number, upi.number]))
     expect(await history(cash.number)).toEqual(expect.arrayContaining(['order.courier_paid', 'order.courier_payment_removed']))
     expect(await recordCourierPaymentAction(null, new FormData())).toMatchObject({ ok: false })
+  })
+
+  it('is recorded in one step for the hundreds of orders a courier pays for together', async () => {
+    const m = await size('the-linen-shirt', 'White', 'M')
+    const first = await place([{ id: m.id }], 'cod')
+    await dispatch(first.number)
+    await deliver(first.number, { collectedAs: 'cash', collected: String(first.total / 100) })
+    // 520 more like it, all of one courier: the order, its parcel and its payment copied.
+    const carrier = 'Trackon'
+    await db.update(shipments).set({ carrier }).where(eq(shipments.orderId, first.id))
+    const [order, [parcel], [payment]] = [await orderOf(first.number), await db.select().from(shipments).where(eq(shipments.orderId, first.id)), await db.select().from(payments).where(eq(payments.orderId, first.id))]
+    const copies = Array.from({ length: 520 }, (_, i) => ({ ...order, id: randomUUID(), number: `SF-${91_000 + i}`, invoiceNumber: null }))
+    await db.insert(orders).values(copies)
+    await db.insert(shipments).values(copies.map(({ id }, i) => ({ ...parcel!, id: undefined, orderId: id, awb: `TRK${91_000 + i}` })))
+    await db.insert(payments).values(copies.map(({ id }) => ({ ...payment!, id: undefined, orderId: id })))
+    try {
+      const [group] = (await cashWithCouriers()).filter((g) => g.carrier === carrier)
+      const numbers = group!.orders.map((o) => o.number)
+      expect([numbers.length, group!.amount]).toEqual([521, 521 * first.total])
+      const paid = { carrier, paidOn: inDays(0), reference: 'TRK-SETTLEMENT-1' }
+      const arjun = await actor()
+      expect(await recordCourierPayment(arjun, { ...paid, orders: Array.from({ length: 5_001 }, (_, i) => `SF-${20_000 + i}`).join(',') })).toMatchObject({
+        ok: false,
+        fieldErrors: { orders: 'Tick up to 5,000 orders at a time. A payment for more is recorded in parts, each with the same reference.' },
+      })
+      expect(await recordCourierPayment(arjun, { ...paid, orders: numbers.join(',') })).toMatchObject({ ok: true, message: expect.stringContaining('from Trackon recorded for 521 orders.') })
+      expect((await cashWithCouriers()).some((g) => g.carrier === carrier)).toBe(false)
+      expect(await history(copies[519]!.number)).toEqual(['order.courier_paid'])
+      const [recorded] = (await listCourierPayments()).rows
+      expect(await removeCourierPayment(arjun, { id: recorded!.id, reason: 'Wrong amount' })).toMatchObject({ ok: true })
+      expect(await history(copies[519]!.number)).toEqual(['order.courier_payment_removed', 'order.courier_paid'])
+      // More money than one record holds is recorded in parts too.
+      await db.update(payments).set({ amount: 50_000_00 }).where(inArray(payments.orderId, copies.map(({ id }) => id)))
+      expect(await recordCourierPayment(arjun, { ...paid, orders: numbers.join(',') })).toMatchObject({
+        ok: false,
+        message: 'One record holds a payment of up to ₹2,14,00,000. Tick fewer orders, and record the payment in parts, each with the same reference.',
+      })
+      expect(await recordCourierPayment(arjun, { ...paid, orders: numbers.slice(0, 400).join(',') })).toMatchObject({ ok: true })
+    } finally {
+      await db.delete(orders).where(inArray(orders.id, copies.map(({ id }) => id)))
+    }
   })
 })
 

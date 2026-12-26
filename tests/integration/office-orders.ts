@@ -5,6 +5,7 @@ import { asBrowser, newBrowser, type Browser } from './setup'
 import { istDateTimeValue, istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
 import { listActions } from '@/server/admin/audit'
+import type { LongList } from '@/server/admin/download'
 import { markDelivered, markPacked, shipOrder } from '@/server/admin/orders'
 import type { StaffRole } from '@/server/admin/permissions'
 import type { Actor } from '@/server/admin/refunds'
@@ -111,6 +112,13 @@ export async function sent(recipient: string, template: string) {
     .from(outbox)
     .where(and(eq(outbox.recipient, recipient), eq(outbox.template, template)))
     .orderBy(desc(outbox.createdAt))
+}
+
+/** All that a download holds, read as its file is written. */
+export async function rowsOf<Entry>(list: Promise<LongList<Entry>>): Promise<Entry[]> {
+  const rows: Entry[] = []
+  for await (const some of (await list).entries) rows.push(...some)
+  return rows
 }
 
 export async function auditOf(number: string, entity: 'order' | 'return' = 'order') {

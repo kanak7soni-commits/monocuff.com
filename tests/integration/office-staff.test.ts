@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
-import { actor } from './office-orders'
+import { actor, rowsOf } from './office-orders'
 import { listActions, recordAction } from '@/server/admin/audit'
 import { changeOwnPassword, signInStaff } from '@/server/admin/auth'
 import { exportHistory, historyPeople, listHistory } from '@/server/admin/history'
@@ -208,7 +208,7 @@ describe('the history', () => {
     expect((await listHistory({ section: 'site' })).entries.map((e) => e.entityId).sort()).toEqual(['/help/old', 'settings.announcement'])
     expect((await listHistory({ to: '2020-01-01' })).total).toBe(0)
     expect((await historyPeople()).map((p) => p.name)).toEqual(['Arjun Shah', 'Priya Nair'])
-    expect((await exportHistory({ person: priya.id })).map((r) => r.what)).toEqual(['Personal data erased', 'Signed in', 'Page removed'])
+    expect((await rowsOf(exportHistory({ person: priya.id }))).map((r) => r.what)).toEqual(['Personal data erased', 'Signed in', 'Page removed'])
     expect(await db.select().from(staff)).toHaveLength(3)
   })
 })

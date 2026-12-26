@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readPage } from './customer-pages'
 import { asBrowser, jar, newBrowser } from './setup'
-import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, stockOf, variant, type Placed } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, rowsOf, setStock, stockOf, variant, type Placed } from './office-orders'
 import { wordsOf } from './page-words'
 import OfficeReturnPage from '@/app/(admin)/admin/(office)/returns/[number]/page'
 import { PickupActions, ReturnActions } from '@/app/(admin)/admin/(office)/returns/[number]/parts'
@@ -602,7 +602,7 @@ describe('the end of a return of which an item was exchanged', () => {
   /** Its state, outcome and refund: in the office's list, and in the download. */
   async function inOffice(number: string) {
     const { rows } = await listReturns({ q: number })
-    const [download] = await exportReturns({ q: number })
+    const [download] = await rowsOf(exportReturns({ q: number }))
     return { list: rows.map((r) => [r.status, returnOutcome(r), r.refundAmount]).flat(), download: [download!.status, download!.outcome, download!.refundAmount] }
   }
   /** What can still be returned of the order: by its customer, and by staff for them. */

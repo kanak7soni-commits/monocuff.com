@@ -5,7 +5,7 @@
 
 import type { AuditEntity } from '@/server/db/schema'
 import { countLabel } from './admin-format'
-import { csvFile } from './admin-newsletter'
+import type { CsvSheet } from './admin-newsletter'
 import { auditDetail, istDateValue } from './admin-orders'
 import { STOCK_REASON_LABELS } from './admin-products'
 import { staffAuditDetail } from './admin-staff'
@@ -109,8 +109,9 @@ export interface HistoryExportRow {
   detail: string | null
 }
 
-export function historyCsv(rows: readonly HistoryExportRow[]): string {
-  return csvFile([['Date', 'Time', 'Staff member', 'Change', 'Made to', 'Details'], ...rows.map((r) => [istDateValue(r.at), formatTime(r.at), r.person, r.what, r.subject, r.detail])])
+export const HISTORY_SHEET: CsvSheet<HistoryExportRow> = {
+  headings: ['Date', 'Time', 'Staff member', 'Change', 'Made to', 'Details'],
+  rowsOf: (r) => [[istDateValue(r.at), formatTime(r.at), r.person, r.what, r.subject, r.detail]],
 }
 
 export const historyFileName = (now: Date = new Date()) => `history-${istDateValue(now)}.csv`

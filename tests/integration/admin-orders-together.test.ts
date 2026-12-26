@@ -2,17 +2,19 @@ import { execSync } from 'node:child_process'
 import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
-import { deliver } from './office-orders'
+import { deliver, rowsOf } from './office-orders'
 import { istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
-import { gstTotals, ordersCsv } from '@/lib/office-downloads'
+import { sheetCsv } from '@/lib/admin-newsletter'
+import { gstTotals, ORDERS_SHEET } from '@/lib/office-downloads'
 import { isTestPaid } from '@/server/admin/order-export'
 import { signInStaff } from '@/server/admin/auth'
 import { GET as downloadOrders } from '@/app/(admin)/admin/(office)/orders/export/route'
 import { GET as downloadGst } from '@/app/(admin)/admin/(office)/orders/gst/export/route'
 import { GET as downloadReturns } from '@/app/(admin)/admin/(office)/returns/export/route'
 import { gstForMonth } from '@/server/admin/gst'
-import { exportOrders } from '@/server/admin/order-export'
+import { longList } from '@/server/admin/download'
+import { exportOrders, exportReturns } from '@/server/admin/order-export'
 import { orderInvoices, orderPapers, pickingList } from '@/server/admin/order-papers'
 import { holdOrder, releaseHold } from '@/server/admin/order-changes'
 import { markReturnedToUs, recordAttempt } from '@/server/admin/order-parcels'
@@ -20,6 +22,7 @@ import { dispatchMany, markManyPacked, ordersOnHold, ordersToDispatch } from '@/
 import { navigationCounts, overviewWork } from '@/server/admin/overview'
 import { cancelOrder, couriersUsed, listOrders, markPacked, orderFilterFrom, orderQueueCounts, shipOrder } from '@/server/admin/orders'
 import type { StaffRole } from '@/server/admin/permissions'
+import { listReturns } from '@/server/admin/returns'
 import { issueRefund, type Actor } from '@/server/admin/refunds'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
@@ -279,13 +282,33 @@ describe('downloads', () => {
     expect(rows).toHaveLength(3)
     expect(rows[1]).toContain(`${(a.total / 100).toFixed(2)}`)
     expect(rows[1]).toContain(m.sku!)
-    const exported = await exportOrders({ numbers: [a.number, b.number], sort: { key: 'placed', dir: 'asc' } })
+    const exported = await rowsOf(exportOrders({ numbers: [a.number, b.number], sort: { key: 'placed', dir: 'asc' } }))
     // Paid in the provider's test mode: marked, never mixed up with a sale.
     expect(exported.map((o) => o.test)).toEqual([false, true])
-    expect(ordersCsv(exported).trim().split('\r\n')).toEqual(rows.map((r) => r.replace('\uFEFF', '')))
+    expect(sheetCsv(ORDERS_SHEET, exported).trim().split('\r\n')).toEqual(rows.map((r) => r.replace('\uFEFF', '')))
     const [entry] = await db.select().from(staffActions).where(eq(staffActions.action, 'order.exported')).orderBy(desc(staffActions.id)).limit(1)
     expect(entry!.detail).toEqual({ count: 2, ticked: 2 })
     expect((await downloadReturns(get('/admin/returns/export'))).status).toBe(200)
+  })
+
+  it('downloads all of a list, however long, in its order, reading some of it at a time', async () => {
+    const all = Array.from({ length: 5_001 }, (_, i) => i)
+    const read: number[] = []
+    const list = longList(all, async (some) => {
+      read.push(some.length)
+      return some.map((n) => ({ n }))
+    })
+    expect(list.count).toBe(5_001)
+    expect(read).toEqual([])
+    expect((await rowsOf(Promise.resolve(list))).map(({ n }) => n)).toEqual(all)
+    expect(Math.max(...read)).toBeLessThanOrEqual(2_000)
+
+    // Read in the list's own order, whatever the order in which the rows of a part come.
+    for (const sort of [{ key: 'total', dir: 'asc' }, { key: 'placed', dir: 'desc' }] as const) {
+      const listed = (await listOrders({ sort, pageSize: 200 })).rows.map((o) => o.number)
+      expect((await rowsOf(exportOrders({ sort }))).map((o) => o.number)).toEqual(listed)
+    }
+    expect((await rowsOf(exportReturns({}))).map((r) => r.number)).toEqual((await listReturns({})).rows.map((r) => r.number))
   })
 
   it('gives a month’s GST: the invoices and credit notes dated in it, without orders paid in test mode', async () => {

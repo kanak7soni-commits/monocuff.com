@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { historyCsv, historyDetail, HISTORY_SECTIONS } from '@/lib/admin-history'
+import { historyDetail, HISTORY_SECTIONS, HISTORY_SHEET } from '@/lib/admin-history'
+import { sheetCsv } from '@/lib/admin-newsletter'
 import { browserName } from '@/lib/admin-staff'
 import { acknowledgeBy, answerBy, answerDue, complaintDue, complaintNumberFor, complaintState, isComplaintNumber } from '@/lib/complaints'
 import { generateRecoveryCode } from '@/lib/staff-account'
@@ -54,7 +55,7 @@ describe('the history', () => {
   })
 
   it('downloads with the day and time in India', () => {
-    const file = historyCsv([{ at: new Date('2026-10-28T20:00:00Z'), person: 'Priya Nair', what: 'Price changed', subject: 'The Oxford Shirt', detail: null }])
+    const file = sheetCsv(HISTORY_SHEET, [{ at: new Date('2026-10-28T20:00:00Z'), person: 'Priya Nair', what: 'Price changed', subject: 'The Oxford Shirt', detail: null }])
     expect(file.split('\r\n')[1]).toBe('2026-10-29,1:30 am,Priya Nair,Price changed,The Oxford Shirt,')
   })
 })

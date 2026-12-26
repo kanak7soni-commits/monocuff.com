@@ -58,7 +58,7 @@ async function History({ searchParams }: { searchParams: Promise<SearchParamsRec
       </FiltersBar>
       {total ? (
         <p className={styles.download}>
-          <DownloadLink href={hrefWith(`${PATH}/export`, params, { page: undefined })} label={`Download ${active ? 'filtered history' : 'history'} as a spreadsheet`} note={`${countLabel(total, 'entry', 'entries')}. A file holds the latest 10,000.`} />
+          <DownloadLink href={hrefWith(`${PATH}/export`, params, { page: undefined })} label={`Download ${active ? 'filtered history' : 'history'} as a spreadsheet`} note={`${countLabel(total, 'entry', 'entries')}.`} />
         </p>
       ) : (
         <p>

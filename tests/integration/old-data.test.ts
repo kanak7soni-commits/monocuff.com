@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { prerender } from 'react-dom/static'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser } from './setup'
-import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, setStock, variant, type Placed } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, rowsOf, setStock, variant, type Placed } from './office-orders'
 import ReturnPage from '@/app/(admin)/admin/(office)/returns/[number]/page'
 import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { POST } from '@/app/api/cron/expire-orders/route'
@@ -351,7 +351,7 @@ describe('returns', () => {
     await db.update(outbox).set({ createdAt: over('3 years') }).where(inArray(outbox.recipient, [order.email, order.mobile]))
     await job()
     expect((await listReturns({ q: number })).rows).toMatchObject([{ number }])
-    expect(await exportReturns({ q: number })).toMatchObject([{ number }])
+    expect(await rowsOf(exportReturns({ q: number }))).toMatchObject([{ number }])
 
     const office = await asBrowser(newBrowser(), async () => {
       expect(await signInStaff('arjun@stitchford.com', 'stitchford-office-2026')).toMatchObject({ ok: true })

@@ -42,7 +42,7 @@ type Reader = Pick<Tx, 'select' | 'selectDistinct'>
 export const OWN_ADDRESS = (() => {
   const array = (words: readonly string[]) => `'{${words.join(',')}}'::text[]`
   const words = (address: string) =>
-    `array(select w from regexp_split_to_table(lower(${address}->>'fullName'), '[\\s.,;:]+') with ordinality as t(w, i) where w <> '' and w <> all(${array(TITLES)}) order by i)`
+    `array(select w from unnest(regexp_split_to_array(lower(${address}->>'fullName'), '[\\s.,;:]+')) with ordinality as t(w, i) where w <> '' and w <> all(${array(TITLES)}) order by i)`
   const called = (name: string) => `(select w from unnest(${name}) with ordinality as t(w, i) where length(w) > 1 and w <> all(${array(SHORT_FORMS)}) order by i limit 1)`
   const within = (name: string, other: string) =>
     `not exists (select from unnest(${name}) x where not exists (select from unnest(${other}) y where x = y or (least(length(x), length(y)) = 1 and left(x, 1) = left(y, 1))))`

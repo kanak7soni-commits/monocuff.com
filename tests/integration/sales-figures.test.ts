@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
-import { actor, auditOf, deliver, nextAwb, packAndShip, place, setStock, variant, type Placed } from './office-orders'
+import { actor, auditOf, deliver, nextAwb, packAndShip, place, rowsOf, setStock, variant, type Placed } from './office-orders'
 import { GET as download } from '@/app/(admin)/admin/(office)/sales/export/route'
 import { guestRef } from '@/lib/admin-customers'
 import { creditForRefund } from '@/lib/credit-note'
@@ -190,7 +190,7 @@ describe('orders and refunds by date', () => {
       await db.update(refunds).set({ processedAt: ist(`${month}-06T12:00:00`) }).where(eq(refunds.orderId, order.id))
       const figures = await salesByDate({ from: `${month}-01`, to: `${month}-28` })
       const customer = (await getCustomer(guestRef(order.mobile)))!.totals
-      const [row] = await exportOrders({ numbers: [order.number] })
+      const [row] = await rowsOf(exportOrders({ numbers: [order.number] }))
       return { sales: [figures.total.sales, figures.total.refunds], customer: [customer.spent, customer.refunded], download: [row!.total, row!.refunded], others: figures.otherRefunds }
     }
     expect(await shown()).toEqual({ sales: [total, 0], customer: [total, 0], download: [total, 0], others: owed })

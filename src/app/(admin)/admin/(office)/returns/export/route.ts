@@ -1,5 +1,6 @@
 import type { SearchParamsRecord } from '@/lib/admin-query'
-import { downloadName, returnsCsv } from '@/lib/office-downloads'
+import { sheetAsRead } from '@/lib/admin-newsletter'
+import { downloadName, RETURNS_SHEET } from '@/lib/office-downloads'
 import { recordAction } from '@/server/admin/audit'
 import { applied, staffDownload } from '@/server/admin/download'
 import { exportReturns } from '@/server/admin/order-export'
@@ -14,8 +15,8 @@ export async function GET(request: Request): Promise<Response> {
   return staffDownload('orders.export', async (staff) => {
     const params: SearchParamsRecord = Object.fromEntries(new URL(request.url).searchParams)
     const filter = returnFilterFrom(params)
-    const rows = await exportReturns(filter)
-    await recordAction(db, staff, 'return.exported', 'return', 'list', { count: rows.length, ...applied({ ...filter, sort: undefined }) })
-    return { name: downloadName('returns'), csv: returnsCsv(rows) }
+    const { count, entries } = await exportReturns(filter)
+    await recordAction(db, staff, 'return.exported', 'return', 'list', { count, ...applied({ ...filter, sort: undefined }) })
+    return { name: downloadName('returns'), csv: sheetAsRead(RETURNS_SHEET, entries) }
   })
 }

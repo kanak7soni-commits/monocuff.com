@@ -4,7 +4,7 @@
  * (csvCell in admin-newsletter.ts keeps a cell that looks like a formula as text).
  */
 
-import { csvFile, mobileCell } from './admin-newsletter'
+import { csvFile, mobileCell, type CsvSheet } from './admin-newsletter'
 import { istDateTimeValue, istDateValue } from './admin-orders'
 import { formatFullDate } from './dates'
 import type { Paise } from './money'
@@ -59,22 +59,22 @@ export interface OrderCells {
   deliveredAt: Date | null
 }
 
-export function ordersCsv(rows: readonly OrderCells[]): string {
-  return csvFile([
+export const ORDERS_SHEET: CsvSheet<OrderCells> = {
+  headings: [
+    'Order', 'Placed', 'Status', 'Source', 'Customer', 'Mobile', 'Email', 'Address', 'City', 'State', 'PIN code', 'Quantity', 'Items',
+    'Subtotal', 'Discount', 'Discount name', 'Delivery fee', 'Cash on delivery fee', 'Total', 'GST included', 'Payment method', 'Payment status', 'Test payment', 'Refunded',
+    'Delivery method', 'Courier', 'AWB', 'Delivery date', 'Delivered',
+  ],
+  rowsOf: (o) => [
     [
-      'Order', 'Placed', 'Status', 'Source', 'Customer', 'Mobile', 'Email', 'Address', 'City', 'State', 'PIN code', 'Quantity', 'Items',
-      'Subtotal', 'Discount', 'Discount name', 'Delivery fee', 'Cash on delivery fee', 'Total', 'GST included', 'Payment method', 'Payment status', 'Test payment', 'Refunded',
-      'Delivery method', 'Courier', 'AWB', 'Delivery date', 'Delivered',
-    ],
-    ...rows.map((o) => [
       o.number, time(o.placedAt), o.status, o.source, o.customer, mobileCell(o.mobile), o.email, o.address, o.city, o.state, o.pin,
       o.items.reduce((t, i) => t + i.quantity, 0),
       o.items.map((i) => `${i.name}, ${i.colourName}, ${i.size === ONE_SIZE ? 'one size' : `size ${i.size}`}${i.sku ? ` (${i.sku})` : ''} × ${i.quantity}`).join('; '),
       rupeesCell(o.subtotal), rupeesCell(o.discount), o.discountLabel, rupeesCell(o.deliveryFee), rupeesCell(o.codFee), rupeesCell(o.total), rupeesCell(o.gst),
       o.paymentMethod, o.paymentStatus, o.test ? 'Yes' : '', rupeesCell(o.refunded),
       o.deliveryMethod, o.courier, o.awb, o.deliveryDate, time(o.deliveredAt),
-    ]),
-  ])
+    ],
+  ],
 }
 
 /* ───────────────────────── Returns ───────────────────────── */
@@ -96,16 +96,13 @@ export interface ReturnCells {
 }
 
 /** A row for each item returned; the return's refund is on its first row, so a column of refunds adds up. */
-export function returnsCsv(rows: readonly ReturnCells[]): string {
-  return csvFile([
-    ['Return', 'Order', 'Requested', 'Status', 'Outcome', 'Customer', 'Mobile', 'City', 'Item', 'Colour', 'Size', 'Quantity', 'Reason', 'Comment', 'Exchange size', 'Paid for the item', 'Pickup date', 'Refund amount', 'Refunded'],
-    ...rows.flatMap((r) =>
-      r.items.map((i, index) => [
-        r.number, r.order, time(r.requestedAt), r.status, r.outcome, r.customer, mobileCell(r.mobile), r.city, i.name, i.colourName, i.size, i.quantity, i.reason, i.comment, i.exchangeSize,
-        rupeesCell(i.paid), r.pickupDate, index === 0 ? rupeesCell(r.refundAmount) : '', index === 0 ? time(r.refundedAt) : '',
-      ]),
-    ),
-  ])
+export const RETURNS_SHEET: CsvSheet<ReturnCells> = {
+  headings: ['Return', 'Order', 'Requested', 'Status', 'Outcome', 'Customer', 'Mobile', 'City', 'Item', 'Colour', 'Size', 'Quantity', 'Reason', 'Comment', 'Exchange size', 'Paid for the item', 'Pickup date', 'Refund amount', 'Refunded'],
+  rowsOf: (r) =>
+    r.items.map((i, index) => [
+      r.number, r.order, time(r.requestedAt), r.status, r.outcome, r.customer, mobileCell(r.mobile), r.city, i.name, i.colourName, i.size, i.quantity, i.reason, i.comment, i.exchangeSize,
+      rupeesCell(i.paid), r.pickupDate, index === 0 ? rupeesCell(r.refundAmount) : '', index === 0 ? time(r.refundedAt) : '',
+    ]),
 }
 
 /* ───────────────────────── Sales figures ───────────────────────── */
