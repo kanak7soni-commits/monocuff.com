@@ -708,6 +708,9 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
   return { kind: 'return-received', details: { ...about, checkTime: checkTime(s), refundAmount: refundInWords(refund), refundTo: refund.destination } }
 }
 
+/** A return marked as received by mistake: its parcel has not reached the shop. */
+export const receiptWithdrawn = (s: SiteSettings, to: AboutReturn): Written => ({ kind: 'return-corrected', details: { ...about(to), checkTime: checkTime(s) } })
+
 /** Words typed by staff, ended as a sentence. */
 const sentenceOf = (words: string) => (/[.!?]$/.test(words.trim()) ? words.trim() : `${words.trim()}.`)
 

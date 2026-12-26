@@ -143,14 +143,19 @@ export async function returnsOver(order: Parameters<typeof returnsCloseOn>[0] & 
   return noMoreReturns({ left, refused: taken.some((item) => item.refused), newSize: taken.some((item) => item.newSize), closesOn }, now)
 }
 
-/** What the units of one line of a return are worth, beside the order's other live returns: for counting them again when fewer came than were booked. */
-export async function paidForReturned(tx: Tx, returnId: string, bought: typeof orderLines.$inferSelect, count: number): Promise<number> {
-  const others = await tx
-    .select({ orderLineId: returnLines.orderLineId, quantity: unitsTaken, paid: returnLines.paid })
+/** The live returns of an order line besides this one: how many units each takes and what it refunds for them. */
+export async function otherReturnsOf(tx: Tx, returnId: string, orderLineId: number) {
+  return tx
+    .select({ number: returns.number, orderLineId: returnLines.orderLineId, quantity: unitsTaken, paid: returnLines.paid })
     .from(returnLines)
     .innerJoin(returns, eq(returns.id, returnLines.returnId))
-    .where(and(eq(returnLines.orderLineId, bought.id), ne(returns.id, returnId), ne(returns.status, 'cancelled')))
-  return refundFor(bought, count, inReturns(others, bought.id))
+    .where(and(eq(returnLines.orderLineId, orderLineId), ne(returns.id, returnId), ne(returns.status, 'cancelled')))
+    .orderBy(asc(returns.createdAt), asc(returns.number))
+}
+
+/** What the units of one line of a return are worth, beside the order's other live returns: for counting them again when fewer came than were booked. */
+export async function paidForReturned(tx: Tx, returnId: string, bought: typeof orderLines.$inferSelect, count: number): Promise<number> {
+  return refundFor(bought, count, inReturns(await otherReturnsOf(tx, returnId, bought.id), bought.id))
 }
 
 /** An order's items, with how many of each can still be returned and what is refunded for them. */

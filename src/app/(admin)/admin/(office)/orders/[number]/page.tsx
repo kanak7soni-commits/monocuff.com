@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { nameAndCity } from '@/lib/address'
+import { writtenSince } from '@/lib/admin-messages'
 import { formatStamp } from '@/lib/admin-format'
 import { inSentence, sentenceOf } from '@/lib/admin-orders'
 import { isOrderNumber } from '@/lib/ids'
@@ -108,7 +109,7 @@ async function OrderOffice({ params }: { params: Params }) {
       <div className={styles.grid}>
         <div className={styles.main}>
           <ItemsSection detail={detail} role={staff.role} />
-          <DeliverySection detail={detail} role={staff.role} now={now} />
+          <DeliverySection detail={detail} role={staff.role} told={writtenSince(messages, 'order-delivered', detail.history.find((h) => h.action === 'order.delivered'))} now={now} />
           <PaymentSection detail={detail} role={staff.role} now={now} />
           {detail.returns.length ? <ReturnsSection detail={detail} now={now} /> : null}
           <MessagesSection

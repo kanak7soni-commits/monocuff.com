@@ -1,8 +1,9 @@
 import 'server-only'
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import {
+  beforeReceipt,
   canCancelReturn,
   carriers,
   daysBetween,
@@ -13,14 +14,18 @@ import {
   istDayStart,
   itemsOfRefund,
   itemsToSendBack,
+  lineTitle,
   newSizeGone,
+  newSizeSentSince,
   newSizesToSend,
   normaliseAwb,
+  receiptStays,
   RETURN_CLOSE_REASONS,
   returnEnded,
   type ReturnCloseReason,
 } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
+import { countLabel } from '@/lib/admin-format'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier, trackingAddressOf } from '@/lib/courier'
 import { formatWeekdayDate, istDay } from '@/lib/dates'
@@ -37,10 +42,11 @@ import { forNewSize, newSizesHave, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import type { PoliciesSettings, SiteSettings } from '@/lib/site/settings'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
-import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, variants, type AddressSnapshot } from '../db/schema'
+import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, staffActions, variants, type AddressSnapshot } from '../db/schema'
 import {
   sendCustomerSends,
   sendPickupChanged,
+  sendReceiptWithdrawn,
   sendReturnChanged,
   sendReturnParcel,
   sendReturnScheduled,
@@ -50,13 +56,14 @@ import { exchangeOffered } from '../off-shop'
 import { sentBefore, transactOnce } from '../once'
 import { addressSchema, MOBILE_PROBLEM, snapshot } from '../orders'
 import { lookupPinCode, type PinCodeInfo } from '../pincode'
-import { deliveredOn, insertReturn, itemsNamed, leftToRefund, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
+import { deliveredOn, insertReturn, itemsNamed, leftToRefund, otherReturnsOf, paidForReturned, problemWithItems, recountReturns, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
+import { takeOutReturned } from '../stock-movements'
 import { recordAction } from './audit'
 import { changedSince } from './changed-since'
 import { checkDestination } from './order-address'
 import { can, type StaffRole } from './permissions'
-import { returnToldAfter, seenField } from './order-step'
+import { reasonField, returnToldAfter, seenField, tellByPhone, tickField } from './order-step'
 import type { Actor } from './refunds'
 import { accountMark, allExchanged, denied, exchangeStockFor, linesOf, lockReturn, newSizesSeen, refundDue, refundsPaid, returnIs, returnNumber, standingAfter, takeNewSizes, type ReturnDetail, type ReturnLineView } from './returns'
 import { transact } from './tx'
@@ -64,8 +71,8 @@ import { transact } from './tx'
 /*
  * What staff change on a return besides its steps (./returns.ts): booking one for a customer, an
  * item's outcome, the pickup, a parcel the customer sends, the new size sent on its own, items
- * refused and sent back, closing without a refund, the account a refund goes to, and notes. Each
- * works as the steps do: one transaction with the order locked first, written to History, and the
+ * refused and sent back, one marked as received by mistake, closing without a refund, the account a
+ * refund goes to, and notes. Each works as the steps do: one transaction with the order locked first, written to History, and the
  * customer told when something changes for them.
  */
 
@@ -641,7 +648,7 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     if (!newSizesToSend(facts)) {
       return refused(canCancelReturn(ret.status) ? `Return ${ret.number} has not been ${ret.sentBy === 'customer' ? 'received' : 'collected'} yet, so its ${newSizes} cannot be sent.` : `Return ${ret.number} has no ${newSizes} to send.`)
     }
-    if (input.seen !== undefined && input.seen !== newSizesSeen(ret, facts.lines)) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed', 'return.received', ...PICKUP_STEPS])
+    if (input.seen !== undefined && input.seen !== newSizesSeen(ret, facts.lines)) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed', 'return.received', 'return.receipt_undone', ...PICKUP_STEPS])
     if (daysBetween(istDateValue(ret.createdAt), input.sentOn) < 0) return check({ sentOn: 'Enter a date after the return was booked.' })
     const sizes = await takeNewSizes(tx, actor, ret, lines)
     const sent = { exchangeCarrier: input.carrier, exchangeAwb: awb, exchangeTrackingAddress: trackingAddressOf(delivery.couriers, input.carrier), exchangeSentOn: input.sentOn }
@@ -680,6 +687,78 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     const items = lines.filter(({ line }) => line.accepted === false).map(({ line, ordered }) => ({ ...ordered, quantity: line.receivedQuantity ?? line.quantity }))
     await sendReturnParcel(recipient(ret, order, lines), { what: 'sent-back', items, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
     return { ok: true, message: `Items sent back with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
+  })
+}
+
+/* ───────────────────────── Received by mistake ───────────────────────── */
+
+/** The receipt a page was opened with: another may have been recorded since. */
+export const receiptSeen = ({ receivedAt }: Pick<ReturnRow, 'receivedAt'>): string => String(receivedAt?.getTime() ?? '')
+
+const undoReceivedSchema = z.object({ number: returnNumber, seen: seenField, reason: reasonField, tell: tickField })
+
+/**
+ * Undo Received, for a return marked by mistake, as when the parcel of another customer had come: it is on
+ * its way to us again, with every item expected as it was booked. What had gone back into stock is taken out
+ * again; pieces no longer there, as when they have been sold, are named. Not once a payment has been recorded
+ * for it or a parcel has gone to its customer (`receiptStays`), nor while another return holds an item that
+ * was missing from this one. Needs returns.process.
+ */
+export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'returns.process')
+  if (no) return no
+  const parsed = undoReceivedSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const input = parsed.data
+  return transact(async (tx): Promise<AdminResult> => {
+    const found = await lockReturn(tx, input.number)
+    if (!found) return refused(NOT_FOUND)
+    const { ret, order } = found
+    if (ret.status !== 'received') return refused(`${returnIs(ret)}, so there is nothing to undo.`)
+    if (input.seen !== undefined && input.seen !== receiptSeen(ret)) return changedSince(tx, actor, 'return', ret.number, ['return.received'])
+    const steps = await tx
+      .select({ action: staffActions.action })
+      .from(staffActions)
+      .where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, ret.number)))
+      .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
+    const [refund] = await tx.select({ id: refunds.id }).from(refunds).where(eq(refunds.returnId, ret.id)).limit(1)
+    const stays = receiptStays(ret, { refund: Boolean(refund), newSize: newSizeSentSince(steps) })
+    if (stays) return refused(stays)
+
+    const lines = await linesOf(tx, ret.id)
+    for (const { line, ordered } of lines) {
+      const others = await otherReturnsOf(tx, ret.id, ordered.id)
+      if (line.quantity + sum(others.map((o) => o.quantity)) > ordered.quantity) {
+        return refused(`${lineTitle(ordered)}, was missing from the parcel and is now in return ${others.at(-1)!.number}, so return ${ret.number} stays marked as received.`)
+      }
+    }
+    const restocked = lines.flatMap(({ line }) => (line.restockedQuantity ? [{ returnLineId: line.id, quantity: line.restockedQuantity }] : []))
+    const out = await takeOutReturned(tx, ret.id, restocked, actor.id, 'Marked as received by mistake')
+    for (const { line, ordered } of lines) {
+      const counted = Math.max(line.receivedQuantity ?? line.quantity, line.newSizeQuantity ?? 0)
+      const paid = counted === line.quantity ? line.paid : await paidForReturned(tx, ret.id, ordered, line.quantity)
+      await tx.update(returnLines).set({ receivedQuantity: null, restockedQuantity: null, accepted: null, refusal: null, paid }).where(eq(returnLines.id, line.id))
+    }
+    await tx.update(returns).set({ status: beforeReceipt(ret), receivedAt: null, notWantedAt: null }).where(eq(returns.id, ret.id))
+    await recountReturns(tx, order)
+    const taken = sum([...out.values()])
+    const gone = sum(restocked.map((l) => l.quantity)) - taken
+    await recordAction(tx, actor, 'return.receipt_undone', 'return', ret.number, {
+      order: order.number,
+      note: input.reason,
+      ...(taken ? { outOfStock: taken } : {}),
+      ...(gone ? { gone } : {}),
+      told: input.tell,
+    })
+    if (input.tell) await sendReceiptWithdrawn(recipient(ret, order, lines), tx)
+    const which = lines.filter(({ line }) => (line.restockedQuantity ?? 0) > (out.get(line.id) ?? 0)).map(({ ordered }) => lineTitle(ordered))
+    const answer = [
+      `Return ${ret.number} is no longer marked as received.`,
+      taken ? `${countLabel(taken, 'item')} taken out of stock.` : null,
+      gone ? `${countLabel(gone, 'item')} returned to stock ${gone === 1 ? 'is' : 'are'} no longer there: ${which.join('; ')}. Please check the orders to be packed.` : null,
+      input.tell ? await returnToldAfter(order) : (await tellByPhone(order)).trim(),
+    ]
+    return { ok: true, message: answer.filter(Boolean).join(' ') }
   })
 }
 

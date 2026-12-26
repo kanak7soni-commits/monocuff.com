@@ -96,6 +96,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.returnReceived(s, booked),
     say.returnReceived(s, { ...exchange, sizesFollow: true }),
     say.returnReceived(s, { ...booked, refused: [{ ...item, reason: 'the shirt has been worn' }] }),
+    say.receiptWithdrawn(s, aReturn),
     say.returnParcel(s, anExchange, { what: 'new-size', sizes: exchange.newSizes, parcel }),
     say.returnParcel(s, aReturn, { what: 'sent-back', items: [item], parcel }),
     say.returnCancelled(s, { ...booked, askedByCustomer: true, pickup: true, returnUntil: 'Friday 13 November' }),

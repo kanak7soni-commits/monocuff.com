@@ -1,10 +1,11 @@
 import { createElement as h, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { messageName, recipientLabel, templateLabel } from '@/lib/admin-messages'
+import { messageName, recipientLabel, templateLabel, writtenSince } from '@/lib/admin-messages'
 import {
   carriers,
   auditDetail,
+  beforeReceipt,
   canCancelOrder,
   canCancelReturn,
   canMarkDelivered,
@@ -24,6 +25,7 @@ import {
   nextOrderStep,
   nothingToRefund,
   newSizeGone,
+  newSizeSentSince,
   newSizesToSend,
   newSizeShort,
   nextReturnStep,
@@ -31,6 +33,7 @@ import {
   normaliseAwb,
   orderNumberFromSearch,
   orderStands,
+  receiptStays,
   refundBackTo,
   refundReasonLabel,
   refundReasonsFor,
@@ -483,6 +486,40 @@ describe('the office’s words', () => {
     // The same message by email and by SMS: the buttons beside them have names of their own.
     expect(messageName({ template: 'order-confirmed', recipient: 'ananya.rao@gmail.com' })).toBe('Order confirmed to ananya.rao@gmail.com')
     expect(messageName({ template: 'order-confirmed', recipient: '+919820041873' })).toBe('Order confirmed to +91 98200 41873')
+  })
+})
+
+describe('a step undone', () => {
+  it('leaves something to put right with the customer only when they were told of it since', () => {
+    const at = (time: string) => new Date(`2026-12-20T${time}:00+05:30`)
+    const messages = [{ template: 'return-refunded', createdAt: at('12:00') }, { template: 'return-received', createdAt: at('10:00') }]
+    expect(writtenSince(messages, 'return-received', { createdAt: at('10:00') })).toBe(true)
+    // Received again since, with the message switched off by then.
+    expect(writtenSince(messages, 'return-received', { createdAt: at('11:00') })).toBe(false)
+    expect(writtenSince(messages, 'order-delivered', { createdAt: at('09:00') })).toBe(false)
+    expect(writtenSince(messages, 'return-received', undefined)).toBe(false)
+  })
+
+  it('puts a return back to where its parcel was, until something has been paid or sent because it was received', () => {
+    expect([beforeReceipt({ sentBy: 'customer' }), beforeReceipt({ sentBy: 'pickup' })]).toEqual(['pickup_scheduled', 'picked_up'])
+    const ret = { number: 'RT-0419', courierPaidAt: null, sentBackAt: null }
+    const nothing = { refund: false, newSize: false }
+    expect(receiptStays(ret, nothing)).toBeNull()
+    expect(receiptStays(ret, { ...nothing, refund: true })).toBe('A refund has been recorded for return RT-0419, so it stays marked as received.')
+    expect(receiptStays({ ...ret, courierPaidAt: new Date() }, nothing)).toBe('The courier charge for return RT-0419 has been reimbursed, so it stays marked as received.')
+    expect(receiptStays(ret, { ...nothing, newSize: true })).toBe('The exchange for return RT-0419 has been dispatched since it was received, so it stays marked as received.')
+    expect(receiptStays({ ...ret, sentBackAt: new Date() }, nothing)).toBe('The items not accepted in return RT-0419 have been sent back, so it stays marked as received.')
+    // Newest first: only a new size sent after the receipt counts.
+    const history = (...actions: string[]) => actions.map((action) => ({ action }))
+    expect(newSizeSentSince(history('return.new_size_sent', 'return.received'))).toBe(true)
+    expect(newSizeSentSince(history('return.received', 'return.new_size_sent'))).toBe(false)
+    expect(newSizeSentSince(history('return.received', 'return.receipt_undone', 'return.new_size_sent', 'return.received'))).toBe(false)
+    expect(newSizeSentSince([])).toBe(false)
+  })
+
+  it('says in History what left stock again and why', () => {
+    expect(auditDetail('return.receipt_undone', { order: 'SF-0419', note: 'Another parcel had come', outOfStock: 2, gone: 1 })).toBe('2 items taken out of stock. 1 item no longer in stock. Another parcel had come.')
+    expect(auditDetail('return.receipt_undone', { order: 'SF-0419', note: 'Another parcel had come.' })).toBe('Another parcel had come.')
   })
 })
 

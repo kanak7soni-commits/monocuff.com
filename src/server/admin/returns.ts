@@ -183,8 +183,11 @@ export function listConditions(filter: ReturnFilter): SQL | undefined {
   return where.length ? and(...where) : undefined
 }
 
-/** When a return was marked as received, from the history. */
-const receivedAt = sql<string | null>`(select max(a.created_at) from staff_actions a where a.entity = 'return' and a.entity_id = "returns"."number" and a.action = 'return.received')`
+/** The entries of a return's history that say whether it has been received; the newest of them holds. */
+const RECEIPT_STEPS = ['return.received', 'return.receipt_undone'] as const
+
+/** When a return was marked as received, from the history; null once that was undone. */
+const receivedAt = sql<string | null>`(select case when a.action = 'return.received' then a.created_at end from staff_actions a where a.entity = 'return' and a.entity_id = "returns"."number" and a.action in ('return.received', 'return.receipt_undone') order by a.created_at desc, a.id desc limit 1)`
 
 /** Of these returns, those with a new size of which too few are in stock for all their items together, each with the first of them (../../lib/admin-orders.ts exchangedOf says how many are needed). */
 async function newSizesShort(ids: readonly string[]): Promise<Map<string, { size: string; stock: number }>> {
@@ -391,7 +394,8 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
 
   const [first] = order.replacesOrderId ? await db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : []
   const exchangeStock = await exchangeStockFor(lineRows.map(({ line, ordered }) => ({ id: line.id, ordered, exchangeSize: line.exchangeSize })))
-  const received = (history.find((h) => h.action === 'return.received')?.detail.lines ?? []) as ReceivedLine[]
+  const receipt = history.find((h) => RECEIPT_STEPS.some((step) => step === h.action))
+  const received = (receipt?.action === 'return.received' ? (receipt.detail.lines ?? []) : []) as ReceivedLine[]
   const returned = lineRows.map(({ line }) => line)
   const ofReturn = allRefunds.filter((r) => r.returnId === ret.id)
   const refundsMade = ofReturn.filter((r) => r.status === 'processed')

@@ -234,6 +234,12 @@ export async function sendReturnReceived(input: ByEmailAndSms & say.Received, vi
   return write(s, say.returnReceived(s, input), input, via)
 }
 
+/** A return marked as received by mistake: its parcel has not arrived. */
+export async function sendReceiptWithdrawn(to: ReturnRecipient, via: MessageWriter = db) {
+  const s = await getSettings()
+  await write(s, say.receiptWithdrawn(s, to), to, via)
+}
+
 /** The outcome of one item changed by staff: a refund instead of an exchange, or another size. */
 export async function sendReturnChanged(to: ReturnRecipient, input: say.OutcomeChanged, via: MessageWriter = db) {
   const s = await getSettings()

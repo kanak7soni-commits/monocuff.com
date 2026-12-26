@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './base'
 import { confirm, deliveredOrder, dialog, inStock, look, newCustomer, signInCustomer } from './customers'
-import { latestMessage, restorePolicies, setPolicies } from './helpers'
+import { latestMessage, restorePolicies, setPolicies, stockOf } from './helpers'
 import { db, main, openOffice, toast } from './office'
 
 /*
@@ -199,6 +199,35 @@ test('an item refused with a reason is sent back, and the return ends with nothi
   await expect(state(page)).toContainText('Closed')
   expect((await latestMessage(customer.email, 'return-sent-back')).body).toContain('77310009999')
   await look(page, 'a closed return')
+})
+
+test('a return marked as received by mistake is expected again, its item out of stock and the customer told', async ({ page }) => {
+  const customer = await newCustomer({ guest: true })
+  const order = await deliveredOrder(customer, [OXFORD, POPLIN])
+  const number = await book(page, order.number, 'M')
+  await confirm(await dialog(page, 'Mark as picked up', /picked up\?$/), `Mark return ${number} as picked up`)
+  const stock = () => stockOf(POPLIN.slug, POPLIN.size, POPLIN.colour)
+  const before = await stock()
+  const receive = async () => confirm(await dialog(page, 'Mark as received', 'Receive return'), `Mark return ${number} as received`)
+  await receive()
+  await expect(state(page)).toContainText('Received')
+  expect(await stock()).toBe(before + 1)
+
+  const undo = await dialog(page, 'Undo Received', 'Undo Received?')
+  await expect(undo).toContainText('Its status changes back to Picked up, and 2 items returned to stock are taken out.')
+  await look(page, 'Undo Received')
+  await undo.getByLabel('Reason').fill('The parcel of another customer had come')
+  await confirm(undo, 'Undo Received')
+  await expect(toast(page, new RegExp(`^Return ${number} is no longer marked as received\\. 2 items taken out of stock\\. A message is queued`))).toBeVisible()
+  await expect(state(page)).toContainText('Picked up')
+  expect(await stock()).toBe(before)
+  expect((await latestMessage(customer.email, 'return-corrected')).body).toContain('Your parcel has not reached us yet.')
+  await expect(main(page).getByText('Received status withdrawn').first()).toBeVisible()
+  await look(page, 'a return no longer marked as received')
+
+  await receive()
+  await expect(state(page)).toContainText('Received')
+  expect(await stock()).toBe(before + 1)
 })
 
 test('the owner’s return rules: a fee and a new size sent afterwards, on the shop, in a return and in the account', async ({ page, browser }) => {

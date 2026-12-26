@@ -394,6 +394,8 @@ const returnsAfter: Case[] = [
       }),
     WHATSAPP_OFF,
   ],
+  ['return marked as received by mistake', (m) => m.sendReceiptWithdrawn(aboutReturn)],
+  ['exchange marked as received by mistake', (m) => m.sendReceiptWithdrawn(aboutExchange), { policies: { promises: { returnCheckDays: 1 } } }],
   ['a new size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [L], parcel })],
   ['an item in one size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [ONE], parcel })],
   ['two items in one size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: [ONE, ONE], parcel })],

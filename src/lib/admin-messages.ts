@@ -74,6 +74,7 @@ export const MESSAGE_TEMPLATES = [
   { value: 'return-sent-by-customer', label: 'Return sent by the customer' },
   { value: 'return-picked-up', label: 'Return picked up' },
   { value: 'return-received', label: 'Return received' },
+  { value: 'return-corrected', label: 'Return correction' },
   { value: 'return-new-size-sent', label: 'Exchange dispatched' },
   { value: 'return-sent-back', label: 'Items sent back' },
   { value: 'return-refunded', label: 'Return refunded' },
@@ -100,6 +101,15 @@ export function templateLabel(template: string): string {
   if (known) return known.label
   const words = template.replace(/[-_]+/g, ' ').trim()
   return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/**
+ * Whether a message of this kind has been written since a step in an order's or a return's history: only
+ * then does undoing the step leave something to put right with the customer. A message is written with
+ * its step, at the same moment.
+ */
+export function writtenSince(messages: readonly { template: string; createdAt: Date }[], template: string, step: { createdAt: Date } | undefined): boolean {
+  return step !== undefined && messages.some((m) => m.template === template && m.createdAt >= step.createdAt)
 }
 
 /** "+919820041873" → "+91 98200 41873"; an email address as it is. */

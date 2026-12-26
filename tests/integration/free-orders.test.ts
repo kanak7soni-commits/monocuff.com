@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readPage } from './customer-pages'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
-import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, rowsOf, sent, setStock, stockOf, variant } from './office-orders'
 import { wordsOf } from './page-words'
 import { PaymentSection } from '@/app/(admin)/admin/(office)/orders/[number]/parts'
 import { DeliverySteps, OrderActions } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
@@ -71,7 +71,7 @@ const page = readPage
 /** The order's page in the office, as a manager reads its steps, with the words of their dialogs, and its payments. */
 async function office(number: string) {
   const detail = (await getOrderDetail(number))!
-  const props = { detail, role: 'manager' as const, now: new Date() }
+  const props = { detail, role: 'manager' as const, told: true, now: new Date() }
   return [await OrderActions(props), await DeliverySteps(props), await PaymentSection(props)].map(wordsOf).join('')
 }
 
@@ -161,7 +161,7 @@ describe('an order staff take with a discount that covers all of it', () => {
     await nothingCollected(order)
     expect(await page(order, OrderPage)).toMatch(/ Payment Free of charge /)
     expect(await page(order, InvoicePage)).toContain(' No payment is due. ')
-    expect(await exportOrders({ q: order.number })).toMatchObject([{ number: order.number, total: 0, paymentMethod: 'Free of charge', refunded: 0 }])
+    expect(await rowsOf(exportOrders({ q: order.number }))).toMatchObject([{ number: order.number, total: 0, paymentMethod: 'Free of charge', refunded: 0 }])
   })
 
   it('sold at a stall has a receipt that names no way of paying', async () => {

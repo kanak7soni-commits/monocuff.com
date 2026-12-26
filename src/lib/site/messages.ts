@@ -482,6 +482,15 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     sometimes: ['refundSentence', 'newSizeSentence'],
     always: 'The customer must be told why an item is not refunded.',
   },
+  'return-corrected': {
+    label: 'Return correction',
+    group: 'Returns and refunds',
+    when: 'When a return was marked as received by mistake and you choose to notify the customer.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'checkTime'],
+    keep: ['returnNumber'],
+    always: CHOSEN,
+  },
   'return-new-size-sent': {
     label: 'Exchange dispatched',
     group: 'Returns and refunds',

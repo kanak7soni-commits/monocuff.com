@@ -114,7 +114,7 @@ describe('cancelling an order', () => {
   /** The order's steps as a manager reads them, its closed dialogs too. */
   const steps = async (order: Placed) => {
     const detail = (await getOrderDetail(order.number))!
-    const page = { detail, role: 'manager' as const, now: new Date() }
+    const page = { detail, role: 'manager' as const, told: false, now: new Date() }
     return `${wordsOf(await OrderActions(page))}${wordsOf(await DeliverySteps(page))}`
   }
   const NOT_TAKEN = 'No payment was taken, so no refund is due.'

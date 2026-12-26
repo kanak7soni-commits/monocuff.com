@@ -337,8 +337,12 @@ describe('an update or a step recorded by mistake', () => {
     expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'coming_back'])
     // Marked as delivered by mistake, and undone: the dialog and the answer say where the parcel is again.
     await deliver(order.number)
-    const steps = await DeliverySteps({ detail: (await getOrderDetail(order.number))!, role: 'manager', now: new Date() })
-    expect(wordsOf(steps)).toContain('The order is marked as being returned to us again.')
+    const steps = async (told: boolean) => wordsOf(await DeliverySteps({ detail: (await getOrderDetail(order.number))!, role: 'manager', told, now: new Date() }))
+    expect(await steps(true)).toContain('The order is marked as being returned to us again.')
+    // A correction is offered only when there is something to correct ("Order delivered" can be switched off).
+    expect(await steps(true)).toContain('Notify the customer')
+    expect(await steps(false)).not.toContain('Notify the customer')
+    expect(await steps(false)).toContain('No message is sent to the customer.')
     expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order', tell: 'on' })).toMatchObject({ ok: true, message: expect.stringContaining(`Order ${order.number} is being returned to us again.`) })
     const [correction] = await sent(order.email, 'delivery-corrected')
     expect(correction).toMatchObject({
@@ -358,7 +362,7 @@ describe('an update or a step recorded by mistake', () => {
 
   it('says, once there is an update, that an attempt made before it only joins the tracking', async () => {
     const order = await onItsWay([{ id: (await shirt('M')).id }])
-    const dialogs = async () => wordsOf(await DeliverySteps({ detail: (await getOrderDetail(order.number))!, role: 'assistant', now: new Date() }))
+    const dialogs = async () => wordsOf(await DeliverySteps({ detail: (await getOrderDetail(order.number))!, role: 'assistant', told: false, now: new Date() }))
     const told = 'The attempt and its reason appear in the customer’s order tracking. A message is queued for the customer.'
     expect(await dialogs()).toContain(`${told}\n`)
     await addTrackingEvent(await actor('assistant'), { number: order.number, kind: 'in_transit', place: 'Pune hub' })

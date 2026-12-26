@@ -334,8 +334,8 @@ function ReturnedToUs({ number, primary = false }: { number: string; primary?: b
 
 /* ───────────────────────── The parcel ───────────────────────── */
 
-/** What else can happen to the parcel, and putting a step right, under Delivery. Null when there is nothing. */
-export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
+/** What else can happen to the parcel, and putting a step right, under Delivery (`told`: the customer has been told of the delivery). Null when there is nothing. */
+export async function DeliverySteps({ detail, role, told, now }: { detail: OrderDetail; role: StaffRole; told: boolean; now: Date }) {
   const { order, shipment, money } = detail
   const n = order.number
   const { couriers } = (await getSettings()).delivery
@@ -494,11 +494,11 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         pendingLabel="Saving"
         hidden={{ number: n }}
         action={undoDeliveredAction}
-        fields={[reason(), ...notify(reach)]}
+        fields={[reason(), ...(told ? notify(reach) : [])]}
       >
         <p>
           The order is marked as {comingBack ? 'being returned to us' : 'on its way'} again{order.paymentMethod === 'cod' && order.total ? ', and its payment as still to be collected' : ''}. This can be done within a day of marking it as delivered.
-          {isReached(reach) ? '' : ` ${customerTold(reach)}`}
+          {!isReached(reach) ? ` ${customerTold(reach)}` : told ? '' : ' No message is sent to the customer.'}
         </p>
       </ConfirmDialog>
     ) : null,

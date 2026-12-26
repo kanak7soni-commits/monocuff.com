@@ -14,6 +14,7 @@ import {
   saveRefundAccount,
   sendBackRefused,
   sendNewSize,
+  undoReceived,
   type BookReturnInput,
 } from '@/server/admin/return-changes'
 import { cancelReturn, markExchanged, markPickedUp, markReceived, refundReturn, reimburseCourier, type ReceiveInput } from '@/server/admin/returns'
@@ -135,6 +136,11 @@ export async function sendNewSizeAction(_previous: AdminResult | null, form: For
 /** Send refused items back to the customer (returns.process). */
 export async function sendBackRefusedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   return run('returns.process', form, (staff, data) => sendBackRefused(staff, textFields(data)))
+}
+
+/** Undo Received, for a return marked by mistake (returns.process): what went back into stock leaves it again. */
+export async function undoReceivedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  return run('returns.process', form, (staff, data) => undoReceived(staff, textFields(data)), { stock: true })
 }
 
 /** Close a received return without a refund (returns.cancel: owners and managers). */

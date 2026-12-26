@@ -104,7 +104,7 @@ async function details(number: string, over: Record<string, string>) {
 async function page(number: string): Promise<string> {
   const { getOrderDetail, officeItems, otherSizes, reachOf, OrderActions, DeliverySteps, ItemSteps, DeliverySection, PaymentSection, CustomerSection, wordsOf } = shop
   const detail = (await getOrderDetail(number))!
-  const props = { detail, role: 'manager' as const, now: new Date() }
+  const props = { detail, role: 'manager' as const, told: false, now: new Date() }
   const reach = await reachOf(detail.order)
   const items = await officeItems(detail.lines.map((l) => l.variantId!))
   const itemSteps = detail.lines.map(async (line) => ItemSteps({ ...props, line, sizes: await otherSizes(items.get(line.variantId!)!), reach }))

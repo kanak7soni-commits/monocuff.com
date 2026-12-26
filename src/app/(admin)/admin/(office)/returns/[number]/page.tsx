@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { addReturnNoteAction, saveRefundAccountAction } from '@/app/actions/admin/returns'
 import { streetLines, townAndState } from '@/lib/address'
+import { writtenSince } from '@/lib/admin-messages'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { auditDetail, canCancelReturn, capitalise, exchangedOf, inReturn, inSentence, isReturnNumber, newSizesToSend, nextReturnStep, returnEnded } from '@/lib/admin-orders'
@@ -41,7 +42,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
 import styles from '../../orders/[number]/order.module.css'
 import { MessagesSection } from '../../orders/[number]/parts'
-import { ChangeItem, pickupDay, PickupActions, ReturnActions } from './parts'
+import { ChangeItem, pickupDay, PickupActions, ReceiptSteps, ReturnActions } from './parts'
 
 type Params = Promise<{ number: string }>
 
@@ -118,6 +119,7 @@ async function ReturnOffice({ params }: { params: Params }) {
   const refundedBefore = !ended && detail.refunds.some((r) => r.status === 'processed')
   const messages = await messagesAbout(ret.number, [order.email, order.mobile])
   const canProcess = can(staff.role, 'returns.process')
+  const toldOfReceipt = writtenSince(messages, 'return-received', detail.history.find((h) => h.action === 'return.received'))
   const changes = await changesOffered(detail, staff.role, settings.policies)
   const customerPath = order.userId ? `/admin/customers/${order.userId}` : !order.erased && customerRef(guestRef(order.mobile)) ? `/admin/customers/${guestRef(order.mobile)}` : null
   const feesBack = detail.refunds.some((r) => r.fees.delivery + r.fees.cod > 0)
@@ -265,6 +267,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                   : []),
               ]}
             />
+            {ret.status === 'received' && canProcess ? <ReceiptSteps detail={detail} told={toldOfReceipt} settings={settings} /> : null}
           </AdminSection>
 
           {ret.refundAmount > 0 || detail.refunds.length || detail.limited ? (

@@ -11,9 +11,11 @@ import {
   reimburseCourierAction,
   sendBackRefusedAction,
   sendNewSizeAction,
+  undoReceivedAction,
 } from '@/app/actions/admin/returns'
-import { formatStamp } from '@/lib/admin-format'
+import { countLabel, formatStamp } from '@/lib/admin-format'
 import {
+  beforeReceipt,
   canCancelReturn,
   carriers,
   courierToReimburse,
@@ -23,8 +25,10 @@ import {
   itemsToSendBack,
   lineTitle,
   newSizeGone,
+  newSizeSentSince,
   newSizesToSend,
   nextReturnStep,
+  receiptStays,
   RETURN_CANCEL_REASONS,
   RETURN_CLOSE_REASONS,
 } from '@/lib/admin-orders'
@@ -38,7 +42,7 @@ import type { SiteSettings } from '@/lib/site/settings'
 import { eachNewSize, forNewSize, newSizesNoun, ONE_SIZE } from '@/lib/sizes'
 import { customerTold, isReached, refundTold, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
-import { hasAddress, itemSeen, pickupSeen } from '@/server/admin/return-changes'
+import { hasAddress, itemSeen, pickupSeen, receiptSeen } from '@/server/admin/return-changes'
 import { accountMark, newSizesSeen, outcomesSeen, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
 import { returnReach } from '@/server/customer-reach'
@@ -48,6 +52,7 @@ import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
 import { PayRefundDialog } from '@/ui/admin/OrderDialogs'
 import { ReceiveReturnDialog } from '@/ui/admin/ReceiveReturnDialog'
 import { RefundDialog } from '@/ui/admin/RefundDialog'
+import { returnStatus } from '@/ui/admin/StatusChip'
 import styles from '../../orders/[number]/order.module.css'
 
 /** "Thursday 29 October" from a stored day. */
@@ -338,6 +343,40 @@ export function ChangeItem({ line, options, detail, settings }: { line: ReturnLi
       </p>
       {toSend ? <p>This order was handed over at a stall, so it has no address. Enter the delivery address for the {toSend}.</p> : null}
     </ConfirmDialog>
+  )
+}
+
+/**
+ * Undo Received, for a return marked by mistake, or why it stays once something has followed. The customer
+ * is offered a correction only when a message has told them of the parcel (`told`).
+ */
+export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail; told: boolean; settings: SiteSettings }) {
+  const { ret, order, lines } = detail
+  const stays = receiptStays(ret, { refund: detail.refunds.length > 0, newSize: newSizeSentSince(detail.history) })
+  if (stays) return <p className={styles.why}>{stays}</p>
+  const reach = returnReach(order, settings)
+  const restocked = lines.reduce((n, l) => n + (l.received?.restocked ?? 0), 0)
+  return (
+    <div className={styles.steps}>
+      <ConfirmDialog
+        trigger={{ label: 'Undo Received', variant: 'secondary' }}
+        title="Undo Received?"
+        confirmLabel="Undo Received"
+        pendingLabel="Saving"
+        hidden={{ number: ret.number, seen: receiptSeen(ret) }}
+        action={undoReceivedAction}
+        fields={[
+          { name: 'reason', label: 'Reason', kind: 'textarea', maxLength: 300, hint: 'Kept in the return’s history. Visible to staff only.' },
+          ...(told ? [{ name: 'tell', label: 'Notify the customer', hint: customerTold(reach), kind: 'checkbox' as const, defaultValue: 'on' }] : []),
+        ]}
+      >
+        <p>
+          Use this when return {ret.number} was marked as received by mistake. Its status changes back to {returnStatus({ status: beforeReceipt(ret), sentBy: ret.sentBy }).label}
+          {restocked ? `, and ${countLabel(restocked, 'item')} returned to stock ${restocked === 1 ? 'is' : 'are'} taken out` : ''}.
+          {told ? '' : isReached(reach) ? ' No message is sent to the customer.' : ` ${customerTold(reach)}`}
+        </p>
+      </ConfirmDialog>
+    </div>
   )
 }
 

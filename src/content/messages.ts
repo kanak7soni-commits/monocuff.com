@@ -155,6 +155,10 @@ export const MESSAGE_WORDS = {
     'We have received your {{returnKind}} {{returnNumber}}',
     'We have received and checked your {{storeName}} {{returnKind}} {{returnNumber}}. {{notAccepted}} {{refundSentence}} {{newSizeSentence}}',
   ),
+  'return-corrected': bothWithCare(
+    'A correction about your {{returnKind}} {{returnNumber}}',
+    'We are sorry, but our message that we had received your {{storeName}} {{returnKind}} {{returnNumber}} was incorrect. Your parcel has not reached us yet. We will check the items within {{checkTime}} of receiving them.',
+  ),
   'return-new-size-sent': bothWithCare(
     'Your {{newSizeHas}} been dispatched',
     'We have dispatched {{newSizes}} for your {{storeName}} {{returnKind}} {{returnNumber}} with {{courier}} (AWB {{trackingNumber}}). You can track the parcel at {{courierLink}}',

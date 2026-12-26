@@ -14,6 +14,7 @@
  */
 
 import { store } from '@/theme/store'
+import { countLabel } from './admin-format'
 import { formatWeekdayDate } from './dates'
 import { formatINR } from './money'
 import { collectedPhrase, orderSourceLabel, type CollectedAs } from './office-orders'
@@ -243,6 +244,28 @@ export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
     default:
       return null
   }
+}
+
+/** How a return stood before it was received: collected by our courier, or on its way with the customer's own. */
+export const beforeReceipt = ({ sentBy }: Pick<ReturnFacts, 'sentBy'>): ReturnStatus => (sentBy === 'customer' ? 'pickup_scheduled' : 'picked_up')
+
+/** Whether the new size of an exchange was sent after its return was marked as received, by the return's history, newest first. */
+export function newSizeSentSince(history: readonly { action: string }[]): boolean {
+  const received = history.findIndex((h) => h.action === 'return.received')
+  return history.slice(0, Math.max(0, received)).some((h) => h.action === 'return.new_size_sent')
+}
+
+/**
+ * Why Received cannot be undone, as the return's page says in place of the button and the server when it
+ * refuses; null while it can be: until a payment has been recorded for the return, or a parcel has gone to
+ * its customer, because it was received.
+ */
+export function receiptStays(ret: { number: string; courierPaidAt: Date | null; sentBackAt: Date | null }, since: { refund: boolean; newSize: boolean }): string | null {
+  if (since.refund) return `A refund has been recorded for return ${ret.number}, so it stays marked as received.`
+  if (ret.courierPaidAt) return `The courier charge for return ${ret.number} has been reimbursed, so it stays marked as received.`
+  if (since.newSize) return `The exchange for return ${ret.number} has been dispatched since it was received, so it stays marked as received.`
+  if (ret.sentBackAt) return `The items not accepted in return ${ret.number} have been sent back, so it stays marked as received.`
+  return null
 }
 
 /** What a return gives the customer, for the office's lists and files. Closed or cancelled, it gave nothing. */
@@ -541,6 +564,13 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
         parts.push(`${line.name ?? 'Item'}: ${counted}${stock}.`)
         parts.push(ended(line.refusal), ended(line.note))
       }
+      break
+    }
+    case 'return.receipt_undone': {
+      const count = (n: unknown) => (typeof n === 'number' ? countLabel(n, 'item') : null)
+      if (detail.outOfStock) parts.push(`${count(detail.outOfStock)} taken out of stock.`)
+      if (detail.gone) parts.push(`${count(detail.gone)} no longer in stock.`)
+      parts.push(ended(detail.note))
       break
     }
     case 'return.booked':

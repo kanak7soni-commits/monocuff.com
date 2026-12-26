@@ -93,6 +93,18 @@ export interface RestockedLine {
   backInStock: boolean
 }
 
+/** The size each of these items of a return was bought in, and how many were booked. In variant order, as the order engine changes stock, so concurrent changes queue instead of deadlocking. */
+async function sizesReturned(tx: Tx, returnId: string, ids: readonly number[]) {
+  const rows = await tx
+    .select({ id: returnLines.id, booked: returnLines.quantity, variantId: orderLines.variantId })
+    .from(returnLines)
+    .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
+    .where(and(eq(returnLines.returnId, returnId), inArray(returnLines.id, [...ids])))
+    .orderBy(orderLines.variantId)
+  if (rows.length !== new Set(ids).size) throw new RangeError('A line is not part of this return')
+  return rows
+}
+
 /**
  * Puts returned pieces back into stock when a return is received, inside the caller's transaction:
  * the units of each chosen line that can be sold again go back to the size it was bought in, written to the ledger as
@@ -112,15 +124,7 @@ export async function restockReturned(
   staffId: string | null,
 ): Promise<RestockedLine[]> {
   if (!lines.length) return []
-  const ids = lines.map((l) => l.returnLineId)
-  const rows = await tx
-    .select({ id: returnLines.id, booked: returnLines.quantity, variantId: orderLines.variantId })
-    .from(returnLines)
-    .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
-    .where(and(eq(returnLines.returnId, returnId), inArray(returnLines.id, ids)))
-    // Sizes are changed in variant order, as the order engine does, so concurrent changes queue instead of deadlocking.
-    .orderBy(orderLines.variantId)
-  if (rows.length !== new Set(ids).size) throw new RangeError('restockReturned: a line is not part of this return')
+  const rows = await sizesReturned(tx, returnId, lines.map((l) => l.returnLineId))
   const restocked: RestockedLine[] = []
   for (const row of rows) {
     const { quantity, note = null } = lines.find((l) => l.returnLineId === row.id)!
@@ -138,4 +142,22 @@ export async function restockReturned(
     })
   }
   return restocked
+}
+
+/**
+ * Takes the pieces a return had put back (`restockReturned`) out of stock again, inside the caller's transaction, once
+ * it turns out that they never came: as many as are left, since the others have been sold meanwhile. In the ledger it is
+ * `returned`, like the step it puts right. Answers how many of each item were taken.
+ */
+export async function takeOutReturned(tx: Tx, returnId: string, lines: readonly { returnLineId: number; quantity: number }[], staffId: string | null, note: string): Promise<Map<number, number>> {
+  const taken = new Map<number, number>()
+  if (!lines.length) return taken
+  for (const { id, variantId } of await sizesReturned(tx, returnId, lines.map((l) => l.returnLineId))) {
+    // A size deleted since has no stock.
+    const [left] = variantId ? await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variantId)).for('update') : []
+    const out = Math.min(left?.stock ?? 0, lines.find((l) => l.returnLineId === id)!.quantity)
+    if (out) await moveStock(tx, { variantId: variantId!, delta: -out, reason: 'returned', returnId, staffId, note })
+    taken.set(id, out)
+  }
+  return taken
 }
