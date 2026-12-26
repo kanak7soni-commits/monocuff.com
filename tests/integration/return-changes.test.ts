@@ -548,10 +548,11 @@ describe('a return marked as received by mistake', () => {
     await undoReceived(neha, { number, reason, again: 'on' })
     await receive(number, await linesOf(number))
     expect(await waiting()).toEqual([])
-    expect(await undoReceived(neha, { number, reason })).toMatchObject({ ok: true, message: `Return ${number} is no longer marked as received. 1 item taken out of stock.` })
-    expect(await waiting()).toEqual([])
 
-    // It never came: whoever was told by its receipt waits again, but for the one who has ordered the size.
+    // It never came: whoever was told by its receipt waits again, checked again since or not, but for the one who has ordered the size.
+    const oneWaits = '1 customer had been told that their size is back in stock, and will be told again once it is.'
+    expect(await undoReceived(neha, { number, reason })).toMatchObject({ ok: true, message: `Return ${number} is no longer marked as received. 1 item taken out of stock. ${oneWaits}` })
+    expect(await waiting()).toEqual([misled])
     await db.delete(notifyRequests)
     await ask(misled, bought)
     await receive(number, await linesOf(number))

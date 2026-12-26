@@ -134,3 +134,19 @@ describe('an order that was never paid for', () => {
     expect(says.tracked.refund).toBe(NOT_CHARGED)
   })
 })
+
+describe('the confirmation of an order placed as a guest', () => {
+  const INVITED = 'to view this order at any time'
+
+  it('invites its customer to create an account, unless somebody is signed in to one', async () => {
+    expect(await readPage(await place([{ id: await poplin() }]), OrderPage)).toContain(INVITED)
+    // Begun as a guest for somebody else, and paid for once its buyer had signed in: it does not join their account.
+    const present = await checkOut([{ id: await poplin() }])
+    const [buyer] = await db.insert(users).values({ mobile: '+919845098477', email: 'buys.presents@example.in' }).returning()
+    await asBrowser(present.browser, () => signInAs(buyer!.id))
+    await applyPaymentOutcome(present.paymentId, { kind: 'captured', cardLast4: '1111', detail: 'Test card' })
+    const page = await readPage(present, OrderPage)
+    expect(page).toContain(present.number)
+    expect(page).not.toContain(INVITED)
+  })
+})

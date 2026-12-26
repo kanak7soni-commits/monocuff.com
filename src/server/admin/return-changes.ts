@@ -728,7 +728,7 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
     if (ret.status !== 'received') return refused(`${returnIs(ret)}, so there is nothing to undo.`)
     if (input.seen !== undefined && input.seen !== receiptSeen(ret)) return changedSince(tx, actor, 'return', ret.number, ['return.received'])
     const steps = await tx
-      .select({ id: staffActions.id, action: staffActions.action })
+      .select({ id: staffActions.id, action: staffActions.action, detail: staffActions.detail })
       .from(staffActions)
       .where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, ret.number)))
       .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
@@ -745,8 +745,10 @@ export async function undoReceived(actor: Actor, raw: unknown): Promise<AdminRes
     }
     const restocked = lines.flatMap(({ line }) => (line.restockedQuantity && !input.again ? [{ returnLineId: line.id, quantity: line.restockedQuantity }] : []))
     const out = await takeOutReturned(tx, ret.id, restocked, actor.id, 'Marked as received by mistake')
-    const receipt = steps.find((step) => step.action === 'return.received')
-    const waiting = receipt ? await waitAgain(tx, out.soldOut, receipt.id) : 0
+    // The receipt that put its items into stock: the first since they were last taken out, however often they were checked again.
+    const undone = steps.findIndex((step) => step.action === 'return.receipt_undone' && !step.detail.again)
+    const receipt = steps.slice(0, undone < 0 ? undefined : undone).findLast((step) => step.action === 'return.received')
+    const waiting = receipt ? await waitAgain(tx, out.soldOut, { returnId: ret.id, receipt: receipt.id }) : 0
     const restockedOf = (of: (id: number) => boolean) => sum(restocked.filter((l) => of(l.returnLineId)).map((l) => l.quantity))
     for (const { line, ordered } of lines) {
       const counted = Math.max(line.receivedQuantity ?? line.quantity, line.newSizeQuantity ?? 0)

@@ -113,16 +113,24 @@ export async function answerWaitingRequests(): Promise<number> {
 
 /**
  * For sizes sold out again once pieces are taken out of stock that never came back (Undo Received): the customers told
- * because of that receipt (`receipt`, its entry in History) wait for their size again. Not one told once other pieces had
- * come, nor one who has ordered the size since. Returns how many they are.
+ * because of that receipt (`receipt`, its entry in History) wait for their size again. Not one told once pieces from
+ * elsewhere had come, nor one who has ordered the size since. Returns how many they are.
  */
-export async function waitAgain(tx: Tx, variantIds: readonly number[], receipt: number): Promise<number> {
+export async function waitAgain(tx: Tx, variantIds: readonly number[], { returnId, receipt }: { returnId: string; receipt: number }): Promise<number> {
   if (!variantIds.length) return 0
   const receivedAt = sql`(select a.created_at from ${staffActions} a where a.id = ${receipt})`
   const others = tx
     .select({ id: stockMovements.id })
     .from(stockMovements)
-    .where(and(eq(stockMovements.variantId, notifyRequests.variantId), gt(stockMovements.delta, 0), gt(stockMovements.createdAt, receivedAt), lte(stockMovements.createdAt, notifyRequests.notifiedAt)))
+    .where(
+      and(
+        eq(stockMovements.variantId, notifyRequests.variantId),
+        gt(stockMovements.delta, 0),
+        sql`${stockMovements.returnId} is distinct from ${returnId}`,
+        gt(stockMovements.createdAt, receivedAt),
+        lte(stockMovements.createdAt, notifyRequests.notifiedAt),
+      ),
+    )
   const ordered = tx
     .select({ id: orders.id })
     .from(orders)
