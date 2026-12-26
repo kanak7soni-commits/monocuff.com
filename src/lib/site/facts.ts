@@ -72,9 +72,9 @@ function headingTypeface({ appearance }: SiteSettings): string {
 }
 
 const homeState = (s: Pick<SiteSettings, 'contact'>) => sellerStateName(s.contact.gstin) ?? 'the home state'
-/** The home state named after the express cities: "the rest of Maharashtra", all of it where none of them lies in it, or null where they hold all of it. */
+/** The home state named after the express cities: "the rest of Maharashtra", all of it where none of them lies in it, or null where they and the remote areas hold all of it. */
 export const homeStateBeside = (s: Pick<SiteSettings, 'contact' | 'delivery'>) =>
-  besideCities({ name: homeState(s), code: sellerStateCode(s.contact.gstin) }, s.delivery.expressPrefixes)
+  besideCities({ name: homeState(s), code: sellerStateCode(s.contact.gstin) }, s.delivery.expressPrefixes, s.delivery.remotePrefixes)
 
 /**
  * To complete "GST on clothing is …": the rates with the day they began, and the next change with its

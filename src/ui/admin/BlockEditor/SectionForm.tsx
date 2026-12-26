@@ -34,7 +34,7 @@ export interface SectionFormProps {
   onAnchorTyped: () => void
 }
 
-/** Under a point or question that follows a switch in Settings, Policies: when it shows. */
+/** Under a point, a table's row or a question that follows a choice in Settings: when it shows. */
 function OfferedNote({ offered }: { offered: OfferedKey | undefined }) {
   const line = offeredLine(offered)
   return line ? <p className={styles.hint}>{line}.</p> : null
@@ -286,6 +286,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
                     )
                   })}
                 </div>
+                <OfferedNote offered={row.offered} />
                 <SideOptions id={`${id}-row-${r}-side`} what="this row" when={row.shownWhen} onWhen={(shownWhen) => change({ ...row, shownWhen })} whenError={err(`rows.${r}.shownWhen`)} />
               </>
             )}

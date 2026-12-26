@@ -36,8 +36,13 @@ describe('the beginnings of the PIN codes of a state', () => {
     expect(allInState([''], '07')).toBe(false)
     expect(allInState(['400', '110', '560'], '')).toBe(false)
     const express = ['400', '110', '122', '201', '560']
-    expect(besideCities({ name: 'Delhi', code: '07' }, express)).toBeNull()
-    expect(besideCities({ name: 'Maharashtra', code: '27' }, express)).toBe('the rest of Maharashtra')
-    expect(besideCities({ name: 'Rajasthan', code: '08' }, express)).toBe('Rajasthan')
+    const remote = ['18', '19', '78', '79', '744']
+    expect(besideCities({ name: 'Delhi', code: '07' }, express, remote)).toBeNull()
+    expect(besideCities({ name: 'Maharashtra', code: '27' }, express, remote)).toBe('the rest of Maharashtra')
+    expect(besideCities({ name: 'Rajasthan', code: '08' }, express, remote)).toBe('Rajasthan')
+    // All of it remote, or between the two lists: nothing is left to name.
+    for (const [name, code] of [['Assam', '18'], ['Tripura', '16'], ['Jammu and Kashmir', '01'], ['Ladakh', '38']] as const) expect(besideCities({ name, code }, express, remote), name).toBeNull()
+    expect(besideCities({ name: 'Nagaland', code: '13' }, ['797'], ['798'])).toBeNull()
+    expect(besideCities({ name: 'Nagaland', code: '13' }, [], ['798'])).toBe('Nagaland')
   })
 })

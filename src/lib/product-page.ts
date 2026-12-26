@@ -8,6 +8,7 @@
 import type { CareInstruction, ProductDetails } from '@/server/db/schema'
 import { fibreParts, fibresLine } from './composition'
 import { hourLabel } from './dates'
+import { daysByZone } from './delivery'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { deliveryFeeFor } from './pricing'
@@ -172,10 +173,11 @@ function refundSentence(policies: PoliciesSettings, piece: string): string {
  */
 export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>, item: ItemReturns = {}): string[] {
   const { policies, delivery } = settings
-  const days = delivery.standardDays
+  const rules = shopRules(settings)
+  const { remote: _, ...days } = daysByZone(rules)
   const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
   const terms = returnTerms(policies)
-  const deliveryFee = deliveryFeeFor('standard', price, shopRules(settings))
+  const deliveryFee = deliveryFeeFor('standard', price, rules)
   const express = policies.expressOn
     ? ` Express next-day delivery is available in ${delivery.expressCities} ${expressChargeClause(policies)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
     : ''
@@ -183,7 +185,7 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   // Nothing about cash on delivery while it is not offered.
   const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
-    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${workingDaysRange([days.metro, days.sameState, days.rest])} from dispatch.${express}`,
+    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${workingDaysRange(Object.values(days))} from dispatch.${express}`,
     `${itemReturnsSentence(item) ?? [returnsSentence(terms), sendingSentences(terms)].filter(Boolean).join(' ')} ${refundSentence(policies, piece)}`,
     ...cash,
   ]

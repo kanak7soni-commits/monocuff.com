@@ -69,9 +69,10 @@ export function allInState(prefixes: readonly string[], stateCode: string): bool
 
 /**
  * The home state named after the cities express delivery goes to: "the rest of Maharashtra" where one of their PIN
- * codes lies in it, and "Rajasthan", all of it, where none does. Null where they hold all of it: Delhi, after Delhi NCR.
+ * codes lies in it, and "Rajasthan", all of it, where none does. Null where nothing of it is left beside them and the
+ * remote areas: Delhi, after Delhi NCR, or Assam.
  */
-export function besideCities(state: { name: string; code: string }, expressPrefixes: readonly string[]): string | null {
-  if (allInState(expressPrefixes, state.code)) return null
+export function besideCities(state: { name: string; code: string }, expressPrefixes: readonly string[], remotePrefixes: readonly string[]): string | null {
+  if (allInState([...expressPrefixes, ...remotePrefixes], state.code)) return null
   return anyInState(expressPrefixes, state.code) ? `the rest of ${state.name}` : state.name
 }

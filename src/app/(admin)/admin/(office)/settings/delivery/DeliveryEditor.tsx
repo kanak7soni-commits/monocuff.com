@@ -311,11 +311,11 @@ function StandardTimes({ homeState }: Pick<DeliveryEditorProps, 'homeState'>) {
   const v = useFormValues()
   const days = (name: string) => (v[`standardDays.${name}`] ?? '').trim() || '…'
   const cities = (v.expressCities ?? '').trim() || 'the express cities'
-  const area = besideCities(homeState, listFrom(v.expressPrefixes ?? ''))
+  const area = besideCities(homeState, listFrom(v.expressPrefixes ?? ''), listFrom(v.remotePrefixes ?? ''))
   return (
     <LiveNote wide>
       Shown to customers: {standardTimesPhrase({ metro: days('metro'), sameState: days('sameState'), rest: days('rest') }, cities, area)}, and up to {workingDays(days('remote'))} to
-      remote areas.
+      remote areas.{area === null ? ` The time within ${homeState.name} is not used, as all its PIN codes belong to the express cities or to remote areas.` : null}
     </LiveNote>
   )
 }

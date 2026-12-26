@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { usableMethods } from '@/app/(checkout)/checkout/PaymentOptions'
 import { carriers } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
-import { deliveryOptions, dispatchDate, isExpressEligible, zoneFor } from '@/lib/delivery'
+import { daysByZone, deliveryOptions, dispatchDate, isExpressEligible, zoneFor } from '@/lib/delivery'
 
 import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { titleTemplate } from '@/lib/metadata'
@@ -45,7 +45,7 @@ import {
 } from '@/lib/site/settings-forms'
 import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { startingSettings } from '@/lib/site/starting-settings'
-import { organizationNode, productJsonLd, type ProductLdInput } from '@/lib/structured-data'
+import { organizationNode, productJsonLd, shippingDetailsNode, type ProductLdInput } from '@/lib/structured-data'
 
 /*
  * The store's settings passed into the shop's pure functions (delivery, pricing and totals, the
@@ -254,6 +254,19 @@ describe('refunds and the product page follow the promises', () => {
     const plain = settingsWith({ policies: { freeDeliveryFrom: 0, expressOn: false, codFee: 0 } })
     expect(deliveryParagraphs(699_00, 'Shirt', plain)[0]).toBe('Standard delivery is free on every order. Orders are dispatched on the next working day. Delivery to most PIN codes takes 3 to 5 working days from dispatch.')
     expect(deliveryParagraphs(699_00, 'Shirt', plain)[2]).toBe('Cash on delivery is available on orders up to ₹3,000, free of charge.')
+  })
+
+  it('counts the days within the home state only where a PIN code has them: all of Delhi is an express city, and all of Assam remote', () => {
+    const range = (gstin: string) => {
+      const settings = settingsWith({ contact: { gstin }, delivery: { standardDays: { metro: 3, sameState: 1, rest: 5, remote: 7 } } })
+      const { deliveryTime } = shippingDetailsNode(settings, 699_00) as unknown as { deliveryTime: { transitTime: { minValue: number; maxValue: number } } }
+      return [/takes (.+?) from dispatch/.exec(deliveryParagraphs(699_00, 'Shirt', settings)[0]!)![1], deliveryTime.transitTime.minValue, deliveryTime.transitTime.maxValue]
+    }
+    expect(range('27ABCDE1234F1Z5')).toEqual(['1 to 5 working days', 1, 7])
+    for (const gstin of ['07ABCDE1234F1Z5', '18ABCDE1234F1Z5']) expect(range(gstin)).toEqual(['3 to 5 working days', 3, 7])
+    const rules = shopRules(settingsWith({ contact: { gstin: '07ABCDE1234F1Z5' } }))
+    expect(zoneFor('110001', '07', rules)).toBe('metro')
+    expect(daysByZone(rules)).toEqual({ metro: 3, rest: 5, remote: 7 })
   })
 })
 

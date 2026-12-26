@@ -15,17 +15,19 @@
  */
 
 import { store } from '@/theme/store'
+import { daysByZone } from './delivery'
 import { absoluteUrl, canonicalUrl } from './metadata'
 import { assertPaise, type Paise } from './money'
 import { deliveryFeeFor } from './pricing'
 import { lowStockOf } from './product-display'
 import { itemReturns, returnsSentence, returnTerms, sendingSentences, type ItemReturns } from './return-terms'
+import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
 
 /** The settings the organisation and website nodes describe. */
 export type OrganizationSettings = Pick<SiteSettings, 'store' | 'contact' | 'menus'>
-/** The settings a product's offer follows: the name, the return window and the delivery days. */
-export type OfferSettings = Pick<SiteSettings, 'store' | 'policies' | 'delivery'>
+/** The settings a product's offer follows: the name, the return window, and the delivery days, with the home state they are counted from. */
+export type OfferSettings = Pick<SiteSettings, 'store' | 'contact' | 'policies' | 'delivery'>
 
 /** Prices are in rupees throughout (fixed in code: src/server/site/README.md). */
 const CURRENCY = store.currency
@@ -299,8 +301,8 @@ export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>, item:
  * the standard fee below it (src/lib/pricing.ts); dispatched after the days it takes to prepare an order,
  * then the standard transit times.
  */
-export function shippingDetailsNode(settings: Pick<SiteSettings, 'delivery' | 'policies'>, price: Paise): JsonLdNode {
-  const days = Object.values(settings.delivery.standardDays)
+export function shippingDetailsNode(settings: Pick<SiteSettings, 'contact' | 'delivery' | 'policies'>, price: Paise): JsonLdNode {
+  const days = Object.values(daysByZone(shopRules(settings)))
   return {
     '@type': 'OfferShippingDetails',
     shippingRate: { '@type': 'MonetaryAmount', value: paiseToDecimal(deliveryFeeFor('standard', price, settings.policies)), currency: CURRENCY },

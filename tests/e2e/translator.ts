@@ -148,8 +148,11 @@ function translator(browser: Translating, order: WordOrder, latin: string[], oth
     for (const run of runs) if (run.length) sentence(parent, run)
   }
 
+  let on = true
   const observer = new MutationObserver(() => setTimeout(whole, 120))
   function whole() {
+    // The original has been asked for since the page last changed.
+    if (!on) return
     observer.disconnect()
     translate(document.body)
     observer.observe(document.body, { subtree: true, childList: true, characterData: true })
@@ -162,6 +165,7 @@ function translator(browser: Translating, order: WordOrder, latin: string[], oth
   return {
     /** "Show original" in Chrome. Safari and Firefox load the page again. */
     original() {
+      on = false
       observer.disconnect()
       for (const step of undo.reverse()) step()
       page.classList.remove('translated-ltr')
