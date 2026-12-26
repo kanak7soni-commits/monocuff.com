@@ -7,7 +7,7 @@ import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStat
 import { orderReturnTerms } from '@/lib/invoice'
 import { outForDeliveryOn } from '@/lib/parcels'
 import { productHref } from '@/lib/product-address'
-import { noMoreReturns, type ReturnsMade, type ReturnTerms } from '@/lib/return-terms'
+import { newSizesBy, noMoreReturns, type ReturnsMade, type ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
 import { ONE_SIZE } from '@/lib/sizes'
 import type { TrackingEvent } from '@/lib/tracking'
@@ -160,12 +160,15 @@ export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
 }
 
 const booked = (ret: AccountReturn) => ret.status === 'requested' || ret.status === 'pickup_scheduled'
-/** What can become of an item in a return, in the customer's words, and of how many pieces: booked, then done once the courier has called, and corrected by what the parcel held. */
-const ENDS: readonly [words: string, pieces: (line: AccountReturnLine, ret: AccountReturn) => number | false][] = [
+/**
+ * What can become of an item in a return, in the customer's words, and of how many pieces: booked, then done once the courier has called,
+ * and corrected by what the parcel held. Missing from a parcel only in the `last` return it was in: the next may have brought it.
+ */
+const ENDS: readonly [words: string, pieces: (line: AccountReturnLine, ret: AccountReturn, last: boolean) => number | false][] = [
   ['returned', (l, ret) => !booked(ret) && l.inReturn && !l.exchangeSize && l.quantity],
   ['exchanged', (l, ret) => !booked(ret) && l.newSizes],
   ['not accepted for return', (l) => l.accepted === false && l.quantity],
-  ['not in the return parcel', (l) => l.quantity === 0 && l.booked],
+  ['not in the return parcel', (l, _, last) => last && l.quantity === 0 && l.booked],
   ['return booked', (l, ret) => booked(ret) && ret.resolution !== 'exchange' && l.quantity],
   ['exchange booked', (l, ret) => booked(ret) && ret.resolution === 'exchange' && l.quantity],
 ]
@@ -176,11 +179,12 @@ const ENDS: readonly [words: string, pieces: (line: AccountReturnLine, ret: Acco
  * returned", and of several, how many, in all its returns together: "Oxford Shirt (quantity 1 of 2) returned".
  */
 export function returnNotes(order: Pick<AccountOrder, 'status' | 'lines' | 'returns' | 'returnsOpen' | 'returnsByCare'>): string[] {
+  const last = new Map([...order.returns].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).flatMap((ret) => ret.lines.map((line) => [line.orderLineId, ret] as const)))
   const notes = ENDS.flatMap(([words, pieces]) => {
     const met = new Map<number, { line: AccountReturnLine; count: number }>()
     for (const ret of order.returns) {
       for (const line of ret.lines) {
-        const count = pieces(line, ret) || 0
+        const count = pieces(line, ret, last.get(line.orderLineId) === ret) || 0
         if (count) met.set(line.orderLineId, { line, count: count + (met.get(line.orderLineId)?.count ?? 0) })
       }
     }
@@ -194,7 +198,9 @@ export function returnNotes(order: Pick<AccountOrder, 'status' | 'lines' | 'retu
 
 const returnsMade = (returns: readonly AccountReturn[]): ReturnsMade => ({
   refused: returns.some((ret) => !ret.notWanted && ret.lines.some((l) => l.accepted === false)),
-  newSize: returns.some((ret) => ret.lines.some((l) => l.newSizes > 0 && l.exchangeSize !== ONE_SIZE)),
+  newSizeBy: newSizesBy(
+    returns.filter((ret) => ret.lines.some((l) => l.newSizes > 0 && l.exchangeSize !== ONE_SIZE)).map((ret) => ({ exchangeAt: ret.exchangeAt, pickupDate: ret.pickupDate, sentOn: ret.newSize?.sentOn ?? null })),
+  ),
 })
 
 /** Why nothing in a delivered order can be returned while its window is open. */

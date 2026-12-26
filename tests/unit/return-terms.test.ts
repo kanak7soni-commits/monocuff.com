@@ -14,6 +14,7 @@ import {
   limitedItemsSentence,
   limitedOrderSentence,
   limitedReturnsIn,
+  newSizesBy,
   noMoreReturns,
   promisedReturns,
   promisedWay,
@@ -104,7 +105,7 @@ describe('the promise', () => {
 })
 
 describe('an order of which nothing more can come back', () => {
-  const order = { left: true, refused: false, newSize: false, closesOn: new Date('2026-10-21T23:59:59.999+05:30') }
+  const order = { left: true, refused: false, newSizeBy: null, closesOn: new Date('2026-10-21T23:59:59.999+05:30') }
   const on = (day: string) => new Date(`${day}+05:30`)
 
   it('says so in place of the promise, from the end of the last day', () => {
@@ -121,12 +122,28 @@ describe('an order of which nothing more can come back', () => {
   })
 
   it('says until when a new size can be returned', () => {
-    const exchanged = { ...order, left: false, newSize: true }
-    expect(noMoreReturns(exchanged, on('2026-10-10T10:00:00'))).toBe(
-      'All items in this order have been returned or have a return in progress. If the new size does not fit, please contact customer care by Wednesday 21 October, and we will arrange its return.',
-    )
-    expect(noMoreReturns(exchanged, on('2026-10-22T10:00:00'))).toBe('All items in this order have been returned or have a return in progress.')
+    const exchanged = { ...order, left: false, newSizeBy: on('2026-10-14T12:00:00') }
+    const all = 'All items in this order have been returned or have a return in progress.'
+    expect(noMoreReturns(exchanged, on('2026-10-10T10:00:00'))).toBe(`${all} If the new size does not fit, please contact customer care by Wednesday 21 October, and we will arrange its return.`)
+    expect(noMoreReturns(exchanged, on('2026-10-22T10:00:00'))).toBe(all)
     expect(noMoreReturns({ ...exchanged, left: true }, on('2026-10-10T10:00:00'))).toBeNull()
+    // The last day itself counts; a new size that comes after it is not to be reported before it.
+    expect(noMoreReturns({ ...exchanged, newSizeBy: on('2026-10-21T12:00:00') }, on('2026-10-20T10:00:00'))).toContain('by Wednesday 21 October')
+    expect(noMoreReturns({ ...exchanged, newSizeBy: on('2026-10-22T12:00:00') }, on('2026-10-20T10:00:00'))).toBe(all)
+  })
+
+  it('knows when the customer has the new size: at the pickup, or a week after it was sent on its own', () => {
+    const [pickup, after] = [
+      { exchangeAt: 'pickup', pickupDate: '2026-10-14', sentOn: null },
+      { exchangeAt: 'after', pickupDate: '2026-10-14', sentOn: '2026-10-16' },
+    ] as const
+    expect(newSizesBy([pickup])).toEqual(on('2026-10-14T12:00:00'))
+    expect(newSizesBy([after])).toEqual(on('2026-10-23T12:00:00'))
+    expect(newSizesBy([after, pickup])).toEqual(on('2026-10-23T12:00:00'))
+    // One still to be sent has no day yet; one exchanged without a pickup is there.
+    expect(newSizesBy([pickup, { ...after, sentOn: null }])).toBeNull()
+    expect(newSizesBy([{ ...pickup, pickupDate: null }])!.getTime()).toBe(0)
+    expect(newSizesBy([])).toBeNull()
   })
 })
 

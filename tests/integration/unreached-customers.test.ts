@@ -298,6 +298,27 @@ describe('an order without an email address, while only emails are sent', () => 
     expect(await cancelReturn(manager, { number: (called as { returnNumber: string }).returnNumber, reason: 'customer' })).toEqual({ ok: true, message: expect.stringMatching(new RegExp(`and its pickup cancelled\\. ${BY_PHONE}$`)) })
   })
 
+  it('is told by phone that a receipt was a mistake, with no message offered', async () => {
+    const { office, site, wordsOf, returns: { bookReturn, getBookable, getReturnDetail, markPickedUp, markReceived, undoReceived, ReceiptSteps } } = shop
+    const neha = await office.actor('assistant')
+    const received = async (email = '') => {
+      const { number, item } = await deliveredByPhone(email)
+      const booked = await bookReturn(neha, { number, lines: [{ ...item, outcome: 'refund' }], sentBy: 'pickup', pickupDate: (await getBookable(number))!.firstPickup })
+      const rt = (booked as { returnNumber: string }).returnNumber
+      await markPickedUp(neha, { number: rt })
+      expect(await markReceived(neha, { number: rt, lines: [{ id: (await getReturnDetail(rt))!.lines[0]!.id, restock: true }] })).toMatchObject({ ok: true })
+      return { rt, says: wordsOf(ReceiptSteps({ detail: (await getReturnDetail(rt))!, told: true, settings: await site.getSettings() })) }
+    }
+    const [without, withOne] = [await received(), await received(office.contact().email)]
+    expect(without.says).toContain(BY_PHONE)
+    expect(without.says).not.toMatch(/Notify the customer|The message says/)
+    expect(await undoReceived(neha, { number: without.rt, reason: 'By mistake' })).toMatchObject({ ok: true, message: expect.stringMatching(new RegExp(`${BY_PHONE}$`)) })
+    // One with an address is told by a message, if staff wish.
+    expect(withOne.says).toContain('Notify the customer')
+    expect(withOne.says).toContain('The message says that the parcel has not reached us yet.')
+    expect(withOne.says).not.toContain('Please tell the customer by phone')
+  })
+
   it('has the parcel of a new size to come in its customer’s account, and no message promised', async () => {
     const { asBrowser, newBrowser, office, db, schema, returns: { bookReturn, getReturnDetail, markReceived, sendNewSize } } = shop
     const neha = await office.actor('assistant')

@@ -520,6 +520,9 @@ describe('a step undone', () => {
   it('says in History what left stock again and why', () => {
     expect(auditDetail('return.receipt_undone', { order: 'SF-0419', note: 'Another parcel had come', outOfStock: 2, gone: 1 })).toBe('2 items taken out of stock. 1 item no longer in stock. Another parcel had come.')
     expect(auditDetail('return.receipt_undone', { order: 'SF-0419', note: 'Another parcel had come.' })).toBe('Another parcel had come.')
+    expect(auditDetail('return.receipt_undone', { order: 'SF-0419', note: 'Wrong parcel', counted: 1, waiting: 2 })).toBe(
+      '1 item not taken out, as the stock has been counted since. 2 customers to be told again that their size is back in stock. Wrong parcel.',
+    )
   })
 })
 

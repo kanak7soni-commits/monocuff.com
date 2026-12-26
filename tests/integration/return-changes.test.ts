@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { and, eq, gt, isNotNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar } from './setup'
@@ -31,6 +31,7 @@ import {
   getBookable,
   itemSeen,
   pickupSeen,
+  receiptSeen,
   saveRefundAccount,
   sendBackRefused,
   sendNewSize,
@@ -41,7 +42,7 @@ import { accountMark, cancelReturn, getReturnDetail, listReturns, markExchanged,
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { addToBag, getCart } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { orderLines, orders, products, rateLimitHits, refunds, returnLines, returns, users, variants } from '@/server/db/schema'
+import { notifyRequests, orderLines, orders, outbox, products, rateLimitHits, refunds, returnLines, returns, users, variants } from '@/server/db/schema'
 import { creditNotesOf } from '@/server/invoices'
 import { getReturnable, newSizeToCome, parcelToSend, requestReturn, returnOpen, staffPickupDates } from '@/server/returns'
 import { signInAs } from '@/server/session'
@@ -374,12 +375,14 @@ describe('a return marked as received by mistake', () => {
 
   it('waits for the customer’s own parcel again, and names what is no longer in stock', async () => {
     const m = await linen('M')
+    await setStock(m.id, 2)
     const order = await delivered([{ id: m.id, quantity: 2 }])
     const number = await returned(order)
     const neha = await actor('assistant')
     await customerSends(neha, { number, carrier: '', awb: '' })
     await receive(number, await linesOf(number))
-    await setStock(m.id, 1)
+    // One of the two has been sold.
+    await place([{ id: m.id }])
     expect(await undoReceived(neha, { number, reason })).toMatchObject({
       ok: true,
       message: `Return ${number} is no longer marked as received. 1 item taken out of stock. 1 item returned to stock is no longer there: The Linen Shirt in White, size M. Please check the orders to be packed.`,
@@ -389,6 +392,86 @@ describe('a return marked as received by mistake', () => {
     // Not ticked, nothing is sent.
     expect(await sent(order.email, 'return-corrected')).toEqual([])
     await setStock(m.id, 20)
+  })
+
+  it('leaves a size alone that was counted since: the count has found it without the pieces that never came', async () => {
+    const [m, l] = [await linen('M'), await linen('L')]
+    for (const size of [m, l]) await setStock(size.id, 5)
+    const order = await delivered([{ id: m.id }, { id: l.id, quantity: 2 }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    await markPickedUp(neha, { number })
+    await receive(number, await linesOf(number))
+    const [had, other] = [await stockOf(m.id), await stockOf(l.id)]
+    // Written to the ledger as a count is.
+    await setStock(m.id, had - 1)
+    expect(await undoReceived(neha, { number, reason })).toMatchObject({
+      ok: true,
+      message: `Return ${number} is no longer marked as received. 2 items taken out of stock. The stock has been counted since the return was received and stays as it was counted: The Linen Shirt in White, size M.`,
+    })
+    expect([await stockOf(m.id), await stockOf(l.id)]).toEqual([had - 1, other - 2])
+    const { history } = (await getReturnDetail(number))!
+    expect(auditDetail(history[0]!.action, history[0]!.detail)).toBe(`2 items taken out of stock. 1 item not taken out, as the stock has been counted since. ${reason}.`)
+  })
+
+  it('has the customers it told of their size told again, once it is really there', async () => {
+    const m = await linen('M')
+    await setStock(m.id, 1)
+    const order = await delivered([{ id: m.id }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    await markPickedUp(neha, { number })
+    expect(await stockOf(m.id)).toBe(0)
+    // One was told long ago, of another piece.
+    const [before, waits, too] = ['told.before@example.in', 'waits@example.in', 'waits.too@example.in']
+    await db.insert(notifyRequests).values([{ variantId: m.id, contact: before, notifiedAt: new Date(Date.now() - 86_400_000) }, { variantId: m.id, contact: waits }, { variantId: m.id, contact: too }])
+    const told = async () => (await db.select({ to: outbox.recipient }).from(outbox).where(eq(outbox.template, 'back-in-stock'))).map(({ to }) => to).sort()
+    await receive(number, await linesOf(number))
+    expect(await told()).toEqual([too, waits].sort())
+
+    expect(await undoReceived(neha, { number, reason })).toMatchObject({
+      ok: true,
+      message: `Return ${number} is no longer marked as received. 1 item taken out of stock. 2 customers had been told that their size is back in stock, and will be told again once it is.`,
+    })
+    const { history } = (await getReturnDetail(number))!
+    expect(auditDetail(history[0]!.action, history[0]!.detail)).toBe(`1 item taken out of stock. 2 customers to be told again that their size is back in stock. ${reason}.`)
+    // One of them has bought it elsewhere and asks for nothing more.
+    await db.delete(notifyRequests).where(eq(notifyRequests.contact, too))
+    await receive(number, await linesOf(number))
+    expect(await told()).toEqual([too, waits, waits].sort())
+
+    // Once other pieces of the size have come, what they were told is true.
+    await setStock(m.id, 4)
+    expect(await undoReceived(neha, { number, reason })).toMatchObject({ ok: true, message: `Return ${number} is no longer marked as received. 1 item taken out of stock.` })
+    expect(await stockOf(m.id)).toBe(3)
+    expect((await db.select().from(notifyRequests).where(isNull(notifyRequests.notifiedAt)))).toEqual([])
+    await db.delete(notifyRequests)
+  })
+
+  it('stops the next steps of a page opened before it, which name another item', async () => {
+    const [m, l] = [await linen('M'), await linen('L')]
+    for (const size of [m, l]) await setStock(size.id, 20)
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const order = await delivered([{ id: m.id }, { id: l.id }])
+    const number = await returned(order)
+    await markPickedUp(neha, { number })
+    const lines = await linesOf(number)
+    /** One of the two is not accepted, the first or the second. */
+    const checked = async (refusedOne: number) => {
+      expect(await markReceived(neha, { number, lines: lines.map(({ id }, i) => (i === refusedOne ? { id, received: '1', accepted: false, restock: '0', refusal: 'A button is missing' } : { id, received: '1', restock: '1' })) })).toMatchObject({ ok: true })
+      return receiptSeen(await retOf(number))
+    }
+    const old = await checked(0)
+    await undoReceived(arjun, { number, reason: 'The other one lacks the button' })
+    const now = await checked(1)
+    expect(old).not.toBe(now)
+    const conflict = { ok: false, conflict: true, message: expect.stringMatching(/^Neha .* changed this return .* Open the latest version to see their changes\.$/) }
+    const parcel = { carrier: 'Delhivery', awb: nextAwb() }
+    expect(await sendBackRefused(arjun, { number, ...parcel, seen: old })).toMatchObject(conflict)
+    expect(await closeReturn(arjun, { number, reason: 'not_wanted', seen: old })).toMatchObject(conflict)
+    expect(await closeReturn(arjun, { number, reason: 'other', note: 'Settled by phone', seen: old })).toMatchObject(conflict)
+    expect(await retOf(number)).toMatchObject({ status: 'received', sentBackAt: null })
+    expect(await sendBackRefused(arjun, { number, ...parcel, seen: now })).toMatchObject({ ok: true })
   })
 
   it('keeps the new size handed over at the pickup with the customer', async () => {

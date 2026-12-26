@@ -252,7 +252,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
             title="Send back to the customer"
             confirmLabel="Mark as sent back"
             pendingLabel="Saving"
-            hidden={{ number: n }}
+            hidden={{ number: n, seen: receiptSeen(ret) }}
             action={sendBackRefusedAction}
             fields={parcelFields(settings)}
           >
@@ -266,7 +266,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               title="The customer does not want the items back"
               confirmLabel="Do not send them back"
               pendingLabel="Saving"
-              hidden={{ number: n, reason: 'not_wanted' }}
+              hidden={{ number: n, reason: 'not_wanted', seen: receiptSeen(ret) }}
               action={closeReturnAction}
               fields={[{ name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 }]}
             >
@@ -285,7 +285,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           title={`Close return ${n} without a refund?`}
           confirmLabel={`Close return ${n}`}
           pendingLabel="Closing return"
-          hidden={{ number: n }}
+          hidden={{ number: n, seen: receiptSeen(ret) }}
           action={closeReturnAction}
           fields={[
             { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CLOSE_REASONS.filter((r) => r.value !== 'not_wanted'), defaultValue: ret.refundAmount > 0 || detail.limited || order.replaces ? 'refunded' : 'other' },
@@ -367,13 +367,15 @@ export function ReceiptSteps({ detail, told, settings }: { detail: ReturnDetail;
         action={undoReceivedAction}
         fields={[
           { name: 'reason', label: 'Reason', kind: 'textarea', maxLength: 300, hint: 'Kept in the return’s history. Visible to staff only.' },
-          ...(told ? [{ name: 'tell', label: 'Notify the customer', hint: customerTold(reach), kind: 'checkbox' as const, defaultValue: 'on' }] : []),
+          ...(told && isReached(reach)
+            ? [{ name: 'tell', label: 'Notify the customer', hint: 'The message says that the parcel has not reached us yet. Leave this unticked if it has, and you are only correcting the check.', kind: 'checkbox' as const, defaultValue: 'on' }]
+            : []),
         ]}
       >
         <p>
-          Use this when return {ret.number} was marked as received by mistake. Its status changes back to {returnStatus({ status: beforeReceipt(ret), sentBy: ret.sentBy }).label}
-          {restocked ? `, and ${countLabel(restocked, 'item')} returned to stock ${restocked === 1 ? 'is' : 'are'} taken out` : ''}.
-          {told ? '' : isReached(reach) ? ' No message is sent to the customer.' : ` ${customerTold(reach)}`}
+          Use this when return {ret.number} was marked as received by mistake, or to correct how its items were checked. Its status changes back to {returnStatus({ status: beforeReceipt(ret), sentBy: ret.sentBy }).label}
+          {restocked ? `, and ${countLabel(restocked, 'item')} returned to stock ${restocked === 1 ? 'is' : 'are'} taken out, unless the stock has been counted since` : ''}.
+          {!isReached(reach) ? ` ${customerTold(reach)}` : told ? '' : ' No message is sent to the customer.'}
         </p>
       </ConfirmDialog>
     </div>

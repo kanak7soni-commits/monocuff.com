@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import type { Tx } from './db/client'
 import { orderLines, returnLines, stockMovements, variants, type StockReason } from './db/schema'
 import { noticeSoldOut } from './office-notices'
@@ -146,18 +146,42 @@ export async function restockReturned(
 
 /**
  * Takes the pieces a return had put back (`restockReturned`) out of stock again, inside the caller's transaction, once
- * it turns out that they never came: as many as are left, since the others have been sold meanwhile. In the ledger it is
- * `returned`, like the step it puts right. Answers how many of each item were taken.
+ * it turns out that they never came: as many as are left, since the others have been sold meanwhile. A size counted since
+ * is left alone, as the count has found it without them. In the ledger it is `returned`, like the step it puts right.
+ * Answers how many of each item were taken, which were counted, and the sizes that are sold out without them.
  */
-export async function takeOutReturned(tx: Tx, returnId: string, lines: readonly { returnLineId: number; quantity: number }[], staffId: string | null, note: string): Promise<Map<number, number>> {
+export async function takeOutReturned(
+  tx: Tx,
+  returnId: string,
+  lines: readonly { returnLineId: number; quantity: number }[],
+  staffId: string | null,
+  note: string,
+): Promise<{ taken: Map<number, number>; counted: Set<number>; soldOut: number[] }> {
   const taken = new Map<number, number>()
-  if (!lines.length) return taken
+  const counted = new Set<number>()
+  const soldOut: number[] = []
+  if (!lines.length) return { taken, counted, soldOut }
   for (const { id, variantId } of await sizesReturned(tx, returnId, lines.map((l) => l.returnLineId))) {
     // A size deleted since has no stock.
     const [left] = variantId ? await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variantId)).for('update') : []
-    const out = Math.min(left?.stock ?? 0, lines.find((l) => l.returnLineId === id)!.quantity)
+    const [count] = left
+      ? await tx
+          .select({ id: stockMovements.id })
+          .from(stockMovements)
+          .where(
+            and(
+              eq(stockMovements.variantId, variantId!),
+              eq(stockMovements.reason, 'correction'),
+              gt(stockMovements.id, sql`(select max(m.id) from ${stockMovements} m where m.variant_id = ${variantId} and m.return_id = ${returnId} and m.reason = 'returned' and m.delta > 0)`),
+            ),
+          )
+          .limit(1)
+      : []
+    if (count) counted.add(id)
+    const out = count ? 0 : Math.min(left?.stock ?? 0, lines.find((l) => l.returnLineId === id)!.quantity)
     if (out) await moveStock(tx, { variantId: variantId!, delta: -out, reason: 'returned', returnId, staffId, note })
+    if (out && out === left!.stock) soldOut.push(variantId!)
     taken.set(id, out)
   }
-  return taken
+  return { taken, counted, soldOut }
 }

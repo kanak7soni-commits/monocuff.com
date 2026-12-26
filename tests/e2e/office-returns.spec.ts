@@ -214,7 +214,9 @@ test('a return marked as received by mistake is expected again, its item out of 
   expect(await stock()).toBe(before + 1)
 
   const undo = await dialog(page, 'Undo Received', 'Undo Received?')
-  await expect(undo).toContainText('Its status changes back to Picked up, and 2 items returned to stock are taken out.')
+  await expect(undo).toContainText('Its status changes back to Picked up, and 2 items returned to stock are taken out, unless the stock has been counted since.')
+  await expect(undo.getByRole('checkbox', { name: 'Notify the customer' })).toBeChecked()
+  await expect(undo).toContainText('Leave this unticked if it has, and you are only correcting the check.')
   await look(page, 'Undo Received')
   await undo.getByLabel('Reason').fill('The parcel of another customer had come')
   await confirm(undo, 'Undo Received')

@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { scopeOf, sellableSides, type ShopScope } from '@/lib/sides'
 import { db, type Tx } from './db/client'
 import { notifyRequests, productColours, products, siteDocuments, variants } from './db/schema'
@@ -109,6 +109,20 @@ export async function answerWaitingRequests(): Promise<number> {
     .innerJoin(variants, eq(variants.id, notifyRequests.variantId))
     .where(and(isNull(notifyRequests.notifiedAt), gt(variants.stock, 0), answerable()))
   return waiting.length ? db.transaction((tx) => notifyBackInStock(tx, waiting.map((v) => v.id))) : 0
+}
+
+/**
+ * For sizes sold out again once pieces are taken out of stock that never came back (Undo Received): the customers told
+ * `since` then that one of them is back wait for it again. Returns how many they are.
+ */
+export async function waitAgain(tx: Tx, variantIds: readonly number[], since: Date): Promise<number> {
+  if (!variantIds.length) return 0
+  const again = await tx
+    .update(notifyRequests)
+    .set({ notifiedAt: null })
+    .where(and(inArray(notifyRequests.variantId, [...variantIds]), gte(notifyRequests.notifiedAt, since)))
+    .returning({ contact: notifyRequests.contact })
+  return new Set(again.map((request) => request.contact.toLowerCase())).size
 }
 
 /** "2 messages have been queued for customers", in the office's answers: they are sent once a provider is connected (Messages). */

@@ -167,6 +167,12 @@ async function ask(order: Placed, wants: readonly (Item['wants'] | null)[], most
   return done(asked).returnNumber
 }
 
+/** As if the order had been delivered, and all that went before it had happened, so many days earlier. */
+async function deliveredEarlier(order: Pick<Placed, 'id'>, days: number) {
+  const events = sql`(select jsonb_agg(jsonb_set(e, '{at}', to_jsonb((e->>'at')::timestamptz - ${`${days} days`}::interval)) order by nr) from jsonb_array_elements(${shipments.events}) with ordinality as t(e, nr))`
+  await db.update(shipments).set({ events }).where(eq(shipments.orderId, order.id))
+}
+
 const detailOf = async (number: string) => (await getReturnDetail(number))!
 
 /** The courier has collected the parcel, and staff check what is in it. */
@@ -915,6 +921,31 @@ describe('one of two of an item returned', () => {
   })
 })
 
+describe('an item that was in none of an order’s return parcels', () => {
+  it('is said once under the order, as many of it as there are, until it comes after all', async () => {
+    await savePolicies({ returnFee: 0 })
+    const shirts = [await variant('the-linen-shirt', 'White', 'M'), await variant('the-oxford-shirt', 'Sky', 'M')]
+    for (const { id } of shirts) await setStock(id, 5)
+    const order = await place(shirts.map(({ id }) => ({ id, quantity: 2 })))
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    await openAccount(order)
+    for (const notes of ['Linen Shirt (quantity 1 of 2) returned; Oxford Shirt (quantity 1 of 2) not in the return parcel', 'Linen Shirt returned; Oxford Shirt (quantity 1 of 2) not in the return parcel']) {
+      const number = await ask(order, ['refund', 'refund'], 1)
+      done(await markPickedUp(await actor('assistant'), { number }))
+      await check(number, [came('refund'), missing('refund')])
+      await finish(number)
+      expect(await onOrder(order)).toMatchObject({ notes })
+    }
+    const last = await ask(order, [null, 'refund'])
+    expect(await onOrder(order)).toMatchObject({ notes: 'Linen Shirt returned; Oxford Shirt return booked' })
+    done(await markPickedUp(await actor('assistant'), { number: last }))
+    await check(last, [{ wants: 'refund', booked: 2 }])
+    await finish(last)
+    expect(await onOrder(order)).toMatchObject({ notes: 'Oxford Shirt and Linen Shirt returned' })
+  })
+})
+
 describe('an order of which every item was exchanged', () => {
   it('says until when the new size can be returned, on each of its pages, while its window is open', async () => {
     const { order, number } = await request([came('exchange'), came('exchange')], { exchangeHandover: 'pickup' })
@@ -926,8 +957,23 @@ describe('an order of which every item was exchanged', () => {
     expect(await page(order, OrderPage)).toContain(`${ALL_RETURNED} ${NEW_SIZE}`)
     expect(await onOrder(order)).toMatchObject({ nothingLeft: `${ALL_RETURNED} ${NEW_SIZE}` })
 
-    await db.update(shipments).set({ events: sql`(select jsonb_agg(jsonb_set(e, '{at}', to_jsonb((e->>'at')::timestamptz - interval '40 days'))) from jsonb_array_elements(${shipments.events}) e)` }).where(eq(shipments.orderId, order.id))
+    await deliveredEarlier(order, 40)
     expect((await tracked(order)).noMoreReturns).toBe(ALL_RETURNED)
+  })
+
+  it('names no day that passes before the new size is there', async () => {
+    const { order, number } = await request([came('exchange'), came('exchange')], { exchangeHandover: 'after' })
+    const { noMoreReturns } = await tracked(order)
+    expect(noMoreReturns).toBe(ALL_RETURNED)
+    done(await markPickedUp(await actor('assistant'), { number }))
+    await check(number, [came('exchange'), came('exchange')])
+    // Sent today, it has a week to arrive, and as much again to be tried on.
+    await finish(number)
+    expect((await tracked(order)).noMoreReturns).toMatch(/ If the new size does not fit, please contact customer care by /)
+    expect(await onOrder(order)).toMatchObject({ nothingLeft: `${ALL_RETURNED} ${NEW_SIZE}` })
+    await deliveredEarlier(order, 10)
+    expect((await tracked(order)).noMoreReturns).toBe(ALL_RETURNED)
+    expect(await onOrder(order)).toMatchObject({ nothingLeft: ALL_RETURNED })
   })
 })
 

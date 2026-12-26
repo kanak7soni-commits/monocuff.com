@@ -5,7 +5,7 @@
  * here, so a change is made once. Pure: no request, no database, safe anywhere. Money in paise.
  */
 
-import { formatDate } from './dates'
+import { addDays, formatDate } from './dates'
 import { formatINR, rupees, sum, type Paise } from './money'
 import { textWithoutPickup } from './site/pickup'
 import type { PoliciesSettings, ReturnWay } from './site/settings'
@@ -119,18 +119,34 @@ export function doesNotFitSentence(terms: ReturnTerms, signedIn: boolean): strin
 export interface ReturnsMade {
   /** An item was not accepted and goes back to them, so it has not been returned. */
   refused: boolean
-  /** An item was exchanged for another size, or will be. */
-  newSize: boolean
+  /** The day they have every new size by (`newSizesBy`); null when there is none, or one is still to be sent. */
+  newSizeBy: Date | null
+}
+
+/** At most so many days until a new size sent on its own has arrived. */
+const NEW_SIZE_DAYS = 7
+
+/** The day by which the customer has the new sizes of these returns: handed over at the pickup, or sent on their own once an item has come back. */
+export function newSizesBy(returns: readonly { exchangeAt: 'pickup' | 'after'; pickupDate: string | null; sentOn: string | null }[]): Date | null {
+  const days = returns.map(({ exchangeAt, pickupDate, sentOn }) => {
+    const day = exchangeAt === 'pickup' ? pickupDate : sentOn
+    // Exchanged at once, without a pickup.
+    if (!day) return exchangeAt === 'pickup' ? 0 : null
+    const left = new Date(`${day}T12:00:00+05:30`)
+    return (exchangeAt === 'pickup' ? left : addDays(left, NEW_SIZE_DAYS)).getTime()
+  })
+  return !days.length || days.includes(null) ? null : new Date(Math.max(...days.map(Number)))
 }
 
 /**
  * What the pages of a delivered order say in place of the promise once no other return can be asked for: every
- * item is back or in a return, or the window has closed. Null while one can.
+ * item is back or in a return, or the window has closed. Null while one can. The last day for a new size is that
+ * of the order, and is named only when the customer has the new size by then.
  */
-export function noMoreReturns({ left, refused, newSize, closesOn }: ReturnsMade & { left: boolean; closesOn: Date }, now: Date): string | null {
+export function noMoreReturns({ left, refused, newSizeBy, closesOn }: ReturnsMade & { left: boolean; closesOn: Date }, now: Date): string | null {
   if (!left) {
     const all = refused ? 'A return has already been requested for every item in this order.' : 'All items in this order have been returned or have a return in progress.'
-    return newSize && closesOn > now ? `${all} If the new size does not fit, please contact customer care by ${formatDate(closesOn, now)}, and we will arrange its return.` : all
+    return newSizeBy && newSizeBy <= closesOn && closesOn > now ? `${all} If the new size does not fit, please contact customer care by ${formatDate(closesOn, now)}, and we will arrange its return.` : all
   }
   if (closesOn > now) return null
   return `The return window closed on ${formatDate(closesOn, now)}. If an item has a manufacturing defect, please contact customer care.`

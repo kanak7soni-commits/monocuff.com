@@ -570,6 +570,8 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       const count = (n: unknown) => (typeof n === 'number' ? countLabel(n, 'item') : null)
       if (detail.outOfStock) parts.push(`${count(detail.outOfStock)} taken out of stock.`)
       if (detail.gone) parts.push(`${count(detail.gone)} no longer in stock.`)
+      if (detail.counted) parts.push(`${count(detail.counted)} not taken out, as the stock has been counted since.`)
+      if (typeof detail.waiting === 'number') parts.push(`${countLabel(detail.waiting, 'customer')} to be told again that their size is back in stock.`)
       parts.push(ended(detail.note))
       break
     }

@@ -14,7 +14,7 @@ import { returnsThroughCare } from '@/lib/office-orders'
 import { onlyLeft } from '@/lib/product-display'
 import { needsRefundAccount, ownRefundAccountFields, payeeOf } from '@/lib/refund-account'
 import { feesLeft, maskedAccount, type RefundPayee } from '@/lib/refunds'
-import { EXCHANGE_ONLY_SENTENCE, isOurFault, itemChoices, itemReturnsSentence, noMoreReturns, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { EXCHANGE_ONLY_SENTENCE, isOurFault, itemChoices, itemReturnsSentence, newSizesBy, noMoreReturns, returnRefund, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { ONE_SIZE } from '@/lib/sizes'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
@@ -121,6 +121,9 @@ async function takenBack(orderId: string, tx: Tx | typeof db) {
       status: returns.status,
       refused: sql<boolean>`(${returnLines.accepted} is false and ${returns.notWantedAt} is null)`,
       // As `exchangedOf` counts them (src/lib/admin-orders.ts).
+      exchangeAt: returns.exchangeAt,
+      pickupDate: returns.pickupDate,
+      sentOn: returns.exchangeSentOn,
       newSize: sql<boolean | null>`(${returnLines.exchangeSize} <> ${ONE_SIZE} and coalesce(${returnLines.newSizeQuantity}, case when ${returnLines.accepted} is false then 0 else ${unitsTaken} end) > 0)`,
     })
     .from(returnLines)
@@ -140,7 +143,7 @@ export async function returnsOver(order: Parameters<typeof returnsCloseOn>[0] & 
   if (!closesOn) return null
   const taken = await takenBack(order.id, db)
   const left = order.lines.some((line) => line.quantity > inReturns(taken, line.id).quantity)
-  return noMoreReturns({ left, refused: taken.some((item) => item.refused), newSize: taken.some((item) => item.newSize), closesOn }, now)
+  return noMoreReturns({ left, refused: taken.some((item) => item.refused), newSizeBy: newSizesBy(taken.filter((item) => item.newSize)), closesOn }, now)
 }
 
 /** The live returns of an order line besides this one: how many units each takes and what it refunds for them. */
