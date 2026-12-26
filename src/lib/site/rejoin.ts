@@ -34,17 +34,34 @@ function joined(base: unknown, mine: unknown, now: unknown): unknown {
 type Table = { head: unknown[]; rows: unknown[]; numeric?: unknown[] }
 const isTable = (value: unknown): value is Table & Record<string, unknown> => isObject(value) && Array.isArray(value.head) && Array.isArray(value.rows)
 
-/** A table under the columns both leave it with: one that somebody added is empty in the rows of the others, and one taken out is in no row. */
+/**
+ * A table under the columns both leave it with: one that somebody added is empty in the rows of the others, and one taken out
+ * is in no row. Each version's cells follow its own columns, never one that only reads alike, and are then joined one by one
+ * under theirs; a column only one of the two still has keeps its cells. Columns of figures are named in a table once one is.
+ */
 function joinedTables(base: Table, mine: Table, now: Table): unknown {
-  const head = joined(base.head, mine.head, now.head) as unknown[]
-  const under = (table: Table): Record<string, unknown> => {
-    if (sameWords(table.head, head)) return { ...table }
-    const { at } = origins(itemsOf(table.head), itemsOf(head))
-    const cells = (row: unknown[], blank: unknown) => at.map((i) => (i === null ? blank : (row[i] ?? blank)))
-    const rows = table.rows.map((row) => (Array.isArray(row) ? cells(row, '') : isObject(row) && Array.isArray(row.cells) ? { ...row, cells: cells(row.cells, '') } : row))
-    return { ...table, head, rows, ...(table.numeric ? { numeric: cells(table.numeric, false) } : {}) }
+  const columns = placed(base.head, mine.head, now.head)
+  const figures = [base, mine, now].some((table) => table.numeric)
+  const under = (table: Table, whose: 'base' | 'mine' | 'now'): Record<string, unknown> => {
+    // By column, without the blank ones.
+    const cells = (row: unknown[]) =>
+      Object.fromEntries(
+        columns.flatMap((column, i) => {
+          const at = whose === 'base' && (column.mine === null || column.now === null) ? null : column[whose]
+          return at !== null && row[at] ? [[i, row[at]] as const] : []
+        }),
+      )
+    const rows = table.rows.map((row) => (Array.isArray(row) ? { cells: cells(row) } : isObject(row) && Array.isArray(row.cells) ? { ...row, cells: cells(row.cells) } : row))
+    return { ...table, rows, ...(figures ? { numeric: cells(table.numeric ?? []) } : {}) }
   }
-  return joinedFields(under(base), under(mine), under(now))
+  const table = joinedFields(under(base, 'base'), under(mine, 'mine'), under(now, 'now'))
+  const inOrder = (cells: unknown, blank: unknown) => columns.map((_, i) => (cells as Record<number, unknown>)[i] ?? blank)
+  const rows = (table.rows as unknown[]).map((row) => {
+    if (!isObject(row) || !isObject(row.cells)) return row
+    const cells = inOrder(row.cells, '')
+    return Object.keys(row).length === 1 ? cells : { ...row, cells }
+  })
+  return { ...table, head: columns.map(({ value }) => value), rows, ...(figures ? { numeric: inOrder(table.numeric, false) } : {}) }
 }
 
 /** The photograph or the page that other fields are about: its size, and the words written for it. */
@@ -139,49 +156,63 @@ function origins(before: Item[], after: Item[]): { at: (number | null)[]; moved:
 
 const plain = (list: readonly unknown[]) => list.every((item) => typeof item !== 'object')
 
+/** A list both changed. */
+function joinedLists(base: unknown[], mine: unknown[], now: unknown[]): unknown[] {
+  const values = placed(base, mine, now).map(({ value }) => value)
+  // Chosen products, sizes and filters are in their list once.
+  const once = !placeByPlace(base, mine, now) && [mine, now].every((list) => plain(list) && new Set(list).size === list.length)
+  return once ? values.filter((value, at) => values.indexOf(value) === at) : values
+}
+
+/** An item of a joined list, with its place in each of the three it comes from, or null for one that is not there. */
+interface Placed {
+  value: unknown
+  base: number | null
+  mine: number | null
+  now: number | null
+}
+
 /**
- * A list both changed: the list as it is now, in its order, with the items changed here, those
+ * The list as it is now, in its order, with the items changed here, those
  * added here after the item they followed, those moved here in their new place, and those taken out
  * here left out. An item one took out and the other rewrote stays, so no words are lost unseen.
  */
-function joinedLists(base: unknown[], mine: unknown[], now: unknown[]): unknown[] {
-  // The cells of a row, and any list of one length throughout: place by place.
-  if (base.length === mine.length && base.length === now.length && inPlace(base, mine) && inPlace(base, now)) return now.map((item, i) => joined(base[i], mine[i], item))
+function placed(base: unknown[], mine: unknown[], now: unknown[]): Placed[] {
+  if (placeByPlace(base, mine, now)) return now.map((item, i) => ({ value: joined(base[i], mine[i], item), base: i, mine: i, now: i }))
   const [was, here, there] = [itemsOf(base), itemsOf(mine), itemsOf(now)]
   const [mineFrom, nowFrom] = [origins(was, here), origins(was, there)]
   const nowAt = new Map(nowFrom.at.flatMap((i, k) => (i === null ? [] : [[i, k] as const])))
   const mineAt = new Map(mineFrom.at.flatMap((i, j) => (i === null ? [] : [[i, j] as const])))
 
-  /** The joined list, each item with its place in `mine`, or null for one that is not there. */
-  const out: { value: unknown; j: number | null }[] = []
+  const out: Placed[] = []
   now.forEach((item, k) => {
     const i = nowFrom.at[k]!
     if (i === null) {
       // Added since, and the same item here as well: once.
       const j = mine.findIndex((other, at) => mineFrom.at[at] === null && sameWords(other, item))
-      return out.push({ value: item, j: j < 0 ? null : j })
+      return out.push({ value: item, base: null, mine: j < 0 ? null : j, now: k })
     }
     const j = mineAt.get(i)
-    if (j === undefined) return sameWords(item, base[i]) ? undefined : out.push({ value: item, j: null })
-    if (!mineFrom.moved.has(j)) out.push({ value: joined(base[i], mine[j], item), j })
+    if (j === undefined) return sameWords(item, base[i]) ? undefined : out.push({ value: item, base: i, mine: null, now: k })
+    if (!mineFrom.moved.has(j)) out.push({ value: joined(base[i], mine[j], item), base: i, mine: j, now: k })
   })
 
   mine.forEach((item, j) => {
-    if (out.some((placed) => placed.j === j)) return
+    if (out.some((other) => other.mine === j)) return
     const i = mineFrom.at[j]!
     const k = i === null ? undefined : nowAt.get(i)
     // Taken out since, and only read or moved here.
     if (i !== null && k === undefined && sameWords(item, base[i])) return
     const value = i !== null && k !== undefined ? joined(base[i], item, now[k]) : item
     let before = -1
-    for (let at = j - 1; at >= 0 && before < 0; at--) before = out.findIndex((placed) => placed.j === at)
-    out.splice(before + 1, 0, { value, j })
+    for (let at = j - 1; at >= 0 && before < 0; at--) before = out.findIndex((other) => other.mine === at)
+    out.splice(before + 1, 0, { value, base: i, mine: j, now: k ?? null })
   })
-  const values = out.map(({ value }) => value)
-  // Chosen products, sizes and filters are in their list once.
-  const once = [mine, now].every((list) => plain(list) && new Set(list).size === list.length)
-  return once ? values.filter((value, at) => values.indexOf(value) === at) : values
+  return out
 }
+
+/** The cells of a row, and any list of one length throughout whose items stay where they are. */
+const placeByPlace = (base: unknown[], mine: unknown[], now: unknown[]) => base.length === mine.length && base.length === now.length && inPlace(base, mine) && inPlace(base, now)
 
 /** Whether a list still has its items in their places: none of them now stands in another's. */
 function inPlace(base: unknown[], list: unknown[]): boolean {

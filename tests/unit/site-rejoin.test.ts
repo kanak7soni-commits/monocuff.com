@@ -164,6 +164,23 @@ describe('tables, points and choices', () => {
     const byCash = { ...table, rows: [...table.rows, { cells: ['Goa', '5 days'], offered: 'cod' }] }
     expect(rejoin<object>(fee, table, { ...fee, rows: [...fee.rows, ['Goa', '₹99', '5 days']] })).toEqual(goa)
     expect(rejoin<object>(table, { ...fee, head: ['City', 'Fee', 'Working days'] }, byCash)).toEqual({ ...fee, head: ['City', 'Fee', 'Working days'], rows: [...fee.rows, { cells: ['Goa', '', '5 days'], offered: 'cod' }] })
+    // A column taken out here, or moved, beside one added since: its cells are not those of the other.
+    const charges = { ...table, head: ['City', 'Days', 'Charges'], rows: [['Mumbai', '2 days', 'None'], ['Pune', '3 days', '₹50']], numeric: [false, false, false] }
+    const cities = { ...table, head: ['City', 'Charges'], rows: [['Mumbai', 'None'], ['Pune', '₹50']] }
+    expect(rejoin<object>(table, { ...table, head: ['City'], rows: [['Mumbai'], ['Pune']], numeric: [false] }, charges)).toEqual(cities)
+    expect(rejoin<object>(table, { ...table, head: ['Days', 'City'], rows: [['2 days', 'Mumbai'], ['3 days', 'Pune']] }, charges)).toEqual({
+      ...charges,
+      head: ['Days', 'City', 'Charges'],
+      rows: [['2 days', 'Mumbai', 'None'], ['3 days', 'Pune', '₹50']],
+    })
+    // Renamed here and taken out since, or the other way round, it stays with its cells.
+    const days = { ...table, head: ['City', 'Working days'] }
+    expect(rejoin<object>(table, days, { ...table, head: ['City'], rows: [['Mumbai'], ['Pune'], ['Goa']], numeric: [false] })).toEqual({ ...days, rows: [...table.rows, ['Goa', '']] })
+    expect(rejoin<object>(table, { ...table, head: ['City'], rows: [['Mumbai'], ['Pune']], numeric: [false] }, days)).toEqual(days)
+    // Columns of figures named by one alone, as the shop's own tables name none.
+    const plainly = ({ type, caption, head, rows }: typeof table) => ({ type, caption, head, rows })
+    expect(rejoin<object>(plainly(table), { ...plainly(table), numeric: [false, true] }, plainly(charges))).toEqual({ ...charges, numeric: [false, true, false] })
+    expect(rejoin<object>(plainly(table), plainly(charges), plainly(goa))).not.toHaveProperty('numeric')
     // Only the words of a cell and the name of its column.
     expect(rejoin(table, { ...table, head: ['City', 'Working days'] }, { ...table, rows: [table.rows[0]!, ['Pune', '4 days']] })).toEqual({ ...table, head: ['City', 'Working days'], rows: [table.rows[0], ['Pune', '4 days']] })
   })
@@ -232,6 +249,35 @@ describe('any two people’s changes', () => {
         const kept = page.filter((block) => mine.out.includes(block) && theirs.out.includes(block)).map((block) => (block as { text: string }).text)
         expect([...texts].sort(), about).toEqual([...kept, ...mine.said, ...theirs.said].sort())
       }
+    }
+  })
+
+  it('leave every cell of a table under its own column', () => {
+    for (let seed = 1; seed <= 1000; seed++) {
+      const next = numbers(seed)
+      let made = 0
+      const column = () => ({ id: made++, name: `${WORDS[next(WORDS.length)]} ${made}` })
+      type Column = ReturnType<typeof column>
+      const columns = Array.from({ length: 2 + next(4) }, column)
+      const rows = Array.from({ length: 1 + next(4) }, (_, row) => row)
+      /** One column added, taken out, moved or renamed. */
+      const change = (from: readonly Column[]): Column[] => {
+        const out = [...from]
+        const [what, at] = [next(4), next(out.length)]
+        if (what === 0) out.splice(next(out.length + 1), 0, column())
+        if (what === 1) out.splice(at, 1)
+        if (what === 2) out.splice(next(out.length), 0, ...out.splice(at, 1))
+        if (what === 3) out[at] = { ...out[at]!, name: `${out[at]!.name} ${WORDS[next(WORDS.length)]}` }
+        return out
+      }
+      const table = (of: readonly Column[]) => ({ type: 'table', head: of.map(({ name }) => name), rows: rows.map((row) => of.map(({ id }) => `${id} in row ${row}`)) })
+      const [mine, theirs] = [change(columns), change(columns)]
+      const out = rejoin<ReturnType<typeof table>>(table(columns), table(mine), table(theirs))
+      const about = `seed ${seed}: ${JSON.stringify({ columns, mine, theirs, out })}`
+      const named = new Map([...columns, ...theirs, ...mine].map(({ id, name }) => [name, id]))
+      expect(out.rows, about).toEqual(rows.map((row) => out.head.map((name) => `${named.get(name)} in row ${row}`)))
+      for (const added of [...mine, ...theirs].filter(({ id }) => id >= columns.length)) expect(out.head, about).toContain(added.name)
+      for (const { id, name } of columns) if (![mine, theirs].every((version) => version.some((other) => other.id === id)) && [mine, theirs].every((version) => version.every((other) => other.id !== id || other.name === name))) expect(out.head, about).not.toContain(name)
     }
   })
 })
