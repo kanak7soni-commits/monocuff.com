@@ -214,6 +214,22 @@ export function appearanceStyle(appearance: AppearanceSettings, book: DyeBook): 
   return style
 }
 
+/**
+ * What the root layout adds for paper in a dark look: the colours as tokens.css has them, for a page
+ * that is printed (a customer's tax invoice, an order). Paper is white, and a browser leaves the
+ * backgrounds out, so the light words of a dark look could not be read on it. Null for a look whose
+ * words read on paper, which prints in its own colours.
+ */
+export function paperStyle(appearance: AppearanceSettings, book: DyeBook): string | null {
+  const palette = paletteOf(appearance, book)
+  if (['--ink', '--ink-muted'].every((role) => contrastRatio(palette[book.roles[role]!], '#ffffff') >= 4.5)) return null
+  const changed = Object.keys(appearanceStyle(appearance, book))
+  const starting: Record<string, string> = { ...Object.fromEntries(NAMED_COLOURS.map((key) => [`--c-${key}`, key === 'button' ? 'var(--c-ink)' : book.colours[key]])), '--button-text': `var(--c-${onButton(book.colours)})` }
+  // Over the values on <html> itself, which are set in its style attribute.
+  const lines = changed.filter((key) => starting[key]).map((key) => `${key}:${starting[key]}!important`)
+  return `@media print{:root{${lines.join(';')}}}`
+}
+
 /** The browser bar's colour on phones: the page background (oxford) as these settings make it. */
 export function themeColourOf(appearance: Pick<AppearanceSettings, 'colours'>, book: DyeBook): string {
   return paletteOf(appearance, book)[book.roles['--ground'] ?? 'oxford']

@@ -643,9 +643,9 @@ describe('which facts follow a setting (Pages that use this value)', () => {
     expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery', 'cashOnDeliveryListed'])
     // The telephone couriers ask for is customer care's until parcels have one of their own.
     expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['returnAddress', 'phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
-    expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'standardTimes'])
+    expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'homeStateArea', 'standardTimes'])
+    expect(factsFollowing('delivery', 'expressPrefixes')).toEqual(['homeStateArea', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressCities')).toEqual(['expressCities', 'standardTimes'])
-    expect(factsFollowing('delivery', 'expressPrefixes')).toEqual([])
     expect(factsFollowing('store', 'name')).toEqual(['name', 'returnAddress'])
   })
 

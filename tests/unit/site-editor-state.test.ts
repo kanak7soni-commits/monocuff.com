@@ -9,7 +9,7 @@ import { changeEditor, openEditor, type EditorState } from '@/lib/site/editor-st
 type Words = { title: string; updated?: string }
 
 const type = (state: EditorState<Words>, title: string) => changeEditor(state, { type: 'changed', next: (words) => ({ ...words, title }) })
-const save = (state: EditorState<Words>, sent: EditorState<Words>, version: number) => changeEditor(state, { type: 'saved', version, sentAt: sent.changes })
+const save = (state: EditorState<Words>, sent: EditorState<Words>, version: number) => changeEditor(state, { type: 'saved', version, sent: sent.value, sentAt: sent.changes })
 
 describe('what an editor holds', () => {
   const opened = openEditor<Words>({ title: 'As stored' }, 3)
@@ -38,8 +38,9 @@ describe('what an editor holds', () => {
   it('takes what the save itself changed without losing what was typed, and without calling it unsaved', () => {
     const dated = (words: Words) => ({ ...words, updated: '2026-12-22' })
     const sent = type(opened, 'Typed')
-    expect(changeEditor(sent, { type: 'saved', version: 4, sentAt: sent.changes, apply: dated })).toMatchObject({ value: { title: 'Typed', updated: '2026-12-22' }, edited: false })
-    expect(changeEditor(type(sent, 'Typed since'), { type: 'saved', version: 4, sentAt: sent.changes, apply: dated })).toMatchObject({ value: { title: 'Typed since', updated: '2026-12-22' }, edited: true })
+    const saved = { type: 'saved', version: 4, sent: sent.value, sentAt: sent.changes, apply: dated } as const
+    expect(changeEditor(sent, saved)).toMatchObject({ value: { title: 'Typed', updated: '2026-12-22' }, edited: false })
+    expect(changeEditor(type(sent, 'Typed since'), saved)).toMatchObject({ value: { title: 'Typed since', updated: '2026-12-22' }, edited: true })
   })
 
   it('opens another stored value afresh: a restored version, or a newer one that reached the page', () => {
@@ -62,6 +63,21 @@ describe('what an editor holds', () => {
     expect(save(since, typed, 5)).toMatchObject({ value: { title: 'Typed since' }, version: 5, edited: true })
     // With nothing typed there is nothing unsaved, and the fields that keep their own value stay as they are.
     expect(changeEditor(opened, { type: 'moved', version: 4 })).toMatchObject({ version: 4, loaded: 3, edited: false })
+  })
+
+  it('knows what is stored under the words typed, for putting them back into a version somebody else saved since', () => {
+    expect(opened.stored).toEqual({ title: 'As stored' })
+    const sent = type(opened, 'Sent')
+    expect(sent.stored).toEqual({ title: 'As stored' })
+    // Typed while the save was on its way: what was sent is stored, what was typed since is not.
+    expect(save(type(sent, 'Typed since'), sent, 4)).toMatchObject({ stored: { title: 'Sent' }, value: { title: 'Typed since' } })
+    const dated = (words: Words) => ({ ...words, updated: '2026-12-22' })
+    expect(changeEditor(sent, { type: 'saved', version: 4, sent: sent.value, sentAt: sent.changes, apply: dated }).stored).toEqual({ title: 'Sent', updated: '2026-12-22' })
+    // A version that reached the page before the answer is as the server keeps it; another step's leaves the words alone.
+    const arrived = changeEditor(sent, { type: 'replaced', value: { title: 'Sent, tidied' }, version: 4 })
+    expect(arrived.stored).toEqual({ title: 'Sent, tidied' })
+    expect(save(arrived, sent, 4).stored).toEqual({ title: 'Sent, tidied' })
+    expect(changeEditor(sent, { type: 'moved', version: 5 }).stored).toEqual({ title: 'As stored' })
   })
 
   it('never goes back to an earlier version', () => {

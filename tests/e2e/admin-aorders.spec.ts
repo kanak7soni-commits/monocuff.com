@@ -691,10 +691,30 @@ test.describe('more that staff do with orders', () => {
     }
     await open(priya, `/admin/orders/labels?orders=${both.map((o) => o.number).join(',')}`)
     await expect(priya.getByText('Carter Road, Bandra West')).toHaveCount(2)
-    // The label's size is remembered in this browser.
-    await priya.getByLabel('Label size').selectOption({ label: 'Label printer, 100 × 150 mm' })
+    // An ordinary address typed in capitals, with instructions, prints smaller: the address to return to stays within the space a printer reaches.
+    await db`
+      update orders set delivery_instructions = 'CALL ON THIS NUMBER BEFORE DELIVERY. SHOP OPENS 10 AM.',
+        shipping_address = shipping_address || ${db.json({ fullName: 'LAKSHMI NARASIMHA ENTERPRISES C/O VENKATESWARA RAO', line1: 'SHOP NO 14, SRI SAI COMPLEX, MAIN BAZAAR ROAD', line2: 'BESIDE VIJAYA BANK, GANDHI CHOWK', landmark: 'OPPOSITE THE MUNICIPAL OFFICE' })}
+      where id = ${both[1]!.id}`
     await priya.reload()
-    await expect(priya.getByLabel('Label size')).toHaveValue('roll')
+    const label = (order: Made) => priya.getByRole('article', { name: `Address label for order ${order.number}` })
+    await expect(label(both[1]!)).toContainText('GANDHI CHOWK')
+    const free = (order: Made) =>
+      label(order).evaluate((sheet) => {
+        const { paddingBottom } = getComputedStyle(sheet)
+        return Math.round(sheet.getBoundingClientRect().bottom - parseFloat(paddingBottom) - sheet.lastElementChild!.getBoundingClientRect().bottom)
+      })
+    // The label's size is remembered in this browser.
+    for (const size of ['a4', 'roll']) {
+      if (size === 'roll') {
+        await priya.getByLabel('Label size').selectOption({ label: 'Label printer, 100 × 150 mm' })
+        await priya.reload()
+        await expect(priya.getByLabel('Label size')).toHaveValue('roll')
+      }
+      await priya.emulateMedia({ media: 'print' })
+      for (const order of both) expect(await free(order), `${order.number}, ${size}`).toBeGreaterThanOrEqual(0)
+      await priya.emulateMedia({ media: 'screen' })
+    }
     await check(priya)
     await noSidewaysScroll(priya)
 

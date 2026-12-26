@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { sellerStateName } from '@/lib/site/settings'
+import { sellerStateCode, sellerStateName } from '@/lib/site/settings'
 import { deliveryToForm } from '@/lib/site/settings-forms'
 import { readStoredSettings } from '@/server/site/stored'
 import { Skeleton } from '@/ui/Skeleton'
@@ -70,7 +70,7 @@ async function Editor() {
       history={screen.history}
       readOnly={screen.readOnly}
       stated={screen.stated}
-      homeState={sellerStateName(settings.contact.gstin) ?? 'the home state'}
+      homeState={{ name: sellerStateName(settings.contact.gstin) ?? 'the home state', code: sellerStateCode(settings.contact.gstin) }}
       now={new Date().toISOString()}
     />
   )

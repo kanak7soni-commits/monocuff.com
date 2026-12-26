@@ -161,8 +161,9 @@ test('a campaign page: begun as an unfinished draft, finished with a button and 
 
   // Scheduled, its time changed, and the schedule cancelled: still a draft.
   await page.getByRole('button', { name: 'Publish on' }).click()
+  // Enter in the time schedules, as the button beside it does.
   await page.getByLabel('Publish on').fill('2030-10-29T10:00')
-  await page.getByRole('button', { name: 'Schedule', exact: true }).click()
+  await page.getByLabel('Publish on').press('Enter')
   await expect(page.getByText(/Tuesday 29 October 2030 at 10\sam/).first()).toBeVisible()
   await page.getByRole('button', { name: 'Change time' }).click()
   await page.getByLabel('Publish on').fill('2030-10-30T18:00')
@@ -417,9 +418,11 @@ test('a photograph: two uploaded at once, one used on a page, then replaced ever
     await openOffice(page, '/admin/site/photographs', 'manager')
     await page.getByLabel('Photographs to upload').setInputFiles(files)
     await expect(page.getByLabel('Name', { exact: true })).toHaveCount(2)
+    // Whose the fields are is said with them: two photographs, each a group by its name.
     for (const [i, name] of names.entries()) {
-      await page.getByLabel('Name', { exact: true }).nth(i).fill(name)
-      await page.getByLabel('Description', { exact: true }).nth(i).fill(i ? 'Bobbins of blue thread on a shelf.' : 'A loom threaded with white cotton.')
+      const photograph = page.getByRole('group', { name: `photo ${i}` })
+      await photograph.getByLabel('Description', { exact: true }).fill(i ? 'Bobbins of blue thread on a shelf.' : 'A loom threaded with white cotton.')
+      await photograph.getByLabel('Name', { exact: true }).fill(name)
     }
     await page.getByRole('button', { name: 'Save details' }).click()
     await expect(page.getByRole('link', { name: names[0]! })).toBeVisible()

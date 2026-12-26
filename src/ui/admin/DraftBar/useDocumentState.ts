@@ -39,13 +39,13 @@ export interface DocumentState<T> extends Omit<EditorState<T>, 'changes'> {
 export function useDocumentState<T>(stored: T, storedVersion: number): DocumentState<T> {
   const [state, change] = useReducer(changeEditor<T>, undefined, () => openEditor(stored, storedVersion))
   if (storedVersion > state.version && !state.edited) change({ type: 'replaced', value: stored, version: storedVersion })
-  // `onSuccess` belongs to the render the form was sent from, so this is the count of changes sent.
+  // `onSuccess` belongs to the render the form was sent from, so these are the value and the count of changes sent.
   const { changes: sentAt, ...held } = state
   return {
     ...held,
     setValue: (next) => change({ type: 'changed', next: typeof next === 'function' ? (next as (current: T) => T) : () => next }),
     touch: () => change({ type: 'changed' }),
-    saved: (result, apply) => change({ type: 'saved', version: result.version, sentAt, apply }),
+    saved: (result, apply) => change({ type: 'saved', version: result.version, sent: held.value, sentAt, apply }),
     moved: (version) => change({ type: 'moved', version }),
     replace: (value, version) => change({ type: 'replaced', value, version }),
   }

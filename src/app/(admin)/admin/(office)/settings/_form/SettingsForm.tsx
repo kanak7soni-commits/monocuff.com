@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { createContext, useContext, type FormEvent, type ReactNode } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
-import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
+import { offeredIn, wordsFilled, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { FlatForm, FormGroup } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -62,10 +62,10 @@ export function useFormValues(): FlatForm {
 
 const factReadings = (facts: readonly FactOption[]) => Object.fromEntries(facts.map((fact) => [fact.name, fact.value])) as FactValues
 
-/** Reads words with the facts in them as their values now, for a preview beside the fields. */
+/** Reads words as the shop shows them, with the facts in them as their values now, for a preview beside the fields. */
 export function useFactReader(): (text: string) => string {
   const { facts } = useSettingsForm()
-  return (text) => withFacts(text, factReadings(facts))
+  return (text) => wordsFilled(text, factReadings(facts), offeredIn(facts))
 }
 
 /** One of the form's values, for a field drawn by a screen itself: what it holds, the problems by path, and a way to change it. */
@@ -197,7 +197,7 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
   const sizeClass = wide || kind === 'lines' ? styles.wide : numeric ? styles.short : styles.medium
   return (
     <div className={`${styles.field} ${sizeClass}`}>
-      <Field id={id} label={label} hint={facts ? hintWithReading(hint, onTheShop(value, factReadings(options))) : hint} error={errors[name]} optional={optional} mark={value && value === samples[name] ? <Chip tone="attention">Sample</Chip> : undefined}>
+      <Field id={id} label={label} hint={facts ? hintWithReading(hint, onTheShop(value, factReadings(options), offeredIn(options))) : hint} error={errors[name]} optional={optional} mark={value && value === samples[name] ? <Chip tone="attention">Sample</Chip> : undefined}>
         {(control) => {
           if (kind === 'lines') return <Textarea {...control} name={name} value={value} rows={3} maxLength={maxLength} onChange={(event) => set(name, event.target.value)} />
           const input = (

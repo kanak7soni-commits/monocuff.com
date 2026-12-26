@@ -478,6 +478,7 @@ export interface ReturnBooking {
   sentBy?: 'pickup' | 'customer'
   carrier?: string | null
   awb?: string | null
+  trackingAddress?: string | null
   /** The account the customer gave for the refund. */
   refundAccount?: RefundPayee | null
   /** The staff member who booked it for the customer, and why it was accepted against the policy. */
@@ -531,6 +532,7 @@ export async function insertReturn(
       sentBy,
       carrier: booking.carrier ?? null,
       awb: booking.awb ?? null,
+      trackingAddress: booking.trackingAddress ?? null,
       refundAccount: booking.refundAccount ?? null,
       bookedBy: booking.bookedBy ?? null,
       lateReason: booking.lateReason ?? null,

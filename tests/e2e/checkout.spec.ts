@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './base'
 import { db } from './db'
-import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, restorePolicies, setPolicies, stockOf } from './helpers'
+import { expectProfessionalCopy, forgetSignInCodeLimits, interactive, latestCode, restorePolicies, setPolicies, stockOf } from './helpers'
 
 /*
  * Checkout, payment and the order confirmation (Checkout, MCheckout, PaymentStates and
@@ -804,6 +804,28 @@ test.describe('delivery and cash on delivery fees', () => {
       const [order] = await db<{ delivery_fee: number; total: number }[]>`
         select delivery_fee, total from orders where email = ${GUEST.email} order by created_at desc limit 1`
       expect(order).toEqual({ delivery_fee: 99_00, total: 1_298_00 })
+    })
+
+    test('back from the payment page, the checkout charges for what it shows', async ({ page }) => {
+      await goToCheckout(page, await addToBag(page, 'the-linen-shirt', 'M', 'Sand'))
+      await fillContactAndAddress(page)
+      await page.getByRole('radio', { name: /^Express delivery/ }).check()
+      await page.getByRole('radio', { name: 'Credit or debit card' }).check()
+      await expect(placeButton(page)).toHaveText('Pay ₹1,348')
+      await placeButton(page).click()
+      await page.waitForURL(/\/pay\/test\//)
+      await page.goBack()
+      await expect(placeButton(page)).toBeVisible()
+      await interactive(placeButton(page))
+      // Whichever way it is chosen now, the choice shown, the amount and the order are the same.
+      const express = await page.getByRole('radio', { name: /^Express delivery/ }).isChecked()
+      const card = await page.getByRole('radio', { name: 'Credit or debit card' }).isChecked()
+      await expect(placeButton(page)).toHaveText(express ? 'Pay ₹1,348' : 'Pay ₹1,298')
+      await placeButton(page).click()
+      await page.waitForURL(/\/pay\/test\//)
+      const [order] = await db<{ delivery_method: string; total: number; payment_method: string }[]>`
+        select delivery_method, total, payment_method from orders where email = ${GUEST.email} order by created_at desc limit 1`
+      expect(order).toEqual({ delivery_method: express ? 'express' : 'standard', total: express ? 1_348_00 : 1_298_00, payment_method: card ? 'card' : 'upi' })
     })
   })
 })

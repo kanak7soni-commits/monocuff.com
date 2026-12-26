@@ -31,6 +31,16 @@ export function couriersOn(delivery: { couriers: readonly Courier[] }): string[]
 }
 
 /**
+ * The tracking address of a courier, kept with a parcel given to it, so that the parcel's links go on
+ * working once the courier has been renamed or removed. One already so keeps what the parcel had.
+ */
+export function trackingAddressOf(couriers: readonly Courier[], carrier: string | null, before?: { carrier: string | null; trackingAddress: string | null }): string | null {
+  const listed = couriers.find((c) => c.name === carrier)
+  if (listed) return listed.trackingUrl || null
+  return carrier && before?.carrier === carrier ? before.trackingAddress : null
+}
+
+/**
  * The courier's own tracking page for a parcel, when there is an address for it: the list's, by the
  * courier's name (one turned off keeps its links, and one corrected corrects them); for a courier
  * renamed or removed since, `dispatched`, the address the parcel was sent with.

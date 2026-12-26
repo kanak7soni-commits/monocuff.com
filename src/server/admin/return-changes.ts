@@ -22,7 +22,7 @@ import {
 } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
-import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
+import { courierInSentence, OWN_DELIVERY, parcelCourier, trackingAddressOf } from '@/lib/courier'
 import { formatWeekdayDate, istDay } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
@@ -350,6 +350,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
       sentBy: input.sentBy,
       carrier: input.sentBy === 'customer' ? input.carrier : null,
       awb: input.sentBy === 'customer' ? input.awb : null,
+      trackingAddress: input.sentBy === 'customer' ? trackingAddressOf(settings.delivery.couriers, input.carrier) : null,
       bookedBy: actor.id,
       lateReason: against.length ? input.lateReason : null,
     })
@@ -562,6 +563,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
         pickupAddress: address,
         carrier: input.carrier,
         awb: input.awb,
+        trackingAddress: trackingAddressOf(settings.delivery.couriers, input.carrier, ret),
         ...(ret.sentBy === 'customer' ? { exchangeAt: settings.policies.exchangeHandover } : {}),
       })
       .where(eq(returns.id, ret.id))
@@ -589,7 +591,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
   if (!parsed.success) return invalid(parsed.error)
   const { number, seen, carrier, awb } = parsed.data
   if (awb && !carrier) return check({ carrier: 'Enter the courier’s name.' })
-  const { policies } = await getSettings()
+  const { policies, delivery } = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, number)
     if (!found) return refused(NOT_FOUND)
@@ -597,7 +599,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so this can no longer be changed.`)
     if (seen !== undefined && seen !== pickupSeen(ret)) return changedSince(tx, actor, 'return', ret.number, PICKUP_STEPS)
     if (ret.sentBy === 'customer' && carrier === ret.carrier && awb === ret.awb) return refused('Nothing has been changed.')
-    await tx.update(returns).set({ sentBy: 'customer', status: 'pickup_scheduled', pickupDate: null, carrier, awb, exchangeAt: 'after' }).where(eq(returns.id, ret.id))
+    await tx.update(returns).set({ sentBy: 'customer', status: 'pickup_scheduled', pickupDate: null, carrier, awb, trackingAddress: trackingAddressOf(delivery.couriers, carrier, ret), exchangeAt: 'after' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_by_customer', 'return', ret.number, { order: order.number, carrier, awb })
     const lines = await linesOf(tx, ret.id)
     const courierCharge = courierChargeOf(order.returnCourierCap, lines.map(({ line }) => line), policies)
@@ -642,7 +644,7 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     if (input.seen !== undefined && input.seen !== newSizesSeen(ret, facts.lines)) return changedSince(tx, actor, 'return', ret.number, ['return.item_changed', 'return.received', ...PICKUP_STEPS])
     if (daysBetween(istDateValue(ret.createdAt), input.sentOn) < 0) return check({ sentOn: 'Enter a date after the return was booked.' })
     const sizes = await takeNewSizes(tx, actor, ret, lines)
-    const sent = { exchangeCarrier: input.carrier, exchangeAwb: awb, exchangeSentOn: input.sentOn }
+    const sent = { exchangeCarrier: input.carrier, exchangeAwb: awb, exchangeTrackingAddress: trackingAddressOf(delivery.couriers, input.carrier), exchangeSentOn: input.sentOn }
     await tx.update(returns).set({ ...sent, ...(await standingAfter(tx, ret, { ...facts, ...sent })) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.new_size_sent', 'return', ret.number, { order: order.number, sizes, carrier: input.carrier, awb })
     await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes: exchanged, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
@@ -672,7 +674,8 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     const facts = { ...ret, lines: lines.map(({ line }) => line) }
     if (ret.sentBackAt) return refused(`The items not accepted in return ${ret.number} have already been sent back.`)
     if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
-    await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, ...(await standingAfter(tx, ret, { ...facts, sentBackAt: now })) }).where(eq(returns.id, ret.id))
+    const sent = { sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackTrackingAddress: trackingAddressOf(delivery.couriers, input.carrier), sentBackAt: now }
+    await tx.update(returns).set({ ...sent, ...(await standingAfter(tx, ret, { ...facts, sentBackAt: now })) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_back', 'return', ret.number, { order: order.number, carrier: input.carrier, awb })
     const items = lines.filter(({ line }) => line.accepted === false).map(({ line, ordered }) => ({ ...ordered, quantity: line.receivedQuantity ?? line.quantity }))
     await sendReturnParcel(recipient(ret, order, lines), { what: 'sent-back', items, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)

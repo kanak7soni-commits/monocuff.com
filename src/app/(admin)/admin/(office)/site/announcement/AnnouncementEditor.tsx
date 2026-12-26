@@ -7,7 +7,7 @@ import { isSitePath } from '@/content/text'
 import { announcementPlan, type AnnouncementPart } from '@/lib/site/announcement'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { announcementFields } from '@/lib/site/copy-fields'
-import { wordsFilled, type FactName, type FactOption, type FactValues } from '@/lib/site/facts'
+import { offeredIn, wordsFilled, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { AnnouncementSettings, AnnouncementWords } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { LinkChoice } from '@/lib/site/links'
@@ -224,8 +224,7 @@ function WordsFields({ part, words, onChange, facts, linkChoices, errors, readOn
 /** The bar as the shop shows it today, and in one line what comes next, with the bar as it is then. */
 function Preview({ value, facts, values, now }: { value: AnnouncementSettings; facts: readonly FactOption[]; values: FactValues; now: string }) {
   // As the shop shows it: facts filled in, and the services the shop does not offer left out.
-  const offered = (name: FactName) => facts.some((f) => f.name === name && f.offered)
-  const shown = wordsFilled(value, values, { whatsapp: offered('whatsappHref'), pickup: offered('doorstepPickup') })
+  const shown = wordsFilled(value, values, offeredIn(facts))
   const { today, line, next } = announcementPlan(shown, new Date(now))
   return (
     <section className={styles.preview} aria-labelledby="announcement-preview">

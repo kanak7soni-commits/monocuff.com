@@ -6,7 +6,7 @@ import { menuInCategoryOrder } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { menusFields } from '@/lib/site/copy-fields'
 import { errorsAfterReorder, errorsUnder, rowsMoved } from '@/lib/site/edit'
-import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
+import { offeredIn, withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { menusSettingsSchema, type MenusSettings, type SiteMenuLink, type SiteNavItem, type SocialLink } from '@/lib/site/settings'
 import { SOCIAL_SERVICES, socialName, type SocialService } from '@/lib/site/social'
 import type { HistoryRow } from '@/lib/site/versions'
@@ -385,7 +385,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
                   </Field>
                 </div>
                 <div className={styles.group}>
-                  <Field id="footer-newsletter-text" label="Newsletter text" hint={hintWithReading('Up to 120 characters.', onTheShop(value.footer.newsletter.text, values))} error={errors['footer.newsletter.text']}>
+                  <Field id="footer-newsletter-text" label="Newsletter text" hint={hintWithReading('Up to 120 characters.', onTheShop(value.footer.newsletter.text, values, offeredIn(facts)))} error={errors['footer.newsletter.text']}>
                     {(p) => (
                       <TextInput
                         {...p}
@@ -498,7 +498,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
               </Field>
             </div>
             <div className={styles.group}>
-              <Field id="footer-region" label="Delivery and price note" optional hint={hintWithReading('Shown in the footer and the phone menu. Leave blank to show no text. Up to 100 characters.', onTheShop(value.footer.regionLine, values))} error={errors['footer.regionLine']}>
+              <Field id="footer-region" label="Delivery and price note" optional hint={hintWithReading('Shown in the footer and the phone menu. Leave blank to show no text. Up to 100 characters.', onTheShop(value.footer.regionLine, values, offeredIn(facts)))} error={errors['footer.regionLine']}>
                 {(p) => (
                   <TextInput
                     {...p}

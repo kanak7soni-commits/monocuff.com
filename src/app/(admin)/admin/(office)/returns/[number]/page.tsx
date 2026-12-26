@@ -76,10 +76,10 @@ function Amount({ value }: { value: number }) {
   return <span className="price">{formatINR(value)}</span>
 }
 
-/** A parcel's courier and AWB, linked to the courier's tracking page when it has one. */
-function Parcel({ carrier, awb, couriers, empty }: { carrier: string | null; awb: string | null; couriers: Parameters<typeof courierTrackingUrl>[0]; empty?: string }) {
+/** A parcel's courier and AWB, linked to the courier's tracking page when it has one: `sentWith` is the address kept with the parcel, for a courier renamed or removed since. */
+function Parcel({ carrier, awb, sentWith, couriers, empty }: { carrier: string | null; awb: string | null; sentWith: string | null; couriers: Parameters<typeof courierTrackingUrl>[0]; empty?: string }) {
   if (!carrier && !awb) return empty
-  const url = courierTrackingUrl(couriers, carrier, awb)
+  const url = courierTrackingUrl(couriers, carrier, awb, sentWith)
   return (
     <>
       {carrier}
@@ -357,7 +357,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                   : ret.collectedOn
                     ? [{ label: 'Collected', value: pickupDay(ret.collectedOn), hint: ret.pickupDate && ret.pickupDate !== ret.collectedOn ? `Booked for ${pickupDay(ret.pickupDate)}` : undefined }]
                     : [{ label: 'Day', value: ret.pickupDate ? pickupDay(ret.pickupDate) : null, hint: ret.pickupDate ? promises.pickupHours.replace(/^between/, 'Between') : undefined }]),
-                { label: 'Courier', value: <Parcel carrier={ret.carrier} awb={ret.awb} couriers={settings.delivery.couriers} empty={ended ? 'Not recorded' : 'Not yet available'} /> },
+                { label: 'Courier', value: <Parcel carrier={ret.carrier} awb={ret.awb} sentWith={ret.trackingAddress} couriers={settings.delivery.couriers} empty={ended ? 'Not recorded' : 'Not yet available'} /> },
                 {
                   label: 'From',
                   value: cleared ? (
@@ -416,7 +416,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                 layout="stacked"
                 items={[
                   { label: 'Dispatched', value: pickupDay(ret.exchangeSentOn) },
-                  { label: 'Courier', value: <Parcel carrier={ret.exchangeCarrier} awb={ret.exchangeAwb} couriers={settings.delivery.couriers} /> },
+                  { label: 'Courier', value: <Parcel carrier={ret.exchangeCarrier} awb={ret.exchangeAwb} sentWith={ret.exchangeTrackingAddress} couriers={settings.delivery.couriers} /> },
                 ]}
               />
             </AdminSection>
@@ -427,7 +427,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                 layout="stacked"
                 items={[
                   { label: 'Dispatched', value: formatDate(ret.sentBackAt) },
-                  { label: 'Courier', value: <Parcel carrier={ret.sentBackCarrier} awb={ret.sentBackAwb} couriers={settings.delivery.couriers} /> },
+                  { label: 'Courier', value: <Parcel carrier={ret.sentBackCarrier} awb={ret.sentBackAwb} sentWith={ret.sentBackTrackingAddress} couriers={settings.delivery.couriers} /> },
                 ]}
               />
             </AdminSection>

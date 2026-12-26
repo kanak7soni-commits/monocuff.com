@@ -8,3 +8,10 @@
   background-size: 256px 256px;
   color: var(--ink);
 }
+
+/* On paper the ground and its grain are left out, as the shop's are (globals.css). */
+@media print {
+  .frame {
+    background: none;
+  }
+}

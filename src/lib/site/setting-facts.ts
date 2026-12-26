@@ -66,12 +66,15 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
           : path === 'payMethods'
             ? // Also cash on delivery alone: refunds are then made elsewhere.
               [nudged(current), (current as PayMethodSetting[]).map((way) => ({ ...way, on: way.method === 'cod' }))]
-            : current === null
-              ? // An amount left empty: any amount.
-                [12_345_00]
-              : typeof current === 'number' && current !== 0
-                ? [nudged(current), 0]
-                : [nudged(current)]
+            : path === 'expressPrefixes'
+              ? // None: no express city lies in the home state any more.
+                [[]]
+              : current === null
+                ? // An amount left empty: any amount.
+                  [12_345_00]
+                : typeof current === 'number' && current !== 0
+                  ? [nudged(current), 0]
+                  : [nudged(current)]
   const after = changes.map((value) => factValues({ ...settings, [group]: setIn(settings[group], path, value) } as SiteSettings))
   const about = SERVICES[`${group}.${path}`]
   return FACT_NAMES.filter((name) => after.some((values) => values[name] !== before[name]) || (about && factDefinition(name)?.[about]))

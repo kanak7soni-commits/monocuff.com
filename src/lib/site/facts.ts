@@ -15,6 +15,7 @@ import { formatFullDate } from '@/lib/dates'
 import { clothingRatesPhrase, type ClothingGst } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
 import { cardsListed, listed, offeredMethods, onlyCash, payByPhrase } from '@/lib/pay-methods'
+import { besideCities } from '@/lib/pin-states'
 import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryListed, cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { refundPlace, refundWithin } from '@/lib/refunds'
@@ -25,7 +26,7 @@ import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
 import { returnAddress } from './parcels'
 import { withoutPickup } from './pickup'
-import { midSentence, offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
+import { midSentence, offersWhatsapp, sellerStateCode, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
 import { withoutWhatsapp } from './whatsapp'
 import { startingSettings } from './starting-settings'
 
@@ -71,6 +72,8 @@ function headingTypeface({ appearance }: SiteSettings): string {
 }
 
 const homeState = (s: SiteSettings) => sellerStateName(s.contact.gstin) ?? 'the home state'
+/** The home state named after the express cities: "the rest of Maharashtra", or all of it where none of them lies in it. */
+const homeStateBeside = (s: SiteSettings) => besideCities({ name: homeState(s), code: sellerStateCode(s.contact.gstin) }, s.delivery.expressPrefixes)
 
 /**
  * To complete "GST on clothing is …": the rates with the day they began, and the next change with its
@@ -317,6 +320,13 @@ export const FACTS = [
   { name: 'dispatchDays', label: 'Working days', description: 'The days on which orders are dispatched, for example Monday to Saturday.', group: 'Delivery', compute: (s) => weekdaysPhrase(s.delivery.dispatchDays) },
   { name: 'courierDays', label: 'Delivery days', description: 'The days on which the courier delivers and collects returns, for example Monday to Saturday.', group: 'Delivery', compute: (s) => weekdaysPhrase(s.delivery.courierDays) },
   { name: 'expressCities', label: 'Express cities', description: 'The cities covered by the express PIN codes, for example Mumbai, Delhi NCR and Bengaluru. They have their own standard delivery time, and express delivery when it is offered.', group: 'Delivery', compute: (s) => s.delivery.expressCities },
+  {
+    name: 'homeStateArea',
+    label: 'Home state after the express cities',
+    description: 'The home state in a list that begins with the express cities: “Rest of Maharashtra” when one of them lies in it, otherwise the name of the state alone.',
+    group: 'Delivery',
+    compute: (s) => sentenceCase(homeStateBeside(s).replace(/^the rest of /, 'rest of ')),
+  },
   { name: 'standardDaysMetro', label: 'Days to the express cities', description: 'The number of working days for standard delivery to the express cities.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.metro) },
   { name: 'standardDaysSameState', label: 'Days within the home state', description: 'The number of working days for standard delivery within the home state.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.sameState) },
   { name: 'standardDaysRest', label: 'Days to the rest of India', description: 'The number of working days for standard delivery to the rest of India.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.rest) },
@@ -326,7 +336,7 @@ export const FACTS = [
     label: 'Standard delivery times',
     description: 'The standard delivery times in one phrase, for example “3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India”.',
     group: 'Delivery',
-    compute: (s) => standardTimesPhrase(s.delivery.standardDays, s.delivery.expressCities, homeState(s)),
+    compute: (s) => standardTimesPhrase(s.delivery.standardDays, s.delivery.expressCities, homeStateBeside(s)),
   },
 ] as const satisfies readonly FactDefinition[]
 
@@ -471,6 +481,12 @@ export function settingsWithFacts(settings: SiteSettings, values: FactValues = f
   for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = wordsOnShop(settings[group], settings, values)
   for (const path of STORE_PATHS_WITH_FACTS) resolved.store = { ...resolved.store, [path]: wordsOnShop(settings.store[path], settings, values) }
   return { ...resolved, menus: menusOnShop(resolved.menus) }
+}
+
+/** The same from the facts an editor has: those of a service that is not offered are not offered either. */
+export function offeredIn(facts: readonly FactOption[]): WordsOffered {
+  const offered = (name: FactName) => facts.some((fact) => fact.name === name && fact.offered)
+  return { whatsapp: offered('whatsappHref'), pickup: offered('doorstepPickup') }
 }
 
 /** A fact as the facts menu lists it: what it is called, when to use it and its value now. */

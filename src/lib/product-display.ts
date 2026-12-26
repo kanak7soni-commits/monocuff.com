@@ -269,15 +269,24 @@ export function deliveryChargesPhrase(rules: DeliveryRule): string {
   return `free on orders of ${formatINR(rules.freeDeliveryFrom)} or more, and ${formatINR(rules.standardFee)} below that${remote}`
 }
 
+interface ExpressCharge {
+  expressFee: number
+  expressFreeFrom: number | null
+}
+
+/** Free for every order: no fee, or free from an order value of ₹0. */
+export const expressIsFree = (rules: ExpressCharge): boolean => rules.expressFee === 0 || rules.expressFreeFrom === 0
+
 /** What express costs, where a price is read: "₹149", or "₹149 (free on orders of ₹2,999 or more)". The {{expressFee}} fact. */
-export function expressChargePhrase(rules: { expressFee: number; expressFreeFrom: number | null }): string {
+export function expressChargePhrase(rules: ExpressCharge): string {
+  if (expressIsFree(rules)) return formatINR(0)
   const fee = formatINR(rules.expressFee)
-  return rules.expressFreeFrom === null || rules.expressFee === 0 ? fee : `${fee} (free on orders of ${formatINR(rules.expressFreeFrom)} or more)`
+  return rules.expressFreeFrom === null ? fee : `${fee} (free on orders of ${formatINR(rules.expressFreeFrom)} or more)`
 }
 
 /** The same after the places it reaches, in a sentence: "for ₹149", or "free of charge" while it costs nothing. */
-export function expressChargeClause(rules: { expressFee: number; expressFreeFrom: number | null }): string {
-  return rules.expressFee === 0 ? 'free of charge' : `for ${expressChargePhrase(rules)}`
+export function expressChargeClause(rules: ExpressCharge): string {
+  return expressIsFree(rules) ? 'free of charge' : `for ${expressChargePhrase(rules)}`
 }
 
 /** The delivery check's line at a remote PIN code with a fee of its own: "Delivery to this PIN code is ₹149, or free on orders of ₹999 or more." */

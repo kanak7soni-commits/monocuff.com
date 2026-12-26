@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { eq, inArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { templateLabel } from '@/lib/admin-messages'
 import { variantTitle } from '@/lib/admin-products'
 import { auditSubjectHref } from '@/lib/admin-staff'
@@ -9,7 +9,7 @@ import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile } from '../auth'
 import { OWN_ADDRESS } from '../customer-data'
 import { db } from '../db/client'
-import { categories, collections, complaints, discounts, fabrics, media, orders, productColours, products, reviews, staff, users, variants } from '../db/schema'
+import { categories, collections, complaints, discounts, fabrics, media, orders, productColours, products, reviews, staff, staffActions, users, variants } from '../db/schema'
 import { readStandingCollections } from '../listing-paths'
 import { pageRows, storyRows } from '../site/rows'
 import type { AuditEntry } from './audit'
@@ -83,6 +83,24 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
   ])
   const facts = pages.length || stories.length ? await currentFacts() : null
 
+  // Products and sizes deleted since are named by the entry of their deletion.
+  const gone = { sizes: variantIds.filter((id) => !variantRows.some((v) => v.id === id)).map(String), products: productIds.filter((id) => !productRows.some((p) => p.id === id)).map(String) }
+  const deletions = await read([...gone.sizes, ...gone.products], () =>
+    db
+      .select({ detail: staffActions.detail })
+      .from(staffActions)
+      .where(
+        and(
+          eq(staffActions.entity, 'product'),
+          inArray(staffActions.action, ['product.deleted', 'product.part_deleted']),
+          or(inArray(sql`${staffActions.detail}->>'productId'`, gone.products), ...gone.sizes.map((id) => sql`${staffActions.detail}->'sizes' ? ${id}`)),
+        ),
+      )
+      .orderBy(desc(staffActions.id)),
+  )
+  const deletedProduct = (id: unknown) => text(deletions.find(({ detail }) => Number(id) && detail.name && Number(detail.productId) === Number(id))?.detail.name)
+  const deletedSize = (id: string) => text(deletions.map(({ detail }) => (detail.sizes as Record<string, unknown> | undefined)?.[id]).find(Boolean))
+
   // A page's address and a story's can change, so the id the entry kept finds them first.
   const written = <Row extends { id: number; draft: unknown; published: unknown }>(entry: Entry, rows: readonly Row[], addressOf: (row: Row) => string, noun: string, screen: string): AuditSubject => {
     const id = Number(entry.detail.id)
@@ -113,11 +131,11 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
         return typeof detail.template === 'string' ? { name: templateLabel(detail.template), href: null } : null
       case 'product': {
         const product = productRows.find((p) => isIt(p, p.slug, detail.productId))
-        return product ? named(product.name, auditSubjectHref('product', product.slug)) : { name: kept ?? entityId, href: null }
+        return product ? named(product.name, auditSubjectHref('product', product.slug)) : { name: deletedProduct(detail.productId) ?? kept ?? entityId, href: null }
       }
       case 'variant': {
         const v = variantRows.find((row) => row.id === Number(entityId))
-        return v ? named(variantTitle(v.productName, v.size, Number(v.colours) > 1 ? v.colourName : null)) : null
+        return v ? named(variantTitle(v.productName, v.size, Number(v.colours) > 1 ? v.colourName : null)) : named(deletedSize(entityId), null)
       }
       case 'staff':
         return named(staffRows.find((s) => s.id === entityId)?.name)

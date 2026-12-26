@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { CSSProperties, ReactNode } from 'react'
 import { siteMetadata } from '@/lib/metadata'
-import { appearanceStyle, themeColourOf } from '@/lib/site/appearance'
+import { appearanceStyle, paperStyle, themeColourOf } from '@/lib/site/appearance'
 import { brandOf, derivedSettings, storeWording } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { getDyeBook } from '@/server/site/dye-book'
@@ -41,11 +41,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // The colours, house face and wordmark spacing changed in Settings, Appearance; nothing for the starting appearance.
   const book = getDyeBook()
   const appearance = book ? appearanceStyle(settings.appearance, book) : {}
+  const paper = book && paperStyle(settings.appearance, book)
   return (
     <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable} ${otherHouseFaceClasses} ${italicFaceClasses}`} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: KEEP_EARLY_PRESS }} />
         <LostFiles />
+        {paper ? <style dangerouslySetInnerHTML={{ __html: paper }} /> : null}
         <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref }} words={settings.words}>
           {children}
         </BrandProvider>

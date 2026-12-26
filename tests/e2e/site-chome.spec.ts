@@ -614,7 +614,7 @@ test('unsaved words of one collection restored alone: what was published for ano
 
     await page.goto('/admin/site/collections/men/denim-shirts')
     await expect(offer).toBeVisible()
-    await expect(page.getByText(/The collections have been saved again since, so check your changes before you save\.$/)).toBeVisible()
+    await expect(page.getByText(/The collections have been saved again since, so check your changes before you save\. Only the parts you had changed are restored\.$/)).toBeVisible()
     await page.getByRole('button', { name: 'Restore changes' }).click()
     await expect(intro).toHaveValue(denim)
     await page.getByRole('button', { name: 'Publish', exact: true }).click()

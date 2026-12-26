@@ -35,6 +35,7 @@ import { signInStaff } from '@/server/admin/auth'
 import { addImage, replaceImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
 import { addColour, addSize, getOfficeProduct, renameSize, setProductStatus, updateProductPrice } from '@/server/admin/products'
+import { subjectsOf } from '@/server/admin/audit-subjects'
 import { readDocument } from '@/server/admin/site/documents'
 import { listMovements, stockStaff } from '@/server/admin/stock'
 import { whereProductShown } from '@/server/admin/site/usage'
@@ -656,12 +657,19 @@ describe('a product copied, set aside or deleted', () => {
     const other = await productRow('the-denim-shirt')
     await db.update(products).set({ details: { ...other.details, completeTheLook: ['the-short-lived', 'the-oxford-shirt'] } }).where(eq(products.id, other.id))
     const remove = (slug: string, role: StaffRole = 'manager') => as(role, () => deleteProductAction(null, form({ product: slug })))
+    const size = await variantOf('the-short-lived', 'Sky', 'S')
     expect(await remove('the-short-lived', 'assistant')).toMatchObject({ ok: false })
     expect(await remove('the-short-lived')).toEqual({ ok: true, message: 'The Short Lived deleted.' })
     expect(await getOfficeProduct('the-short-lived')).toBeNull()
     expect((await productRow('the-denim-shirt')).details.completeTheLook).toEqual(['the-oxford-shirt'])
     const [kept] = await db.select().from(staffActions).where(and(eq(staffActions.action, 'product.deleted'), eq(staffActions.entityId, 'the-short-lived')))
     expect(kept!.detail).toMatchObject({ name: 'The Short Lived', styleCode: 'SL-1' })
+    // History still names what was done to it before.
+    const done = [
+      { action: 'stock.adjusted', entity: 'variant' as const, entityId: String(size.id), detail: { from: 0, to: 6, reason: 'received' } },
+      { action: 'product.image_added', entity: 'product' as const, entityId: 'the-short-lived', detail: { productId: size.productId } },
+    ]
+    expect(await subjectsOf(done)).toEqual([{ name: 'The Short Lived, size S', href: null }, { name: 'The Short Lived', href: null }])
     await db.update(products).set({ details: other.details }).where(eq(products.id, other.id))
 
     // Once in the shop, a product is archived, never deleted, even one published before the office kept its history.
@@ -785,7 +793,10 @@ describe('colours and sizes offered or not', () => {
     expect(await as('manager', () => addSizeAction(null, form({ product: draft, size: 'L', [`stock.${sky}`]: '3' })))).toEqual({ ok: true, message: 'Size L added, with 3 in stock.' })
     const row = await productRow(draft)
     await db.update(products).set({ details: { ...row.details, measurements: [{ label: 'Chest', point: 'pit to pit', bySize: { S: 50, M: 52 } }] } }).where(eq(products.id, row.id))
+    const small = await variantOf(draft, 'Sky', 'S')
     expect(await remove({ size: 'S' }, draft)).toEqual({ ok: true, message: 'Size S deleted.' })
+    // History still names the size.
+    expect(await subjectsOf([{ action: 'variant.created', entity: 'variant', entityId: String(small.id), detail: { size: 'S' } }])).toEqual([{ name: 'The Mistaken Shirt, size S', href: null }])
     expect((await productRow(draft)).details.measurements).toEqual([{ label: 'Chest', point: 'pit to pit', bySize: { M: 52 } }])
     expect(await remove({ size: 'L' }, draft)).toMatchObject({ ok: false, message: expect.stringContaining('Hide it instead') })
     expect((await getOfficeProduct(draft))!.sizeRows).toEqual([{ size: 'M', hidden: false, deletable: true }, { size: 'L', hidden: false, deletable: false }])

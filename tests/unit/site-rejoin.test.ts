@@ -1,0 +1,187 @@
+/**
+ * "Restore changes" in the office's editors after a colleague has saved the same document
+ * (src/lib/site/rejoin.ts): what was typed goes back, and nothing the colleague did is undone.
+ */
+import { describe, expect, it } from 'vitest'
+import type { Block } from '@/content/types'
+import { rejoin, sameWords } from '@/lib/site/rejoin'
+
+const p = (text: string): Block => ({ type: 'p', text })
+const h2 = (text: string, id: string): Block => ({ type: 'h2', text, id })
+
+describe('words put back into a document others have saved since', () => {
+  const home = {
+    hero: { src: '/images/a.jpg', alt: 'Two shirts on a rail', caption: 'Oxford, in two colours.' },
+    intro: 'Shirts made in India.',
+    links: [
+      { label: 'New in', href: '/men/new-in' },
+      { label: 'Oxford shirts', href: '/men/oxford-shirts' },
+    ],
+  }
+
+  it('changes what was typed and leaves what the others changed', () => {
+    const mine = { ...home, hero: { ...home.hero, caption: 'Oxford, in three colours.' } }
+    const now = { ...home, intro: 'Shirts made in India, for every day.', links: [home.links[0]!, { label: 'Oxfords', href: '/men/oxford-shirts' }] }
+    expect(rejoin(home, mine, now)).toEqual({ ...now, hero: mine.hero })
+    // The other way round it is the same document.
+    expect(rejoin(home, now, mine)).toEqual({ ...now, hero: mine.hero })
+  })
+
+  it('is the document as it is now where nothing was typed, and what was typed where nobody else saved', () => {
+    const typed = { ...home, intro: 'Typed.' }
+    expect(rejoin(home, home, typed)).toEqual(typed)
+    expect(rejoin(home, typed, home)).toEqual(typed)
+    expect(rejoin(home, typed, typed)).toEqual(typed)
+  })
+
+  it('gives the words being put back where both changed the same ones', () => {
+    expect(rejoin(home, { ...home, intro: 'Mine.' }, { ...home, intro: 'Theirs.' }).intro).toBe('Mine.')
+  })
+
+  it('takes out what was taken out, puts in what was put in, and reads a field without a value as one left out', () => {
+    const base = { title: 'Diwali', note: 'Until Sunday.', cite: undefined as string | undefined }
+    expect(rejoin(base, { title: 'Diwali' } as typeof base, { ...base, title: 'Diwali offers' })).toEqual({ title: 'Diwali offers' })
+    expect(rejoin(base, { ...base, cite: 'A tailor' }, { title: 'Diwali' } as typeof base)).toEqual({ title: 'Diwali', cite: 'A tailor' })
+    expect(sameWords(base, { note: 'Until Sunday.', title: 'Diwali' })).toBe(true)
+    expect(sameWords(base, { title: 'Diwali' })).toBe(false)
+  })
+
+  it('keeps the words of a photograph or a link with the one they were written for', () => {
+    // The photograph was replaced since, with its own description: the caption typed for the one before goes.
+    const typed = { ...home.hero, alt: 'Two Oxford shirts' }
+    const replaced = { src: '/images/b.jpg', alt: 'A folded shirt', caption: home.hero.caption }
+    expect(rejoin(home.hero, typed, replaced)).toEqual(replaced)
+    // Replaced here, and only described anew by the others: the one chosen here, with its words.
+    expect(rejoin(home.hero, replaced, typed)).toEqual(replaced)
+    // Two that go together all the same.
+    const link = home.links[0]!
+    expect(rejoin(link, { ...link, label: 'New arrivals' }, { ...link, href: '/men/new-in?sort=newest' })).toEqual({ label: 'New arrivals', href: '/men/new-in?sort=newest' })
+  })
+})
+
+describe('the sections of a page', () => {
+  const page: Block[] = [h2('Delivery', 'delivery'), p('Orders are dispatched within two days.'), p('Express delivery is available in the larger cities.'), h2('Returns', 'returns'), p('Items can be returned within fifteen days.')]
+
+  it('keep a section added since beside one rewritten here, and the other way round', () => {
+    const mine = page.map((block, i) => (i === 1 ? p('Orders are dispatched within one day.') : block))
+    const now = [...page.slice(0, 3), p('Deliveries pause on public holidays.'), ...page.slice(3)]
+    const both = [page[0], mine[1], page[2], now[3], page[3], page[4]]
+    expect(rejoin(page, mine, now)).toEqual(both)
+    expect(rejoin(page, now, mine)).toEqual(both)
+  })
+
+  it('leave out a section taken out by either, but for one the other has rewritten', () => {
+    const without = page.filter((_, i) => i !== 2)
+    expect(rejoin(page, without, page.map((block, i) => (i === 4 ? p('Items can be returned within thirty days.') : block)))).toEqual([page[0], page[1], page[3], p('Items can be returned within thirty days.')])
+    const rewritten = p('Express delivery is available in the larger cities, and in Goa.')
+    expect(rejoin(page, without, page.map((block, i) => (i === 2 ? rewritten : block)))).toEqual([page[0], page[1], rewritten, page[3], page[4]])
+    expect(rejoin(page, page.map((block, i) => (i === 2 ? rewritten : block)), without)).toEqual([page[0], page[1], rewritten, page[3], page[4]])
+  })
+
+  it('go where they were moved here, with the words they have now', () => {
+    const mine = [page[3]!, page[4]!, page[0]!, page[1]!, page[2]!]
+    const now = page.map((block, i) => (i === 4 ? p('Items can be returned within thirty days.') : block))
+    expect(rejoin(page, mine, now)).toEqual([page[3], now[4], page[0], page[1], page[2]])
+    expect(rejoin(page, now, mine)).toEqual([page[3], now[4], page[0], page[1], page[2]])
+  })
+
+  it('stand once when both added the same', () => {
+    const added = p('We are closed on Republic Day.')
+    expect(rejoin(page, [...page, added], [added, ...page])).toEqual([added, ...page])
+  })
+
+  it('keep the order of what was added here', () => {
+    const [a, b] = [p('First.'), p('Second.')]
+    expect(rejoin(page, [a, b, ...page], [...page, p('Theirs.')])).toEqual([a, b, ...page, p('Theirs.')])
+    expect(rejoin([], [a, b], [p('Theirs.')])).toEqual([a, b, p('Theirs.')])
+  })
+
+  it('of two kinds are not joined into one', () => {
+    const [mine, now] = [[p('Rewritten.')], [{ type: 'note', text: 'A note instead.' } as Block]]
+    expect(rejoin([p('A paragraph.')], mine, now)).toEqual(expect.arrayContaining([mine[0]]))
+    for (const block of rejoin([p('A paragraph.')], mine, now)) expect([p('Rewritten.'), now[0]]).toContainEqual(block)
+  })
+})
+
+describe('tables, points and choices', () => {
+  it('keep each row with its cells', () => {
+    const rows = [
+      ['Metro cities', '2 days', 'Free'],
+      ['Other cities', '4 days', 'Free'],
+    ]
+    const mine = [rows[0]!, ['Other cities', '5 days', 'Free']]
+    const now = [['Metro cities', '2 days', '₹49'], rows[1]!, ['Islands', '7 days', '₹99']]
+    expect(rejoin(rows, mine, now)).toEqual([now[0], mine[1], now[2]])
+    // Two cells of one row, one by each; also when the two read alike afterwards.
+    expect(rejoin([['A', 'B', 'C']], [['X', 'B', 'C']], [['A', 'B', 'X']])).toEqual([['X', 'B', 'X']])
+    // A column added since, and a cell changed here.
+    expect(rejoin([['A', 'B']], [['A', 'Changed']], [['A', 'B', 'New']])).toEqual([['A', 'Changed', 'New']])
+  })
+
+  it('have a choice made by both once', () => {
+    expect(rejoin(['linen'], ['linen', 'denim'], ['linen', 'oxford', 'denim'])).toEqual(['linen', 'oxford', 'denim'])
+    expect(rejoin<string[] | undefined>(undefined, ['sizes'], ['fabrics'])).toEqual(['sizes', 'fabrics'])
+    expect(rejoin(['a', 'b', 'c'], ['a', 'c'], ['a', 'b', 'c', 'd'])).toEqual(['a', 'c', 'd'])
+    expect(rejoin(['a', 'b'], ['a', 'x'], ['a', 'b', 'x'])).toEqual(['a', 'x'])
+  })
+})
+
+/** The same numbers at every run. */
+function numbers(seed: number) {
+  let state = seed
+  return (below: number) => {
+    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648
+    return Math.floor((state / 2_147_483_648) * below)
+  }
+}
+
+describe('any two people’s changes', () => {
+  const WORDS = 'cotton linen denim oxford poplin chambray collar cuff placket yoke hem stripe check plain weave thread button pocket sleeve seam'.split(' ')
+
+  it('are both in the document when they touched different sections', () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      const next = numbers(seed)
+      const sentence = () => Array.from({ length: 5 + next(8) }, () => WORDS[next(WORDS.length)]).join(' ')
+      const page = Array.from({ length: 3 + next(8) }, (_, i) => p(`Section ${i}: ${sentence()}`))
+      // Even places are theirs to change, odd ones mine.
+      const change = (whose: 0 | 1, name: string) => {
+        const said: string[] = []
+        const gone: Block[] = []
+        const out = page.flatMap((block, i): Block[] => {
+          if (i % 2 !== whose) return [block]
+          const what = next(4)
+          const words = `${name} ${i}: ${sentence()}`
+          if (what === 0) {
+            gone.push(block)
+            return []
+          }
+          if (what === 1) {
+            said.push(words)
+            return [block, p(words)]
+          }
+          if (what === 2) {
+            const rewritten = `${(block as { text: string }).text} ${words}`
+            said.push(rewritten)
+            return [p(rewritten)]
+          }
+          return [block]
+        })
+        return { out, said, gone }
+      }
+      const [mine, theirs] = [change(1, 'Mine'), change(0, 'Theirs')]
+      for (const [one, other] of [
+        [mine.out, theirs.out],
+        [theirs.out, mine.out],
+      ] as const) {
+        const texts = rejoin(page, one, other).map((block) => (block as { text: string }).text)
+        const about = `seed ${seed}: ${JSON.stringify({ page, one, other, texts })}`
+        expect(new Set(texts).size, about).toBe(texts.length)
+        for (const words of [...mine.said, ...theirs.said]) expect(texts, about).toContain(words)
+        for (const block of [...mine.gone, ...theirs.gone]) expect(texts, about).not.toContain((block as { text: string }).text)
+        // Nothing beside that is lost or made up.
+        const kept = page.filter((block) => mine.out.includes(block) && theirs.out.includes(block)).map((block) => (block as { text: string }).text)
+        expect([...texts].sort(), about).toEqual([...kept, ...mine.said, ...theirs.said].sort())
+      }
+    }
+  })
+})

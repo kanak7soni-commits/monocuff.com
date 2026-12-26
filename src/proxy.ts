@@ -250,6 +250,15 @@ function forgetSideCookie(request: NextRequest, response: NextResponse, scope: S
   return response
 }
 
+/**
+ * Sent on for now: to sign in, or to the page asked for once that is done. A browser keeps such an answer unless told not
+ * to, and takes it again at Back: whoever had signed in on the way to the orders was then sent to sign in, from there to
+ * the orders, and so on, until the browser gave up ("redirected you too many times").
+ */
+function sentOn(request: NextRequest, to: string): NextResponse {
+  return NextResponse.redirect(new URL(to, request.url), { status: 307, headers: { 'Cache-Control': 'private, no-store' } })
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   if (!readable(pathname)) return NextResponse.rewrite(new URL('/_not-found', request.url))
@@ -339,7 +348,7 @@ export async function proxy(request: NextRequest) {
       .then(({ privatePathVerdict }) => privatePathVerdict(segments.map(decodeSegment), request.cookies))
       // If the database cannot be read, let the page answer for itself.
       .catch(() => 'allow' as const)
-    if (verdict === 'sign-in') return answer(NextResponse.redirect(new URL(signInHref(pathname), request.url), 307))
+    if (verdict === 'sign-in') return answer(sentOn(request, signInHref(pathname)))
     if (verdict === 'not-found') {
       // An invoice keeps the plain print frame ("We can't find that invoice"); the account, the shop's 404.
       return answer(NextResponse.rewrite(new URL(first === 'invoice' ? '/invoice/unavailable' : '/_not-found', request.url)))
@@ -395,7 +404,7 @@ async function adminResponse(request: NextRequest): Promise<NextResponse> {
       }
     }
   }
-  const response = goTo && isAdminPath(goTo.split('?')[0]!) ? NextResponse.redirect(new URL(goTo, request.url), 307) : NextResponse.next()
+  const response = goTo && isAdminPath(goTo.split('?')[0]!) ? sentOn(request, goTo) : NextResponse.next()
   if (token && session?.found?.touched && session.options) response.cookies.set(store.storageKeys.staff, token, session.options)
   // A cookie whose session has ended (expired, signed out elsewhere, deactivated) is forgotten with the
   // next page. Not with a form being sent: a cookie changed there has the page read again in the answer,

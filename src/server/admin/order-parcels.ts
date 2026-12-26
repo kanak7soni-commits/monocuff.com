@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { carriers, isAwb, lineTitle, normaliseAwb } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
-import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
+import { courierInSentence, OWN_DELIVERY, parcelCourier, trackingAddressOf } from '@/lib/courier'
 import { isInTransit } from '@/lib/order-status'
 import { arrivalLabel } from '@/lib/order-summary'
 import {
@@ -318,7 +318,7 @@ export async function changeParcel(actor: Actor, raw: unknown): Promise<AdminRes
       : []
     if (taken) return fieldProblem('awb', `This AWB is already used for order ${taken.number}. Please check the label.`)
     // The tracking page of the courier it is with, as it is now (kept with the parcel, as shipOrder does).
-    const trackingAddress = input.carrier === shipment.carrier ? shipment.trackingAddress : delivery.couriers.find((c) => c.name === input.carrier)?.trackingUrl || null
+    const trackingAddress = trackingAddressOf(delivery.couriers, input.carrier, shipment)
     // The scan that names the courier follows it.
     const dispatched = dispatchScan(shipment.events)
     const events = shipment.events.map((e) => (e === dispatched ? { ...e, label: `Dispatched with ${courierInSentence(input.carrier)}` } : e))

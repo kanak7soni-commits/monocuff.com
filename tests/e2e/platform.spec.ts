@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import sharp from 'sharp'
 import { expect, test } from './base'
 import { expectProfessionalCopy } from './helpers'
 
@@ -81,6 +82,21 @@ test.describe('platform', () => {
     await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
     await page.goto('/')
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/images\/brand\/share\.png$/)
+  })
+
+  test('a story, a fabric and a product share a photograph at a size WhatsApp shows', async ({ page, request }) => {
+    for (const path of ['/journal/how-a-shirt-should-fit', '/journal/oxford-poplin-or-linen', '/fabrics/cotton-linen', '/products/the-linen-shirt']) {
+      expect((await page.goto(path))!.status(), path).toBe(200)
+      const [src, width, height] = await Promise.all(['og:image', 'og:image:width', 'og:image:height'].map((name) => page.locator(`meta[property="${name}"]`).getAttribute('content')))
+      // As WhatsApp asks for it: any kind of picture.
+      const picture = await request.get(new URL(src!).pathname + new URL(src!).search, { headers: { accept: '*/*' } })
+      expect(picture.status(), path).toBe(200)
+      expect(picture.headers()['content-type'], path).toBe('image/jpeg')
+      const file = await picture.body()
+      expect(file.length, path).toBeLessThan(600_000)
+      const size = await sharp(file).metadata()
+      expect({ path, width: size.width, height: size.height }).toEqual({ path, width: Number(width), height: Number(height) })
+    }
   })
 
   test('publishes robots.txt and the sitemap', async ({ request }) => {

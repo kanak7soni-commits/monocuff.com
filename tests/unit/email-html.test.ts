@@ -54,6 +54,15 @@ describe('an email laid out', () => {
     expect(withLinks('Total ₹1,48,000. AWB 1234567890123.', 'x')).toBe('Total ₹1,48,000. AWB 1234567890123.')
   })
 
+  it('leaves what ends the sentence out of a link: a Hindi full stop, a quotation mark, a bracket opened before it', () => {
+    const track = '<a href="https://x.in/track" style="x">https://x.in/track</a>'
+    expect(withLinks('अपना ऑर्डर देखें: https://x.in/track।', 'x')).toContain(`: ${track}।`)
+    for (const after of ['.', ',', '!', '?', '…', '’', '”', '”.', '’)', ').']) expect(withLinks(`(“Open https://x.in/track${after}`, 'x')).toBe(`(“Open ${track}${after}`)
+    // One of the address's own stays.
+    expect(withLinks('Read https://x.in/wiki/Madras_(cloth). (Or https://x.in/track)', 'x')).toBe(`Read <a href="https://x.in/wiki/Madras_(cloth)" style="x">https://x.in/wiki/Madras_(cloth)</a>. (Or ${track})`)
+    expect(withLinks('Write to “care@x.in”।', 'x')).toContain('href="mailto:care@x.in"')
+  })
+
   it('marks words in Hindi as Hindi, for the voice that reads them', () => {
     expect(withLinks('नमस्ते Ananya, SF-0418 भेज दिया गया है।', 'x')).toBe(
       '<span lang="hi">नमस्ते</span> Ananya, <span style="white-space:nowrap;">SF-0418</span> <span lang="hi">भेज दिया गया है।</span>',

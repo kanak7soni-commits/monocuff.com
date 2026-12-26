@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useMemo, useRef, useState } from 'react'
-import type { FactOption, FactValues } from '@/lib/site/facts'
+import { offeredIn, type FactOption, type FactValues } from '@/lib/site/facts'
 import { addressProblem, choiceName, choicesMatching, PAGES_ONLY, type LinkChoice } from '@/lib/site/links'
 import { addressReading, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
 import { Drawer } from '@/ui/Drawer'
@@ -91,7 +91,7 @@ export function LinkField({ legend, optional = false, name, value, onChange, lin
   const buttonRef = useRef<HTMLButtonElement>(null)
   const hrefProblem = errors?.href ?? checked ?? undefined
   const values = facts ? (Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues) : null
-  const labelReading = values ? onTheShop(value.label, values) : null
+  const labelReading = facts && values ? onTheShop(value.label, values, offeredIn(facts)) : null
   const hrefReading = facts ? addressReading(value.href, facts) : null
   const another = pagesOnly ? OTHER.page : OTHER.any
   const problemWith = (typed: string) => (pagesOnly && typed.trim() && !typed.trim().startsWith('/') ? PAGES_ONLY : addressProblem(typed, linkChoices))

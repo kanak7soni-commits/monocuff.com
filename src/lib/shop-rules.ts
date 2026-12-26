@@ -86,7 +86,8 @@ export function shopRules(settings: Pick<SiteSettings, 'contact' | 'policies' | 
     standardFee: p.standardFee,
     remoteFee: p.remoteFee,
     expressOn: p.expressOn,
-    expressFee: p.expressFee,
+    // Free from ₹0 is free for every order, and is said so wherever the fee is.
+    expressFee: p.expressFreeFrom === 0 ? 0 : p.expressFee,
     expressFreeFrom: p.expressFreeFrom,
     expressCutoffHour: p.expressCutoffHour,
     expressPrefixes: [...d.expressPrefixes],

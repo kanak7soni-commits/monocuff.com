@@ -205,7 +205,7 @@ test.describe('a new product', () => {
     const upload = page.getByRole('form', { name: 'Upload photographs' })
     await upload.getByLabel('Photographs', { exact: true }).setInputFiles({ name: 'dobby-front.jpg', mimeType: 'image/jpeg', buffer: photo })
     await expect(upload.getByText(/1,600 by 2,400 pixels/)).toBeVisible()
-    await expect(upload.getByLabel('Used as')).toHaveValue('main')
+    await expect(upload.getByRole('group', { name: 'dobby-front.jpg' }).getByLabel('Used as')).toHaveValue('main')
     await upload.getByRole('button', { name: 'Upload photograph' }).click()
     await expect(upload.getByLabel('Description')).toBeFocused()
     await upload.getByLabel('Description').fill(`${name} in white, laid flat, seen from the front`)

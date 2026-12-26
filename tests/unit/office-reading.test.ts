@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { plainText } from '@/content/text'
-import { factOptions, startingFacts } from '@/lib/site/facts'
+import { factOptions, offeredIn, startingFacts } from '@/lib/site/facts'
 import { addressReading, onTheShop, readsDifferently, shopReading } from '@/ui/admin/FactsMenu/reading'
 
 const facts = factOptions(startingFacts)
@@ -43,9 +43,28 @@ describe('words that hold a fact or a link', () => {
     expect(shopReading('Free returns within {{returnDays}} days. We press it.', startingFacts)).toBe(`Free returns within ${startingFacts.returnDays} days. …`)
   })
 
+  it('leaves out what the shop leaves out while it does not offer it, and says where nothing is left', () => {
+    const own = { pickup: false, whatsapp: true }
+    // The words the shop is described with in search results, for a shop whose customers send their returns themselves.
+    const text = 'Shirts for men. {{returnsPhrase}}, with doorstep pickup.'
+    expect(onTheShop(text, startingFacts)).toMatch(/with doorstep pickup\.$/)
+    expect(onTheShop(text, startingFacts, own)).toMatch(/ \d+ days\.$/)
+    expect(onTheShop('Free delivery. Choose a pickup date from {{pickupDates}}. Order today.', startingFacts, own)).toBe('Shown as: Free delivery. Order today.')
+    // Also where it holds no fact at all.
+    expect(onTheShop('Returns are easy. We offer doorstep pickup across India.', startingFacts, own)).toBe('Shown as: Returns are easy.')
+    expect(onTheShop('Doorstep pickup', startingFacts, own)).toBe('Not shown in the shop at present, as it describes a service that is not offered.')
+    expect(onTheShop('Chat with us on WhatsApp', startingFacts, { pickup: true, whatsapp: false })).toBe('Not shown in the shop at present, as it describes a service that is not offered.')
+    expect(onTheShop('Doorstep pickup', startingFacts)).toBeNull()
+  })
+
+  it('knows what the shop offers from the facts of its editor', () => {
+    expect(offeredIn(facts)).toEqual({ pickup: true, whatsapp: true })
+    expect(offeredIn(factOptions(startingFacts, { pickupOn: false, whatsappOn: false }))).toEqual({ pickup: false, whatsapp: false })
+  })
+
   it('keeps the line short', () => {
     const long = `${'A very long sentence about cloth and thread '.repeat(10)}with {{season}} in it.`
-    const reading = shopReading(long, startingFacts, 80)!
+    const reading = shopReading(long, startingFacts, undefined, 80)!
     expect(reading.length).toBeLessThanOrEqual(80)
     expect(reading.endsWith('…')).toBe(true)
   })

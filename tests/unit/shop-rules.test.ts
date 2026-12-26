@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { couriersOn, courierTrackingUrl, OWN_DELIVERY, parcelCodeKind, parcelCourier, triedTrackingUrl, usualCourier, withCourier } from '@/lib/courier'
+import { couriersOn, courierTrackingUrl, OWN_DELIVERY, parcelCodeKind, parcelCourier, trackingAddressOf, triedTrackingUrl, usualCourier, withCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isRemote } from '@/lib/delivery'
 import { overLimits } from '@/lib/order-limits'
 import { totals } from '@/lib/pricing'
-import { deliveryChargesPhrase, expressChargePhrase, lowStockOf, sizeStockNote, stockLine } from '@/lib/product-display'
+import { deliveryChargesPhrase, expressChargeClause, expressChargePhrase, lowStockOf, sizeStockNote, stockLine } from '@/lib/product-display'
 import { refundExpectedBy } from '@/lib/refunds'
 import { shopRules, STARTING_RULES } from '@/lib/shop-rules'
 import { factValues } from '@/lib/site/facts'
@@ -84,6 +84,16 @@ describe('fees for remote areas and free express', () => {
     expect(deliveryChargesPhrase(policies({ remoteFee: 149_00 }))).toContain('(₹149 in remote areas)')
     expect(expressChargePhrase(policies({ expressFreeFrom: 2_000_00 }))).toContain('₹2,000')
   })
+
+  it('are nothing where express is free from ₹0: no fee is named beside "free on orders of ₹0"', () => {
+    const always = policies({ expressOn: true, expressFreeFrom: 0 })
+    expect(always.expressFee).toBeGreaterThan(0)
+    expect(expressChargePhrase(always)).toBe('₹0')
+    expect(expressChargeClause(always)).toBe('free of charge')
+    const free = shopRules({ ...startingSettings, policies: always })
+    expect(free.expressFee).toBe(0)
+    expect(totals([line(100_00)], free, { delivery: 'express' }).deliveryFee).toBe(0)
+  })
 })
 
 describe('the limits of an order', () => {
@@ -144,6 +154,12 @@ describe('couriers', () => {
     expect(courierTrackingUrl(couriers, 'DTDC', '77312', sent)).toBeNull()
     expect(parcelCourier({ carrier: 'Gone', awb: '77312', trackingAddress: sent }, { couriers }).trackingUrl).toBe('https://old.example.in/77312')
     expect(parcelCourier({ carrier: OWN_DELIVERY, awb: null }, { couriers })).toEqual({ carrier: OWN_DELIVERY, awb: null, trackingUrl: null })
+    // Kept with a parcel: the address of its courier in the list, or what it had while the courier has gone.
+    expect(trackingAddressOf(couriers, 'Blue Dart', { carrier: 'Blue Dart', trackingAddress: sent })).toBe(couriers[0]!.trackingUrl)
+    expect(trackingAddressOf(couriers, 'DTDC')).toBeNull()
+    expect(trackingAddressOf(couriers, 'Gone', { carrier: 'Gone', trackingAddress: sent })).toBe(sent)
+    expect(trackingAddressOf(couriers, 'Another', { carrier: 'Gone', trackingAddress: sent })).toBeNull()
+    expect(trackingAddressOf(couriers, null, { carrier: null, trackingAddress: null })).toBeNull()
     expect(usualCourier({ couriers })).toBe('DTDC')
     expect(couriersOn({ couriers })).toEqual(['DTDC'])
     expect(couriersOn({ couriers: couriers.map((c) => ({ ...c, on: true })) })).toEqual(['Blue Dart', 'DTDC'])

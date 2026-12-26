@@ -5,6 +5,7 @@ import { OWN_DELIVERY, TRACKING_PLACE, triedTrackingUrl, type Courier } from '@/
 import { formatWeekdayDate, hourLabel } from '@/lib/dates'
 import { dispatchDate } from '@/lib/delivery'
 import { pinCodeTyped } from '@/lib/pin-code'
+import { besideCities } from '@/lib/pin-states'
 import { CUTOFF_HOURS, deliveryToForm, listFrom, rowsFrom, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import { STATES } from '@/lib/states'
@@ -25,8 +26,8 @@ export interface DeliveryEditorProps {
   history: readonly HistoryRow[]
   readOnly: string | null
   stated: Record<string, StatedIn>
-  /** The state the store is registered in (from the GSTIN, Settings, Contact and legal). */
-  homeState: string
+  /** The state the store is registered in, and its GST code (from the GSTIN, Settings, Contact and legal). */
+  homeState: { name: string; code: string }
   /** The server's clock (ISO), for the example dates. */
   now: string
 }
@@ -79,7 +80,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
 
       <Section id="delivery-standard" title="Standard delivery times" description="Working days from dispatch. Shown on product pages, at checkout, in order confirmations and on the delivery page.">
         <SettingField name="standardDays.metro" label="To the express cities" kind="number" unit="working days" />
-        <SettingField name="standardDays.sameState" label={`Within ${homeState}`} kind="number" unit="working days" hint="The state where your company is registered for GST, from Contact and legal." />
+        <SettingField name="standardDays.sameState" label={`Within ${homeState.name}`} kind="number" unit="working days" hint="The state where your company is registered for GST, from Contact and legal." />
         <SettingField name="standardDays.rest" label="To the rest of India" kind="number" unit="working days" />
         <SettingField name="standardDays.remote" label="To remote areas" kind="number" unit="working days" hint="The longest delivery time." />
         <StandardTimes homeState={homeState} />
@@ -306,13 +307,14 @@ function PrefixCount({ name }: { name: string }) {
 }
 
 /** The standard delivery times in a sentence, worded as customers read them, from what is typed. */
-function StandardTimes({ homeState }: { homeState: string }) {
+function StandardTimes({ homeState }: Pick<DeliveryEditorProps, 'homeState'>) {
   const v = useFormValues()
   const days = (name: string) => (v[`standardDays.${name}`] ?? '').trim() || '…'
   const cities = (v.expressCities ?? '').trim() || 'the express cities'
+  const area = besideCities(homeState, listFrom(v.expressPrefixes ?? ''))
   return (
     <LiveNote wide>
-      Shown to customers: {standardTimesPhrase({ metro: days('metro'), sameState: days('sameState'), rest: days('rest') }, cities, homeState)}, and up to {workingDays(days('remote'))} to
+      Shown to customers: {standardTimesPhrase({ metro: days('metro'), sameState: days('sameState'), rest: days('rest') }, cities, area)}, and up to {workingDays(days('remote'))} to
       remote areas.
     </LiveNote>
   )

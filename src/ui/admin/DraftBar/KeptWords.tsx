@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { differs, keptEntry, keptKey, readKept, type DocumentPart, type Kept } from '@/lib/site/kept-words'
+import { differs, keptEntry, keptKey, readKept, withKept, type DocumentPart, type Kept } from '@/lib/site/kept-words'
 import { whenPhrase } from '@/lib/site/versions'
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
@@ -48,9 +48,11 @@ export function wordsOnOffer(): boolean {
 
 /**
  * Keeps an editor's unsaved words in this browser as they are typed, and offers them back when it is
- * next opened: after the browser's Back button, a closed tab or a computer that stopped. Saved
- * words, and words discarded here, are forgotten. While words are on offer nothing is written over
- * them, whatever is typed. Put it above the editor's form, for those who can change it.
+ * next opened: after the browser's Back button, a closed tab or a computer that stopped. Only what
+ * was changed goes back: whatever a colleague has saved since stays, and so does what has been typed
+ * on this visit. Saved words, and words discarded here, are forgotten. While words are on offer
+ * nothing is written over them, whatever is typed. Put it above the editor's form, for those who can
+ * change it.
  */
 export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been saved again since, so check them before you save.' }: KeptWordsProps<T, P>) {
   const key = keptKey(id)
@@ -70,10 +72,10 @@ export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been s
     if (useless) store(key, null)
   }, [key, useless])
 
-  const { value, version, edited } = doc
+  const { value, stored, version, edited } = doc
   useEffect(() => {
     if (!own || !edited) return
-    const write = () => store(key, keptEntry(part ? part.of(value) : value, version, as))
+    const write = () => store(key, part ? keptEntry({ value: part.of(value), stored: part.of(stored), version }, as) : keptEntry({ value, stored, version }, as))
     // A moment after the last key, and at once when the tab closes or the screen is left.
     let done = false
     const timer = setTimeout(() => {
@@ -86,7 +88,7 @@ export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been s
       window.removeEventListener('pagehide', write)
       if (!done) write()
     }
-  }, [key, as, part, own, edited, value, version])
+  }, [key, as, part, own, edited, value, stored, version])
 
   // Saved, or another version brought back: nothing unsaved is left to keep.
   const wasEdited = useRef(false)
@@ -101,14 +103,14 @@ export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been s
       <p>
         They were typed {whenPhrase(offer.at)} and are kept in this browser only.
         {offer.version < version ? ` ${savedAgain}` : ''}
-        {edited ? ' Restoring them replaces what you have typed now.' : ''}
+        {offer.version < version || edited ? ' Only the parts you had changed are restored.' : ''}
       </p>
       <div className={styles.conflictActions} {...{ [OFFER]: '' }}>
         <Button
           type="button"
           variant="secondary"
           onClick={() => {
-            doc.setValue((current) => (part ? part.into(current, offer.value as P) : (offer.value as T)))
+            doc.setValue((current) => (part ? part.into(current, withKept(offer as Kept<P>, part.of(current))) : withKept(offer as Kept<T>, current)))
             setOwn(true)
           }}
         >

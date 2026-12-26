@@ -104,15 +104,16 @@ export function workingDaysRange(times: readonly number[]): string {
  * The standard delivery times in one phrase: "3 working days to Mumbai, Delhi NCR, Bengaluru and the
  * rest of Maharashtra, 5 to the rest of India", with the home state apart when it takes longer or
  * less than the express cities. "Working days" is said once, and again where one day stands beside
- * several. The office's editor gives the days as they are typed.
+ * several. The office's editor gives the days as they are typed. `homeState` is what stands for it beside the
+ * cities (`besideCities`, src/lib/pin-states.ts).
  */
 export function standardTimesPhrase(days: Readonly<Record<'metro' | 'sameState' | 'rest', number | string>>, cities: string, homeState: string): string {
   const near: [number | string, string][] =
     days.metro === days.sameState
-      ? [[days.metro, `${cities.replace(' and ', ', ')} and the rest of ${homeState}`]]
+      ? [[days.metro, `${cities.replace(' and ', ', ')} and ${homeState}`]]
       : [
           [days.metro, cities],
-          [days.sameState, `the rest of ${homeState}`],
+          [days.sameState, homeState],
         ]
   const one = (count: number | string) => String(count) === '1'
   return [...near, [days.rest, 'the rest of India'] as const]

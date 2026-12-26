@@ -298,6 +298,22 @@ describe('a number from Settings in words, when it is 1 and when it is more', ()
     expect(times(1, 3, 5)).toBe('1 working day to Mumbai, Delhi NCR and Bengaluru, 3 working days to the rest of Maharashtra, 5 to the rest of India')
     expect(times(2, 4, 5)).toBe('2 working days to Mumbai, Delhi NCR and Bengaluru, 4 to the rest of Maharashtra, 5 to the rest of India')
   })
+
+  it('speaks of the rest of the home state only where an express city lies in it', () => {
+    const registered = (gstin: string, sameState = 3) => {
+      const settings = { ...counting(2, { metro: 3, sameState, rest: 5, remote: 9 }), contact: { ...startingSettings.contact, gstin } }
+      return { ...factValues(settings), page: pages(settings) }
+    }
+    const jaipur = registered('08ABCDE1234F1Z5')
+    expect(jaipur.standardTimes).toBe('3 working days to Mumbai, Delhi NCR, Bengaluru and Rajasthan, 5 to the rest of India')
+    expect(registered('08ABCDE1234F1Z5', 4).standardTimes).toBe('3 working days to Mumbai, Delhi NCR and Bengaluru, 4 to Rajasthan, 5 to the rest of India')
+    expect(jaipur.homeStateArea).toBe('Rajasthan')
+    expect(jaipur.page).not.toMatch(/rest of Rajasthan/i)
+    // Bengaluru is one of the cities, and so are Noida and Gurugram, of Delhi NCR.
+    expect(registered('29ABCDE1234F1Z5').homeStateArea).toBe('Rest of Karnataka')
+    expect(registered('09ABCDE1234F1Z5').homeStateArea).toBe('Rest of Uttar Pradesh')
+    expect(startingFacts.homeStateArea).toBe('Rest of Maharashtra')
+  })
 })
 
 describe('a collection’s description for search results', () => {

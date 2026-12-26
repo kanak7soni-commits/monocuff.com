@@ -240,6 +240,23 @@ test('an owner: recovery codes made, one used on Forgotten password, a device si
   await db`update staff set active = false where id = ${kavya!.id}`
 })
 
+test('the details of a new staff member stay when their dialog is closed by Esc, and go with Cancel', async ({ page }) => {
+  await openOffice(page, '/admin/staff')
+  const open = await dialog(page, 'Add staff member', 'Add staff member')
+  await open.getByLabel('Full name').fill('Rohan Shah')
+  await open.getByLabel('Email address').fill('rohan.shah@stitchford.com')
+  await page.keyboard.press('Escape')
+  await expect(open).toBeHidden()
+  await dialog(page, 'Add staff member', 'Add staff member')
+  await expect(open.getByLabel('Full name')).toHaveValue('Rohan Shah')
+  await expect(open.getByLabel('Email address')).toHaveValue('rohan.shah@stitchford.com')
+  await open.getByRole('button', { name: 'Cancel' }).click()
+  await expect(open).toBeHidden()
+  await dialog(page, 'Add staff member', 'Add staff member')
+  await expect(open.getByLabel('Full name')).toHaveValue('')
+  expect(await db`select id from staff where email = 'rohan.shah@stitchford.com'`).toHaveLength(0)
+})
+
 test('office notices: an address told of a return, and only of what it asked for', async ({ page }, info) => {
   const email = `returns.${info.project.name}.${Date.now()}@stitchford.com`
   await openOffice(page, '/admin/settings/notices')

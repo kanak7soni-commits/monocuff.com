@@ -509,11 +509,19 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await drawing.scrollIntoViewIfNeeded()
   await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', DARK_LOOK.Oxford)
   expect(await drawing.evaluate((img) => getComputedStyle(img.parentElement!).backgroundColor)).toBe('rgb(243, 245, 242)')
+  // Printed on white paper, its words are in the starting ink: the light ones of a dark look can hardly be read there.
+  const ink = () => shop.getByRole('main').getByRole('heading', { level: 1 }).evaluate((title) => getComputedStyle(title).color)
+  expect(await ink()).toBe('rgb(242, 244, 243)')
+  await shop.emulateMedia({ media: 'print' })
+  const printed = await ink()
+  await shop.emulateMedia({ media: 'screen' })
 
   // Back to the starting appearance: nothing is set on the shop's page any more.
   await page.reload()
   await restoreStarting(page)
   await shop.reload()
+  expect(await ink()).toBe(printed)
+  expect(printed).not.toBe('rgb(242, 244, 243)')
   expect(await shop.evaluate(() => document.documentElement.getAttribute('style'))).toBeNull()
   await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#eef0ee')
   await expect.poll(() => shop.getByRole('heading', { level: 1 }).first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Albert.Sans/)

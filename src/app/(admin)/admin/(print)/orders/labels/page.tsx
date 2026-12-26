@@ -2,11 +2,14 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import type { SearchParamsRecord } from '@/lib/admin-query'
+import { streetLines, townAndState } from '@/lib/address'
+import { labelFits } from '@/lib/label-fit'
 import { formatINR } from '@/lib/money'
 import { cashToCollect, isReplacement, numbersFrom } from '@/lib/office-orders'
 import { returnLabel } from '@/lib/site/parcels'
 import { orderPapers, type OrderPaper } from '@/server/admin/order-papers'
 import { requireStaff } from '@/server/admin/session'
+import { formatMobile } from '@/server/auth'
 import { getSettings } from '@/server/site'
 import { LabelSheets, LabelSize } from '@/ui/admin/LabelSheets'
 import { Skeleton } from '@/ui/Skeleton'
@@ -54,18 +57,28 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
   )
 }
 
-/** Past so many letters (a usual label has under 250) a label prints smaller, so that nothing is cut off. */
-const LONG_LABEL = 320
-
 function Label({ paper: { order, lines, shipment }, from }: { paper: OrderPaper; from: ReturnType<typeof returnLabel> }) {
   const collect = cashToCollect(order)
-  const { fullName, line1, line2, landmark, city } = order.shippingAddress
-  const long = [fullName, line1, line2, landmark, city, order.deliveryInstructions, from.name, from.legalName, from.address].join(' ').length > LONG_LABEL
+  const address = order.shippingAddress
+  const mobile = address.mobile || order.mobile
+  const items = countLabel(lines.reduce((t, l) => t + l.quantity, 0), 'item')
+  const instructions = order.deliveryInstructions && `Delivery instructions: ${order.deliveryInstructions}`
+  const returnTo = `${from.legalName ? `${from.legalName}, ` : ''}${from.address}. Telephone ${from.phone}.`
+  // A long address, or an ordinary one in capitals, prints smaller, so that nothing is cut off.
+  const fits = labelFits({
+    name: address.fullName,
+    address: [...streetLines(address), ...(address.landmark ? [`Landmark: ${address.landmark}`] : []), `Mobile ${formatMobile(mobile)}`],
+    town: `${townAndState(address)} ${address.pin}`,
+    collect: collect ? `Cash on delivery: collect ${formatINR(collect)}` : 'Replacement. Do not collect cash.',
+    instructions,
+    facts: [`Order ${order.number}`, items, ...(order.deliveryMethod === 'express' ? ['Express'] : []), ...(shipment ? [`${shipment.carrier}, AWB ${shipment.awb ?? ''}`] : [])],
+    from: [from.name, returnTo],
+  })
   return (
-    <article className={styles.parcel} data-long={long || undefined} aria-label={`Address label for order ${order.number}`}>
+    <article className={styles.parcel} data-long={!fits || undefined} aria-label={`Address label for order ${order.number}`}>
       <div>
         <h2 className={styles.label}>Deliver to</h2>
-        <PostalAddress address={order.shippingAddress} mobile={order.shippingAddress.mobile || order.mobile} large />
+        <PostalAddress address={address} mobile={mobile} large />
       </div>
       <p className={styles.collect}>
         {collect ? (
@@ -78,12 +91,12 @@ function Label({ paper: { order, lines, shipment }, from }: { paper: OrderPaper;
           'Prepaid. Do not collect cash.'
         )}
       </p>
-      {order.deliveryInstructions ? <p>Delivery instructions: {order.deliveryInstructions}</p> : null}
+      {instructions ? <p>{instructions}</p> : null}
       <p className={styles.parcelFacts}>
         <span>
           Order <strong className="num">{order.number}</strong>
         </span>
-        <span>{countLabel(lines.reduce((t, l) => t + l.quantity, 0), 'item')}</span>
+        <span>{items}</span>
         {order.deliveryMethod === 'express' ? <strong>Express</strong> : null}
         {shipment ? (
           <span>
@@ -101,8 +114,7 @@ function Label({ paper: { order, lines, shipment }, from }: { paper: OrderPaper;
         <p>
           <strong>{from.name}</strong>
           <br />
-          {from.legalName ? `${from.legalName}, ` : ''}
-          {from.address}. Telephone {from.phone}.
+          {returnTo}
         </p>
       </div>
     </article>

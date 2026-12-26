@@ -3,25 +3,35 @@ import type { Block } from '@/content/types'
 import { copyBlock } from '@/lib/site/block-editing'
 import { collectionPart, SHARED_PART, type CollectionWordsPart } from '@/lib/site/collection-parts'
 import { collectionsDocumentSchema, type CollectionsDocument } from '@/lib/site/content'
-import { differs, keptEntry, readKept } from '@/lib/site/kept-words'
+import { differs, keptEntry, readKept, withKept } from '@/lib/site/kept-words'
 
 describe('words kept in the browser', () => {
   const now = new Date('2026-12-22T10:00:00Z')
-  const entry = keptEntry({ title: 'Delivery' }, 4, 'value', new Date('2026-12-20T10:00:00Z'))
+  const entry = keptEntry({ value: { title: 'Delivery', intro: 'Free.' }, stored: { title: 'Shipping', intro: 'Free.' }, version: 4 }, 'value', new Date('2026-12-20T10:00:00Z'))
 
   it('come back with the version they were typed on, for two weeks', () => {
-    expect(readKept(entry, 'value', now)).toEqual({ value: { title: 'Delivery' }, version: 4, at: new Date('2026-12-20T10:00:00Z') })
+    expect(readKept(entry, 'value', now)).toEqual({ value: { title: 'Delivery', intro: 'Free.' }, stored: { title: 'Shipping', intro: 'Free.' }, version: 4, at: new Date('2026-12-20T10:00:00Z') })
     expect(readKept(entry, 'value', new Date('2027-01-04T10:00:00Z'))).toBeNull()
   })
 
   it('are nothing when there are none or they cannot be read', () => {
-    for (const bad of [null, '', '{', '{"version":1}', '{"value":{},"version":"4","at":"2026-12-20T10:00:00Z"}', '{"value":{},"version":4,"at":"soon"}']) expect(readKept(bad, 'value', now)).toBeNull()
+    for (const bad of [null, '', '{', '{"version":1}', '{"value":{},"stored":{},"version":"4","at":"2026-12-20T10:00:00Z"}', '{"value":{},"stored":{},"version":4,"at":"soon"}']) expect(readKept(bad, 'value', now)).toBeNull()
   })
 
-  it('are offered only when they are not what the editor holds', () => {
-    const kept = readKept(entry, 'value', now)!
-    expect(differs(kept, { title: 'Delivery' })).toBe(false)
-    expect(differs(kept, { title: 'Delivery and shipping' })).toBe(true)
+  it('are offered only when the editor does not hold all that was changed', () => {
+    const kept = readKept<{ title: string; intro: string }>(entry, 'value', now)!
+    expect(differs(kept, { title: 'Delivery', intro: 'Free.' })).toBe(false)
+    expect(differs(kept, { title: 'Delivery', intro: 'Free from ₹999.' })).toBe(false)
+    expect(differs(kept, { title: 'Shipping', intro: 'Free.' })).toBe(true)
+  })
+
+  it('go back into the document as a colleague has saved it since, whose words stay', () => {
+    const kept = readKept<{ title: string; intro: string }>(entry, 'value', now)!
+    expect(withKept(kept, { title: 'Shipping', intro: 'Free from ₹999.' })).toEqual({ title: 'Delivery', intro: 'Free from ₹999.' })
+  })
+
+  it('are not offered from an entry that does not say what was stored then: put back, they would undo what was saved since', () => {
+    expect(readKept('{"value":{"title":"Delivery"},"version":4,"at":"2026-12-20T10:00:00Z"}', 'value', now)).toBeNull()
   })
 })
 
@@ -47,7 +57,7 @@ describe('the words of one collection, whose document holds every collection', (
   it('go back alone, into the document as it is by then', () => {
     // Typed on Oxford shirts and left. Linen shirts, the Sale and the filters are published after that.
     const typed = { ...stored, introductions: { ...stored.introductions, 'men/oxford-shirts': 'Typed and left.' } }
-    const kept = readKept<CollectionWordsPart>(keptEntry(oxford.of(typed), 4, 'part', at), 'part', now)!
+    const kept = readKept<CollectionWordsPart>(keptEntry({ value: oxford.of(typed), stored: oxford.of(stored), version: 4 }, 'part', at), 'part', now)!
     const published: CollectionsDocument = {
       ...stored,
       introductions: { 'men/oxford-shirts': 'Oxford shirts.', 'men/linen-shirts': 'Published since.', 'men/sale': 'Added since.' },
@@ -57,10 +67,10 @@ describe('the words of one collection, whose document holds every collection', (
       filtersLeftOut: undefined,
     }
     expect(differs(kept, oxford.of(published))).toBe(true)
-    expect(oxford.into(published, kept.value)).toEqual({ ...published, introductions: { ...published.introductions, 'men/oxford-shirts': 'Typed and left.' } })
+    expect(oxford.into(published, withKept(kept, oxford.of(published)))).toEqual({ ...published, introductions: { ...published.introductions, 'men/oxford-shirts': 'Typed and left.' } })
     // The other way round: what every collection shares, typed and left, leaves both collections as they are.
-    const shared = readKept<ReturnType<typeof SHARED_PART.of>>(keptEntry(SHARED_PART.of({ ...typed, filtersLeftOut: ['sizes'] }), 4, 'part', at), 'part', now)!
-    expect(SHARED_PART.into(published, shared.value)).toEqual({ ...published, filtersLeftOut: ['sizes'] })
+    const shared = readKept<ReturnType<typeof SHARED_PART.of>>(keptEntry({ value: SHARED_PART.of({ ...typed, filtersLeftOut: ['sizes'] }), stored: SHARED_PART.of(stored), version: 4 }, 'part', at), 'part', now)!
+    expect(SHARED_PART.into(published, withKept(shared, SHARED_PART.of(published)))).toEqual({ ...published, filtersLeftOut: ['sizes'] })
     // Sold-out items stay as the shop has them by then in words kept before their place was a choice.
     const { filtersLeftOut, empty } = shared.value
     expect(SHARED_PART.into({ ...published, soldOutLast: false }, { filtersLeftOut, empty })).toMatchObject({ soldOutLast: false })
@@ -69,7 +79,7 @@ describe('the words of one collection, whose document holds every collection', (
   })
 
   it('are not offered while its own words are the same, whatever has changed in the others', () => {
-    const kept = readKept(keptEntry(oxford.of(stored), 4, 'part', at), 'part', now)!
+    const kept = readKept<CollectionWordsPart>(keptEntry({ value: oxford.of(stored), stored: {}, version: 4 }, 'part', at), 'part', now)!
     expect(differs(kept, oxford.of({ ...stored, introductions: { ...stored.introductions, 'men/linen-shirts': 'Published since.' }, filtersLeftOut: undefined }))).toBe(false)
   })
 
@@ -94,11 +104,11 @@ describe('the words of one collection, whose document holds every collection', (
   })
 
   it('are dropped when they were kept as a whole document, before each screen kept its part', () => {
-    const before = JSON.stringify({ value: stored, version: 4, at: at.toISOString() })
+    const before = JSON.stringify({ value: stored, stored, version: 4, at: at.toISOString() })
     expect(readKept(before, 'part', now)).toBeNull()
     // A page's words are its whole document, before and now.
     expect(readKept(before, 'value', now)?.version).toBe(4)
-    expect(readKept(keptEntry(oxford.of(stored), 4, 'part', at), 'value', now)).toBeNull()
+    expect(readKept(keptEntry({ value: oxford.of(stored), stored: {}, version: 4 }, 'part', at), 'value', now)).toBeNull()
   })
 })
 

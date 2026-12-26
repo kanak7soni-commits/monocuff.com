@@ -507,7 +507,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       .orderBy(asc(refunds.processedAt)),
   ])
   const { delivery, policies } = settings
-  const parcel = (carrier: string | null, awb: string | null) => parcelCourier(carrier ? { carrier, awb } : null, delivery)
+  const parcel = (carrier: string | null, awb: string | null, trackingAddress: string | null) => parcelCourier(carrier ? { carrier, awb, trackingAddress } : null, delivery)
   return rows.map(({ ret, orderNumber, paymentMethod, mobile, email, courierCap }) => {
     const lines = lineRows.filter((l) => l.line.returnId === ret.id)
     const facts = { ...ret, lines: lines.map((l) => l.line) }
@@ -542,10 +542,10 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       sentBy: ret.sentBy,
       courierCharge: courierChargeOf(courierCap, facts.lines, policies),
       courierPaid: ret.courierPaidAt ? ret.courierPaid : null,
-      parcel: parcel(ret.carrier, ret.awb),
+      parcel: parcel(ret.carrier, ret.awb, ret.trackingAddress),
       exchangeAt: ret.exchangeAt,
-      newSize: ret.exchangeSentOn ? { sentOn: ret.exchangeSentOn, parcel: parcel(ret.exchangeCarrier, ret.exchangeAwb) } : null,
-      sentBack: ret.sentBackAt ? { at: ret.sentBackAt, parcel: parcel(ret.sentBackCarrier, ret.sentBackAwb) } : null,
+      newSize: ret.exchangeSentOn ? { sentOn: ret.exchangeSentOn, parcel: parcel(ret.exchangeCarrier, ret.exchangeAwb, ret.exchangeTrackingAddress) } : null,
+      sentBack: ret.sentBackAt ? { at: ret.sentBackAt, parcel: parcel(ret.sentBackCarrier, ret.sentBackAwb, ret.sentBackTrackingAddress) } : null,
       notWanted: ret.notWantedAt !== null,
       toSend: newSizesToSend(facts) || itemsToSendBack(facts),
       createdAt: ret.createdAt,

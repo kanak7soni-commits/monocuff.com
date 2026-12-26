@@ -369,12 +369,14 @@ product, with the details kept by Preview changes when `?changes=1`, into the sh
 
 **Words not saved** (src/lib/site/kept-words.ts, `KeptWords` in src/ui/admin/DraftBar): every editor with
 drafts keeps what is typed in the browser (localStorage, 14 days, one entry for each screen) until it is
-saved, and offers it back the next time the screen is opened there. A screen that edits one part of a
-document others edit too (one collection's words, or what every collection shares) keeps that part
-alone (`collectionPart` and `SHARED_PART`, src/lib/site/collection-parts.ts) and puts it back into the
-document as it is by then, so nothing saved for another collection in the meantime is undone; an
-entry kept as a whole document there is dropped. A preview may be framed by the site itself and by
-nothing else (next.config.ts), for its Phone width.
+saved, and offers it back the next time the screen is opened there. It is kept with the document as it
+was stored when typing began, so only what was changed goes back into the document as it is by then
+(`rejoin`, src/lib/site/rejoin.ts: field by field, and lists item by item, whether sections were added,
+moved or taken out): what a colleague has published in the meantime stays, and only where both changed
+the same words do the restored ones stand. A screen that edits one part of a document others edit too
+(one collection's words, or what every collection shares) keeps that part alone (`collectionPart` and
+`SHARED_PART`, src/lib/site/collection-parts.ts); an entry kept as a whole document there is dropped. A
+preview may be framed by the site itself and by nothing else (next.config.ts), for its Phone width.
 
 ## Worked example: the announcement, end to end
 
@@ -981,7 +983,9 @@ save a palette it cannot check. A journal story's background colour is light in 
 the shop's words could not be read on it (a dark look), the story is shown on the page background, and
 Appearance and the story's editor say so (`storyGroundsLeftOut`, `getStoryGroundsLeftOut`). The drawings of
 products are files in ink of their own: where that ink could not be seen on the paper chosen,
-`appearanceStyle` sets `--drawing-paper`, the light paper they were drawn for. tokens.css declares its tokens on `:root, [data-palette]`: the
+`appearanceStyle` sets `--drawing-paper`, the light paper they were drawn for. Printed, every page stands
+on white paper: where the ink chosen could not be read there, the layout adds `paperStyle`, which gives a
+printed page the colours of tokens.css. tokens.css declares its tokens on `:root, [data-palette]`: the
 office's frame carries `data-palette="office"` and so keeps the starting palette and face whatever
 the shop's, and a staff preview (`PreviewFrame`) and the editor's preview panel carry
 `data-palette` with the shop's values. The house face is `--font-house-face`, which the layout points

@@ -1,12 +1,14 @@
 .download {
   display: inline-grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 2px var(--s-2);
   min-height: var(--target-min);
   color: var(--ink);
   font-weight: 500;
   text-decoration: none;
+  /* A long email address in its words breaks at the edge. */
+  overflow-wrap: anywhere;
 }
 
 .label {

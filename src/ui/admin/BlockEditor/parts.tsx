@@ -4,7 +4,7 @@ import { createContext, useContext, useId, useRef, useState, type KeyboardEvent,
 import { linkWritten } from '@/content/text'
 import type { OneSideWording, ShopState } from '@/content/types'
 import { markedWords } from '@/lib/site/block-editing'
-import type { FactOption, FactValues } from '@/lib/site/facts'
+import { offeredIn, type FactOption, type FactValues } from '@/lib/site/facts'
 import { tidyHref } from '@/lib/site/fields'
 import { STATE_LABELS } from '@/lib/site/side-checks'
 import { normaliseShownWhen, SHOP_STATES, shownWhenLine } from '@/lib/sides'
@@ -82,7 +82,7 @@ export function WordsField({ id, name, label, hint, value, onChange, error, mult
   const tools = useTools()
   return (
     <div className={styles.words}>
-      <Field id={id} label={label} hint={hintWithReading(hint, onTheShop(value, tools.values))} error={error} optional={optional}>
+      <Field id={id} label={label} hint={hintWithReading(hint, onTheShop(value, tools.values, offeredIn(tools.facts)))} error={error} optional={optional}>
         {(p) =>
           multiline ? (
             <Textarea {...p} name={name} value={value} rows={rows} maxLength={max} onFocus={(e) => visited.add(e.currentTarget)} onChange={(e) => onChange(e.target.value)} />

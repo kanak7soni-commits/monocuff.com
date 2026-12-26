@@ -1041,9 +1041,10 @@ export const returns = pgTable(
     pickupAddress: jsonb('pickup_address').$type<AddressSnapshot>().notNull(),
     /** How it comes back: collected by our courier, or sent by the customer with their own. */
     sentBy: text('sent_by').$type<'pickup' | 'customer'>().notNull().default('pickup'),
-    /** The courier and tracking number it comes back with, once known. */
+    /** The courier and tracking number it comes back with, once known, and the courier's tracking address then (shipments.tracking_address). */
     carrier: text('carrier'),
     awb: text('awb'),
+    trackingAddress: text('tracking_address'),
     /** Booked by staff for the customer, and why when it was after the return window. */
     bookedBy: uuid('booked_by').references(() => staff.id),
     lateReason: text('late_reason'),
@@ -1054,11 +1055,13 @@ export const returns = pgTable(
     /** The parcel with the new size, when it is sent on its own. */
     exchangeCarrier: text('exchange_carrier'),
     exchangeAwb: text('exchange_awb'),
+    exchangeTrackingAddress: text('exchange_tracking_address'),
     exchangeSentOn: date('exchange_sent_on'),
     receivedAt: timestamp('received_at', { withTimezone: true }),
     /** Items not accepted, on their way back to the customer. */
     sentBackCarrier: text('sent_back_carrier'),
     sentBackAwb: text('sent_back_awb'),
+    sentBackTrackingAddress: text('sent_back_tracking_address'),
     sentBackAt: timestamp('sent_back_at', { withTimezone: true }),
     /** The customer does not want the items not accepted: they are not sent back. */
     notWantedAt: timestamp('not_wanted_at', { withTimezone: true }),

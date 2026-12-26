@@ -16,6 +16,7 @@ import {
   appearanceFailures,
   appearanceProblems,
   appearanceStyle,
+  paperStyle,
   colourCode, colourName,
   contrastReport,
   dyeBookFrom,
@@ -487,6 +488,19 @@ describe('what the shop sets on <html>', () => {
     expect(contrastRatio(book.colours.ink, '#8f9c94')).toBeGreaterThan(3)
     expect(appearanceStyle(appearance({ 'marker-paper': '#8f9c94' }), book)['--drawing-paper']).toBe(book.colours['marker-paper'])
     for (const paper of ['#ffffff', '#efe2c4', '#d9e5f0']) expect(appearanceStyle(appearance({ 'marker-paper': paper }), book)).toEqual({ '--c-marker-paper': paper })
+  })
+
+  it('prints a dark look in the starting colours, as its light words cannot be read on paper, and any other in its own', () => {
+    expect(paperStyle(appearance(), book)).toBeNull()
+    expect(paperStyle(appearance({ ink: '#1a2a4a', graphite: '#4a4a4a', button: '#f2c14e' }), book)).toBeNull()
+    const paper = paperStyle(appearance({ ...DARK_LOOK, button: '#f2c14e' }), book)!
+    expect(paper).toMatch(/^@media print\{:root\{.*\}\}$/)
+    for (const name of Object.keys(DARK_LOOK) as (keyof typeof book.colours)[]) expect(paper).toContain(`--c-${name}:${book.colours[name]}!important`)
+    expect(paper).toContain('--c-button:var(--c-ink)!important')
+    expect(paper).toContain('--button-text:var(--c-poplin)!important')
+    // Only what the look changed: the house face stays.
+    expect(paper).not.toContain('--c-sprig')
+    expect(paperStyle(appearance(DARK_LOOK, { houseFace: 'castoro' }), book)).not.toContain('font')
   })
 
   it('gives filled buttons their own colour with words that read on it, and the ink’s until they have one', () => {

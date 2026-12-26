@@ -115,13 +115,20 @@ const attribute = escaped
 /** A web address, an email address or an Indian telephone number in the text ("https://…", "care@stitchford.com", "+91 22 6900 0418"). */
 const LINKED = /https?:\/\/[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+91(?: ?\d){10}(?!\d)/g
 
+/** An address without what follows it in the sentence: its full stop, in English or in Hindi, a closing quotation mark, or a bracket opened before it. */
+function withoutEnding(found: string): string {
+  let address = found
+  const opened = () => address.split('(').length >= address.split(')').length
+  while (/[.,;:!?\u2026\u0964\u0965'\u2019\u201d\u00bb\]]$/.test(address) || (address.endsWith(')') && !opened())) address = address.slice(0, -1)
+  return address
+}
+
 /** A line of text for HTML, with its addresses and telephone numbers as links. */
 export function withLinks(text: string, style: string): string {
   let out = ''
   let from = 0
   for (const match of text.matchAll(LINKED)) {
-    // The full stop or comma after an address belongs to the sentence.
-    const found = match[0].replace(/[.,;:)]+$/, '')
+    const found = withoutEnding(match[0])
     const href = found.startsWith('http') ? found : found.includes('@') ? `mailto:${found}` : `tel:${found.replace(/ /g, '')}`
     // A telephone number stays on one line.
     const shown = href.startsWith('tel:') ? found.replace(/ /g, '\u00a0') : found

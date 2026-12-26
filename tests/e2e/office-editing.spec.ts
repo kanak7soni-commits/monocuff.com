@@ -1,16 +1,20 @@
 import { expect, test, type Locator, type Page } from './base'
 import { db } from './db'
+import { interactive, listenTo } from './helpers'
 import { anotherAddress } from './office'
 
 /*
  * How every office editor treats the person using it, at 1440 px (desktop) and 390 px (phone): a
  * save keeps focus on the button pressed; leaving a screen with changes not saved, by a link in the
  * office, asks first (the announcement, a product's details); words typed while a save is on its way
- * stay unsaved, and a form that is left once saved holds its fields; each Restore in a history names its
+ * stay unsaved, and restored later they leave what a colleague has saved since as it is; a form that is
+ * left once saved holds its fields; each Restore in a history names its
  * version, and its question reads as a sentence; a field's problem clears once the field is
  * changed, and a refused fabric moves focus to the faulty field; facts and links read in plain
  * words beside the fields that hold them; a screen an assistant cannot change says so; on a phone
- * the choices read in full and the small controls are 44 px targets. Every test puts back what it
+ * the choices read in full and the small controls are 44 px targets; Enter in a field saves the draft and opens
+ * nothing; a mistake in a section closed by hand is shown; the letters of a description are counted aloud only near
+ * its limit; and a screen opened again by Back shows what it works with. Every test puts back what it
  * changed, through the office.
  */
 
@@ -246,6 +250,44 @@ test('words typed while a save is on its way stay unsaved: marked, asked about o
   await expect(intro).toHaveValue(was)
 })
 
+test('words restored after a colleague has saved the same page bring back what was typed, and leave the colleague’s changes as they are', async ({ page, browser }) => {
+  const [faqs] = await db<{ id: number }[]>`select id from content_pages where href = '/help/faqs'`
+  const drafted = async () => (await db<{ intro: string | null; description: string | null }[]>`select draft->>'intro' as intro, draft->>'description' as description from content_pages where id = ${faqs!.id}`)[0]
+  const path = `/admin/site/pages/${faqs!.id}`
+  const intro = (of: Page) => of.getByRole('textbox', { name: /^Introduction/ })
+  const description = (of: Page) => of.getByLabel('Description for search engines')
+  const save = (of: Page) => of.getByRole('button', { name: 'Save draft', exact: true })
+  await signIn(page, 'manager', path)
+  const was = await intro(page).inputValue()
+  await intro(page).fill('The introduction as the manager wrote it.')
+
+  const colleague = await browser.newPage()
+  await signIn(colleague, 'owner', path)
+  await description(colleague).fill('The description as the owner wrote it.')
+  await save(colleague).click()
+  await expect(toast(colleague, /^Page draft saved\./)).toBeVisible()
+  await colleague.close()
+
+  // Refused, naming the colleague; the latest version has the owner's words, and the manager's are offered.
+  await save(page).click()
+  await page.getByRole('button', { name: 'Open latest version' }).click()
+  await expect(description(page)).toHaveValue('The description as the owner wrote it.')
+  await expect(intro(page)).toHaveValue(was)
+  await expect(page.getByText('Only the parts you had changed are restored.')).toBeVisible()
+  await page.getByRole('button', { name: 'Restore changes' }).click()
+  await expect(intro(page)).toHaveValue('The introduction as the manager wrote it.')
+  await expect(description(page)).toHaveValue('The description as the owner wrote it.')
+  await save(page).click()
+  await expect(toast(page, /^Page draft saved\./)).toBeVisible()
+  expect(await drafted()).toEqual({ intro: 'The introduction as the manager wrote it.', description: 'The description as the owner wrote it.' })
+
+  // Put back: the draft is discarded, and the shop never changed.
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard changes' }).click()
+  await expect(toast(page, /^Page changes discarded\./)).toBeVisible()
+  await expect(intro(page)).toHaveValue(was)
+})
+
 test('a form that is left once it is saved holds its fields until then, and nothing of a page just added is offered for the next one', async ({ page }) => {
   // Refused: the fields come back, with the focus in the one to correct.
   await signIn(page, 'manager', '/admin/products/the-pinstripe-shirt/details')
@@ -391,6 +433,68 @@ test('a field corrected while its save is on its way gets no problem from the an
   const [after] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
   expect(after!.version).toBe(menus!.version)
 })
+test('a page written with the keys: Enter saves the draft and opens nothing, and a mistake in a closed section is shown', async ({ page, context }, info) => {
+  const slug = `keys-${info.project.name}`
+  await signIn(page, 'manager', '/admin/site/pages/new')
+  const main = page.getByRole('main')
+  const title = main.getByLabel('Title', { exact: true })
+  await interactive(title)
+  await title.fill('How to care for a collar')
+  await main.getByLabel('Web address, after /help/').fill(slug)
+  const words = 'How to wash, dry and press the collar of a shirt, so that it keeps its shape and its colour from one summer to the next.'
+  // Far from its limit the description is written in peace; near it, what is left is said once the typing pauses.
+  const heard = await listenTo(page)
+  const description = main.getByLabel('Description for search engines', { exact: true })
+  await description.click()
+  await page.keyboard.type(words, { delay: 5 })
+  await page.waitForTimeout(1500)
+  expect(heard.filter((spoken) => /character/.test(spoken))).toEqual([])
+  await page.keyboard.type(' For cotton and for linen shirts.', { delay: 5 })
+  await expect.poll(() => heard.filter((spoken) => /character/.test(spoken))).toHaveLength(1)
+  expect(heard.filter((spoken) => /character/.test(spoken))[0]).toMatch(/^\d+ characters left$/)
+
+  await main.locator('[data-section]').first().getByLabel('Text', { exact: true }).fill('Wash the collar with the shirt, at 30 degrees.')
+  await main.getByRole('button', { name: 'Add section', exact: true }).click()
+  await main.getByRole('group', { name: 'Choose a section type' }).getByRole('button', { name: /^Button/ }).click()
+  await title.press('Enter')
+  await expect(toast(page, `Page /help/${slug} added as a draft.`)).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/site\/pages\/\d+$/)
+  expect(context.pages()).toHaveLength(1)
+
+  // The section that has nothing in it yet, closed by hand: Publish opens it at the field it is about.
+  const button = main.locator('[data-section]').nth(1)
+  const opener = button.locator('button[aria-expanded]').first()
+  await interactive(opener)
+  if ((await opener.getAttribute('aria-expanded')) === 'false') await opener.click()
+  await opener.click()
+  await expect(opener).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(opener).toHaveAttribute('aria-expanded', 'true')
+  await expect.poll(() => button.evaluate((section) => section.contains(document.activeElement) && document.activeElement!.matches('[aria-invalid="true"]'))).toBe(true)
+
+  const remove = page.getByRole('region', { name: /^Remove this page$|remove this page$/i })
+  await remove.getByRole('button', { name: 'Remove page' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove page' }).click()
+  await expect(page).toHaveURL(/\/admin\/site\/pages$/)
+})
+
+test('a screen opened again by Back shows what is saved, and saves what it shows', async ({ page }) => {
+  await signIn(page, 'owner', '/admin/settings/status')
+  const open = page.getByRole('radio', { name: /^Open/ })
+  const paused = page.getByRole('radio', { name: /^Not taking orders/ })
+  await interactive(paused)
+  await expect(open).toBeChecked()
+  await paused.evaluate((radio: HTMLInputElement) => radio.click())
+  await expect(paused).toBeChecked()
+  // Another website, or the payment provider's own: the browser keeps what the fields held, and puts it back.
+  await page.goto('/track')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/admin\/settings\/status$/)
+  await interactive(open)
+  await expect(open).toBeChecked()
+  await expect(paused).not.toBeChecked()
+})
+
 test('facts and links in the menus read in plain words beside the fields that hold them', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()

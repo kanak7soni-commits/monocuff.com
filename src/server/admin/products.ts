@@ -26,6 +26,7 @@ import {
   type PublishProblem,
   type ToPack,
   sizeSystemOptions,
+  variantTitle,
   type ChartSizeNames,
 } from '@/lib/admin-products'
 import { compositionProblem } from '@/lib/composition'
@@ -1142,6 +1143,19 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
   })
 }
 
+interface NamedSize {
+  id: number
+  size: string
+  colourId: number
+  colour: string
+}
+
+/** What the sizes about to be deleted are called, by their numbers: History names them by these from then on (subjectsOf, src/server/admin/audit-subjects.ts). */
+function titlesKept(product: string, deleted: readonly NamedSize[], all: readonly NamedSize[]): Record<string, string> {
+  const colours = new Set(all.map((v) => v.colourId)).size
+  return Object.fromEntries(deleted.map((v) => [v.id, variantTitle(product, v.size, colours > 1 ? v.colour : null)]))
+}
+
 /**
  * Deletes a product that was never published or ordered, with its colours, sizes, stock and
  * photographs; its history stays in the audit log. Refused while a page of the site shows it; other
@@ -1163,8 +1177,13 @@ export async function deleteProduct(staff: Staff, slug: string): Promise<AdminRe
         update products set details = jsonb_set(details, array[${list}]::text[], (details->${list}::text) - ${slug}::text)
         where details->${list}::text ? ${slug}::text`)
     }
+    const sizes = await tx
+      .select({ id: variants.id, size: variants.size, colourId: variants.colourId, colour: productColours.name })
+      .from(variants)
+      .innerJoin(productColours, eq(productColours.id, variants.colourId))
+      .where(eq(variants.productId, product.id))
     await tx.delete(products).where(eq(products.id, product.id))
-    await recordAction(tx, staff, 'product.deleted', 'product', slug, { productId: product.id, name: product.name, styleCode: product.details.styleCode })
+    await recordAction(tx, staff, 'product.deleted', 'product', slug, { productId: product.id, name: product.name, styleCode: product.details.styleCode, sizes: titlesKept(product.name, sizes, sizes) })
     return { ok: true as const, message: `${product.name} deleted.` }
   })
 }
@@ -1451,7 +1470,7 @@ export async function deletePart(staff: Staff, slug: string, part: { colourId: n
     }
     await keepOnShow(tx, product)
     await touch(tx, product.id)
-    await recordAction(tx, staff, 'product.part_deleted', 'product', slug, { productId: product.id, part: name })
+    await recordAction(tx, staff, 'product.part_deleted', 'product', slug, { productId: product.id, part: name, sizes: titlesKept(product.name, own, rows) })
     return { ok: true as const, message: `${name} deleted.` }
   })
 }

@@ -23,7 +23,7 @@ import {
 import { countLabel } from '@/lib/admin-format'
 import { dateParam, oneOf, pageWindow, param, sortParam, type SearchParamsRecord, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
-import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
+import { courierInSentence, OWN_DELIVERY, parcelCourier, trackingAddressOf } from '@/lib/courier'
 import { addDays, endOfDay, formatDate, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
@@ -615,7 +615,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
   const awb = input.carrier === OWN_DELIVERY ? null : input.awb
   if (!carriers(couriers).includes(input.carrier)) return fieldProblem('carrier', 'Choose the courier.')
   // The courier's tracking page as it is now, kept with the parcel: its link stays when the courier is renamed or removed.
-  const trackingAddress = couriers.find((c) => c.name === input.carrier)?.trackingUrl || null
+  const trackingAddress = trackingAddressOf(couriers, input.carrier)
 
   return transact(async (tx): Promise<AdminResult<{ byPhone?: readonly string[] }>> => {
     const order = await lockOrder(tx, input.number)

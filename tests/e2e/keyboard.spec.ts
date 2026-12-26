@@ -441,6 +441,53 @@ test.describe('The office', () => {
     await expect(main(page).locator('[data-list]')).toBeFocused()
   })
 
+  test('a list searched or filtered says how many it has found', async ({ page }) => {
+    await openOffice(page, '/admin/orders')
+    const heard = await listenTo(page)
+    const search = main(page).getByRole('searchbox', { name: /^Search/ })
+    await interactive(search)
+    await search.fill('SF-0396')
+    await search.press('Enter')
+    await expect(page).toHaveURL(/q=SF-0396/)
+    await expect.poll(() => heard).toEqual(['1 order'])
+    // Found by the same number of orders, another search is told all the same, and one that finds nothing.
+    await search.fill('SF-0287')
+    await search.press('Enter')
+    await expect.poll(() => heard).toEqual(['1 order', '1 order'])
+    await search.fill('no such order')
+    await search.press('Enter')
+    await expect.poll(() => heard.at(-1)).toBe('No orders found.')
+
+    // The figures of another period, on a page without such a list.
+    await openOffice(page, '/admin/sales')
+    await press(main(page).getByRole('link', { name: 'Last month' }))
+    await expect(page).toHaveURL(/from=/)
+    await expect.poll(() => heard.at(-1)).toMatch(/^1 to \d+ \w+ \d{4}$/)
+  })
+
+  test('changes discarded at the foot of a long editor lead to its beginning, in view', async ({ page }) => {
+    await openOffice(page, '/admin/site/pages/2')
+    const words = main(page).getByLabel('Description for search engines', { exact: true })
+    await interactive(words)
+    await words.press('End')
+    await page.keyboard.type(' A new sentence.')
+    await press(main(page).getByRole('button', { name: 'Save draft' }))
+    await expect(toast(page, /draft/).last()).toBeVisible()
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await press(main(page).getByRole('button', { name: 'Discard changes' }))
+    await press(page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard changes' }))
+    await expect(main(page).getByRole('button', { name: 'Discard changes' })).toHaveCount(0)
+    await hasPlace(page)
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const { top, bottom } = document.activeElement!.getBoundingClientRect()
+          return top >= 0 && bottom <= innerHeight
+        }),
+      )
+      .toBe(true)
+  })
+
   test('a date typed without its time is asked for, and never saved as if it had been left blank', async ({ page }) => {
     await openOffice(page, '/admin/settings/status')
     await main(page).getByRole('radio', { name: /^Closed/ }).evaluate((radio: HTMLInputElement) => radio.click())

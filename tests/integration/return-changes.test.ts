@@ -12,7 +12,7 @@ import { auditDetail, istDateValue, itemsToSendBack, newSizeGone, newSizesToSend
 import { addDays, formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
-import type { PoliciesSettings } from '@/lib/site/settings'
+import type { DeliverySettings, PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { eraseByStaff } from '@/server/admin/customer-changes'
 import { exportReturns } from '@/server/admin/order-export'
@@ -65,6 +65,12 @@ async function savePolicies(change: Partial<PoliciesSettings>) {
   const document = await readDocument('settings.policies')
   const value = policiesFromForm(policiesToForm({ ...(document.published as PoliciesSettings), ...change }))
   const saved = await saveDocument(await actor('owner'), 'settings.policies', value, document.info.version, { publish: true })
+  if (!saved.ok) throw new Error(saved.message)
+}
+
+async function saveCouriers(couriers: DeliverySettings['couriers']) {
+  const document = await readDocument('settings.delivery')
+  const saved = await saveDocument(await actor('owner'), 'settings.delivery', { ...(document.published as DeliverySettings), couriers }, document.info.version, { publish: true })
   if (!saved.ok) throw new Error(saved.message)
 }
 
@@ -574,6 +580,44 @@ describe('changing a return', () => {
       expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false })
     } finally {
       await savePolicies({ exchangeHandover: 'pickup' })
+    }
+  })
+
+  it('keeps the tracking link of every parcel of a return once its courier has been renamed', async () => {
+    const [m, l] = [await linen('M'), await linen('L')]
+    for (const size of [m, l]) await setStock(size.id, 5)
+    const neha = await actor('assistant')
+    const { couriers } = (await getSettings()).delivery
+    const [exchanged, refusedOne] = [await delivered([{ id: m.id }]), await delivered([{ id: m.id }])]
+    for (const order of [exchanged, refusedOne]) {
+      const [user] = await db.insert(users).values({ mobile: order.mobile, email: order.email }).returning()
+      await db.update(orders).set({ userId: user!.id }).where(eq(orders.id, order.id))
+      await asBrowser(order.browser, () => signInAs(user!.id))
+    }
+    const [exchange, unwanted] = [await returned(exchanged, 'Too small', 'L'), await returned(refusedOne, 'Too small')]
+    const links = async (order: Placed) => {
+      const ret = (await asBrowser(order.browser, () => listAccountReturns()))[0]!
+      return [ret.parcel, ret.newSize?.parcel, ret.sentBack?.parcel].map((parcel) => parcel?.trackingUrl)
+    }
+    const carrier = 'Shree Maruti'
+    try {
+      await saveCouriers([{ name: carrier, trackingUrl: 'https://track.example.in/{number}', on: true }])
+      for (const [number, awb] of [[exchange, '88312045011'], [unwanted, '88312045012']] as const) expect(await customerSends(neha, { number, carrier, awb })).toMatchObject({ ok: true })
+      expect(await markReceived(neha, { number: exchange, lines: [{ id: (await linesOf(exchange))[0]!.id, restock: true }] })).toMatchObject({ ok: true })
+      expect(await markReceived(neha, { number: unwanted, lines: [{ id: (await linesOf(unwanted))[0]!.id, received: '1', restock: '0', accepted: false, refusal: 'The item has been worn' }] })).toMatchObject({ ok: true })
+      expect(await sendNewSize(neha, { number: exchange, carrier, awb: '88312045013', sentOn: istDateValue(new Date()) })).toMatchObject({ ok: true })
+      expect(await sendBackRefused(neha, { number: unwanted, carrier, awb: '88312045014' })).toMatchObject({ ok: true })
+      const kept = async () => [await links(exchanged), await links(refusedOne)]
+      const page = (awb: string) => `https://track.example.in/${awb}`
+      const before = [
+        [page('88312045011'), page('88312045013'), undefined],
+        [page('88312045012'), undefined, page('88312045014')],
+      ]
+      expect(await kept()).toEqual(before)
+      await saveCouriers([{ name: 'Shree Maruti Express', trackingUrl: 'https://new.example.in/{number}', on: true }])
+      expect(await kept()).toEqual(before)
+    } finally {
+      await saveCouriers(couriers)
     }
   })
 

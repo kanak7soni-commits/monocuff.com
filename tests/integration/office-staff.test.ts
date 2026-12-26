@@ -173,6 +173,9 @@ describe('a form sent once its session has ended', () => {
     const opened = await ask('GET')
     expect(opened.headers.get('location')).toBe('http://localhost:3000/admin/sign-in?next=%2Fadmin%2Forders%2Fnew')
     expect(opened.headers.get('set-cookie')).toContain(`${STAFF_COOKIE}=;`)
+    // Not kept by the browser: Back, once signed in, opens the page and not the way to the sign-in again.
+    expect(opened.status).toBe(307)
+    expect(opened.headers.get('cache-control')).toContain('no-store')
   })
 })
 
