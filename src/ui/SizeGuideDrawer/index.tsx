@@ -49,6 +49,8 @@ export interface SizeHelp {
 
 export interface SizeGuideDrawerProps {
   open: boolean
+  /** Which opening it is (Drawer). */
+  opening?: number
   onClose: () => void
   /** "The Oxford Shirt", shown under the title. */
   productName: string
@@ -91,6 +93,7 @@ export interface SizeGuideDrawerProps {
  */
 export function SizeGuideDrawer({
   open,
+  opening,
   onClose,
   productName,
   system,
@@ -160,6 +163,7 @@ export function SizeGuideDrawer({
   return (
     <Drawer
       open={open}
+      opening={opening}
       onClose={onClose}
       title="Size guide"
       subtitle={productName}

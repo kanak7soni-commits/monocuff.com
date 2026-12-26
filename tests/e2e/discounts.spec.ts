@@ -25,6 +25,8 @@ async function check(page: Page) {
   await expectProfessionalCopy(page)
   const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
   await expect(page).not.toHaveTitle('')
+  // A line of the bag is pale while it is being saved.
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running' || animation.effect?.getTiming().iterations === Infinity))
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
   await plain.evaluate((element) => (element as Element).remove())
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])

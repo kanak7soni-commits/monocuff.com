@@ -16,6 +16,8 @@ export interface ProductChoice {
   size: string | null
   setSize: (size: string | null) => void
   guideOpen: boolean
+  /** Which opening of it: the buy box that shows the live stock may still hold the guide as it was left on an earlier visit. */
+  guideOpening: number
   setGuideOpen: (open: boolean) => void
 }
 
@@ -47,7 +49,8 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
   const firstColour = colours[0]?.id ?? 0
   const [colourId, setColour] = useState(firstColour)
   const [size, setSize] = useState<string | null>(null)
-  const [guideOpen, setGuideOpen] = useState(false)
+  const [guide, setGuide] = useState({ open: false, opening: 0 })
+  const setGuideOpen = useCallback((open: boolean) => setGuide(({ opening }) => ({ open, opening: open ? opening + 1 : opening })), [])
   // Left open with Back, it would show for a moment as the page is opened next: the buy box is then drawn anew until the
   // live stock has come, and its guide with it.
   useWhenHidden(() => setGuideOpen(false))
@@ -77,9 +80,9 @@ export function ProductChoiceProvider({ colours, inAddress = false, children }: 
     setColour((asked ?? latest.current[0])?.id ?? 0)
   }, [])
   const value = useMemo(() => {
-    const now = { colourId, setColourId, size, setSize, guideOpen, setGuideOpen }
+    const now = { colourId, setColourId, size, setSize, guideOpen: guide.open, guideOpening: guide.opening, setGuideOpen }
     return { now, asSent: { ...now, colourId: firstColour, size: null, guideOpen: false } }
-  }, [colourId, firstColour, setColourId, size, guideOpen])
+  }, [colourId, firstColour, setColourId, size, guide, setGuideOpen])
   return (
     <ProductChoiceContext.Provider value={value}>
       {inAddress ? (

@@ -104,7 +104,7 @@ function prefersReducedMotion() {
 }
 
 function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
-  const { colourId, setColourId, size, setSize, guideOpen, setGuideOpen } = choice
+  const { colourId, setColourId, size, setSize, guideOpen, guideOpening, setGuideOpen } = choice
   const added = useAdded()
   const notTaking = useNotTakingOrders()
   const picker = useRef<SizePickerHandle>(null)
@@ -246,6 +246,7 @@ function BuyBoxBody({ product, stock, savedColourIds = [], help, preview = false
 
       <SizeGuideDrawer
         open={guideOpen}
+        opening={guideOpening}
         onClose={() => setGuideOpen(false)}
         productName={product.name}
         system={product.sizeSystem}

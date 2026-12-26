@@ -731,6 +731,7 @@ test.describe('performance', () => {
               // A photograph that fills a frame of another shape is drawn wider than the frame.
               const cover = getComputedStyle(img).objectFit === 'cover' ? Math.max(1, natural / (box.width / box.height)) : 1
               return {
+                file: img.currentSrc,
                 alt: (img.alt || img.className).slice(0, 40),
                 fetched: Number(/[?&]w=(\d+)/.exec(img.currentSrc)![1]),
                 needed: box.width * devicePixelRatio * cover,
@@ -743,7 +744,9 @@ test.describe('performance', () => {
           const label = `${screen.viewport?.width} px, ${path}: ${image.alt} needs ${Math.round(image.needed)} px`
           const fits = WIDTHS.findIndex((w) => w >= image.needed)
           const allowed = WIDTHS[Math.min(fits === -1 ? WIDTHS.length - 1 : fits + 1, WIDTHS.length - 1)]!
-          expect(image.fetched, label).toBeLessThanOrEqual(allowed)
+          // A small picture may be drawn from the file the page has fetched for a large one, as the gallery's first thumbnail is once the photograph has come.
+          const largest = Math.max(...images.filter(({ file }) => file === image.file).map(({ needed }) => needed))
+          if (largest === image.needed) expect(image.fetched, label).toBeLessThanOrEqual(allowed)
           // Too narrow a file is drawn enlarged and looks soft (the original's width is the most there is).
           expect(image.fetched, label).toBeGreaterThanOrEqual(Math.min(image.needed, image.source) * 0.9)
         }

@@ -110,6 +110,44 @@ test('a size guide put away with Back is closed as the shirt is opened next', as
   await expect(page.getByRole('dialog', { name: 'Size guide' })).toBeVisible()
 })
 
+test('a size guide opened before the live stock has come stays open, though it was left open the visit before', async ({ page }) => {
+  await page.goto('/men/oxford-shirts')
+  const card = main(page).locator('article a[href^="/products/"]').filter({ visible: true }).first()
+  await interactive(card)
+  await card.click()
+  await expect(heading(page, 'Oxford shirts')).toHaveCount(0)
+  const guide = main(page).getByRole('button', { name: /size guide/i }).filter({ visible: true }).first()
+  const window = page.getByRole('dialog', { name: 'Size guide' })
+  await interactive(guide)
+  await guide.click()
+  await expect(window).toBeVisible()
+  await page.goBack()
+  await expect(heading(page, 'Oxford shirts')).toBeVisible()
+
+  // A slow connection: the answer with the live stock is on its way as the guide is opened.
+  let comes = () => {}
+  const held = new Promise<void>((resolve) => (comes = resolve))
+  await page.route(/[?&]_rsc=/, async (route) => {
+    const asks = route.request().headers()
+    if (!asks['next-router-prefetch'] && !asks['next-router-segment-prefetch']) await held
+    await route.continue().catch(() => {})
+  })
+  const answer = page.waitForResponse((response) => /[?&]_rsc=/.test(response.url()) && !response.request().headers()['next-router-prefetch'] && !response.request().headers()['next-router-segment-prefetch'])
+  await card.click()
+  await expect(guide).toBeVisible()
+  await isFree(page)
+  await guide.click()
+  await expect(window).toBeVisible()
+  comes()
+  await (await answer).finished()
+  // The buy box is drawn with it, and one that closed its guide would have done so at once.
+  await page.waitForTimeout(1500)
+  await expect(window).toBeVisible()
+  await expect(window).toHaveCount(1)
+  await window.getByRole('button', { name: 'Close the size guide' }).click()
+  await isFree(page)
+})
+
 test('Back from one search to another puts away the window that is open', async ({ page }) => {
   await page.goto('/search?q=linen')
   const search = inHeader(page, /^Search/)

@@ -154,7 +154,7 @@ test('Services and Why choose us: words, rows, order and picture changed in the 
     await expect(after.getByRole('link', { name: /^Delivery to your door/ })).toHaveAttribute('href', '/help/delivery')
     await expect(after.getByRole('link', { name: /^Returns from your door/ })).toContainText('We collect a return from your door within 15 days.')
     await expect(after.getByRole('link', { name: /^Returns from your door/ })).toHaveAttribute('href', '/help/returns')
-    await expect(after.getByRole('listitem').locator('span:first-child > span:first-child')).toHaveText(['Returns from your door', 'Delivery to your door', 'Cash on delivery', 'Help with your size'])
+    await expect(after.getByRole('listitem').locator('[class*="_serviceName"]')).toHaveText(['Returns from your door', 'Delivery to your door', 'Cash on delivery', 'Help with your size'])
     await expect(after.getByRole('link', { name: /Cash on delivery/ })).toHaveCount(0)
     await expect(after).toContainText('Ask us about your size before you order.')
     await expect(after.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)

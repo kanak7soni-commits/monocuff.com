@@ -22,6 +22,8 @@ import styles from './Drawer.module.css'
 
 export interface DrawerProps {
   open: boolean
+  /** Which opening it is, where another drawer may stand in for this one while it is hidden (the size guide): one opened since its page was left stays open. */
+  opening?: number
   /** Called for the close button, Esc and a press on the scrim. Set `open` to false in response. */
   onClose: () => void
   /** Closes it when a link inside is followed to the page already open; its owner closes it when the page changes. */
@@ -106,6 +108,7 @@ const isDrawn = (element: Element) => element.getClientRects().length > 0
  */
 export function Drawer({
   open,
+  opening = 0,
   onClose,
   closeOnLinkHere = false,
   title,
@@ -132,9 +135,9 @@ export function Drawer({
   const titleId = useId()
   // The router keeps the page that was left as it was: with its size guide open, put away on a phone with Back, or with
   // the bag open behind "Go to checkout". It stood open again over the page opened next.
-  const leftOpen = useRef(false)
+  const leftOpen = useRef<number | null>(null)
   useWhenHidden(() => {
-    leftOpen.current = open
+    leftOpen.current = open ? opening : null
   })
 
   /** Lets go of the page behind. */
@@ -153,8 +156,8 @@ export function Drawer({
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    const wasLeft = leftOpen.current
-    leftOpen.current = false
+    const wasLeft = leftOpen.current === opening
+    leftOpen.current = null
 
     if (open) {
       if (wasLeft) return onClose()
